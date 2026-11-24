@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
-import type { Baseline, Card, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource } from '../data/types';
+import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource } from '../data/types';
+import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery } from '../data/cards';
 import { kvGet, kvSet } from '../data/cache';
 import { sources } from '../sources';
@@ -15,6 +16,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 interface Persisted {
   decks: Deck[];
   favorites: FavoriteDeck[];
+  packages: CardPackage[];
   baseline: Baseline;
   settings: Settings;
   currentDeckId?: string;
@@ -53,6 +55,9 @@ interface Actions {
   removeFavorite(id: string): Promise<void>;
   updateSettings(patch: Partial<Settings>): void;
   replaceAll(p: Partial<Persisted>): void;
+  savePackage(p: { id?: string; name: string; cards: string[] }): void;
+  deletePackage(id: string): void;
+  applyPackage(pkgName: string, names: string[]): Promise<void>;
 }
 
 export type Store = Persisted & Session & Actions;
@@ -69,8 +74,8 @@ export const useStore = create<Store>((set, get) => {
   const persist = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      const { decks, favorites, baseline, settings, currentDeckId } = get();
-      kvSet('app', 'state', { decks, favorites, baseline, settings, currentDeckId });
+      const { decks, favorites, packages, baseline, settings, currentDeckId } = get();
+      kvSet('app', 'state', { decks, favorites, packages, baseline, settings, currentDeckId });
     }, 300);
   };
 
@@ -121,13 +126,13 @@ export const useStore = create<Store>((set, get) => {
   };
 
   return {
-    decks: [], favorites: [], baseline: emptyBaseline, settings: defaultSettings,
+    decks: [], favorites: [], packages: STARTER_PACKAGES, baseline: emptyBaseline, settings: defaultSettings,
     pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '',
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
       const saved = await kvGet<Persisted>('app', 'state');
-      if (saved) set({ ...saved, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      if (saved) set({ ...saved, packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
       // Warm the card cache for deck tiles on the home screen.
       getCards(get().decks.flatMap((d) => d.commanders)).then(() => set({ poolVersion: get().poolVersion + 1 }));
     },
@@ -283,6 +288,9 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'swap') {
         ({ affinity, global } = reverse(last.features, L.swapIn));
         cards = cards.map((c) => (c.name === last.inName ? last.out : c));
+      } else if (last.kind === 'package') {
+        const added = new Set(last.added);
+        cards = cards.filter((c) => !(added.has(c.name) && c.addedBy === 'package'));
       } else if (last.kind === 'upgradePair') {
         if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
@@ -349,6 +357,32 @@ export const useStore = create<Store>((set, get) => {
     updateSettings(patch) {
       set({ settings: { ...get().settings, ...patch } });
       persist();
+    },
+
+    savePackage(p) {
+      const pkg: CardPackage = { id: p.id || uid(), name: p.name.trim() || 'Untitled package', cards: [...new Set(p.cards)], updatedAt: Date.now() };
+      const rest = get().packages.filter((x) => x.id !== pkg.id);
+      set({ packages: [pkg, ...rest] });
+      persist();
+    },
+
+    deletePackage(id) {
+      set({ packages: get().packages.filter((p) => p.id !== id) });
+      persist();
+    },
+
+    async applyPackage(pkgName, names) {
+      if (!names.length) return;
+      await getCards(names);
+      mutateDeck((d) => {
+        const have = new Set(d.cards.filter((c) => c.board === 'main').map((c) => c.name));
+        const added = names.filter((n) => !have.has(n));
+        const cards = [
+          ...d.cards.filter((c) => !(c.board === 'maybe' && added.includes(c.name))),
+          ...added.map((name) => ({ name, qty: 1, board: 'main' as const, addedBy: 'package' as const })),
+        ];
+        return { ...d, cards, history: [...d.history, { kind: 'package', name: pkgName, added }] };
+      });
     },
 
     replaceAll(p) {

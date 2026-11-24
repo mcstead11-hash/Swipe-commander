@@ -1,5 +1,5 @@
 import { useStore } from './store';
-import type { Deck, FavoriteDeck } from '../data/types';
+import type { CardPackage, Deck, FavoriteDeck } from '../data/types';
 
 /**
  * Desktop sync through a private GitHub Gist. Your phone and desktop both
@@ -10,9 +10,9 @@ import type { Deck, FavoriteDeck } from '../data/types';
 const FILE = 'swipe-commander.json';
 
 function snapshot() {
-  const { decks, favorites, baseline, settings } = useStore.getState();
+  const { decks, favorites, packages, baseline, settings } = useStore.getState();
   const { gistToken: _t, gistId: _g, ...safeSettings } = settings;
-  return { version: 1, savedAt: Date.now(), decks, favorites, baseline, settings: safeSettings };
+  return { version: 1, savedAt: Date.now(), decks, favorites, packages, baseline, settings: safeSettings };
 }
 
 type Snap = ReturnType<typeof snapshot>;
@@ -28,10 +28,12 @@ export function mergeSnapshot(remote: Snap) {
   const decks = mergeById<Deck>(s.decks, remote.decks || [], (x, y) => (y.updatedAt > x.updatedAt ? y : x))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const favorites = mergeById<FavoriteDeck>(s.favorites, remote.favorites || [], (x) => x);
+  const packages = mergeById<CardPackage>(s.packages, remote.packages || [], (x, y) => (y.updatedAt > x.updatedAt ? y : x));
   const newerRemote = remote.savedAt > (s.settings.lastSync || 0);
   s.replaceAll({
     decks,
     favorites,
+    packages,
     baseline: newerRemote && remote.baseline ? remote.baseline : s.baseline,
     settings: {
       ...s.settings,

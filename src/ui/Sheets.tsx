@@ -56,7 +56,7 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
         <details className="score-debug">
           <summary>Score {scored.score.toFixed(2)}</summary>
           {Object.entries(scored.signals).map(([k, v]) => (
-            <div key={k}>{k}: {v.toFixed(2)} × {(tuning.weights[k] ?? 0)}</div>
+            <div key={k}>{k === 'staplePhase' ? 'staple: held back until core picks are in' : `${k}: ${v.toFixed(2)} × ${tuning.weights[k] ?? 0}`}</div>
           ))}
         </details>
       )}

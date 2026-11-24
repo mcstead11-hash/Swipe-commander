@@ -24,7 +24,7 @@ export interface Card {
 }
 
 export type Board = 'main' | 'maybe';
-export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands';
+export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package';
 
 export interface DeckCard {
   name: string;
@@ -40,7 +40,16 @@ export type DeckAction =
   | { kind: 'add'; name: string; features: string[] }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
-  | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean };
+  | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean }
+  | { kind: 'package'; name: string; added: string[] };
+
+/** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
+export interface CardPackage {
+  id: string;
+  name: string;
+  cards: string[];
+  updatedAt: number;
+}
 
 export interface Deck {
   id: string;

@@ -4,6 +4,8 @@ import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engin
 import { rank, pickNext, type Scored } from '../engine/score';
 import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
+import { tuning } from '../config/tuning';
+import { staplePhase } from '../engine/phase';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -24,7 +26,8 @@ export function useFeed(filter: FeedFilter) {
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
   return useMemo(() => {
     if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[] };
-    const ctx = { deck, stats, baseline, settings };
+    const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
+    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
     const ranked = rank(cards, pool, ctx, identity);

@@ -1,0 +1,38 @@
+import { tuning } from '../config/tuning';
+import type { Card, Deck } from '../data/types';
+import type { Candidate } from '../sources/types';
+import { cached } from '../data/cards';
+import { rolesOf } from './roles';
+
+/** "Vegetables": cards whose job is a staple role and that don't synergize with this deck. */
+export function isGenericStaple(card: Card, cand?: Candidate, themeHit = false): boolean {
+  if (card.isLand) return false;
+  const P = tuning.phasing;
+  const roles = rolesOf(card);
+  if (!roles.some((r) => P.stapleRoles.includes(r))) return false;
+  const sig = cand?.signals || {};
+  if ((sig['edhrec.synergy'] ?? 0) >= P.synergyCutoff) return false;
+  if (sig['spellbook.combo'] || sig['edhrec.theme'] || themeHit) return false;
+  return true;
+}
+
+/** How far staples have phased in, 0..1, based on core picks so far. */
+export function staplePhase(deck: Deck, pool: Map<string, Candidate>): number {
+  const P = tuning.phasing;
+  let core = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = cached(dc.name);
+    if (!c || c.isLand) continue;
+    if (!isGenericStaple(c, pool.get(c.name))) core += dc.qty;
+  }
+  if (core <= P.coreUntil) return 0;
+  return Math.min(1, (core - P.coreUntil) / Math.max(1, P.rampUp));
+}
+
+export function corePicks(deck: Deck, pool: Map<string, Candidate>) {
+  return deck.cards.filter((dc) => {
+    const c = cached(dc.name);
+    return dc.board === 'main' && c && !c.isLand && !isGenericStaple(c, pool.get(c.name));
+  }).length;
+}

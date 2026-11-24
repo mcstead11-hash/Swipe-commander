@@ -132,3 +132,54 @@ describe('edhrec slug', () => {
     expect(edhrecSlug(['Tymna the Weaver', 'Kraum, Ludevic\'s Opus'])).toBe('kraum-ludevics-opus-tymna-the-weaver');
   });
 });
+
+import { planPackage } from '../src/engine/packages';
+describe('packages', () => {
+  it('adds only on-color, not-in-deck, under-cap cards', () => {
+    const simic = card('Simic Signet', { identity: ['G', 'U'] });
+    const arcane = card('Arcane Signet', { priceUsd: 0.5 });
+    const fancy = card('Fancy Rock', { priceUsd: 30 });
+    seedCards([simic, arcane, fancy]);
+    const d = deck({ budgetCard: 10, cards: [{ name: 'Sol Ring', qty: 1, board: 'main', addedBy: 'swipe' }] });
+    const plan = planPackage({ id: 'p', name: 'Rocks', updatedAt: 0, cards: ['Sol Ring', 'Arcane Signet', 'Simic Signet', 'Fancy Rock', 'Nope Card'] }, d, ['G']);
+    expect(plan.add.map((c) => c.name)).toEqual(['Arcane Signet']);
+    expect(plan.inDeck).toEqual(['Sol Ring']);
+    expect(plan.offColor).toEqual(['Simic Signet']);
+    expect(plan.overBudget).toEqual(['Fancy Rock']);
+    expect(plan.unknown).toEqual(['Nope Card']);
+  });
+});
+
+import { staplePhase, isGenericStaple } from '../src/engine/phase';
+import { tuning } from '../src/config/tuning';
+describe('feed phasing', () => {
+  const elf = card('Elf Lord', { oracle: 'Other Elves get +1/+1.', identity: ['G'], typeLine: 'Creature — Elf' });
+  const archdruid = card('Elvish Archdruid', { oracle: '{T}: Add {G} for each Elf you control.', identity: ['G'], typeLine: 'Creature — Elf', producedMana: ['G'] });
+  seedCards([elf, archdruid]);
+  setOtagRoles('Elvish Archdruid', ['ramp']);
+  const pool = new Map([
+    ['Elvish Archdruid', { name: 'Elvish Archdruid', signals: { 'edhrec.synergy': 0.4 }, reasons: [] }],
+    ['Rampant Growth', { name: 'Rampant Growth', signals: { 'edhrec.synergy': 0.0, 'edhrec.inclusion': 0.6 }, reasons: [] }],
+    ['Elf Lord', { name: 'Elf Lord', signals: { 'edhrec.synergy': 0.3, 'edhrec.inclusion': 0.3 }, reasons: [] }],
+  ]);
+  it('treats low-synergy ramp as a vegetable but synergistic ramp as core', () => {
+    expect(isGenericStaple(rampant, pool.get('Rampant Growth'))).toBe(true);
+    expect(isGenericStaple(archdruid, pool.get('Elvish Archdruid'))).toBe(false);
+    expect(isGenericStaple(elf, pool.get('Elf Lord'))).toBe(false);
+  });
+  it('holds generic staples back early and lets them in later', () => {
+    const d = deck();
+    const s = deckStats(d);
+    const early = rank([rampant, elf, archdruid], pool, { deck: d, stats: s, baseline, settings, phase: staplePhase(d, pool) }, ['G']);
+    expect(early[early.length - 1].card.name).toBe('Rampant Growth');
+    const late = rank([rampant, elf], pool, { deck: d, stats: s, baseline, settings, phase: 1 }, ['G']);
+    expect(late[0].card.name).toBe('Rampant Growth');
+  });
+  it('phase grows with core picks', () => {
+    const many = Array.from({ length: tuning.phasing.coreUntil + tuning.phasing.rampUp }, (_, i) => `Core ${i}`);
+    seedCards(many.map((n) => card(n, { identity: ['G'], typeLine: 'Creature — Elf' })));
+    const d = deck({ cards: many.map((name) => ({ name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const })) });
+    expect(staplePhase(d, new Map())).toBe(1);
+    expect(staplePhase(deck(), new Map())).toBe(0);
+  });
+});

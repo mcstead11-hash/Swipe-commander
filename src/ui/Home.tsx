@@ -3,12 +3,13 @@ import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { cached } from '../data/cards';
 import { DeckImport } from './Setup';
+import { PackagesPanel } from './Packages';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { parseText } from '../engine/importExport';
 
 export function Home({ onNew, onUpgrade, onOpen }: { onNew: () => void; onUpgrade: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
-  const [panel, setPanel] = useState<'' | 'baseline' | 'settings'>('');
+  const [panel, setPanel] = useState<'' | 'baseline' | 'packages' | 'settings'>('');
   return (
     <div className="pad home">
       <h1 className="logo">Swipe Commander</h1>
@@ -34,9 +35,11 @@ export function Home({ onNew, onUpgrade, onOpen }: { onNew: () => void; onUpgrad
       </ul>
       <div className="row">
         <button className={'tab-link' + (panel === 'baseline' ? ' on' : '')} onClick={() => setPanel(panel === 'baseline' ? '' : 'baseline')}>Favorite decks</button>
+        <button className={'tab-link' + (panel === 'packages' ? ' on' : '')} onClick={() => setPanel(panel === 'packages' ? '' : 'packages')}>Packages</button>
         <button className={'tab-link' + (panel === 'settings' ? ' on' : '')} onClick={() => setPanel(panel === 'settings' ? '' : 'settings')}>Collection & sync</button>
       </div>
       {panel === 'baseline' && <Baseline />}
+      {panel === 'packages' && <PackagesPanel />}
       {panel === 'settings' && <SettingsPanel />}
     </div>
   );

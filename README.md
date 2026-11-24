@@ -14,6 +14,14 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 - **Upgrade mode:** import a deck, pick a goal (power up, power down, cut cost, theme shift), and swipe through cut/add pairs.
 - **Home:** favorite decks (your baseline), collection toggle, desktop sync.
 
+## Feed order
+
+The main feed opens with the cards that make the deck unique (EDHREC synergy, theme matches, combos). Generic staples like low-synergy ramp, draw and removal are held back until you've picked about 20 core cards, then phase in over the next 15, with synergistic ones first. A ramp card that synergizes, like Elvish Archdruid in elves, counts as core and can show up early. The thresholds are under `phasing` in the tuning file. The Roles tab feeds aren't phased.
+
+## Base packages
+
+Reusable bundles of cards, like a ramp core or a removal suite. Create them from Home → Packages (paste a list or start from a deck) or from the Deck tab. "Add a package" in the Deck tab previews what fits the deck's colors, what's already in, and anything over your per-card cap, then adds the rest in one tap. Undo takes the whole package back out. Packages sync with your decks.
+
 ## Tuning
 
 Every weight, target and threshold is in [`src/config/tuning.ts`](src/config/tuning.ts): scoring weights per signal, how fast swipes teach it, role definitions (Scryfall otags + text patterns), default targets and curve, the half-land MDFC value, bracket rules, swap ranges and upgrade-goal weights.

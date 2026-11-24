@@ -5,6 +5,7 @@ import type { Card, DeckCard } from '../data/types';
 import { useStats, longPress } from './hooks';
 import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
 import { CardImage } from './SwipeStack';
+import { ApplyPackageSheet } from './Packages';
 
 const GROUPS = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
 function groupOf(c?: Card) {
@@ -30,6 +31,7 @@ export function DeckView() {
   const [open, setOpen] = useState<string | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   const [search, setSearch] = useState(false);
+  const [pkgs, setPkgs] = useState(false);
   if (!deck || !stats) return null;
   const main = deck.cards.filter((c) => c.board === 'main');
   const maybe = deck.cards.filter((c) => c.board === 'maybe');
@@ -49,7 +51,10 @@ export function DeckView() {
         })}
         {deck.companion && <div className="muted small">Companion: {deck.companion}</div>}
       </div>
-      <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search and add a card</button>
+      <div className="row">
+        <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search a card</button>
+        <button className="btn ghost wide" onClick={() => setPkgs(true)}>+ Add a package</button>
+      </div>
       <p className="muted small">Tap a card for details. Long-press to swap it.</p>
       {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
         <section key={g}>
@@ -84,6 +89,7 @@ export function DeckView() {
       )}
       {swap && <SwapSheet name={swap} onClose={() => setSwap(null)} />}
       {search && <SearchSheet onClose={() => setSearch(false)} />}
+      {pkgs && <ApplyPackageSheet onClose={() => setPkgs(false)} />}
     </div>
   );
 }

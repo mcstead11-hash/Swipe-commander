@@ -4,6 +4,7 @@ import type { Candidate } from '../sources/types';
 import { fitsIdentity, norm } from '../data/cards';
 import { rolesOf, featuresOf } from './roles';
 import { targets, type DeckStats } from './stats';
+import { isGenericStaple } from './phase';
 
 export interface Scored {
   card: Card;
@@ -19,6 +20,7 @@ export interface ScoreContext {
   baseline: Baseline;
   settings: Settings;
   weights?: Record<string, number>; // overrides (upgrade goals)
+  phase?: number; // staple phase-in 0..1 (undefined = no phasing)
 }
 
 function hash(s: string) {
@@ -124,6 +126,17 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const remaining = Math.max(1, ctx.deck.budgetDeck - ctx.stats.price);
     const slotsLeft = Math.max(1, 100 - ctx.stats.size);
     if (card.priceUsd > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, card.priceUsd / remaining);
+  }
+
+  // Phasing: hold back generic staples early, let them in later (synergistic ones first).
+  if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme)) {
+    const P = tuning.phasing;
+    signals.staplePhase = 1;
+    w.staplePhase = P.earlyPenalty * (1 - ctx.phase) + P.latePenalty * ctx.phase;
+    if (signals.roleGap) {
+      signals.roleGap *= ctx.phase;
+      if (!signals.roleGap) reasons.splice(reasons.findIndex((r) => r.startsWith('Fills')), 1);
+    }
   }
 
   signals.jitter = hash(card.name + ctx.deck.id);

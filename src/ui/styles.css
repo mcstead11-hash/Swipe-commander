@@ -170,3 +170,13 @@ textarea.input { resize: vertical; }
 .picked { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
 .picked .thumb { width: 60px !important; }
 .picked > div { flex: 1; }
+
+/* Packages */
+.fav { width: 100%; text-align: left; padding: 6px 0; }
+.pkg { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; overflow: hidden; }
+.pkg-head { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; }
+.pkg-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pkg-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.flag-inline { color: var(--accent); font-size: 12px; }
+.ok-box { color: var(--yes); background: rgba(76,195,138,.12); }
+select.input { appearance: none; }

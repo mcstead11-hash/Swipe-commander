@@ -34,6 +34,22 @@ export const tuning = {
     jitter: 0.25, // random exploration so the feed doesn't get stale
   } as Record<string, number>,
 
+  /* ---------- Feed phasing: unique cards first, "vegetables" later ----------
+   * The main feed opens with cards that make the deck unique (synergy,
+   * theme, combos). Generic staples (ramp, draw, removal...) with low
+   * synergy are held back, then phase in once you've picked enough core
+   * cards. Staples that synergize with your picks are allowed early.
+   */
+  phasing: {
+    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'counter'],
+    synergyCutoff: 0.15, // EDHREC synergy at or above this = synergistic, not a vegetable
+    coreUntil: 20, // core (non-staple) picks before staples start appearing
+    rampUp: 15, // over this many more core picks, staples phase fully in
+    earlyPenalty: -6, // score for a generic staple at phase 0 (scaled down to 0 as it phases in)
+    latePenalty: -0.75, // generic staples still sit slightly behind synergistic ones later
+    applyInRoleFeeds: false, // Roles tab feeds ignore phasing
+  },
+
   /* ---------- Learning from swipes ---------- */
   learning: {
     right: 1.0,
