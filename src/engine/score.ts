@@ -40,7 +40,11 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
     const c = lookup(n);
     if (c) for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + 3); // commander counts extra
   }
-  for (const f of deck.vision?.features || []) m.set(f, (m.get(f) || 0) + tuning.direction.seedCount);
+  const starred = new Set(deck.vision?.starred || []);
+  for (const f of deck.vision?.features || []) {
+    const n = tuning.direction.seedCount * (starred.has(f) ? tuning.direction.perfectMultiplier : 1);
+    m.set(f, (m.get(f) || 0) + n);
+  }
   return m;
 }
 export const isMechanic = (f: string) => f.startsWith('sub:') || f.startsWith('kw:') || f.startsWith('theme:');
@@ -146,9 +150,14 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const vf = ctx.deck.vision?.features || [];
   if (vf.length) {
     const hits = featuresOf(card).filter((f) => vf.includes(f));
+    const star = new Set(ctx.deck.vision?.starred || []);
+    const starHits = hits.filter((f) => star.has(f));
+    const normal = hits.filter((f) => !star.has(f));
+    if (normal.length) signals.vision = Math.min(1, normal.length / 2);
+    if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
     if (hits.length) {
-      signals.vision = Math.min(1, hits.length / 2);
-      reasons.unshift(`Fits your vision: ${hits.slice(0, 3).map(featureLabel).join(', ')}`);
+      const label = [...starHits.map((f) => '★ ' + featureLabel(f)), ...normal.map(featureLabel)].slice(0, 3).join(', ');
+      reasons.unshift(`${starHits.length ? 'Perfect fit for' : 'Fits'} your vision: ${label}`);
     }
   }
 

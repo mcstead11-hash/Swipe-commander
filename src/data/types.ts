@@ -55,6 +55,8 @@ export interface CardPackage {
 export interface DeckVision {
   picks: string[];
   features: string[]; // e.g. 'sub:elf', 'theme:tokens' (editable as chips)
+  perfect?: string[]; // picks marked "perfect fit"
+  starred?: string[]; // features that carry perfect-fit weight
 }
 
 export interface Deck {

@@ -24,14 +24,16 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
-  const [features, setFeatures] = useState<string[] | null>(null);
+  const [perfect, setPerfect] = useState<Set<string>>(new Set());
+  const [dropped, setDropped] = useState<Set<string>>(new Set());
+  const [starToggle, setStarToggle] = useState<Map<string, boolean>>(new Map());
   const rounds = tuning.direction.rounds;
   const finished = round >= rounds;
   const ready = !loading && poolCards.length > 0;
 
   useEffect(() => {
     if (!deck || !ready || finished) return;
-    const opts = nextRound(poolCards, pool, picks, shown, deck);
+    const opts = nextRound(poolCards, pool, picks, shown, deck, perfect);
     setOptions(opts);
     setShown((s) => new Set([...s, ...opts.map((o) => o.name)]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,24 +45,27 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   }, [q]);
 
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
-  const inferred = useMemo(() => visionFeatures(picks, commanders), [picks, commanders]);
-  const chips = features ?? inferred;
+  const inferred = useMemo(() => visionFeatures(picks, commanders, perfect), [picks, commanders, perfect]);
+  const chips = inferred.features.filter((f) => !dropped.has(f));
+  const isStar = (f: string) => starToggle.get(f) ?? inferred.starred.includes(f);
 
   if (!deck) return null;
 
-  const choose = (c: Card | null) => {
+  const choose = (c: Card | null, isPerfect = false) => {
     if (c) setPicks((p) => [...p, c]);
+    if (c && isPerfect) setPerfect((s) => new Set([...s, c.name]));
     setQ(''); setHits([]);
     setRound((r) => r + 1);
   };
   const back = () => {
     if (round === 0) return;
+    const last = picks[picks.length - 1];
+    if (last) setPerfect((s) => { const n = new Set(s); n.delete(last.name); return n; });
     setPicks((p) => p.slice(0, -1));
-    setFeatures(null);
     setRound((r) => r - 1);
   };
   const finish = async () => {
-    updateDeck({ vision: { picks: picks.map((p) => p.name), features: chips } });
+    updateDeck({ vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar) } });
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
   };
@@ -69,11 +74,19 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     return (
       <div className="pad direction">
         <div className="subhead"><button className="link" onClick={back}>‹ Back</button><span>Deck vision</span></div>
-        <p className="muted small">These steer your suggestions. Tick any you also want in the deck.</p>
+        <p className="muted small">These steer your suggestions. Tap ★ on a card to mark it a perfect fit (much more weight). Tick any you also want in the deck.</p>
         <div className="vision-picks">
           {picks.map((c) => (
             <label key={c.name} className="vision-pick">
-              <CardImage card={c} />
+              <div className="pick-wrap">
+                <CardImage card={c} />
+                <button className={'star-btn' + (perfect.has(c.name) ? ' on' : '')} aria-label="Perfect fit" onClick={(e) => {
+                  e.preventDefault();
+                  const n = new Set(perfect);
+                  if (n.has(c.name)) n.delete(c.name); else n.add(c.name);
+                  setPerfect(n);
+                }}>★</button>
+              </div>
               <span className="toggle small">
                 <input type="checkbox" checked={addPicks.has(c.name)} onChange={(e) => {
                   const s = new Set(addPicks);
@@ -88,10 +101,13 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         {picks.length === 0 && <div className="muted">You skipped every round, so there's no vision yet. That's fine.</div>}
         {chips.length > 0 && (
           <>
-            <h5>Themes (tap × to drop one)</h5>
+            <h5>Themes (tap to star, × to drop)</h5>
             <div className="chips">
               {chips.map((f) => (
-                <span key={f} className="chip on">{featureLabel(f)} <button onClick={() => setFeatures(chips.filter((x) => x !== f))}>×</button></span>
+                <span key={f} className={'chip on' + (isStar(f) ? ' star' : '')}>
+                  <button onClick={() => setStarToggle(new Map(starToggle).set(f, !isStar(f)))}>{isStar(f) ? '★ ' : ''}{featureLabel(f)}</button>
+                  <button onClick={() => setDropped(new Set([...dropped, f]))}>×</button>
+                </span>
               ))}
             </div>
           </>
@@ -108,15 +124,18 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         <span>Deck direction · {round + 1} of {rounds}</span>
         <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
       </div>
-      <p className="muted small center">Which feels most like the deck you want? Scroll to see all {tuning.direction.cardsPerRound}. Tap to pick, hold for details.</p>
+      <p className="muted small center">Which feels most like the deck you want? Scroll to see all {tuning.direction.cardsPerRound}. Tap to pick, ★ if it's a perfect fit, hold for details.</p>
       {!ready ? (
         <div className="empty-note">{loading || 'Finding directions…'}</div>
       ) : (
         <div className="direction-row">
           {options.map((c) => (
-            <button key={c.name} className="direction-card" {...longPress(() => setPeek(c), () => choose(c))}>
-              <CardImage card={c} />
-            </button>
+            <div key={c.name} className="direction-card">
+              <button className="direction-hit" {...longPress(() => setPeek(c), () => choose(c))}>
+                <CardImage card={c} />
+              </button>
+              <button className="perfect-btn" onClick={() => choose(c, true)}>★ Perfect fit</button>
+            </div>
           ))}
           {!options.length && <div className="empty-note">No more ideas from the pool. Search your own or skip.</div>}
         </div>
@@ -129,9 +148,9 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
           </ul>
         )}
         <div className="row center"><button className="link" onClick={() => choose(null)}>Skip this round</button></div>
-        {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => p.name).join(' · ')}</div>}
+        {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
       </div>
-      {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<button className="btn" onClick={() => { setPeek(null); choose(peek); }}>Pick this</button>} /></Sheet>}
+      {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); choose(peek); }}>Pick this</button><button className="btn ghost" onClick={() => { setPeek(null); choose(peek, true); }}>★ Perfect fit</button></>} /></Sheet>}
     </div>
   );
 }
@@ -141,6 +160,17 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
   const deck = useDeck();
   const updateDeck = useStore((s) => s.updateDeck);
   const v = deck?.vision;
+  const starred = new Set(v?.starred || []);
+  const perfect = new Set(v?.perfect || []);
+  const togglePerfect = (name: string) => {
+    if (!v || !deck) return;
+    const p = new Set(perfect);
+    if (p.has(name)) p.delete(name); else p.add(name);
+    const picks = v.picks.map((n) => cached(n)).filter(Boolean) as Card[];
+    const commanders = deck.commanders.map((n) => cached(n)).filter(Boolean) as Card[];
+    const { starred: auto } = visionFeatures(picks, commanders, p);
+    updateDeck({ vision: { ...v, perfect: [...p], starred: v.features.filter((f) => auto.includes(f)) } });
+  };
   return (
     <div className="vision-summary">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -149,10 +179,24 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
       </div>
       {v ? (
         <>
-          <div className="vision-thumbs">{v.picks.map((n) => { const c = cached(n); return c ? <CardImage key={n} card={c} className="mini" /> : <span key={n} className="small">{n}</span>; })}</div>
+          <div className="vision-thumbs">
+            {v.picks.map((n) => {
+              const c = cached(n);
+              return (
+                <button key={n} className="thumb-wrap" onClick={() => togglePerfect(n)} aria-label={`Toggle perfect fit for ${n}`}>
+                  {c ? <CardImage card={c} className="mini" /> : <span className="small">{n}</span>}
+                  {perfect.has(n) && <span className="mini-star">★</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div className="muted small">Tap a card or theme to star it as a perfect fit.</div>
           <div className="chips">
             {v.features.map((f) => (
-              <span key={f} className="chip on">{featureLabel(f)} <button onClick={() => updateDeck({ vision: { ...v, features: v.features.filter((x) => x !== f) } })}>×</button></span>
+              <span key={f} className={'chip on' + (starred.has(f) ? ' star' : '')}>
+                <button onClick={() => updateDeck({ vision: { ...v, starred: starred.has(f) ? [...starred].filter((x) => x !== f) : [...starred, f] } })}>{starred.has(f) ? '★ ' : ''}{featureLabel(f)}</button>
+                <button onClick={() => updateDeck({ vision: { ...v, features: v.features.filter((x) => x !== f), starred: [...starred].filter((x) => x !== f) } })}>×</button>
+              </span>
             ))}
           </div>
         </>

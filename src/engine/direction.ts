@@ -25,22 +25,30 @@ export function directionScore(c: Card, cand?: Candidate) {
   return v;
 }
 
-export function visionFeatures(picks: Card[], commanders: Card[]): string[] {
+export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): { features: string[]; starred: string[] } {
   const counts = new Map<string, number>();
+  const starred = new Set<string>();
   const cmdr = new Set(commanders.flatMap((c) => [...mech(c)]));
-  for (const c of picks) for (const f of mech(c)) counts.set(f, (counts.get(f) || 0) + (cmdr.has(f) ? 1.5 : 1));
-  return [...counts.entries()]
+  for (const c of picks) {
+    const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
+    for (const f of mech(c)) {
+      counts.set(f, (counts.get(f) || 0) + w * (cmdr.has(f) ? 1.5 : 1));
+      if (w > 1) starred.add(f);
+    }
+  }
+  const features = [...counts.entries()]
     .filter(([f]) => f !== 'theme:etb' && f !== 'theme:draw') // too generic to steer by
     .sort((a, b) => b[1] - a[1])
     .slice(0, tuning.direction.visionFeatures)
     .map(([f]) => f);
+  return { features, starred: features.filter((f) => starred.has(f)) };
 }
 
 /**
  * The next round's options. Round 1: diverse directions. Later: cards that
  * build on the picks, plus contrast card(s) that go somewhere new.
  */
-export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck): Card[] {
+export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set()): Card[] {
   const D = tuning.direction;
   const eligible = pool
     .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name))
@@ -66,7 +74,12 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
     diversePick(eligible, D.cardsPerRound);
   } else {
     const picked = new Set(picks.flatMap((p) => [...mech(p)]));
-    const withFit = eligible.map((x) => ({ ...x, fit: similarity(x.f, picked) + [...x.f].filter((f) => picked.has(f)).length * 0.15 }));
+    const star = new Set(picks.filter((p) => perfect.has(p.name)).flatMap((p) => [...mech(p)]));
+    const withFit = eligible.map((x) => ({
+      ...x,
+      fit: similarity(x.f, picked) + [...x.f].filter((f) => picked.has(f)).length * 0.15
+        + [...x.f].filter((f) => star.has(f)).length * 0.15 * (D.perfectMultiplier - 1),
+    }));
     const building = [...withFit].sort((a, b) => b.fit * 2 + b.base - (a.fit * 2 + a.base));
     const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound);
     // build-on options: strong fit, but different from each other

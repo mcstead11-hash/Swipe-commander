@@ -32,6 +32,7 @@ export const tuning = {
     nearBudget: -2.0, // price close to the remaining deck budget
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
+    visionPerfect: 6, // matches a starred (perfect fit) theme
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
@@ -66,6 +67,7 @@ export const tuning = {
     buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
     visionFeatures: 6, // mechanic chips inferred from your picks
     seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
+    perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
     poolSize: 150, // how many top candidates the rounds draw from
   },
 

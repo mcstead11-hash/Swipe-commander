@@ -228,12 +228,34 @@ describe('deck direction', () => {
     expect(r.filter((c) => !c.typeLine.includes('Elf')).length).toBe(1);
   });
   it('infers vision features and boosts matching cards', () => {
-    const f = visionFeatures([elves[0], elves[1]], []);
+    const f = visionFeatures([elves[0], elves[1]], []).features;
     expect(f).toContain('sub:elf');
     const d = deck({ vision: { picks: ['Elf 1'], features: f } });
     const s = deckStats(d);
     const ranked = rank([counters[0], elves[2]], cands, { deck: d, stats: s, baseline, settings }, ['G']);
     expect(ranked[0].card.name).toBe('Elf 3');
     expect(ranked[0].reasons[0]).toMatch(/Fits your vision/);
+  });
+});
+
+describe('perfect fit', () => {
+  const mkc = (name: string, sub: string, oracle: string) => card(name, { identity: ['G'], typeLine: `Creature — ${sub}`, oracle });
+  const sprout = mkc('Sprout', 'Plant', 'Landfall — whenever a land enters, create a 0/1 Plant token.');
+  const hydra = mkc('Hydra X', 'Hydra', 'Put a +1/+1 counter on target creature.');
+  const plant2 = mkc('Plant Two', 'Plant', 'Defender.');
+  const hydra2 = mkc('Hydra Two', 'Hydra', 'Put a +1/+1 counter on it.');
+  seedCards([sprout, hydra, plant2, hydra2]);
+  it('stars the themes of perfect picks and ranks them first', () => {
+    const v = visionFeatures([sprout, hydra], [], new Set(['Sprout']));
+    expect(v.starred).toContain('sub:plant');
+    expect(v.starred).not.toContain('sub:hydra');
+    expect(v.features[0]).not.toBe('sub:hydra');
+  });
+  it('a starred theme outweighs a normal one in scoring', () => {
+    const d = deck({ vision: { picks: ['Sprout', 'Hydra X'], features: ['sub:plant', 'sub:hydra'], perfect: ['Sprout'], starred: ['sub:plant'] } });
+    const s = deckStats(d);
+    const r = rank([hydra2, plant2], new Map(), { deck: d, stats: s, baseline, settings }, ['G']);
+    expect(r[0].card.name).toBe('Plant Two');
+    expect(r[0].reasons[0]).toMatch(/Perfect fit/);
   });
 });

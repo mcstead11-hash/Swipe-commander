@@ -16,7 +16,7 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 
 ## Deck direction
 
-Right after choosing a commander, five quick rounds of "pick 1 of 3" set the deck's vision. Round 1 offers three different directions for the commander. Each later round shows two cards that build on your picks and one that goes somewhere else. You can search your own card or skip a round. Picks aren't added to the deck unless you tick them at the end. Their creature types, keywords and mechanics become theme chips that steer the feed and the deep-cut searches. Drop chips or redo the rounds from the Overview tab. Settings are under `direction` in the tuning file.
+Right after choosing a commander, five quick rounds of "pick 1 of 3" set the deck's vision. Round 1 offers three different directions for the commander. Each later round shows two cards that build on your picks and one that goes somewhere else. You can search your own card or skip a round. Picks aren't added to the deck unless you tick them at the end. Their creature types, keywords and mechanics become theme chips that steer the feed and the deep-cut searches. Tap ★ Perfect fit instead of a plain pick (or star it on the summary) and that card's themes carry much more weight, in the later rounds and in the feed (`direction.perfectMultiplier` and the `visionPerfect` weight). Star or drop chips, toggle perfect fits, or redo the rounds from the Overview tab. Settings are under `direction` in the tuning file.
 
 ## Feed order
 

@@ -197,8 +197,7 @@ select.input { appearance: none; }
 .direction-screen { display: flex; flex-direction: column; min-height: 100%; padding-top: env(safe-area-inset-top); }
 .direction-screen .subhead { justify-content: space-between; }
 .direction-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 16px 4px; flex: 1; align-items: center; }
-.direction-card { flex: 0 0 74%; scroll-snap-align: center; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.direction-card .card-img { width: 100%; height: auto; }
+.direction-card { flex: 0 0 74%; scroll-snap-align: center; }
 .direction-card:active { transform: scale(.98); }
 .vision-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 12px 0; }
 .vision-pick { display: flex; flex-direction: column; gap: 6px; }
@@ -207,3 +206,14 @@ select.input { appearance: none; }
 .chip button { margin-left: 4px; color: inherit; opacity: .7; }
 .vision-summary { margin-top: 14px; padding: 10px 12px; background: var(--panel); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
 .vision-thumbs { display: flex; gap: 6px; overflow-x: auto; }
+.direction-card { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.direction-hit { padding: 0; width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.direction-hit .card-img { width: 100%; height: auto; }
+.perfect-btn { padding: 7px 14px; border-radius: 999px; background: var(--panel-2); color: var(--accent); font-size: 14px; font-weight: 600; }
+.pick-wrap { position: relative; }
+.star-btn { position: absolute; bottom: 8px; right: 8px; width: 34px; height: 34px; border-radius: 50%; background: rgba(20,20,26,.85); color: var(--muted); font-size: 18px; }
+.star-btn.on { color: #1a1406; background: var(--accent); }
+.chip.star { box-shadow: 0 0 0 2px #fff3 inset; }
+.chip button:first-child { margin-left: 0; opacity: 1; }
+.thumb-wrap { position: relative; padding: 0; flex: none; }
+.mini-star { position: absolute; top: -4px; right: -4px; background: var(--accent); color: #1a1406; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: grid; place-items: center; }
