@@ -68,7 +68,6 @@ textarea.input { resize: vertical; }
 .stack-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .stack-card.top { transition: transform .18s ease-out; cursor: grab; }
 .stack-card.top.dragging { transition: none; }
-.stack-card.behind { transform: scale(.95) translateY(8px); opacity: .55; }
 .card-img { max-width: 100%; max-height: 100%; aspect-ratio: 488 / 680; border-radius: 4.5% / 3.3%; box-shadow: 0 10px 30px rgba(0,0,0,.5); object-fit: contain; pointer-events: none; }
 .stack-card .card-img { height: 100%; width: auto; }
 .card-fallback { background: var(--panel-2); padding: 18px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; font-size: 13px; width: min(100%, 72vh * 0.718); }

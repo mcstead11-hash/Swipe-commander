@@ -131,7 +131,6 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
         {cur ? (
           <SwipeStack
             card={cur.card}
-            behind={stack[i + 1]?.card}
             allowUp={false}
             labels={{ right: 'Swap in', left: 'Next' }}
             onTap={() => setDetail(true)}

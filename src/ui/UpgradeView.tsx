@@ -35,7 +35,6 @@ export function UpgradeView() {
       )}
       <SwipeStack
         card={pair?.add.card}
-        behind={pairs[1]?.add.card}
         allowUp={false}
         labels={{ right: 'Swap', left: 'Keep' }}
         onTap={() => setDetails(true)}

@@ -22,7 +22,6 @@ export function CardImage({ card, face = 0, className = '' }: { card: Card; face
 
 interface Props {
   card?: Card;
-  behind?: Card;
   upcoming?: Card[];
   flags?: string[];
   onSwipe: (dir: SwipeDir) => void;
@@ -34,7 +33,7 @@ interface Props {
 
 const THRESH = 90;
 
-export function SwipeStack({ card, behind, upcoming = [], flags = [], onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
   const [face, setFace] = useState(0);
@@ -71,12 +70,8 @@ export function SwipeStack({ card, behind, upcoming = [], flags = [], onSwipe, o
 
   return (
     <div className="stack">
-      {behind && (
-        <div className="stack-card behind">
-          <CardImage card={behind} />
-        </div>
-      )}
       <div
+        key={card.name}
         className={'stack-card top' + (drag.active ? ' dragging' : '')}
         style={{ transform }}
         onPointerDown={(e) => {

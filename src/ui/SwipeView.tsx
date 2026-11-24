@@ -15,7 +15,6 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
       {header}
       <SwipeStack
         card={cur?.card}
-        behind={feed.next[0]?.card}
         upcoming={feed.next.map((n) => n.card)}
         flags={flags}
         onTap={() => setDetails(true)}

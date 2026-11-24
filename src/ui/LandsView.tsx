@@ -58,7 +58,6 @@ export function LandsView() {
       <div className="swipe-view">
         <SwipeStack
           card={cur?.card}
-          behind={ranked[1]?.card}
           upcoming={ranked.slice(1, 4).map((r) => r.card)}
           onTap={() => setDetails(true)}
           onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
