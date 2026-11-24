@@ -1,0 +1,55 @@
+# Swipe Commander
+
+Build and tune Commander decks one card at a time by swiping. Phone-first web app, single user, data stays on your device.
+
+**Live app:** https://mcstead11-hash.github.io/swipe-commander/ (add it to your home screen)
+
+## How it works
+
+- **Swipe tab:** card image only. Right adds, left skips, up sends it to the maybe pile, ↺ undoes. Tap the card for the drill-down: why it was suggested, role tags, price, stats and the score breakdown.
+- **Roles tab:** fill bars for ramp, draw, removal, wipes, tutors, counters, protection and recursion against your targets. Tap one to swipe only that role.
+- **Lands tab:** basics +/- (or fill by pips), a swipe feed of nonbasic lands, and a note on spell/land double-faced cards, which count as half a land.
+- **Deck tab:** clean list. Tap a card for details. Long-press for a swap stack of replacements with the same role, similar mana value and price.
+- **Overview tab:** notes like "light on draw", role counts vs. your baseline, mana curve vs. target, color pips vs. sources, bracket status, combos in the deck, export.
+- **Upgrade mode:** import a deck, pick a goal (power up, power down, cut cost, theme shift), and swipe through cut/add pairs.
+- **Home:** favorite decks (your baseline), collection toggle, desktop sync.
+
+## Tuning
+
+Every weight, target and threshold is in [`src/config/tuning.ts`](src/config/tuning.ts): scoring weights per signal, how fast swipes teach it, role definitions (Scryfall otags + text patterns), default targets and curve, the half-land MDFC value, bracket rules, swap ranges and upgrade-goal weights.
+
+## Card sources (plug-ins)
+
+Each source is a module in [`src/sources/`](src/sources) that proposes candidates with named signals (`edhrec.synergy`, `userDecks.frequency`, ...). Weights for those signals live in the tuning file. To add a source, implement `CardSource` from `src/sources/types.ts` and add it to `src/sources/index.ts`.
+
+| Source | What it adds |
+| --- | --- |
+| EDHREC | inclusion rate and synergy for your commander, theme pages matching your theme notes, budget page when a budget is set |
+| Scryfall | role index from otags, popularity, endless paging by popularity in your colors |
+| Commander Spellbook | cards that complete a combo with what's already in the deck; two-card combos for the bracket guard |
+| Your decks | cards common across your favorite decks and your picks in other decks |
+
+## Bracket guard
+
+Never hides cards. While the deck is within its bracket, cards that would break it get a small flag (Game Changer, mass land denial, extra turns, tutor limit, two-card combo). Once the deck is over its bracket, flags turn off. Rules per bracket are in the tuning file.
+
+## Import and export
+
+- Paste any text list (Moxfield, Archidekt, MTGO/Arena style) or an Archidekt link.
+- Moxfield links need a small CORS proxy because Moxfield blocks browser requests. See `worker/cors-proxy.js`. Pasting the text export always works.
+- Export copies the list in Moxfield, Archidekt or plain format and opens the site's import page.
+
+## Sync
+
+Local storage on each device. To sync phone and desktop, paste a GitHub token with only the `gist` scope into Home → Collection & sync on both, sync once on the first device, then paste the Gist ID on the second. Backup file download/restore also works.
+
+## Development
+
+```
+npm install
+npm run dev     # local dev server
+npm test        # engine tests
+npm run build   # production build in dist/
+```
+
+Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.

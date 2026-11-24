@@ -1,0 +1,59 @@
+import { useMemo } from 'react';
+import { useStore, useDeck } from '../state/store';
+import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
+import { rank, pickNext, type Scored } from '../engine/score';
+import type { Card, Deck } from '../data/types';
+import { rolesOf } from '../engine/roles';
+
+export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
+  const deck = useDeck();
+  const poolVersion = useStore((s) => s.poolVersion);
+  const stats = useMemo(() => (deck ? deckStats(deck) : null), [deck, poolVersion]);
+  return { deck, stats };
+}
+
+function seeded(seed: number) {
+  let s = seed || 1;
+  return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296;
+}
+
+export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' };
+
+export function useFeed(filter: FeedFilter) {
+  const { deck, stats } = useStats();
+  const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
+  return useMemo(() => {
+    if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[] };
+    const ctx = { deck, stats, baseline, settings };
+    let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
+    if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
+    const ranked = rank(cards, pool, ctx, identity);
+    const status = bracketStatus(deck, stats, combos.included);
+    const current = pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion));
+    const rest = ranked.filter((r) => r !== current).slice(0, 3);
+    const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
+    return { ranked, current, next: rest, status, flagsFor };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck, stats, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, (filter as { role?: string }).role]);
+}
+
+
+/** Long-press helper for touch and mouse. */
+export function longPress(onLong: () => void, onTap?: () => void, ms = 450) {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  let fired = false;
+  let start = { x: 0, y: 0 };
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      fired = false;
+      start = { x: e.clientX, y: e.clientY };
+      t = setTimeout(() => { fired = true; onLong(); }, ms);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 10) clearTimeout(t);
+    },
+    onPointerUp: () => { clearTimeout(t); if (!fired) onTap?.(); },
+    onPointerCancel: () => clearTimeout(t),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+}

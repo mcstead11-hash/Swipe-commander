@@ -1,0 +1,159 @@
+/**
+ * ============================================================
+ *  TUNING CONFIG: every knob for suggestions lives here.
+ * ============================================================
+ * Change numbers here and reload. Nothing else in the app hard-codes
+ * weights, targets or thresholds.
+ */
+
+export const tuning = {
+  /* ---------- Scoring weights ----------
+   * A card's score = sum(signal * weight). Signals are roughly 0..1
+   * (synergy can be -1..1). Source signals are named "<source>.<signal>".
+   */
+  weights: {
+    // Source signals (produced by modules in src/sources)
+    'edhrec.synergy': 2.0,
+    'edhrec.inclusion': 3.0,
+    'edhrec.theme': 1.5, // card appears on an EDHREC theme page matching your theme notes
+    'edhrec.budget': 1.0, // card appears on the commander's EDHREC budget page (only when a budget is set)
+    'scryfall.popularity': 1.0, // derived from Scryfall's edhrec_rank
+    'spellbook.combo': 1.5, // completes a combo with cards already in the deck
+    'userDecks.frequency': 2.0, // share of your favorite decks that run it
+    'history.picked': 1.0, // you picked it in other decks
+
+    // Engine signals (computed in src/engine/score.ts)
+    roleGap: 3.0, // fills a role that's below its target
+    curveFit: 1.0, // its mana value bucket is below the target curve
+    curveOver: -1.0, // its mana value bucket is already over target
+    affinity: 1.5, // learned from your swipes (this deck + global)
+    theme: 2.0, // matches words in your theme notes
+    owned: 1.5, // only when the collection toggle is on
+    nearBudget: -2.0, // price close to the remaining deck budget
+    noRole: -0.3, // card fills none of the tracked roles
+    jitter: 0.25, // random exploration so the feed doesn't get stale
+  } as Record<string, number>,
+
+  /* ---------- Learning from swipes ---------- */
+  learning: {
+    right: 1.0,
+    left: -0.4,
+    maybe: 0.4,
+    manualAdd: 1.2,
+    swapIn: 0.8,
+    swapOut: -0.5,
+    deckRate: 0.15, // how fast this deck's affinity moves
+    globalRate: 0.05, // how fast your cross-deck affinity moves
+    globalShare: 0.4, // how much global affinity counts vs. deck affinity
+    clamp: 3, // max absolute affinity per feature
+  },
+
+  /* ---------- Roles ----------
+   * Each role is detected from Scryfall oracle tags (otags) first, then
+   * oracle-text patterns as a fallback. `target` is the default count
+   * used until you import favorite decks (then your average is used).
+   */
+  roles: [
+    { key: 'ramp', label: 'Ramp', otags: ['ramp'], target: 10,
+      patterns: ['add \\{[wubrgc]', 'search your library for (a|up to \\w+) (basic )?lands?', 'add (one|two|three) mana', 'put (a|that) land card onto the battlefield'] },
+    { key: 'draw', label: 'Card draw', otags: ['draw', 'card-advantage'], target: 10,
+      patterns: ['draw (a|two|three|\\w+) cards?', 'draws? cards? equal', 'exile the top .* you may play'] },
+    { key: 'removal', label: 'Removal', otags: ['spot-removal', 'removal'], target: 8,
+      patterns: ['destroy target', 'exile target (creature|artifact|enchantment|permanent|nonland)', 'deals? \\d+ damage to (any )?target', 'return target .* to its owner\'s hand'] },
+    { key: 'wipe', label: 'Board wipes', otags: ['board-wipe', 'sweeper'], target: 3,
+      patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get -\\d', 'each creature deals? .* damage'] },
+    { key: 'tutor', label: 'Tutors', otags: ['tutor'], target: 2,
+      patterns: ['search your library for a (card|creature|artifact|enchantment|instant|sorcery)'] },
+    { key: 'counter', label: 'Counterspells', otags: ['counterspell'], target: 2,
+      patterns: ['counter target'] },
+    { key: 'protection', label: 'Protection', otags: ['protects-permanent', 'hexproof-granter', 'indestructible-granter'], target: 3,
+      patterns: ['gains? (hexproof|indestructible|shroud)', 'phase out', 'protection from'] },
+    { key: 'recursion', label: 'Recursion', otags: ['recursion', 'reanimate'], target: 3,
+      patterns: ['return target .* from your graveyard', 'from your graveyard to (the battlefield|your hand)'] },
+  ],
+
+  /* How many Scryfall result pages (175 cards each) to load per role
+   * when building the role index for a color identity. */
+  roleIndexPages: 2,
+
+  /* ---------- Deck shape defaults (used before you import favorite decks) ---------- */
+  defaults: {
+    lands: 36,
+    // Target count of nonland cards at each mana value. Index = MV (6 means 6+).
+    curve: [1, 11, 14, 13, 9, 6, 7],
+  },
+
+  /* ---------- Lands ---------- */
+  lands: {
+    mdfcLandValue: 0.5, // a spell // land double-faced card counts as this much of a land
+  },
+
+  /* ---------- Deck notes on the overview ("light on draw") ---------- */
+  notes: {
+    lightBelow: 0.7, // count / target below this = "light"
+    heavyAbove: 1.4, // count / target above this = "heavy"
+    curveHeavyBy: 3, // a mana value bucket this many over target = "heavy on N-drops"
+  },
+
+  /* ---------- Swap stack ---------- */
+  swap: {
+    mvRange: 1, // replacement mana value within +/- this
+    priceFactor: 1.5, // replacement price at most this x the original...
+    priceSlack: 2, // ...plus this many dollars
+    size: 12, // cards in the stack
+  },
+
+  /* ---------- Feed ---------- */
+  feed: {
+    lookahead: 3, // images to preload
+    refillBelow: 40, // fetch more candidates when unseen pool drops below this
+    explore: 0.1, // chance the next card is drawn from further down the ranking
+    exploreDepth: 25,
+  },
+
+  /* ---------- Commander Brackets (1-5) ----------
+   * A card is flagged if adding it would push the deck past these limits.
+   * Infinity = no limit.
+   */
+  brackets: {
+    1: { label: 'Exhibition', gameChangers: 0, massLandDenial: false, extraTurns: 0, twoCardCombos: false, tutors: 2 },
+    2: { label: 'Core', gameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    3: { label: 'Upgraded', gameChangers: 3, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    4: { label: 'Optimized', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+    5: { label: 'cEDH', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+  } as Record<number, BracketRule>,
+  bracketOtags: { massLandDenial: ['mass-land-denial'], extraTurn: ['extra-turn'] },
+  bracketPatterns: {
+    massLandDenial: ['destroy all lands', 'each player sacrifices .* lands', 'lands don\'t untap'],
+    extraTurn: ['take an extra turn', 'takes an extra turn'],
+  },
+
+  /* ---------- Upgrade mode: weight overrides per goal ---------- */
+  upgradeGoals: {
+    powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5 }, cutBias: 'weakest' },
+    powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5 }, cutBias: 'strongest' },
+    budget: { label: 'Cut cost', weights: { nearBudget: -4 }, cutBias: 'priciest' },
+    theme: { label: 'Theme shift', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
+  } as Record<string, { label: string; weights: Record<string, number>; cutBias: string }>,
+
+  /* ---------- Network ---------- */
+  network: {
+    scryfallDelayMs: 100, // Scryfall asks for 50-100ms between requests
+    // Moxfield blocks browser requests. Put a CORS proxy prefix here to
+    // enable Moxfield link import (see worker/cors-proxy.js), e.g.
+    // 'https://your-worker.workers.dev/?url='. Pasting text always works.
+    corsProxy: '',
+  },
+};
+
+export interface BracketRule {
+  label: string;
+  gameChangers: number;
+  massLandDenial: boolean;
+  extraTurns: number;
+  twoCardCombos: boolean;
+  tutors: number;
+}
+
+export type RoleKey = (typeof tuning.roles)[number]['key'];
+export type Tuning = typeof tuning;

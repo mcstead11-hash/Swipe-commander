@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { useStore, useDeck } from '../state/store';
+import { useStats } from './hooks';
+import { Home } from './Home';
+import { NewDeck } from './Setup';
+import { SwipeView } from './SwipeView';
+import { RolesView } from './RolesView';
+import { LandsView } from './LandsView';
+import { DeckView } from './DeckView';
+import { OverviewView } from './OverviewView';
+import { UpgradeView } from './UpgradeView';
+import { SearchSheet } from './Sheets';
+import { fmt } from '../engine/stats';
+
+type Screen = 'home' | 'new' | 'upgrade' | 'deck';
+type Tab = 'swipe' | 'roles' | 'lands' | 'deck' | 'overview';
+
+export function App() {
+  const { hydrate, openDeck, loading } = useStore();
+  const deck = useDeck();
+  const [ready, setReady] = useState(false);
+  const [screen, setScreen] = useState<Screen>('home');
+  const [tab, setTab] = useState<Tab>('swipe');
+  const [search, setSearch] = useState(false);
+  const { stats } = useStats();
+
+  useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
+
+  if (!ready) return <div className="loading">Loading…</div>;
+
+  if (screen === 'new' || screen === 'upgrade')
+    return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} />;
+
+  if (screen === 'home' || !deck)
+    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onOpen={(id) => { setTab('swipe'); setScreen('deck'); openDeck(id); }} />;
+
+  const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['roles', 'Roles'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="link" onClick={() => setScreen('home')} aria-label="Home">‹</button>
+        <div className="title">
+          <span className="deck-name">{deck.name}</span>
+          {stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{loading ? ` · ${loading}` : ''}</span>}
+        </div>
+        <button className="link" onClick={() => setSearch(true)} aria-label="Search cards">＋</button>
+      </header>
+      <main className="content">
+        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} />)}
+        {tab === 'roles' && <RolesView />}
+        {tab === 'lands' && <LandsView />}
+        {tab === 'deck' && <DeckView />}
+        {tab === 'overview' && <OverviewView />}
+      </main>
+      <nav className="tabbar">
+        {tabs.map(([k, label]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </nav>
+      {search && <SearchSheet onClose={() => setSearch(false)} />}
+    </div>
+  );
+}

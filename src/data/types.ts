@@ -1,0 +1,89 @@
+export type Color = 'W' | 'U' | 'B' | 'R' | 'G';
+
+/** Trimmed Scryfall card, the shape the app stores and caches. */
+export interface Card {
+  name: string;
+  id: string;
+  oracleId: string;
+  manaCost: string;
+  mv: number;
+  typeLine: string;
+  oracle: string;
+  colors: Color[];
+  identity: Color[];
+  images: string[]; // one per face (normal size)
+  priceUsd: number | null;
+  edhrecRank: number | null;
+  gameChanger: boolean;
+  keywords: string[];
+  isLand: boolean; // front face is a land
+  isMdfcLand: boolean; // spell front, land back
+  producedMana: string[];
+  legalCommander: boolean;
+  scryfallUri: string;
+}
+
+export type Board = 'main' | 'maybe';
+export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands';
+
+export interface DeckCard {
+  name: string;
+  qty: number;
+  board: Board;
+  addedBy: AddSource;
+}
+
+export type SwipeDir = 'right' | 'left' | 'up';
+
+export type DeckAction =
+  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[] }
+  | { kind: 'add'; name: string; features: string[] }
+  | { kind: 'remove'; name: string; card: DeckCard }
+  | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
+  | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean };
+
+export interface Deck {
+  id: string;
+  name: string;
+  commanders: string[]; // 1 or 2 (partner / background)
+  companion?: string;
+  bracket: number;
+  budgetCard?: number;
+  budgetDeck?: number;
+  theme: string;
+  cards: DeckCard[];
+  skipped: string[];
+  history: DeckAction[];
+  affinity: Record<string, number>;
+  mode: 'build' | 'upgrade';
+  upgradeGoal?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** A deck you like, used to learn your baseline counts. */
+export interface FavoriteDeck {
+  id: string;
+  name: string;
+  source: string; // url or 'text'
+  commanders: string[];
+  cards: { name: string; qty: number }[];
+}
+
+export interface Baseline {
+  deckCount: number;
+  roles: Record<string, number>;
+  curve: number[];
+  lands: number;
+  cardFrequency: Record<string, number>; // name -> share of favorite decks running it
+}
+
+export interface Settings {
+  collectionOn: boolean;
+  collection: string[]; // owned card names
+  globalAffinity: Record<string, number>;
+  pickCounts: Record<string, number>; // name -> times picked across decks
+  gistId?: string;
+  gistToken?: string;
+  lastSync?: number;
+}

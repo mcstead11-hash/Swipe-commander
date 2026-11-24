@@ -1,0 +1,361 @@
+import { create } from 'zustand';
+import { tuning } from '../config/tuning';
+import type { Baseline, Card, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource } from '../data/types';
+import { getCards, cached, norm, search, identityQuery } from '../data/cards';
+import { kvGet, kvSet } from '../data/cache';
+import { sources } from '../sources';
+import type { Candidate, SourceContext } from '../sources/types';
+import { findCombos, type Combo } from '../sources/spellbook';
+import { computeBaseline } from '../engine/baseline';
+import { featuresOf } from '../engine/roles';
+import { learn } from '../engine/score';
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+interface Persisted {
+  decks: Deck[];
+  favorites: FavoriteDeck[];
+  baseline: Baseline;
+  settings: Settings;
+  currentDeckId?: string;
+}
+
+interface Session {
+  pool: Map<string, Candidate>;
+  poolCards: Card[];
+  landCards: Card[];
+  poolVersion: number;
+  page: number;
+  loading: string; // status text while loading, '' when idle
+  combos: { included: Combo[]; almost: Combo[] };
+  identity: Color[];
+  upgradeDismissed: Set<string>;
+}
+
+interface Actions {
+  hydrate(): Promise<void>;
+  createDeck(d: Partial<Deck> & { commanders: string[] }): Deck;
+  deleteDeck(id: string): void;
+  openDeck(id?: string): Promise<void>;
+  updateDeck(patch: Partial<Deck>): void;
+  swipe(name: string, dir: SwipeDir): void;
+  addCard(name: string, by: AddSource, board?: 'main' | 'maybe'): Promise<void>;
+  removeCard(name: string): void;
+  setQty(name: string, qty: number): void;
+  moveBoard(name: string, board: 'main' | 'maybe'): void;
+  swapCard(outName: string, inName: string): void;
+  undo(): void;
+  acceptUpgrade(cut: string, add: string): void;
+  rejectUpgrade(cut: string, add: string): void;
+  loadMore(): Promise<void>;
+  refreshCombos(): Promise<void>;
+  addFavorite(f: Omit<FavoriteDeck, 'id'>): Promise<void>;
+  removeFavorite(id: string): Promise<void>;
+  updateSettings(patch: Partial<Settings>): void;
+  replaceAll(p: Partial<Persisted>): void;
+}
+
+export type Store = Persisted & Session & Actions;
+
+const emptyBaseline: Baseline = { deckCount: 0, roles: {}, curve: [...tuning.defaults.curve], lands: tuning.defaults.lands, cardFrequency: {} };
+const defaultSettings: Settings = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let comboTimer: ReturnType<typeof setTimeout> | undefined;
+
+export const useStore = create<Store>((set, get) => {
+  const deck = () => get().decks.find((d) => d.id === get().currentDeckId);
+
+  const persist = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const { decks, favorites, baseline, settings, currentDeckId } = get();
+      kvSet('app', 'state', { decks, favorites, baseline, settings, currentDeckId });
+    }, 300);
+  };
+
+  const mutateDeck = (fn: (d: Deck) => Deck) => {
+    const cur = deck();
+    if (!cur) return;
+    const next = { ...fn(cur), updatedAt: Date.now() };
+    set({ decks: get().decks.map((d) => (d.id === cur.id ? next : d)) });
+    persist();
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => get().refreshCombos(), 1500);
+  };
+
+  const applyLearning = (features: string[], signal: number) => {
+    const d = deck()!;
+    const s = get().settings;
+    const r = learn(d.affinity, s.globalAffinity, features, signal);
+    return { affinity: r.deck, global: r.global };
+  };
+
+  const sourceCtx = (): SourceContext | null => {
+    const d = deck();
+    if (!d) return null;
+    const commanders = d.commanders.map((n) => cached(n)).filter(Boolean) as Card[];
+    return {
+      deck: d, commanders, identity: get().identity, baseline: get().baseline, settings: get().settings,
+      favorites: get().favorites,
+    };
+  };
+
+  const mergeCandidates = async (cands: Candidate[]) => {
+    const pool = new Map(get().pool);
+    for (const c of cands) {
+      const prev = pool.get(c.name);
+      if (!prev) { pool.set(c.name, { ...c, signals: { ...c.signals }, reasons: [...c.reasons] }); continue; }
+      for (const [k, v] of Object.entries(c.signals)) prev.signals[k] = Math.max(prev.signals[k] ?? -Infinity, v);
+      for (const r of c.reasons) if (!prev.reasons.includes(r)) prev.reasons.push(r);
+    }
+    const names = cands.map((c) => c.name);
+    const db = await getCards(names);
+    const have = new Set(get().poolCards.map((c) => c.name));
+    const haveLands = new Set(get().landCards.map((c) => c.name));
+    const ci = get().identity;
+    const fresh = [...db.values()].filter((c) => c.identity.every((x) => ci.includes(x)));
+    const poolCards = [...get().poolCards, ...fresh.filter((c) => !c.isLand && !have.has(c.name) && (have.add(c.name), true))];
+    const landCards = [...get().landCards, ...fresh.filter((c) => c.isLand && !haveLands.has(c.name) && (haveLands.add(c.name), true))];
+    set({ pool, poolCards, landCards, poolVersion: get().poolVersion + 1 });
+  };
+
+  return {
+    decks: [], favorites: [], baseline: emptyBaseline, settings: defaultSettings,
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '',
+    combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
+
+    async hydrate() {
+      const saved = await kvGet<Persisted>('app', 'state');
+      if (saved) set({ ...saved, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      // Warm the card cache for deck tiles on the home screen.
+      getCards(get().decks.flatMap((d) => d.commanders)).then(() => set({ poolVersion: get().poolVersion + 1 }));
+    },
+
+    createDeck(partial) {
+      const d: Deck = {
+        id: uid(), name: partial.name || partial.commanders.join(' + '), commanders: partial.commanders,
+        companion: partial.companion, bracket: partial.bracket ?? 3, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck,
+        theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
+        mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
+      };
+      set({ decks: [d, ...get().decks], currentDeckId: d.id });
+      persist();
+      return d;
+    },
+
+    deleteDeck(id) {
+      set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId });
+      persist();
+    },
+
+    async openDeck(id) {
+      if (id) set({ currentDeckId: id });
+      const d = deck();
+      if (!d) return;
+      set({ pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      persist();
+      const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name)];
+      const db = await getCards(names);
+      const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
+      set({ identity });
+      const ctx = sourceCtx()!;
+      set({ loading: 'Gathering suggestions…' });
+      const results = await Promise.all(
+        sources.map(async (s) => {
+          try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); return []; }
+        }),
+      );
+      await mergeCandidates(results.flat());
+      set({ loading: 'Loading lands…' });
+      const lands = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
+      await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })));
+      // Basics are always available in the lands section.
+      await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
+      set({ loading: '' });
+      get().refreshCombos();
+    },
+
+    updateDeck(patch) {
+      mutateDeck((d) => ({ ...d, ...patch }));
+    },
+
+    swipe(name, dir) {
+      const card = cached(name);
+      const features = card ? featuresOf(card) : [];
+      const sig = { right: tuning.learning.right, left: tuning.learning.left, up: tuning.learning.maybe }[dir];
+      const { affinity, global } = applyLearning(features, sig);
+      const action: DeckAction = { kind: 'swipe', name, dir, features };
+      const settings = { ...get().settings, globalAffinity: global };
+      if (dir === 'right') settings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
+      set({ settings });
+      mutateDeck((d) => {
+        const cards = [...d.cards];
+        if (dir !== 'left') {
+          const existing = cards.findIndex((c) => c.name === name);
+          if (existing >= 0) cards.splice(existing, 1);
+          cards.push({ name, qty: 1, board: dir === 'right' ? 'main' : 'maybe', addedBy: 'swipe' });
+        }
+        return { ...d, cards, affinity, skipped: dir === 'left' ? [...d.skipped, name] : d.skipped, history: [...d.history, action].slice(-200) };
+      });
+      const unseen = get().poolCards.length - (deck()?.cards.length || 0) - (deck()?.skipped.length || 0);
+      if (unseen < tuning.feed.refillBelow) get().loadMore();
+    },
+
+    async addCard(name, by, board = 'main') {
+      const card = await (async () => cached(name) || (await getCards([name])).get(norm(name)))();
+      if (!card) return;
+      const features = featuresOf(card);
+      const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
+      set({ settings: { ...get().settings, globalAffinity: global } });
+      mutateDeck((d) => {
+        const cards = [...d.cards];
+        const i = cards.findIndex((c) => c.name === card.name && c.board === board);
+        if (i >= 0) cards[i] = { ...cards[i], qty: cards[i].qty + 1 };
+        else cards.push({ name: card.name, qty: 1, board, addedBy: by });
+        return { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features } as DeckAction] };
+      });
+    },
+
+    removeCard(name) {
+      mutateDeck((d) => {
+        const c = d.cards.find((x) => x.name === name);
+        if (!c) return d;
+        return { ...d, cards: d.cards.filter((x) => x !== c), history: [...d.history, { kind: 'remove', name, card: c }] };
+      });
+    },
+
+    setQty(name, qty) {
+      mutateDeck((d) => {
+        if (qty <= 0) return { ...d, cards: d.cards.filter((c) => !(c.name === name && c.board === 'main')) };
+        const has = d.cards.some((c) => c.name === name && c.board === 'main');
+        return {
+          ...d,
+          cards: has
+            ? d.cards.map((c) => (c.name === name && c.board === 'main' ? { ...c, qty } : c))
+            : [...d.cards, { name, qty, board: 'main', addedBy: 'lands' }],
+        };
+      });
+    },
+
+    moveBoard(name, board) {
+      mutateDeck((d) => ({ ...d, cards: d.cards.map((c) => (c.name === name ? { ...c, board } : c)) }));
+    },
+
+    swapCard(outName, inName) {
+      const outCard = cached(outName), inCard = cached(inName);
+      const features = inCard ? featuresOf(inCard) : [];
+      const outFeatures = outCard ? featuresOf(outCard) : [];
+      let { affinity, global } = applyLearning(features, tuning.learning.swapIn);
+      const r2 = learn(affinity, global, outFeatures, tuning.learning.swapOut);
+      affinity = r2.deck; global = r2.global;
+      set({ settings: { ...get().settings, globalAffinity: global } });
+      mutateDeck((d) => {
+        const out = d.cards.find((c) => c.name === outName);
+        if (!out) return d;
+        const cards = d.cards.map((c) => (c === out ? { name: inName, qty: 1, board: out.board, addedBy: 'swap' as const } : c));
+        return { ...d, cards, affinity, history: [...d.history, { kind: 'swap', out, inName, features, outFeatures }] };
+      });
+    },
+
+    undo() {
+      const d = deck();
+      const last = d?.history[d.history.length - 1];
+      if (!d || !last) return;
+      const L = tuning.learning;
+      const reverse = (features: string[], signal: number) => applyLearning(features, -signal);
+      let affinity = d.affinity;
+      let global = get().settings.globalAffinity;
+      let cards: DeckCard[] = d.cards;
+      let skipped = d.skipped;
+      const settings = { ...get().settings };
+      if (last.kind === 'swipe') {
+        ({ affinity, global } = reverse(last.features, { right: L.right, left: L.left, up: L.maybe }[last.dir]));
+        if (last.dir === 'left') skipped = skipped.filter((n) => n !== last.name);
+        else cards = cards.filter((c) => c.name !== last.name);
+        if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
+      } else if (last.kind === 'add') {
+        ({ affinity, global } = reverse(last.features, L.manualAdd));
+        const i = cards.findIndex((c) => c.name === last.name);
+        if (i >= 0) cards = cards[i].qty > 1 ? cards.map((c, j) => (j === i ? { ...c, qty: c.qty - 1 } : c)) : cards.filter((_, j) => j !== i);
+      } else if (last.kind === 'remove') {
+        cards = [...cards, last.card];
+      } else if (last.kind === 'swap') {
+        ({ affinity, global } = reverse(last.features, L.swapIn));
+        cards = cards.map((c) => (c.name === last.inName ? last.out : c));
+      } else if (last.kind === 'upgradePair') {
+        if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
+        else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
+      }
+      set({ settings: { ...settings, globalAffinity: global } });
+      mutateDeck(() => ({ ...d, cards, skipped, affinity, history: d.history.slice(0, -1) }));
+    },
+
+    acceptUpgrade(cut, add) {
+      mutateDeck((d) => ({
+        ...d,
+        cards: d.cards.map((c) => (c.name === cut ? { name: add, qty: 1, board: 'main', addedBy: 'swap' } : c)),
+        history: [...d.history, { kind: 'upgradePair', cut, add, accepted: true }],
+      }));
+    },
+
+    rejectUpgrade(cut, add) {
+      const s = new Set(get().upgradeDismissed);
+      s.add(cut + '>' + add);
+      set({ upgradeDismissed: s });
+      mutateDeck((d) => ({ ...d, history: [...d.history, { kind: 'upgradePair', cut, add, accepted: false }] }));
+    },
+
+    async loadMore() {
+      const ctx = sourceCtx();
+      if (!ctx || get().loading) return;
+      const page = get().page + 1;
+      set({ page, loading: 'Finding more cards…' });
+      const results = await Promise.all(sources.filter((s) => s.more).map((s) => s.more!(ctx, page).catch(() => [])));
+      await mergeCandidates(results.flat());
+      set({ loading: '' });
+    },
+
+    async refreshCombos() {
+      const d = deck();
+      if (!d) return;
+      const main = d.cards.filter((c) => c.board === 'main').map((c) => c.name);
+      const combos = await findCombos(d.commanders, main).catch(() => ({ included: [], almost: [] }));
+      set({ combos });
+      const ctx = sourceCtx();
+      if (!ctx) return;
+      for (const s of sources) {
+        if (!s.refresh) continue;
+        const c = await s.refresh(ctx).catch(() => []);
+        if (c.length) await mergeCandidates(c);
+      }
+    },
+
+    async addFavorite(f) {
+      const favorites = [...get().favorites, { ...f, id: uid() }];
+      set({ favorites, loading: 'Learning from your decks…' });
+      const baseline = await computeBaseline(favorites);
+      set({ baseline, loading: '' });
+      persist();
+    },
+
+    async removeFavorite(id) {
+      const favorites = get().favorites.filter((f) => f.id !== id);
+      set({ favorites });
+      set({ baseline: await computeBaseline(favorites) });
+      persist();
+    },
+
+    updateSettings(patch) {
+      set({ settings: { ...get().settings, ...patch } });
+      persist();
+    },
+
+    replaceAll(p) {
+      set(p);
+      persist();
+    },
+  };
+});
+
+export const useDeck = () => useStore((s) => s.decks.find((d) => d.id === s.currentDeckId));

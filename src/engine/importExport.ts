@@ -1,0 +1,120 @@
+import { getJson, withProxy } from '../data/http';
+
+/** Deck list import (text, Moxfield, Archidekt) and export. */
+
+export interface ParsedDeck {
+  name: string;
+  commanders: string[];
+  companion?: string;
+  cards: { name: string; qty: number }[];
+  maybe: { name: string; qty: number }[];
+}
+
+const LINE = /^\s*(\d+)\s*x?\s+(.+?)\s*$/i;
+
+function cleanName(raw: string) {
+  return raw
+    .replace(/\s+\*[A-Z]+\*\s*$/i, '') // *F* foil markers
+    .replace(/\s+\[[^\]]*\]\s*$/g, '') // [Category] tags (Archidekt)
+    .replace(/\s+\^[^^]*\^\s*$/g, '') // ^tags^
+    .replace(/\s+\([A-Z0-9]{2,6}\)\s*[\w-]*\s*$/i, '') // (SET) 123
+    .replace(/\s+#.*$/, '')
+    .trim();
+}
+
+export function parseText(text: string): ParsedDeck {
+  const out: ParsedDeck = { name: 'Imported deck', commanders: [], cards: [], maybe: [] };
+  let section: 'main' | 'commander' | 'maybe' | 'companion' | 'skip' = 'main';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const header = line.replace(/^\/\/\s*|^#+\s*/, '').replace(/:$/, '').toLowerCase();
+    if (/^(commanders?|command zone)\b/.test(header) && !LINE.test(line)) { section = 'commander'; continue; }
+    if (/^(maybe(board)?|considering|sideboard)\b/.test(header) && !LINE.test(line)) { section = 'maybe'; continue; }
+    if (/^companions?\b/.test(header) && !LINE.test(line)) { section = 'companion'; continue; }
+    if (/^(deck|main(board)?|mainboard|creatures?|lands?|instants?|sorcer(y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|other|spells)\b/.test(header) && !LINE.test(line)) { section = 'main'; continue; }
+    if (/^(tokens?|attractions?|stickers?)\b/.test(header) && !LINE.test(line)) { section = 'skip'; continue; }
+    if (line.startsWith('//')) continue;
+    const m = line.match(LINE);
+    const qty = m ? Number(m[1]) : 1;
+    let name = cleanName(m ? m[2] : line);
+    const isCmdrTag = /\[commander\b/i.test(line) || /\*CMDR\*/i.test(line);
+    if (!name) continue;
+    name = name.replace(/\s*\*CMDR\*\s*/i, '').trim();
+    if (section === 'skip') continue;
+    if (section === 'commander' || isCmdrTag) out.commanders.push(name);
+    else if (section === 'companion') out.companion = name;
+    else if (section === 'maybe') out.maybe.push({ name, qty });
+    else {
+      const prev = out.cards.find((c) => c.name === name);
+      if (prev) prev.qty += qty; else out.cards.push({ name, qty });
+    }
+  }
+  return out;
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export async function importUrl(url: string): Promise<ParsedDeck | { error: string }> {
+  const mox = url.match(/moxfield\.com\/decks\/([\w-]+)/);
+  if (mox) {
+    const json = await getJson<any>(withProxy(`https://api2.moxfield.com/v3/decks/all/${mox[1]}`));
+    if (!json) return { error: 'Moxfield blocks direct browser requests. Set a CORS proxy in the tuning config, or use Export > Text on Moxfield and paste it here.' };
+    const board = (b: any) => Object.values(b?.cards || {}).map((e: any) => ({ name: e.card.name, qty: e.quantity }));
+    const boards = json.boards || {};
+    return {
+      name: json.name || 'Moxfield deck',
+      commanders: board(boards.commanders).map((c) => c.name),
+      companion: board(boards.companions)[0]?.name,
+      cards: board(boards.mainboard),
+      maybe: board(boards.maybeboard),
+    };
+  }
+  const arch = url.match(/archidekt\.com\/(?:api\/)?decks\/(\d+)/);
+  if (arch) {
+    const json = await getJson<any>(withProxy(`https://archidekt.com/api/decks/${arch[1]}/`));
+    if (!json) return { error: "Couldn't reach Archidekt. Export the deck as text there and paste it here." };
+    const out: ParsedDeck = { name: json.name || 'Archidekt deck', commanders: [], cards: [], maybe: [] };
+    const excludedCats = new Set((json.categories || []).filter((c: any) => c.includedInDeck === false).map((c: any) => c.name));
+    for (const e of json.cards || []) {
+      const name = e.card?.oracleCard?.name || e.card?.name;
+      const cats: string[] = e.categories || [];
+      if (!name) continue;
+      if (cats.includes('Commander')) out.commanders.push(name);
+      else if (cats.some((c) => /maybe/i.test(c)) || cats.some((c) => excludedCats.has(c))) out.maybe.push({ name, qty: e.quantity });
+      else out.cards.push({ name, qty: e.quantity });
+    }
+    return out;
+  }
+  return { error: 'That link doesn\'t look like a Moxfield or Archidekt deck.' };
+}
+
+export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string): string {
+  const main = cards.filter((c) => (c.board ?? 'main') === 'main');
+  const maybe = cards.filter((c) => c.board === 'maybe');
+  const line = (c: { name: string; qty: number }) => `${c.qty} ${c.name}`;
+  if (style === 'archidekt') {
+    return [
+      ...commanders.map((n) => `1 ${n} [Commander{top}]`),
+      ...(companion ? [`1 ${companion} [Companion]`] : []),
+      ...main.map(line),
+      ...maybe.map((c) => `${line(c)} [Maybeboard{noDeck}{noPrice}]`),
+    ].join('\n');
+  }
+  if (style === 'moxfield') {
+    // Moxfield's bulk-edit format: commanders get their own section.
+    return [
+      ...main.map(line),
+      '',
+      'COMMANDER:',
+      ...commanders.map((n) => `1 ${n}`),
+      ...(companion ? ['', 'COMPANION:', `1 ${companion}`] : []),
+      ...(maybe.length ? ['', 'MAYBEBOARD:', ...maybe.map(line)] : []),
+    ].join('\n');
+  }
+  return [
+    'Commander', ...commanders.map((n) => `1 ${n}`),
+    ...(companion ? ['', 'Companion', `1 ${companion}`] : []),
+    '', 'Deck', ...main.map(line),
+    ...(maybe.length ? ['', 'Maybeboard', ...maybe.map(line)] : []),
+  ].join('\n');
+}

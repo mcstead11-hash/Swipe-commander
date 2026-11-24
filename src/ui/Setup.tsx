@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { tuning } from '../config/tuning';
+import { useStore } from '../state/store';
+import { autocomplete, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
+import type { Card } from '../data/types';
+import { parseText, importUrl, type ParsedDeck } from '../engine/importExport';
+import { CardImage } from './SwipeStack';
+
+function CardPicker({ label, value, onPick, query }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string }) {
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<string[]>([]);
+  useEffect(() => {
+    const t = setTimeout(async () => {
+      if (q.trim().length < 2) return setHits([]);
+      if (query) setHits((await search(`${query} name:"${q.replace(/"/g, '')}"`, 1, 'edhrec')).map((c) => c.name).slice(0, 10));
+      else setHits(await autocomplete(q));
+    }, 220);
+    return () => clearTimeout(t);
+  }, [q, query]);
+  if (value) {
+    return (
+      <div className="picked">
+        <CardImage card={value} className="thumb" />
+        <div><div className="muted small">{label}</div><b>{value.name}</b></div>
+        <button className="link" onClick={() => onPick(undefined)}>Change</button>
+      </div>
+    );
+  }
+  return (
+    <div className="field">
+      <span>{label}</span>
+      <input className="input" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {hits.length > 0 && (
+        <ul className="list">
+          {hits.slice(0, 8).map((h) => (
+            <li key={h} onClick={async () => { const c = await getCard(h); if (c) { onPick(c); setQ(''); setHits([]); } }}>{h}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) {
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setErr('');
+    const t = text.trim();
+    if (!t) return;
+    setBusy(true);
+    const res = /^https?:\/\//.test(t) ? await importUrl(t) : parseText(t);
+    setBusy(false);
+    if ('error' in res) return setErr(res.error);
+    if (!res.cards.length) return setErr("Couldn't find any cards in that.");
+    onParsed(res);
+  };
+  return (
+    <div className="field">
+      <textarea className="input" rows={6} placeholder={'Moxfield or Archidekt link, or paste a list:\n1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
+      {err && <div className="error">{err}</div>}
+      <button className="btn" disabled={busy} onClick={go}>{busy ? 'Importing…' : 'Import'}</button>
+    </div>
+  );
+}
+
+/** New deck (build) or import an existing deck (upgrade). */
+export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void }) {
+  const { createDeck, openDeck } = useStore();
+  const [cmdr, setCmdr] = useState<Card>();
+  const [second, setSecond] = useState<Card>();
+  const [companion, setCompanion] = useState<Card>();
+  const [showCompanion, setShowCompanion] = useState(false);
+  const [bracket, setBracket] = useState(3);
+  const [budgetCard, setBudgetCard] = useState('');
+  const [budgetDeck, setBudgetDeck] = useState('');
+  const [theme, setTheme] = useState('');
+  const [goal, setGoal] = useState('powerUp');
+  const [imported, setImported] = useState<ParsedDeck | null>(null);
+  const [err, setErr] = useState('');
+  const pk = cmdr ? partnerKind(cmdr) : null;
+
+  const onImported = async (d: ParsedDeck) => {
+    setImported(d);
+    const db = await getCards([...d.commanders, ...(d.companion ? [d.companion] : [])]);
+    if (d.commanders[0]) setCmdr(db.get(norm(d.commanders[0])));
+    if (d.commanders[1]) setSecond(db.get(norm(d.commanders[1])));
+    if (d.companion) { setCompanion(db.get(norm(d.companion))); setShowCompanion(true); }
+  };
+
+  const start = async () => {
+    if (!cmdr) return setErr('Pick a commander first.');
+    if (!canBeCommander(cmdr)) return setErr(`${cmdr.name} can't be a commander.`);
+    const commanders = [cmdr.name, ...(second ? [second.name] : [])];
+    const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
+    createDeck({
+      name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
+      commanders, companion: companion?.name, bracket, theme, mode, upgradeGoal: mode === 'upgrade' ? goal : undefined,
+      budgetCard: budgetCard ? Number(budgetCard) : undefined, budgetDeck: budgetDeck ? Number(budgetDeck) : undefined,
+      cards: imported
+        ? [
+            ...imported.cards.filter((c) => !skip.has(norm(c.name))).map((c) => ({ name: c.name, qty: c.qty, board: 'main' as const, addedBy: 'import' as const })),
+            ...imported.maybe.map((c) => ({ name: c.name, qty: c.qty, board: 'maybe' as const, addedBy: 'import' as const })),
+          ]
+        : [],
+    });
+    onDone();
+    await openDeck();
+  };
+
+  return (
+    <div className="pad setup">
+      <div className="subhead"><button className="link" onClick={onCancel}>‹ Back</button><span>{mode === 'build' ? 'New deck' : 'Upgrade a deck'}</span></div>
+      {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} />}
+      {mode === 'upgrade' && imported && <p className="muted small">Imported {imported.cards.reduce((s, c) => s + c.qty, 0)} cards from “{imported.name}”.</p>}
+      {(mode === 'build' || imported) && (
+        <>
+          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query="is:commander" />
+          {pk && <CardPicker label={pk.label + ' (optional)'} value={second} onPick={setSecond} query={pk.query} />}
+          {showCompanion
+            ? <CardPicker label="Companion (optional)" value={companion} onPick={setCompanion} query="keyword:companion" />
+            : <button className="link" onClick={() => setShowCompanion(true)}>+ Companion</button>}
+          <h5>Bracket</h5>
+          <div className="chips">
+            {[1, 2, 3, 4, 5].map((b) => (
+              <button key={b} className={'chip' + (bracket === b ? ' on' : '')} onClick={() => setBracket(b)}>{b}</button>
+            ))}
+            <span className="muted small">{tuning.brackets[bracket].label}</span>
+          </div>
+          {mode === 'upgrade' && (
+            <>
+              <h5>Goal</h5>
+              <div className="chips">
+                {Object.entries(tuning.upgradeGoals).map(([k, g]) => (
+                  <button key={k} className={'chip' + (goal === k ? ' on' : '')} onClick={() => setGoal(k)}>{g.label}</button>
+                ))}
+              </div>
+            </>
+          )}
+          <label className="field">Theme notes (optional)<input className="input" placeholder="e.g. +1/+1 counters, tokens, no infinite combos" value={theme} onChange={(e) => setTheme(e.target.value)} /></label>
+          <div className="row">
+            <label className="field">Max per card $<input className="input" inputMode="decimal" value={budgetCard} onChange={(e) => setBudgetCard(e.target.value)} /></label>
+            <label className="field">Max deck $<input className="input" inputMode="decimal" value={budgetDeck} onChange={(e) => setBudgetDeck(e.target.value)} /></label>
+          </div>
+          {err && <div className="error">{err}</div>}
+          <button className="btn wide" onClick={start}>{mode === 'build' ? 'Start swiping' : 'Start upgrading'}</button>
+        </>
+      )}
+    </div>
+  );
+}

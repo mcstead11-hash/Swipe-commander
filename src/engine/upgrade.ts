@@ -1,0 +1,66 @@
+import { tuning } from '../config/tuning';
+import type { Card } from '../data/types';
+import { cached } from '../data/cards';
+import type { Candidate } from '../sources/types';
+import { scoreCard, excluded, type ScoreContext, type Scored } from './score';
+import { rolesOf } from './roles';
+
+/** Upgrade mode: cut/add pairs for a goal (power up/down, budget, theme). */
+
+export interface UpgradePair { cut: Scored; add: Scored; note: string }
+
+export function upgradePairs(
+  goal: string,
+  pool: Map<string, Candidate>,
+  candidates: Card[],
+  ctx: ScoreContext,
+  identity: string[],
+  dismissed: Set<string>,
+  limit = 30,
+): UpgradePair[] {
+  const g = tuning.upgradeGoals[goal];
+  if (!g) return [];
+  const weights = { ...tuning.weights, ...g.weights, roleGap: 0, curveFit: 0, curveOver: 0 };
+  const sctx = { ...ctx, weights };
+  const deckCards = ctx.deck.cards
+    .filter((c) => c.board === 'main')
+    .map((c) => cached(c.name))
+    .filter((c): c is Card => !!c && !c.isLand && !ctx.deck.commanders.includes(c.name));
+
+  const cutScore = (s: Scored): number => {
+    switch (g.cutBias) {
+      case 'strongest': return -((s.signals['edhrec.inclusion'] || 0) + (s.signals['scryfall.popularity'] || 0) + (s.card.gameChanger ? 2 : 0));
+      case 'priciest': return -(s.card.priceUsd || 0);
+      case 'offTheme': return (s.signals.theme || 0) + (s.signals['edhrec.theme'] || 0) + (s.signals.affinity || 0);
+      default: return s.score;
+    }
+  };
+  const cuts = deckCards.map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => cutScore(a) - cutScore(b));
+  const adds = candidates
+    .filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, identity))
+    .map((c) => scoreCard(c, pool.get(c.name), sctx))
+    .sort((a, b) => b.score - a.score);
+
+  const used = new Set<string>();
+  const pairs: UpgradePair[] = [];
+  for (const cut of cuts) {
+    if (pairs.length >= limit) break;
+    const cutRoles = rolesOf(cut.card);
+    const add = adds.find((a) => {
+      if (used.has(a.card.name) || dismissed.has(cut.card.name + '>' + a.card.name)) return false;
+      if (cutRoles.length && !a.roles.some((r) => cutRoles.includes(r))) return false;
+      if (goal === 'budget' && (a.card.priceUsd ?? 0) >= (cut.card.priceUsd ?? 0) * 0.8) return false;
+      if (goal === 'powerUp' && a.score <= cut.score) return false;
+      if (goal === 'powerDown' && (a.signals['scryfall.popularity'] || 0) >= (cut.signals['scryfall.popularity'] || 0)) return false;
+      if (goal === 'theme' && (a.signals.theme || 0) + (a.signals['edhrec.theme'] || 0) <= (cut.signals.theme || 0) + (cut.signals['edhrec.theme'] || 0)) return false;
+      return true;
+    });
+    if (!add) continue;
+    used.add(add.card.name);
+    const role = cutRoles[0] ? tuning.roles.find((r) => r.key === cutRoles[0])?.label.toLowerCase() : 'slot';
+    let note = `Same role: ${role}`;
+    if (goal === 'budget' && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
+    pairs.push({ cut, add, note });
+  }
+  return pairs;
+}

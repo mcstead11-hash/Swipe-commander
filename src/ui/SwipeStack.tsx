@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Card, SwipeDir } from '../data/types';
+import { tuning } from '../config/tuning';
+
+/**
+ * The swipe card. Shows only the card image (plus a tiny bracket flag
+ * when relevant). Tap opens details; swipe right/left/up.
+ */
+export function CardImage({ card, face = 0, className = '' }: { card: Card; face?: number; className?: string }) {
+  const src = card.images[face] || card.images[0];
+  return src ? (
+    <img className={'card-img ' + className} src={src} alt={card.name} draggable={false} />
+  ) : (
+    <div className={'card-img card-fallback ' + className}>
+      <b>{card.name}</b>
+      <span>{card.manaCost}</span>
+      <i>{card.typeLine}</i>
+      <p>{card.oracle}</p>
+    </div>
+  );
+}
+
+interface Props {
+  card?: Card;
+  behind?: Card;
+  upcoming?: Card[];
+  flags?: string[];
+  onSwipe: (dir: SwipeDir) => void;
+  onTap: () => void;
+  allowUp?: boolean;
+  labels?: Partial<Record<SwipeDir, string>>;
+  overlay?: React.ReactNode;
+}
+
+const THRESH = 90;
+
+export function SwipeStack({ card, behind, upcoming = [], flags = [], onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
+  const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
+  const [fly, setFly] = useState<SwipeDir | null>(null);
+  const [face, setFace] = useState(0);
+  const start = useRef({ x: 0, y: 0, t: 0 });
+
+  useEffect(() => { setFace(0); setFly(null); setDrag({ x: 0, y: 0, active: false }); }, [card?.name]);
+
+  // Preload the next few images
+  useEffect(() => {
+    for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of c.images.slice(0, 1)) new Image().src = src;
+  }, [upcoming]);
+
+  const commit = (dir: SwipeDir) => {
+    if (navigator.vibrate) navigator.vibrate(8);
+    setFly(dir);
+    setTimeout(() => onSwipe(dir), 180);
+  };
+
+  // Expose button-triggered swipes
+  useEffect(() => {
+    const h = (e: Event) => commit((e as CustomEvent).detail as SwipeDir);
+    window.addEventListener('sc-swipe', h);
+    return () => window.removeEventListener('sc-swipe', h);
+  });
+
+  if (!card) return <div className="stack empty">{overlay}</div>;
+
+  const dir: SwipeDir | null =
+    drag.x > THRESH / 2 ? 'right' : drag.x < -THRESH / 2 ? 'left' : allowUp && drag.y < -THRESH / 2 && Math.abs(drag.y) > Math.abs(drag.x) ? 'up' : null;
+
+  const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : null;
+  const transform = flyTransform || `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 18}deg)`;
+  const L = { right: 'Add', left: 'Skip', up: 'Maybe', ...labels };
+
+  return (
+    <div className="stack">
+      {behind && (
+        <div className="stack-card behind">
+          <CardImage card={behind} />
+        </div>
+      )}
+      <div
+        className={'stack-card top' + (drag.active ? ' dragging' : '')}
+        style={{ transform }}
+        onPointerDown={(e) => {
+          (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+          start.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+          setDrag({ x: 0, y: 0, active: true });
+        }}
+        onPointerMove={(e) => {
+          if (!drag.active) return;
+          setDrag({ x: e.clientX - start.current.x, y: Math.min(0, e.clientY - start.current.y) * (allowUp ? 1 : 0.2), active: true });
+        }}
+        onPointerUp={(e) => {
+          const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y;
+          const moved = Math.abs(dx) + Math.abs(dy);
+          setDrag({ x: 0, y: 0, active: false });
+          if (moved < 8 && Date.now() - start.current.t < 400) return onTap();
+          if (dx > THRESH) commit('right');
+          else if (dx < -THRESH) commit('left');
+          else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up');
+        }}
+        onPointerCancel={() => setDrag({ x: 0, y: 0, active: false })}
+      >
+        <CardImage card={card} face={face} />
+        {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
+        {card.images.length > 1 && (
+          <button className="flip-btn" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setFace((f) => (f + 1) % card.images.length); }} aria-label="Flip card">⟲</button>
+        )}
+        {dir && <div className={'swipe-label ' + dir}>{L[dir]}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function swipeVia(dir: SwipeDir) {
+  window.dispatchEvent(new CustomEvent('sc-swipe', { detail: dir }));
+}

@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { useStore } from '../state/store';
+import { cached } from '../data/cards';
+import type { Card, DeckCard } from '../data/types';
+import { useStats, longPress } from './hooks';
+import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
+import { CardImage } from './SwipeStack';
+
+const GROUPS = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
+function groupOf(c?: Card) {
+  if (!c) return 'Other';
+  const front = c.typeLine.split(' // ')[0];
+  return GROUPS.find((g) => front.includes(g)) || 'Other';
+}
+
+function Row({ dc, onTap, onLong }: { dc: DeckCard; onTap: () => void; onLong: () => void }) {
+  const card = cached(dc.name);
+  return (
+    <li className="deck-row" {...longPress(onLong, onTap)}>
+      <span className="qty">{dc.qty > 1 ? dc.qty : ''}</span>
+      <span className="name">{dc.name}</span>
+      <span className="muted small">{card?.manaCost.replace(/[{}]/g, '') || ''}</span>
+    </li>
+  );
+}
+
+export function DeckView() {
+  const { deck, stats } = useStats();
+  const { removeCard, moveBoard } = useStore();
+  const [open, setOpen] = useState<string | null>(null);
+  const [swap, setSwap] = useState<string | null>(null);
+  const [search, setSearch] = useState(false);
+  if (!deck || !stats) return null;
+  const main = deck.cards.filter((c) => c.board === 'main');
+  const maybe = deck.cards.filter((c) => c.board === 'maybe');
+  const grouped = new Map<string, DeckCard[]>();
+  for (const dc of main) {
+    const g = groupOf(cached(dc.name));
+    grouped.set(g, [...(grouped.get(g) || []), dc]);
+  }
+  const openCard = open ? cached(open) : undefined;
+  const openDc = deck.cards.find((c) => c.name === open);
+  return (
+    <div className="pad">
+      <div className="commanders">
+        {deck.commanders.map((n) => {
+          const c = cached(n);
+          return c ? <div key={n} className="cmdr" onClick={() => setOpen(n)}><CardImage card={c} className="thumb" /><span>{n}</span></div> : <div key={n}>{n}</div>;
+        })}
+        {deck.companion && <div className="muted small">Companion: {deck.companion}</div>}
+      </div>
+      <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search and add a card</button>
+      <p className="muted small">Tap a card for details. Long-press to swap it.</p>
+      {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
+        <section key={g}>
+          <h5>{g} <span className="muted">{grouped.get(g)!.reduce((s, c) => s + c.qty, 0)}</span></h5>
+          <ul className="deck-list">
+            {grouped.get(g)!.sort((a, b) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0)).map((dc) => (
+              <Row key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {maybe.length > 0 && (
+        <section>
+          <h5>Maybe pile <span className="muted">{maybe.length}</span></h5>
+          <ul className="deck-list maybe">
+            {maybe.map((dc) => <Row key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />)}
+          </ul>
+        </section>
+      )}
+      {openCard && (
+        <Sheet onClose={() => setOpen(null)}>
+          <CardDetails card={openCard} actions={openDc && (
+            <>
+              {openDc.board === 'maybe'
+                ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to deck</button>
+                : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To maybe</button>}
+              <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Swap</button>
+              <button className="btn danger" onClick={() => { removeCard(openDc.name); setOpen(null); }}>Remove</button>
+            </>
+          )} />
+        </Sheet>
+      )}
+      {swap && <SwapSheet name={swap} onClose={() => setSwap(null)} />}
+      {search && <SearchSheet onClose={() => setSearch(false)} />}
+    </div>
+  );
+}

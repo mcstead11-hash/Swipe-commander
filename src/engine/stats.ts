@@ -1,0 +1,158 @@
+import { tuning } from '../config/tuning';
+import type { Baseline, Card, Deck } from '../data/types';
+import { cached, isBasic } from '../data/cards';
+import { rolesOf, bracketFlagsOf } from './roles';
+import type { Combo } from '../sources/spellbook';
+
+/** Pure deck analysis: role counts, curve, lands, pips, price, bracket. */
+
+export interface DeckStats {
+  size: number; // cards in main incl. commanders
+  nonland: Card[];
+  roles: Record<string, number>;
+  curve: number[]; // nonland count by MV (6 = 6+)
+  lands: number; // effective lands incl. MDFC value
+  realLands: number;
+  mdfcs: number;
+  pips: Record<string, number>;
+  sources: Record<string, number>;
+  price: number;
+  avgMv: number;
+  gameChangers: string[];
+  massLandDenial: string[];
+  extraTurns: string[];
+  tutors: string[];
+}
+
+export function mainCards(deck: Deck): { card: Card; qty: number }[] {
+  return deck.cards
+    .filter((c) => c.board === 'main')
+    .map((c) => ({ card: cached(c.name)!, qty: c.qty }))
+    .filter((x) => x.card);
+}
+
+export function deckStats(deck: Deck): DeckStats {
+  const cards = mainCards(deck);
+  const roles: Record<string, number> = Object.fromEntries(tuning.roles.map((r) => [r.key, 0]));
+  const curve = Array(7).fill(0);
+  const pips: Record<string, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const sources: Record<string, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  let realLands = 0, mdfcs = 0, price = 0, mvSum = 0, nonlandCount = 0;
+  const nonland: Card[] = [];
+  const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [];
+  const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n)!, qty: 1 })).filter((x) => x.card)];
+  for (const { card, qty } of all) {
+    price += (card.priceUsd || 0) * qty;
+    if (card.gameChanger) gameChangers.push(card.name);
+    const flags = bracketFlagsOf(card);
+    if (flags.includes('massLandDenial')) massLandDenial.push(card.name);
+    if (flags.includes('extraTurn')) extraTurns.push(card.name);
+    if (rolesOf(card).includes('tutor')) tutors.push(card.name);
+    if (card.isLand) {
+      realLands += qty;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty;
+      continue;
+    }
+    if (card.isMdfcLand) {
+      mdfcs += qty;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.lands.mdfcLandValue;
+    } else if (card.producedMana.length && rolesOf(card).includes('ramp')) {
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * 0.5; // rocks/dorks count half
+    }
+    if (deck.commanders.includes(card.name)) continue;
+    nonland.push(card);
+    nonlandCount += qty;
+    mvSum += card.mv * qty;
+    curve[Math.min(6, Math.round(card.mv))] += qty;
+    for (const r of rolesOf(card)) if (r in roles) roles[r] += qty;
+    for (const sym of card.manaCost.match(/\{[^}]+\}/g) || []) {
+      for (const c of 'WUBRG') if (sym.includes(c)) pips[c] += qty;
+    }
+  }
+  const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
+  return {
+    size, nonland, roles, curve, realLands, mdfcs,
+    lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
+    pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
+    gameChangers, massLandDenial, extraTurns, tutors,
+  };
+}
+
+/* ---------- Targets ---------- */
+
+export function targets(baseline: Baseline) {
+  const roles: Record<string, number> = {};
+  for (const r of tuning.roles) roles[r.key] = baseline.deckCount ? baseline.roles[r.key] ?? r.target : r.target;
+  return {
+    roles,
+    curve: baseline.deckCount ? baseline.curve : tuning.defaults.curve,
+    lands: baseline.deckCount ? baseline.lands : tuning.defaults.lands,
+  };
+}
+
+/* ---------- Notes ("light on draw", "heavy on 3-drops") ---------- */
+
+export function deckNotes(stats: DeckStats, baseline: Baseline): string[] {
+  const t = targets(baseline);
+  const notes: string[] = [];
+  const progress = Math.min(1, stats.size / 100);
+  for (const r of tuning.roles) {
+    const want = t.roles[r.key] * Math.max(progress, 0.25);
+    const have = stats.roles[r.key];
+    if (want >= 1 && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${have} of ${t.roles[r.key]})`);
+    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${have} vs ${t.roles[r.key]})`);
+  }
+  stats.curve.forEach((n, mv) => {
+    const want = (t.curve[mv] || 0) * Math.max(progress, 0.25);
+    if (n - want >= tuning.notes.curveHeavyBy) notes.push(`Heavy on ${mv === 6 ? '6+' : mv}-drops (${n} vs ~${Math.round(t.curve[mv] || 0)})`);
+  });
+  if (stats.size >= 60) {
+    const landWant = t.lands;
+    if (stats.lands < landWant - 2) notes.push(`Low on lands (${fmt(stats.lands)} of ${landWant})`);
+  }
+  for (const c of 'WUBRG') {
+    if (stats.pips[c] >= 8 && stats.realLands >= 20 && stats.sources[c] < stats.pips[c] / 3) {
+      notes.push(`${colorName(c)} sources look thin for ${stats.pips[c]} ${colorName(c).toLowerCase()} pips`);
+    }
+  }
+  return notes;
+}
+
+export const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+export const colorName = (c: string) => ({ W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' })[c] || c;
+
+/* ---------- Bracket guard ---------- */
+
+export interface BracketStatus { within: boolean; problems: string[] }
+
+export function bracketStatus(deck: Deck, stats: DeckStats, combos: Combo[]): BracketStatus {
+  const rule = tuning.brackets[deck.bracket];
+  const problems: string[] = [];
+  if (stats.gameChangers.length > rule.gameChangers) problems.push(`${stats.gameChangers.length} Game Changers (limit ${rule.gameChangers})`);
+  if (!rule.massLandDenial && stats.massLandDenial.length) problems.push(`Mass land denial: ${stats.massLandDenial.join(', ')}`);
+  if (stats.extraTurns.length > rule.extraTurns) problems.push(`${stats.extraTurns.length} extra-turn cards`);
+  if (stats.tutors.length > rule.tutors) problems.push(`${stats.tutors.length} tutors (limit ${rule.tutors})`);
+  const two = combos.filter((c) => c.cards.length === 2);
+  if (!rule.twoCardCombos && two.length) problems.push(`Two-card combo: ${two[0].cards.join(' + ')}`);
+  return { within: problems.length === 0, problems };
+}
+
+/** Why adding this card would break the bracket. Empty when it wouldn't, or when the deck is already over. */
+export function bracketFlags(card: Card, deck: Deck, stats: DeckStats, status: BracketStatus, almost: Combo[]): string[] {
+  if (!status.within) return [];
+  const rule = tuning.brackets[deck.bracket];
+  const out: string[] = [];
+  if (card.gameChanger && stats.gameChangers.length + 1 > rule.gameChangers) out.push('Game Changer');
+  const flags = bracketFlagsOf(card);
+  if (flags.includes('massLandDenial') && !rule.massLandDenial) out.push('Mass land denial');
+  if (flags.includes('extraTurn') && stats.extraTurns.length + 1 > rule.extraTurns) out.push('Extra turns');
+  if (rolesOf(card).includes('tutor') && stats.tutors.length + 1 > rule.tutors) out.push('Tutor limit');
+  if (!rule.twoCardCombos && almost.some((c) => c.cards.length === 2 && c.cards.includes(card.name))) out.push('Two-card combo');
+  return out;
+}
+
+export function isFull(stats: DeckStats) {
+  return stats.size >= 100;
+}
+
+export { isBasic };

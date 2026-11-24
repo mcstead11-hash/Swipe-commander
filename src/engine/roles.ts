@@ -1,0 +1,107 @@
+import { tuning } from '../config/tuning';
+import type { Card, Color } from '../data/types';
+import { search, identityQuery, norm } from '../data/cards';
+
+/**
+ * Role tagging. Scryfall oracle tags (otags) are the primary source;
+ * oracle-text patterns from the config are the fallback.
+ */
+
+const otagIndex = new Map<string, Set<string>>(); // normalized card name -> role keys from otags
+const flagIndex = new Map<string, Set<string>>(); // normalized name -> 'massLandDenial' | 'extraTurn'
+const loadedIdentities = new Set<string>();
+
+const compiled = tuning.roles.map((r) => ({ key: r.key, res: r.patterns.map((p) => new RegExp(p, 'i')) }));
+
+export function heuristicRoles(card: Card): string[] {
+  if (card.isLand) return [];
+  const text = card.oracle.replace(/\([^)]*\)/g, ''); // drop reminder text
+  return compiled.filter((r) => r.res.some((re) => re.test(text))).map((r) => r.key);
+}
+
+export function rolesOf(card: Card): string[] {
+  const tagged = otagIndex.get(norm(card.name));
+  if (tagged && tagged.size) return [...tagged];
+  return heuristicRoles(card);
+}
+
+export function roleSource(card: Card): 'otag' | 'text' {
+  const tagged = otagIndex.get(norm(card.name));
+  return tagged && tagged.size ? 'otag' : 'text';
+}
+
+export function bracketFlagsOf(card: Card): string[] {
+  const out = new Set(flagIndex.get(norm(card.name)) || []);
+  const text = card.oracle;
+  for (const [flag, pats] of Object.entries(tuning.bracketPatterns)) {
+    if (pats.some((p) => new RegExp(p, 'i').test(text))) out.add(flag);
+  }
+  return [...out];
+}
+
+function tag(index: Map<string, Set<string>>, name: string, key: string) {
+  const n = norm(name);
+  if (!index.has(n)) index.set(n, new Set());
+  index.get(n)!.add(key);
+}
+
+/**
+ * Loads the most-played cards for each role in a color identity from
+ * Scryfall otag searches. Returns every card found, which also feeds
+ * the candidate pool.
+ */
+export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
+  const key = ci === 'all' ? 'all' : identityQuery(ci);
+  const idq = ci === 'all' ? '' : ` id<=${key}`;
+  const found: Card[] = [];
+  if (loadedIdentities.has(key)) return found;
+  loadedIdentities.add(key);
+  for (const role of tuning.roles) {
+    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${idq} f:commander -t:land`;
+    const cards = await search(q, tuning.roleIndexPages);
+    for (const c of cards) tag(otagIndex, c.name, role.key);
+    found.push(...cards);
+  }
+  for (const [flag, tags] of Object.entries(tuning.bracketOtags)) {
+    const q = `(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} f:commander`;
+    const cards = await search(q, 1);
+    for (const c of cards) tag(flagIndex, c.name, flag);
+  }
+  return found;
+}
+
+/** For tests: register otag roles directly. */
+export function setOtagRoles(name: string, roles: string[]) {
+  otagIndex.set(norm(name), new Set(roles));
+}
+
+/** Coarse features used to learn your taste from swipes. */
+export function featuresOf(card: Card): string[] {
+  const f: string[] = [];
+  for (const r of rolesOf(card)) f.push('role:' + r);
+  const types = card.typeLine.split(' // ')[0].split(/\s+—\s+|\s+-\s+/);
+  for (const t of (types[0] || '').split(' ')) if (t && t !== 'Legendary' && t !== 'Basic') f.push('type:' + t.toLowerCase());
+  for (const t of (types[1] || '').split(' ')) if (t) f.push('sub:' + t.toLowerCase());
+  f.push('mv:' + Math.min(6, Math.round(card.mv)));
+  for (const k of card.keywords.slice(0, 4)) f.push('kw:' + k.toLowerCase());
+  for (const [label, re] of THEME_HINTS) if (re.test(card.oracle)) f.push('theme:' + label);
+  return f;
+}
+
+const THEME_HINTS: [string, RegExp][] = [
+  ['counters', /\+1\/\+1 counter/i],
+  ['tokens', /create .* token/i],
+  ['sacrifice', /sacrifice (a|another)/i],
+  ['graveyard', /graveyard/i],
+  ['lifegain', /gain .* life|lifelink/i],
+  ['spells', /instant or sorcery/i],
+  ['artifacts', /artifact/i],
+  ['enchantments', /enchantment/i],
+  ['etb', /enters( the battlefield)?/i],
+  ['attack', /whenever .* attacks/i],
+  ['draw', /draw/i],
+  ['discard', /discard/i],
+  ['flying', /flying/i],
+  ['blink', /exile .* return .* to the battlefield/i],
+  ['landfall', /landfall|land enters/i],
+];

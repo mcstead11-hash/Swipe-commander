@@ -1,0 +1,134 @@
+import { describe, it, expect } from 'vitest';
+import { parseText, exportText } from '../src/engine/importExport';
+import { seedCards } from '../src/data/cards';
+import { deckStats, bracketStatus, bracketFlags, deckNotes } from '../src/engine/stats';
+import { heuristicRoles, setOtagRoles, rolesOf } from '../src/engine/roles';
+import { rank, scoreCard, learn, excluded } from '../src/engine/score';
+import { upgradePairs } from '../src/engine/upgrade';
+import { edhrecSlug } from '../src/sources/edhrec';
+import { card, deck, settings, baseline } from './fixtures';
+
+const cmdr = card('Cmdr', { typeLine: 'Legendary Creature — Elf', identity: ['G'], mv: 4 });
+const sol = card('Sol Ring', { oracle: '{T}: Add {C}{C}.', mv: 1, producedMana: ['C'], gameChanger: true, priceUsd: 2 });
+const rampant = card('Rampant Growth', { oracle: 'Search your library for a basic land card, put that card onto the battlefield tapped', identity: ['G'], typeLine: 'Sorcery', manaCost: '{1}{G}' });
+const harmonize = card('Harmonize', { oracle: 'Draw three cards.', identity: ['G'], typeLine: 'Sorcery', mv: 4, manaCost: '{2}{G}{G}' });
+const forest = card('Forest', { typeLine: 'Basic Land — Forest', isLand: true, producedMana: ['G'], mv: 0, priceUsd: 0 });
+const mdfc = card('Turntimber Symbiosis // Turntimber, Serpentine Wood', { isMdfcLand: true, identity: ['G'], mv: 7, producedMana: ['G'], typeLine: 'Sorcery // Land' });
+const armageddon = card('Armageddon', { oracle: 'Destroy all lands.', identity: ['W'], typeLine: 'Sorcery' });
+const pricey = card('Gaea\'s Cradle', { priceUsd: 900, isLand: true, typeLine: 'Legendary Land' });
+seedCards([cmdr, sol, rampant, harmonize, forest, mdfc, armageddon, pricey]);
+
+describe('import/export', () => {
+  it('parses Moxfield-style text with sections and set codes', () => {
+    const d = parseText('1 Sol Ring (C21) 263 *F*\n2x Forest\n\nCOMMANDER:\n1 Cmdr\n\nMAYBEBOARD:\n1 Harmonize');
+    expect(d.commanders).toEqual(['Cmdr']);
+    expect(d.cards).toEqual([{ name: 'Sol Ring', qty: 1 }, { name: 'Forest', qty: 2 }]);
+    expect(d.maybe).toEqual([{ name: 'Harmonize', qty: 1 }]);
+  });
+  it('parses Archidekt commander tags', () => {
+    const d = parseText('1x Cmdr (abc) 1 [Commander{top}]\n1x Sol Ring [Ramp]');
+    expect(d.commanders).toEqual(['Cmdr']);
+    expect(d.cards[0].name).toBe('Sol Ring');
+  });
+  it('round-trips plain export', () => {
+    const txt = exportText(['Cmdr'], [{ name: 'Sol Ring', qty: 1, board: 'main' }], 'plain');
+    const back = parseText(txt);
+    expect(back.commanders).toEqual(['Cmdr']);
+    expect(back.cards).toEqual([{ name: 'Sol Ring', qty: 1 }]);
+  });
+});
+
+describe('roles', () => {
+  it('uses text patterns as fallback', () => {
+    expect(heuristicRoles(rampant)).toContain('ramp');
+    expect(heuristicRoles(harmonize)).toContain('draw');
+  });
+  it('prefers otags when known', () => {
+    setOtagRoles('Sol Ring', ['ramp']);
+    expect(rolesOf(sol)).toEqual(['ramp']);
+  });
+});
+
+describe('stats', () => {
+  it('counts MDFCs as half a land', () => {
+    const s = deckStats(deck({ cards: [{ name: 'Forest', qty: 10, board: 'main', addedBy: 'lands' }, { name: mdfc.name, qty: 2, board: 'main', addedBy: 'swipe' }] }));
+    expect(s.realLands).toBe(10);
+    expect(s.mdfcs).toBe(2);
+    expect(s.lands).toBe(11);
+  });
+  it('notes light categories', () => {
+    const s = deckStats(deck({ cards: [{ name: 'Harmonize', qty: 1, board: 'main', addedBy: 'swipe' }] }));
+    expect(deckNotes(s, baseline).some((n) => n.startsWith('Light on ramp'))).toBe(true);
+  });
+});
+
+describe('bracket guard', () => {
+  it('flags a Game Changer in bracket 2 while within, and drops flags once broken', () => {
+    const d = deck({ bracket: 2 });
+    const s = deckStats(d);
+    const st = bracketStatus(d, s, []);
+    expect(st.within).toBe(true);
+    expect(bracketFlags(sol, d, s, st, [])).toContain('Game Changer');
+    const d2 = deck({ bracket: 2, cards: [{ name: 'Sol Ring', qty: 1, board: 'main', addedBy: 'swipe' }] });
+    const s2 = deckStats(d2);
+    const st2 = bracketStatus(d2, s2, []);
+    expect(st2.within).toBe(false);
+    expect(bracketFlags(armageddon, d2, s2, st2, [])).toEqual([]);
+  });
+  it('flags mass land denial by text', () => {
+    const d = deck({ bracket: 3 });
+    const s = deckStats(d);
+    expect(bracketFlags(armageddon, d, s, bracketStatus(d, s, []), [])).toContain('Mass land denial');
+  });
+  it('flags two-card combos', () => {
+    const d = deck({ bracket: 3 });
+    const s = deckStats(d);
+    expect(bracketFlags(harmonize, d, s, bracketStatus(d, s, []), [{ cards: ['Harmonize', 'Cmdr'], produces: [] }])).toContain('Two-card combo');
+  });
+});
+
+describe('scoring', () => {
+  const d = deck();
+  const s = deckStats(d);
+  const ctx = { deck: d, stats: s, baseline, settings };
+  it('excludes off-color and over-budget cards but never bracket-breakers', () => {
+    expect(excluded(armageddon, d, s, ['G'])).toBe('colors');
+    expect(excluded(sol, deck({ budgetCard: 1 }), s, ['G'])).toBe('over card budget');
+    expect(excluded(sol, deck({ bracket: 1 }), s, ['G'])).toBeNull();
+  });
+  it('boosts role gaps and explains why', () => {
+    const r = scoreCard(rampant, undefined, ctx);
+    expect(r.signals.roleGap).toBe(1);
+    expect(r.reasons[0]).toMatch(/Fills ramp/);
+  });
+  it('learns from swipes', () => {
+    const { deck: aff } = learn({}, {}, ['role:draw'], 1);
+    const before = scoreCard(harmonize, undefined, ctx).score;
+    const after = scoreCard(harmonize, undefined, { ...ctx, deck: { ...d, affinity: { 'role:draw': aff['role:draw'] * 10 } } }).score;
+    expect(after).toBeGreaterThan(before);
+  });
+  it('ranks source signals', () => {
+    const pool = new Map([['Harmonize', { name: 'Harmonize', signals: { 'edhrec.inclusion': 0.9 }, reasons: ['popular'] }]]);
+    const ranked = rank([rampant, harmonize], pool, ctx, ['G']);
+    expect(ranked[0].card.name).toBe('Harmonize');
+  });
+});
+
+describe('upgrade', () => {
+  it('pairs a pricey card with a cheaper one in the same role for budget goal', () => {
+    const exp = card('Expensive Draw', { oracle: 'Draw two cards.', identity: ['G'], priceUsd: 40, mv: 4 });
+    seedCards([exp]);
+    const d = deck({ cards: [{ name: 'Expensive Draw', qty: 1, board: 'main', addedBy: 'import' }] });
+    const s = deckStats(d);
+    const pairs = upgradePairs('budget', new Map(), [harmonize], { deck: d, stats: s, baseline, settings }, ['G'], new Set());
+    expect(pairs[0].cut.card.name).toBe('Expensive Draw');
+    expect(pairs[0].add.card.name).toBe('Harmonize');
+  });
+});
+
+describe('edhrec slug', () => {
+  it('handles partners and punctuation', () => {
+    expect(edhrecSlug(["Atraxa, Praetors' Voice"])).toBe('atraxa-praetors-voice');
+    expect(edhrecSlug(['Tymna the Weaver', 'Kraum, Ludevic\'s Opus'])).toBe('kraum-ludevics-opus-tymna-the-weaver');
+  });
+});

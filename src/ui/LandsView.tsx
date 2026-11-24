@@ -1,0 +1,77 @@
+import { useState } from 'react';
+import { tuning } from '../config/tuning';
+import { useStore } from '../state/store';
+import { targets, fmt, colorName } from '../engine/stats';
+import { useStats, useFeed } from './hooks';
+import { SwipeStack, swipeVia } from './SwipeStack';
+import { Sheet, CardDetails } from './Sheets';
+import { isBasic } from '../data/cards';
+
+const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
+
+export function LandsView() {
+  const { deck, stats } = useStats();
+  const { baseline, identity, swipe, undo, setQty } = useStore();
+  const feed = useFeed({ kind: 'lands' });
+  const [details, setDetails] = useState(false);
+  if (!deck || !stats) return null;
+  const want = targets(baseline).lands;
+  const ranked = feed.ranked.filter((s) => !isBasic(s.card.name));
+  const cur = ranked[0];
+  const basics = identity.length ? identity.map((c) => BASICS[c]) : ['Wastes'];
+  const qty = (n: string) => deck.cards.find((c) => c.name === n && c.board === 'main')?.qty || 0;
+
+  const autoBasics = () => {
+    const slotsLeft = Math.max(0, Math.round(want - stats.lands + basics.reduce((s, b) => s + qty(b), 0)));
+    const totalPips = identity.reduce((s, c) => s + stats.pips[c], 0) || identity.length || 1;
+    let left = slotsLeft;
+    basics.forEach((b, i) => {
+      const c = identity[i];
+      const n = i === basics.length - 1 ? left : Math.round((slotsLeft * (c ? stats.pips[c] || 1 : 1)) / totalPips);
+      left -= n;
+      setQty(b, Math.max(0, n));
+    });
+  };
+
+  return (
+    <div className="lands">
+      <div className="pad tight">
+        <div className="land-summary">
+          <b>{fmt(stats.lands)}</b> / {want} lands
+          {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''} counted as {fmt(stats.mdfcs * tuning.lands.mdfcLandValue)} land{stats.mdfcs * tuning.lands.mdfcLandValue === 1 ? '' : 's'}</div>}
+        </div>
+        <div className="basics">
+          {basics.map((b) => (
+            <div key={b} className="basic">
+              <span>{b}</span>
+              <button onClick={() => setQty(b, qty(b) - 1)}>−</button>
+              <b>{qty(b)}</b>
+              <button onClick={() => setQty(b, qty(b) + 1)}>+</button>
+            </div>
+          ))}
+          <button className="btn ghost small" onClick={autoBasics}>Fill basics by pips</button>
+        </div>
+        <div className="muted small">
+          Sources: {identity.map((c) => `${colorName(c)} ${fmt(stats.sources[c])} (${stats.pips[c]} pips)`).join(' · ') || 'colorless'}
+        </div>
+      </div>
+      <div className="swipe-view">
+        <SwipeStack
+          card={cur?.card}
+          behind={ranked[1]?.card}
+          upcoming={ranked.slice(1, 4).map((r) => r.card)}
+          onTap={() => setDetails(true)}
+          onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
+          overlay={<div className="empty-note">No more nonbasic lands to suggest.</div>}
+        />
+        <div className="swipe-buttons">
+          <button className="round small" onClick={undo} aria-label="Undo">↺</button>
+          <button className="round" onClick={() => swipeVia('left')} disabled={!cur}>✕</button>
+          <button className="round small" onClick={() => swipeVia('up')} disabled={!cur}>☆</button>
+          <button className="round yes" onClick={() => swipeVia('right')} disabled={!cur}>✓</button>
+        </div>
+      </div>
+      {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
+    </div>
+  );
+}

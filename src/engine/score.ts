@@ -1,0 +1,168 @@
+import { tuning } from '../config/tuning';
+import type { Baseline, Card, Deck, Settings } from '../data/types';
+import type { Candidate } from '../sources/types';
+import { fitsIdentity, norm } from '../data/cards';
+import { rolesOf, featuresOf } from './roles';
+import { targets, type DeckStats } from './stats';
+
+export interface Scored {
+  card: Card;
+  score: number;
+  signals: Record<string, number>;
+  reasons: string[];
+  roles: string[];
+}
+
+export interface ScoreContext {
+  deck: Deck;
+  stats: DeckStats;
+  baseline: Baseline;
+  settings: Settings;
+  weights?: Record<string, number>; // overrides (upgrade goals)
+}
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+export function themeWords(theme: string): string[] {
+  const stop = new Set(['the', 'and', 'with', 'deck', 'for', 'that', 'cards', 'card', 'lots', 'more', 'want', 'like']);
+  return theme.toLowerCase().split(/[^a-z0-9+/-]+/).filter((w) => w.length > 2 && !stop.has(w));
+}
+
+export function affinityScore(features: string[], deck: Deck, settings: Settings) {
+  if (!features.length) return { value: 0, top: '' };
+  let sum = 0, best = 0, top = '';
+  for (const f of features) {
+    const v = (deck.affinity[f] || 0) + tuning.learning.globalShare * (settings.globalAffinity[f] || 0);
+    sum += v;
+    if (v > best) { best = v; top = f; }
+  }
+  return { value: Math.max(-1, Math.min(1, sum / Math.sqrt(features.length) / tuning.learning.clamp)), top };
+}
+
+const featureLabel = (f: string) => {
+  const [kind, v] = f.split(':');
+  if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
+  if (kind === 'mv') return `${v}-drops`;
+  if (kind === 'theme') return `${v} cards`;
+  return v + (kind === 'type' || kind === 'sub' ? 's' : '');
+};
+
+/** Excluded from suggestion feeds (never because of brackets: those are only flagged). */
+export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: string[]): string | null {
+  if (deck.cards.some((c) => c.name === card.name) && !/^Basic/.test(card.typeLine)) return 'in deck';
+  if (deck.skipped.includes(card.name)) return 'skipped';
+  if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
+  if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
+  if (!card.legalCommander) return 'not legal';
+  if (deck.budgetCard && (card.priceUsd ?? 0) > deck.budgetCard) return 'over card budget';
+  if (deck.budgetDeck && (card.priceUsd ?? 0) > deck.budgetDeck - stats.price) return 'over deck budget';
+  return null;
+}
+
+export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreContext): Scored {
+  const w = { ...tuning.weights, ...(ctx.weights || {}) };
+  const signals: Record<string, number> = { ...(cand?.signals || {}) };
+  const reasons: string[] = [];
+  const t = targets(ctx.baseline);
+  const roles = rolesOf(card);
+
+  // Role gaps
+  let gap = 0, gapRole = '';
+  for (const r of roles) {
+    const want = t.roles[r] || 0;
+    if (!want) continue;
+    const g = Math.max(0, want - (ctx.stats.roles[r] || 0)) / want;
+    if (g > gap) { gap = g; gapRole = r; }
+  }
+  if (gap > 0) {
+    signals.roleGap = gap;
+    const label = tuning.roles.find((r) => r.key === gapRole)!.label;
+    reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
+  }
+  if (!roles.length && !card.isLand) signals.noRole = 1;
+
+  // Curve
+  if (!card.isLand) {
+    const b = Math.min(6, Math.round(card.mv));
+    const totalTarget = t.curve.reduce((a, x) => a + x, 0) || 1;
+    const nonland = ctx.stats.curve.reduce((a, x) => a + x, 0);
+    const progress = nonland / totalTarget;
+    const want = t.curve[b] || 0;
+    const fill = want ? ctx.stats.curve[b] / want : 1;
+    if (ctx.stats.curve[b] >= want && want >= 0 && nonland > 10) signals.curveOver = Math.min(1, (ctx.stats.curve[b] - want + 1) / 3);
+    else if (fill < progress) signals.curveFit = Math.min(1, progress - fill);
+  }
+
+  // Learned taste
+  const aff = affinityScore(featuresOf(card), ctx.deck, ctx.settings);
+  if (aff.value) signals.affinity = aff.value;
+  if (aff.value > 0.15 && aff.top) reasons.push(`You've been picking ${featureLabel(aff.top)}`);
+
+  // Theme notes
+  const words = themeWords(ctx.deck.theme);
+  if (words.length) {
+    const text = (card.oracle + ' ' + card.typeLine + ' ' + card.name).toLowerCase();
+    const hits = words.filter((x) => text.includes(x.replace(/s$/, '')));
+    if (hits.length) {
+      signals.theme = Math.min(1, hits.length / Math.min(2, words.length));
+      reasons.push(`Matches your theme: ${hits.join(', ')}`);
+    }
+  }
+
+  // Collection
+  if (ctx.settings.collectionOn && ctx.settings.collection.some((n) => norm(n) === norm(card.name))) {
+    signals.owned = 1;
+    reasons.push('You own it');
+  }
+
+  // Budget pressure
+  if (ctx.deck.budgetDeck && card.priceUsd) {
+    const remaining = Math.max(1, ctx.deck.budgetDeck - ctx.stats.price);
+    const slotsLeft = Math.max(1, 100 - ctx.stats.size);
+    if (card.priceUsd > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, card.priceUsd / remaining);
+  }
+
+  signals.jitter = hash(card.name + ctx.deck.id);
+
+  let score = 0;
+  for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
+  return { card, score, signals, reasons: [...(cand?.reasons || []), ...reasons], roles };
+}
+
+export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[]): Scored[] {
+  return cards
+    .filter((c) => !excluded(c, ctx.deck, ctx.stats, identity))
+    .map((c) => scoreCard(c, pool.get(c.name), ctx))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Picks the next card: usually the best, sometimes one a bit further down (exploration). */
+export function pickNext(ranked: Scored[], rng = Math.random): Scored | undefined {
+  if (!ranked.length) return undefined;
+  if (rng() < tuning.feed.explore) {
+    const i = Math.floor(rng() * Math.min(tuning.feed.exploreDepth, ranked.length));
+    return ranked[i];
+  }
+  return ranked[0];
+}
+
+/** Updates affinity maps after an action. Returns new maps. */
+export function learn(
+  deckAff: Record<string, number>,
+  globalAff: Record<string, number>,
+  features: string[],
+  signal: number,
+) {
+  const L = tuning.learning;
+  const d = { ...deckAff }, g = { ...globalAff };
+  const clamp = (x: number) => Math.max(-L.clamp, Math.min(L.clamp, x));
+  for (const f of features) {
+    d[f] = clamp((d[f] || 0) + signal * L.deckRate);
+    g[f] = clamp((g[f] || 0) + signal * L.globalRate);
+  }
+  return { deck: d, global: g };
+}
