@@ -24,6 +24,7 @@ interface Props {
   card?: Card;
   upcoming?: Card[];
   flags?: string[];
+  combo?: string;
   onSwipe: (dir: SwipeDir) => void;
   onTap: () => void;
   allowUp?: boolean;
@@ -33,7 +34,7 @@ interface Props {
 
 const THRESH = 90;
 
-export function SwipeStack({ card, upcoming = [], flags = [], onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
   const [face, setFace] = useState(0);
@@ -95,7 +96,12 @@ export function SwipeStack({ card, upcoming = [], flags = [], onSwipe, onTap, al
         onPointerCancel={() => setDrag({ x: 0, y: 0, active: false })}
       >
         <CardImage card={card} face={face} />
-        {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
+        {(flags.length > 0 || combo) && (
+          <div className="pills">
+            {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
+            {combo && <div className="flag-pill combo-pill">{combo}</div>}
+          </div>
+        )}
         {card.images.length > 1 && (
           <button className="flip-btn" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setFace((f) => (f + 1) % card.images.length); }} aria-label="Flip card">⟲</button>
         )}

@@ -33,6 +33,8 @@ export const tuning = {
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     visionPerfect: 6, // matches a starred (perfect fit) theme
+    comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
+    comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
@@ -71,6 +73,42 @@ export const tuning = {
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
     poolSize: 150, // how many top candidates the rounds draw from
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
+  },
+
+  /* ---------- "What do you want this deck to do?" ----------
+   * Phrases in your answer map to mechanics (same keys as theme chips).
+   * Creature types are matched automatically ("elves" -> elf cards).
+   * `chips` are the quick picks shown under the question.
+   */
+  goal: {
+    chips: ['Go wide with tokens', "Steal opponents' stuff", 'Big splashy turns', 'Grind value from the graveyard', 'Voltron one big threat', 'Spells matter', 'Drain and lifegain', 'Lock the table down', 'Mill everyone', 'Blink and ETB value', '+1/+1 counters', 'Landfall'],
+    keywords: {
+      token: ['theme:tokens'], 'go wide': ['theme:tokens', 'theme:attack'], wide: ['theme:tokens'],
+      steal: ['theme:theft'], theft: ['theme:theft'], 'opponents\' stuff': ['theme:theft'], control: ['theme:theft'],
+      big: ['theme:big'], splash: ['theme:big'], huge: ['theme:big'], ramp: ['theme:big', 'theme:landfall'],
+      graveyard: ['theme:graveyard'], recursion: ['theme:graveyard'], reanimat: ['theme:graveyard'], grind: ['theme:graveyard'],
+      voltron: ['theme:voltron'], equipment: ['theme:voltron'], aura: ['theme:voltron', 'theme:enchantments'],
+      spell: ['theme:spells'], storm: ['theme:spells', 'theme:copy'], copy: ['theme:copy'],
+      drain: ['theme:lifegain', 'theme:burn'], lifegain: ['theme:lifegain'], life: ['theme:lifegain'], burn: ['theme:burn'], damage: ['theme:burn'],
+      lock: ['theme:stax'], stax: ['theme:stax'], tax: ['theme:stax'],
+      mill: ['theme:mill'], blink: ['theme:blink', 'theme:etb'], flicker: ['theme:blink'], etb: ['theme:etb'],
+      counter: ['theme:counters'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
+      sacrifice: ['theme:sacrifice'], aristocrat: ['theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
+      discard: ['theme:discard'], wheel: ['theme:discard', 'theme:draw'], flying: ['theme:flying'], fliers: ['theme:flying'],
+      attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
+    } as Record<string, string[]>,
+    roundBoost: 1.5, // how much the direction rounds favor cards matching your goal
+  },
+
+  /* ---------- Combos (2-3 card infinites, via Commander Spellbook) ----------
+   * Per deck: off = push combo-completing cards way down, flag = show an ∞
+   * badge, seek = boost them. Combos with more than maxCards pieces are ignored.
+   */
+  combos: {
+    default: 'flag' as 'off' | 'flag' | 'seek',
+    maxCards: 3,
+    infiniteOnly: true, // only combos whose results include something infinite
+    // weights: comboOff / comboSeek in `weights` above
   },
 
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------

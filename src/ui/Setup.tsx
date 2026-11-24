@@ -77,6 +77,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [budgetDeck, setBudgetDeck] = useState('');
   const [theme, setTheme] = useState('');
   const [goal, setGoal] = useState('powerUp');
+  const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
   const [err, setErr] = useState('');
   const pk = cmdr ? partnerKind(cmdr) : null;
@@ -96,7 +97,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
     createDeck({
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
-      commanders, companion: companion?.name, bracket, theme, mode, upgradeGoal: mode === 'upgrade' ? goal : undefined,
+      commanders, companion: companion?.name, bracket, theme, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
       budgetCard: budgetCard ? Number(budgetCard) : undefined, budgetDeck: budgetDeck ? Number(budgetDeck) : undefined,
       cards: imported
         ? [
@@ -128,6 +129,8 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             ))}
             <span className="muted small">{tuning.brackets[bracket].label}</span>
           </div>
+          <h5>Infinite combos (2-3 cards)</h5>
+          <ComboChips value={combo} onChange={setCombo} />
           {mode === 'upgrade' && (
             <>
               <h5>Goal</h5>
@@ -148,5 +151,24 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
         </>
       )}
     </div>
+  );
+}
+
+export const COMBO_LABELS = { off: 'Off', flag: 'Flag', seek: 'Seek' } as const;
+const COMBO_HELP = {
+  off: 'Combo pieces get pushed way down.',
+  flag: 'Combo pieces show an ∞ badge naming the partner cards.',
+  seek: 'Combo pieces get boosted.',
+};
+export function ComboChips({ value, onChange }: { value: 'off' | 'flag' | 'seek'; onChange: (v: 'off' | 'flag' | 'seek') => void }) {
+  return (
+    <>
+      <div className="chips">
+        {(['off', 'flag', 'seek'] as const).map((m) => (
+          <button key={m} className={'chip' + (value === m ? ' on' : '')} onClick={() => onChange(m)}>{COMBO_LABELS[m]}</button>
+        ))}
+      </div>
+      <div className="muted small">{COMBO_HELP[value]}</div>
+    </>
   );
 }

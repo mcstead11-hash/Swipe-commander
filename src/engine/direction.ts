@@ -48,11 +48,15 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
  * The next round's options. Round 1: diverse directions. Later: cards that
  * build on the picks, plus contrast card(s) that go somewhere new.
  */
-export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random): Card[] {
+export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = []): Card[] {
   const D = tuning.direction;
   const eligible = pool
     .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name))
-    .map((c) => ({ c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise, f: mech(c) }))
+    .map((c) => {
+      const f = mech(c);
+      const goalHits = seed.filter((x) => f.has(x)).length;
+      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost, f };
+    })
     .filter((x) => x.f.size > 0)
     .sort((a, b) => b.base - a.base)
     .slice(0, D.poolSize);

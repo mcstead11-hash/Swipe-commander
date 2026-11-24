@@ -57,6 +57,8 @@ export interface DeckVision {
   features: string[]; // e.g. 'sub:elf', 'theme:tokens' (editable as chips)
   perfect?: string[]; // picks marked "perfect fit"
   starred?: string[]; // features that carry perfect-fit weight
+  goal?: string; // "what do you want this deck to do?"
+  goalFeatures?: string[]; // mechanics parsed from the goal
 }
 
 export interface Deck {
@@ -66,6 +68,7 @@ export interface Deck {
   companion?: string;
   bracket: number;
   spice?: number; // 1-5
+  comboMode?: 'off' | 'flag' | 'seek'; // 2-3 card infinite combos
   vision?: DeckVision; // direction picked after choosing the commander
   budgetCard?: number;
   budgetDeck?: number;

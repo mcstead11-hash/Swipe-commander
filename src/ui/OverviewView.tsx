@@ -7,6 +7,8 @@ import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { Bar } from './RolesView';
 import { VisionSummary } from './Direction';
+import { ComboChips } from './Setup';
+import { relevantCombos, comboMode } from '../engine/combos';
 
 export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
   const { deck, stats } = useStats();
@@ -78,10 +80,10 @@ export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
         <Bar key={c} have={stats.sources[c]} want={Math.max(1, Math.round(stats.pips[c] / 2.5))} label={colorName(c)} right={`${fmt(stats.sources[c])} sources · ${stats.pips[c]} pips`} />
       ))}
 
-      {combos.included.length > 0 && (
+      {relevantCombos(combos.included).length > 0 && (
         <>
-          <h5>Combos in deck</h5>
-          <ul className="notes">{combos.included.slice(0, 8).map((c, i) => <li key={i}>{c.cards.join(' + ')}{c.produces[0] ? `: ${c.produces[0]}` : ''}</li>)}</ul>
+          <h5>Infinite combos in deck</h5>
+          <ul className="notes">{relevantCombos(combos.included).slice(0, 8).map((c, i) => <li key={i}>{c.cards.join(' + ')}{c.produces[0] ? `: ${c.produces[0]}` : ''}</li>)}</ul>
         </>
       )}
 
@@ -97,6 +99,9 @@ export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
       <label className="field">Spice: {deck.spice ?? tuning.spice.default} ({tuning.spice.levels[deck.spice ?? tuning.spice.default].label})
         <input type="range" min={1} max={5} step={1} value={deck.spice ?? tuning.spice.default} onChange={(e) => updateDeck({ spice: Number(e.target.value) })} style={{ accentColor: 'var(--accent)' }} />
       </label>
+      <div className="field">Infinite combos (2-3 cards)
+        <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />
+      </div>
       <label className="field">Theme notes<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>
       <div className="row">
         <label className="field">Max per card $<input className="input" inputMode="decimal" value={deck.budgetCard ?? ''} onChange={(e) => updateDeck({ budgetCard: e.target.value ? Number(e.target.value) : undefined })} /></label>

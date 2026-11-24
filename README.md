@@ -16,11 +16,15 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 
 ## Deck direction
 
-Right after choosing a commander, five quick rounds of "pick 1 of 3" set the deck's vision. Round 1 offers three different directions for the commander. Each later round shows two cards that build on your picks and one that goes somewhere else. You can search your own card or skip a round. Picks aren't added to the deck unless you tick them at the end. Their creature types, keywords and mechanics become theme chips that steer the feed and the deep-cut searches. Tap ★ Perfect fit instead of a plain pick (or star it on the summary) and that card's themes carry much more weight, in the later rounds and in the feed (`direction.perfectMultiplier` and the `visionPerfect` weight). Star or drop chips, toggle perfect fits, or redo the rounds from the Overview tab. Settings are under `direction` in the tuning file.
+Right after choosing a commander, the app asks "What do you want this deck to do?" Type anything or tap quick picks like "Go wide with tokens". Phrases and creature types in your answer become themes that steer the rounds and the feed (phrase map under `goal` in the tuning file; edit the answer later on the Overview tab). Then five quick rounds of "pick 1 of 3" set the deck's vision. Round 1 offers three different directions for the commander. Each later round shows two cards that build on your picks and one that goes somewhere else. You can search your own card or skip a round. Picks aren't added to the deck unless you tick them at the end. Their creature types, keywords and mechanics become theme chips that steer the feed and the deep-cut searches. Tap ★ Perfect fit instead of a plain pick (or star it on the summary) and that card's themes carry much more weight, in the later rounds and in the feed (`direction.perfectMultiplier` and the `visionPerfect` weight). Star or drop chips, toggle perfect fits, or redo the rounds from the Overview tab. Settings are under `direction` in the tuning file.
 
 ## Feed order
 
 The main feed opens with the cards that make the deck unique (EDHREC synergy, theme matches, combos). Generic staples like low-synergy ramp, draw and removal are held back until you've picked about 20 core cards, then phase in over the next 15, with synergistic ones first. A ramp card that synergizes, like Elvish Archdruid in elves, counts as core and can show up early. The thresholds are under `phasing` in the tuning file. The Roles tab feeds aren't phased.
+
+## Infinite combos (2-3 cards)
+
+Per deck (set at setup or in Overview → Deck settings), using Commander Spellbook. Only combos of 2 or 3 cards that produce something infinite count. **Off** pushes cards that would complete one way down. **Flag** (default) shows an ∞ badge naming the partner cards. **Seek** boosts them. The bracket guard uses the same 2-card infinite list, and when both apply the card shows one "⚠ ∞" badge. Settings under `combos` and the `comboOff` / `comboSeek` weights.
 
 ## Spice (1-5)
 

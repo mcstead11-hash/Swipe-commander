@@ -11,13 +11,19 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
   const [details, setDetails] = useState(false);
   const cur = feed.current;
   const flags = cur ? feed.flagsFor(cur.card) : [];
+  const comboText = cur ? feed.comboFor(cur.card) : '';
+  // One pill when a combo also trips the bracket: "⚠ ∞ with X"
+  const merged = !!comboText && flags.includes('Two-card combo');
+  const pillFlags = merged ? flags.filter((f) => f !== 'Two-card combo') : flags;
+  const combo = merged ? '⚠ ' + comboText : comboText;
   return (
     <div className="swipe-view">
       {header}
       <SwipeStack
         card={cur?.card}
         upcoming={feed.next.map((n) => n.card)}
-        flags={flags}
+        flags={pillFlags}
+        combo={combo}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
         overlay={

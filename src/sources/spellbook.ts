@@ -1,5 +1,6 @@
 import type { CardSource, Candidate, SourceContext } from './types';
 import { getJson } from '../data/http';
+import { relevantCombos } from '../engine/combos';
 
 /** Commander Spellbook: cards that complete a combo with what's already in the deck. */
 
@@ -34,7 +35,8 @@ export async function findCombos(commanders: string[], main: string[]) {
 async function combosFor(ctx: SourceContext): Promise<Candidate[]> {
   const main = ctx.deck.cards.filter((c) => c.board === 'main').map((c) => c.name);
   if (!main.length) return [];
-  const { almost } = await findCombos(ctx.deck.commanders, main);
+  const { almost: all } = await findCombos(ctx.deck.commanders, main);
+  const almost = relevantCombos(all); // 2-3 card infinites only
   const have = new Set([...main, ...ctx.deck.commanders]);
   const out = new Map<string, Candidate>();
   for (const combo of almost) {
@@ -42,8 +44,6 @@ async function combosFor(ctx: SourceContext): Promise<Candidate[]> {
     if (missing.length !== 1) continue;
     const name = missing[0];
     const cand = out.get(name) || { name, signals: { 'spellbook.combo': 1 }, reasons: [] };
-    const partners = combo.cards.filter((n) => n !== name).slice(0, 2).join(' + ');
-    cand.reasons.push(`Combos with ${partners}${combo.produces[0] ? ` (${combo.produces[0]})` : ''}`);
     out.set(name, cand);
   }
   return [...out.values()];

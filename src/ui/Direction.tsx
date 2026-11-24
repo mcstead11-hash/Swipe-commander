@@ -4,6 +4,7 @@ import { useStore, useDeck } from '../state/store';
 import { cached, getCard, autocomplete } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures } from '../engine/direction';
+import { goalFeatures } from '../engine/goal';
 import { featureLabel } from '../engine/score';
 import { CardImage } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
@@ -21,6 +22,9 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const [round, setRound] = useState(0);
   const [options, setOptions] = useState<Card[]>([]);
   const [q, setQ] = useState('');
+  const [goal, setGoal] = useState(deck?.vision?.goal || '');
+  const [goalDone, setGoalDone] = useState(false);
+  const goalFeats = useMemo(() => goalFeatures(goal, poolCards), [goal, poolCards]);
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
@@ -32,12 +36,12 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const ready = !loading && poolCards.length > 0;
 
   useEffect(() => {
-    if (!deck || !ready || finished) return;
-    const opts = nextRound(poolCards, pool, picks, shown, deck, perfect);
+    if (!deck || !ready || finished || !goalDone) return;
+    const opts = nextRound(poolCards, pool, picks, shown, deck, perfect, Math.random, goalFeats);
     setOptions(opts);
     setShown((s) => new Set([...s, ...opts.map((o) => o.name)]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round, ready]);
+  }, [round, ready, goalDone]);
 
   useEffect(() => {
     const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
@@ -46,7 +50,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
 
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
   const inferred = useMemo(() => visionFeatures(picks, commanders, perfect), [picks, commanders, perfect]);
-  const chips = inferred.features.filter((f) => !dropped.has(f));
+  const chips = [...new Set([...goalFeats, ...inferred.features])].filter((f) => !dropped.has(f));
   const isStar = (f: string) => starToggle.get(f) ?? inferred.starred.includes(f);
 
   if (!deck) return null;
@@ -65,10 +69,36 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     setRound((r) => r - 1);
   };
   const finish = async () => {
-    updateDeck({ vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar) } });
+    updateDeck({ vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats } });
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
   };
+
+  if (!goalDone) {
+    const toggleChip = (c: string) => {
+      const parts = goal.split(/\s*,\s*/).filter(Boolean);
+      const has = parts.some((p) => p.toLowerCase() === c.toLowerCase());
+      setGoal((has ? parts.filter((p) => p.toLowerCase() !== c.toLowerCase()) : [...parts, c]).join(', '));
+    };
+    return (
+      <div className="pad direction goal-step">
+        <div className="subhead">
+          <span />
+          <span>Deck direction</span>
+          <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
+        </div>
+        <h2 className="goal-q">What do you want this deck to do?</h2>
+        <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
+        <div className="chips goal-chips">
+          {tuning.goal.chips.map((c) => (
+            <button key={c} className={'chip' + (goal.toLowerCase().includes(c.toLowerCase()) ? ' on' : '')} onClick={() => toggleChip(c)}>{c}</button>
+          ))}
+        </div>
+        {goalFeats.length > 0 && <div className="muted small">Looking for: {goalFeats.map(featureLabel).join(', ')}</div>}
+        <button className="btn wide" onClick={() => setGoalDone(true)}>{goal.trim() ? 'Next: pick cards' : 'Skip to picking cards'}</button>
+      </div>
+    );
+  }
 
   if (finished) {
     return (
@@ -99,6 +129,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
           ))}
         </div>
         {picks.length === 0 && <div className="muted">You skipped every round, so there's no vision yet. That's fine.</div>}
+        {goal.trim() && <div className="goal-line">“{goal.trim()}”</div>}
         {chips.length > 0 && (
           <>
             <h5>Themes (tap to star, × to drop)</h5>
@@ -120,7 +151,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   return (
     <div className="direction-screen">
       <div className="subhead">
-        {round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <span />}
+        {round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}
         <span>Deck direction · {round + 1} of {rounds}</span>
         <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
       </div>
@@ -191,6 +222,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
             })}
           </div>
           <div className="muted small">Tap a card or theme to star it as a perfect fit.</div>
+          <GoalEditor />
           <div className="chips">
             {v.features.map((f) => (
               <span key={f} className={'chip on' + (starred.has(f) ? ' star' : '')}>
@@ -200,7 +232,24 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
             ))}
           </div>
         </>
-      ) : <div className="muted small">No direction set. Pick a few cards to steer suggestions.</div>}
+      ) : <><div className="muted small">No direction set. Pick a few cards to steer suggestions.</div><GoalEditor /></>}
     </div>
+  );
+}
+
+function GoalEditor() {
+  const deck = useDeck();
+  const { updateDeck, poolCards } = useStore();
+  const [text, setText] = useState(deck?.vision?.goal || '');
+  if (!deck) return null;
+  const save = () => {
+    const v = deck.vision || { picks: [], features: [] };
+    updateDeck({ vision: { ...v, goal: text.trim() || undefined, goalFeatures: goalFeatures(text, poolCards) } });
+  };
+  return (
+    <label className="field">What this deck should do
+      <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">Looking for: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
+    </label>
   );
 }

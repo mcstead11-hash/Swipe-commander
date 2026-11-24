@@ -3,6 +3,7 @@ import type { Baseline, Card, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
 import { rolesOf, bracketFlagsOf } from './roles';
 import type { Combo } from '../sources/spellbook';
+import { relevantCombos } from './combos';
 
 /** Pure deck analysis: role counts, curve, lands, pips, price, bracket. */
 
@@ -132,7 +133,7 @@ export function bracketStatus(deck: Deck, stats: DeckStats, combos: Combo[]): Br
   if (!rule.massLandDenial && stats.massLandDenial.length) problems.push(`Mass land denial: ${stats.massLandDenial.join(', ')}`);
   if (stats.extraTurns.length > rule.extraTurns) problems.push(`${stats.extraTurns.length} extra-turn cards`);
   if (stats.tutors.length > rule.tutors) problems.push(`${stats.tutors.length} tutors (limit ${rule.tutors})`);
-  const two = combos.filter((c) => c.cards.length === 2);
+  const two = relevantCombos(combos).filter((c) => c.cards.length === 2);
   if (!rule.twoCardCombos && two.length) problems.push(`Two-card combo: ${two[0].cards.join(' + ')}`);
   return { within: problems.length === 0, problems };
 }
@@ -147,7 +148,7 @@ export function bracketFlags(card: Card, deck: Deck, stats: DeckStats, status: B
   if (flags.includes('massLandDenial') && !rule.massLandDenial) out.push('Mass land denial');
   if (flags.includes('extraTurn') && stats.extraTurns.length + 1 > rule.extraTurns) out.push('Extra turns');
   if (rolesOf(card).includes('tutor') && stats.tutors.length + 1 > rule.tutors) out.push('Tutor limit');
-  if (!rule.twoCardCombos && almost.some((c) => c.cards.length === 2 && c.cards.includes(card.name))) out.push('Two-card combo');
+  if (!rule.twoCardCombos && relevantCombos(almost).some((c) => c.cards.length === 2 && c.cards.includes(card.name))) out.push('Two-card combo');
   return out;
 }
 

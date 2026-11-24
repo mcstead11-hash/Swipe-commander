@@ -83,7 +83,7 @@ describe('bracket guard', () => {
   it('flags two-card combos', () => {
     const d = deck({ bracket: 3 });
     const s = deckStats(d);
-    expect(bracketFlags(harmonize, d, s, bracketStatus(d, s, []), [{ cards: ['Harmonize', 'Cmdr'], produces: [] }])).toContain('Two-card combo');
+    expect(bracketFlags(harmonize, d, s, bracketStatus(d, s, []), [{ cards: ['Harmonize', 'Cmdr'], produces: ['Infinite mana'] }])).toContain('Two-card combo');
   });
 });
 
@@ -287,5 +287,52 @@ describe('variety', () => {
   it('old taste decays', () => {
     const r = learn({ 'sub:elf': 2 }, {}, ['sub:goblin'], 1);
     expect(r.deck['sub:elf']).toBeLessThan(2);
+  });
+});
+
+import { goalFeatures } from '../src/engine/goal';
+import { comboPieces, relevantCombos, comboBadge } from '../src/engine/combos';
+describe('deck goal', () => {
+  it('parses phrases and creature types', () => {
+    const elfCard = card('Some Elf', { typeLine: 'Creature — Elf Druid' });
+    const f = goalFeatures("Go wide with elves and steal opponents' stuff", [elfCard]);
+    expect(f).toEqual(expect.arrayContaining(['theme:tokens', 'theme:theft', 'sub:elf']));
+    expect(goalFeatures('')).toEqual([]);
+  });
+  it('boosts cards matching the goal', () => {
+    const thief = card('Thief', { identity: ['G'], typeLine: 'Sorcery', oracle: 'Gain control of target creature.' });
+    const other = card('Other', { identity: ['G'], typeLine: 'Sorcery', oracle: 'Trample.' });
+    seedCards([thief, other]);
+    const d = deck({ vision: { picks: [], features: [], goal: 'steal stuff', goalFeatures: ['theme:theft'] } });
+    const r = rank([other, thief], new Map(), { deck: d, stats: deckStats(d), baseline, settings }, ['G']);
+    expect(r[0].card.name).toBe('Thief');
+  });
+});
+
+describe('combo setting', () => {
+  const inf = { cards: ['Cmdr', 'Piece A'], produces: ['Infinite damage'] };
+  const three = { cards: ['Cmdr', 'Sol Ring', 'Piece B'], produces: ['Infinite mana'] };
+  const four = { cards: ['Cmdr', 'Sol Ring', 'X', 'Piece C'], produces: ['Infinite mana'] };
+  const finite = { cards: ['Cmdr', 'Piece D'], produces: ['Draw a card'] };
+  const pa = card('Piece A', { identity: ['G'] }), pb = card('Piece B', { identity: ['G'] });
+  seedCards([pa, pb]);
+  it('keeps only 2-3 card infinites', () => {
+    expect(relevantCombos([inf, three, four, finite])).toEqual([inf, three]);
+  });
+  it('maps missing pieces and names partners', () => {
+    const d = deck({ cards: [{ name: 'Sol Ring', qty: 1, board: 'main', addedBy: 'swipe' }] });
+    const m = comboPieces([inf, three, four, finite], d);
+    expect([...m.keys()].sort()).toEqual(['Piece A', 'Piece B']);
+    expect(comboBadge('Piece B', m.get('Piece B'))).toBe('∞ with Cmdr + Sol Ring');
+  });
+  it('off pushes pieces down, seek pushes them up', () => {
+    const base = deck({ cards: [{ name: 'Sol Ring', qty: 1, board: 'main', addedBy: 'swipe' }] });
+    const m = comboPieces([three], base);
+    const score = (mode: 'off' | 'flag' | 'seek') => {
+      const d = { ...base, comboMode: mode };
+      return scoreCard(pb, undefined, { deck: d, stats: deckStats(d), baseline, settings, comboMap: m }).score;
+    };
+    expect(score('off')).toBeLessThan(score('flag'));
+    expect(score('seek')).toBeGreaterThan(score('flag'));
   });
 });

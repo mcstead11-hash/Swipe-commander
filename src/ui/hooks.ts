@@ -7,6 +7,7 @@ import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
+import { comboPieces, comboBadge } from '../engine/combos';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -36,9 +37,9 @@ export function useFeed(filter: FeedFilter) {
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
   return useMemo(() => {
-    if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[] };
+    if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '' };
     const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
-    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck) };
+    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
     const ranked = rank(cards, pool, ctx, identity);
@@ -47,7 +48,8 @@ export function useFeed(filter: FeedFilter) {
     const current = pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth);
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
-    return { ranked, current, next: rest, status, flagsFor };
+    const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));
+    return { ranked, current, next: rest, status, flagsFor, comboFor };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, (filter as { role?: string }).role]);
 }

@@ -5,6 +5,8 @@ import { fitsIdentity, norm } from '../data/cards';
 import { rolesOf, featuresOf } from './roles';
 import { targets, type DeckStats } from './stats';
 import { isGenericStaple } from './phase';
+import type { Combo } from '../sources/spellbook';
+import { comboMode } from './combos';
 
 export interface Scored {
   card: Card;
@@ -23,6 +25,7 @@ export interface ScoreContext {
   phase?: number; // staple phase-in 0..1 (undefined = no phasing)
   deckFeatures?: Map<string, number>; // mechanic counts across your picks
   recent?: string[][]; // features of the last few cards shown, newest last
+  comboMap?: Map<string, Combo[]>; // cards that would complete a 2-3 card infinite
 }
 
 /** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
@@ -51,7 +54,7 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
     if (c) for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + 3); // commander counts extra
   }
   const starred = new Set(deck.vision?.starred || []);
-  for (const f of deck.vision?.features || []) {
+  for (const f of [...(deck.vision?.features || []), ...(deck.vision?.goalFeatures || [])]) {
     const n = tuning.direction.seedCount * (starred.has(f) ? tuning.direction.perfectMultiplier : 1);
     m.set(f, (m.get(f) || 0) + n);
   }
@@ -162,7 +165,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Deck vision
-  const vf = ctx.deck.vision?.features || [];
+  const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
   if (vf.length) {
     const hits = featuresOf(card).filter((f) => vf.includes(f));
     const star = new Set(ctx.deck.vision?.starred || []);
@@ -215,6 +218,16 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
       signals.roleGap *= ctx.phase;
       if (!signals.roleGap) reasons.splice(reasons.findIndex((r) => r.startsWith('Fills')), 1);
     }
+  }
+
+  // Combos (2-3 card infinites)
+  const combos = ctx.comboMap?.get(card.name);
+  if (combos?.length) {
+    const mode = comboMode(ctx.deck);
+    const partners = combos[0].cards.filter((n) => n !== card.name).join(' + ');
+    if (mode === 'off') { signals.comboOff = 1; delete signals['spellbook.combo']; }
+    if (mode === 'seek') signals.comboSeek = 1;
+    reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ''}`);
   }
 
   // Variety: don't serve near-copies of what you just saw

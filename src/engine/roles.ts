@@ -104,4 +104,13 @@ const THEME_HINTS: [string, RegExp][] = [
   ['flying', /flying/i],
   ['blink', /exile .* return .* to the battlefield/i],
   ['landfall', /landfall|land enters/i],
+  ['theft', /gain control of|you don't own|cast .* spells? (from among|exiled with)|an opponent's library/i],
+  ['mill', /mills?\b|puts? the top .* cards? of (their|his or her) library into/i],
+  ['voltron', /\bequip\b|equipped creature|enchanted creature gets/i],
+  ['burn', /damage to each opponent|deals? \d+ damage to (each|any|target) (player|opponent)/i],
+  ['stax', /can't (cast|attack|untap)|don't untap|cost \{\d\} more|costs? \{\d\} more/i],
+  ['copy', /\bcop(y|ies)\b/i],
+  ['big', /\{X\}|double (the|its)|extra combat/i],
+  ['dragons', /\bdragon\b/i],
+  ['politics', /each player|each opponent may|vote|goad/i],
 ];
