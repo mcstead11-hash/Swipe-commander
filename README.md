@@ -2,7 +2,7 @@
 
 Build and tune Commander decks one card at a time by swiping. Phone-first web app, single user, data stays on your device.
 
-**Live app:** https://mcstead11-hash.github.io/swipe-commander/ (add it to your home screen)
+**Live app:** https://mcstead11-hash.github.io/Swipe-commander/ (add it to your home screen)
 
 ## How it works
 
