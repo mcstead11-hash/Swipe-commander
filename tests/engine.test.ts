@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseText, exportText } from '../src/engine/importExport';
 import { seedCards } from '../src/data/cards';
 import { deckStats, bracketStatus, bracketFlags, deckNotes } from '../src/engine/stats';
-import { heuristicRoles, setOtagRoles, rolesOf } from '../src/engine/roles';
+import { heuristicRoles, setOtagRoles, rolesOf, featuresOf } from '../src/engine/roles';
 import { rank, scoreCard, learn, excluded } from '../src/engine/score';
 import { upgradePairs } from '../src/engine/upgrade';
 import { edhrecSlug } from '../src/sources/edhrec';
@@ -217,13 +217,13 @@ describe('deck direction', () => {
   seedCards(all);
   const cands = new Map(all.map((c) => [c.name, { name: c.name, signals: { 'edhrec.synergy': 0.3 }, reasons: [] }]));
   it('round 1 offers three different directions', () => {
-    const r = nextRound(all, cands, [], new Set(), deck());
+    const r = nextRound(all, cands, [], new Set(), deck(), new Set(), () => 0);
     expect(r).toHaveLength(3);
     const subs = new Set(r.map((c) => c.typeLine));
     expect(subs.size).toBe(3);
   });
   it('later rounds build on picks with one contrast card', () => {
-    const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name]), deck());
+    const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name]), deck(), new Set(), () => 0);
     expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBe(2);
     expect(r.filter((c) => !c.typeLine.includes('Elf')).length).toBe(1);
   });
@@ -257,5 +257,35 @@ describe('perfect fit', () => {
     const r = rank([hydra2, plant2], new Map(), { deck: d, stats: s, baseline, settings }, ['G']);
     expect(r[0].card.name).toBe('Plant Two');
     expect(r[0].reasons[0]).toMatch(/Perfect fit/);
+  });
+});
+
+import { pickNext, featureSimilarity } from '../src/engine/score';
+describe('variety', () => {
+  const a = card('Elf Token Maker', { identity: ['G'], typeLine: 'Creature — Elf', mv: 3, oracle: 'Create a 1/1 Elf token.' });
+  const b = card('Elf Token Maker 2', { identity: ['G'], typeLine: 'Creature — Elf', mv: 3, oracle: 'Create a 1/1 Elf token.' });
+  const c = card('Big Spell', { identity: ['G'], typeLine: 'Sorcery', mv: 6, oracle: 'Trample.' });
+  seedCards([a, b, c]);
+  it('pushes down a near-copy of a card you just saw', () => {
+    const d = deck();
+    const s = deckStats(d);
+    const pool = new Map([['Elf Token Maker 2', { name: 'Elf Token Maker 2', signals: { 'edhrec.inclusion': 0.8 }, reasons: [] }], ['Big Spell', { name: 'Big Spell', signals: { 'edhrec.inclusion': 0.3 }, reasons: [] }]]);
+    const without = rank([b, c], pool, { deck: d, stats: s, baseline, settings }, ['G']);
+    expect(without[0].card.name).toBe('Elf Token Maker 2');
+    const recent = [featuresOf(a)];
+    const withRecent = rank([b, c], pool, { deck: d, stats: s, baseline, settings, recent }, ['G']);
+    expect(withRecent[0].card.name).toBe('Big Spell');
+    expect(featureSimilarity(featuresOf(a), featuresOf(b))).toBe(1);
+  });
+  it('samples among the top few instead of always the first', () => {
+    const ranked = [5, 4.9, 4.8, 1].map((score, i) => ({ card: card('c' + i), score, signals: {}, reasons: [], roles: [] }));
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) seen.add(pickNext(ranked, Math.random, 0)!.card.name);
+    expect(seen.has('c0') && seen.has('c1') && seen.has('c2')).toBe(true);
+    expect(pickNext(ranked, Math.random, 0, 25, 6, 0)!.card.name).toBe('c0');
+  });
+  it('old taste decays', () => {
+    const r = learn({ 'sub:elf': 2 }, {}, ['sub:goblin'], 1);
+    expect(r.deck['sub:elf']).toBeLessThan(2);
   });
 });

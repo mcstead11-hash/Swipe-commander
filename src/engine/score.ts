@@ -22,6 +22,16 @@ export interface ScoreContext {
   weights?: Record<string, number>; // overrides (upgrade goals)
   phase?: number; // staple phase-in 0..1 (undefined = no phasing)
   deckFeatures?: Map<string, number>; // mechanic counts across your picks
+  recent?: string[][]; // features of the last few cards shown, newest last
+}
+
+/** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
+export function featureSimilarity(a: string[], b: string[]) {
+  const A = new Set(a.filter((f) => !f.startsWith('role:'))), B = new Set(b.filter((f) => !f.startsWith('role:')));
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
 }
 
 export const spiceLevel = (deck: Deck) => Math.min(5, Math.max(1, deck.spice ?? tuning.spice.default));
@@ -138,7 +148,12 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const shared: string[] = [];
     for (const f of mine) {
       const n = ctx.deckFeatures.get(f) || 0;
-      if (n >= 2) { sum += Math.min(1, n / 6); shared.push(f); }
+      if (n >= 2) {
+        const sat = tuning.learning.saturateAt;
+        const v = n <= sat ? Math.min(1, n / 6) : Math.max(0.2, 1 - (n - sat) / sat); // fades once a mechanic is everywhere
+        sum += v;
+        shared.push(f);
+      }
     }
     if (sum > 0) {
       signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
@@ -202,7 +217,14 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
-  signals.jitter = hash(card.name + ctx.deck.id);
+  // Variety: don't serve near-copies of what you just saw
+  if (ctx.recent?.length) {
+    const mine = featuresOf(card);
+    const sim = Math.max(...ctx.recent.map((r) => featureSimilarity(mine, r)));
+    if (sim > tuning.feed.recentSimilarity) signals.recentSimilar = sim;
+  }
+
+  signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
 
   let score = 0;
   for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
@@ -221,14 +243,23 @@ export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreCont
     .sort((a, b) => b.score - a.score);
 }
 
-/** Picks the next card: usually the best, sometimes one a bit further down (exploration). */
-export function pickNext(ranked: Scored[], rng = Math.random, explore = tuning.feed.explore, depth = tuning.feed.exploreDepth): Scored | undefined {
+/**
+ * Picks the next card. Usually a weighted draw among the top few (so the
+ * same order doesn't repeat), sometimes a wildcard from further down.
+ */
+export function pickNext(
+  ranked: Scored[], rng = Math.random,
+  explore = tuning.feed.explore, depth = tuning.feed.exploreDepth,
+  topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature,
+): Scored | undefined {
   if (!ranked.length) return undefined;
-  if (rng() < explore) {
-    const i = Math.floor(rng() * Math.min(depth, ranked.length));
-    return ranked[i];
-  }
-  return ranked[0];
+  if (rng() < explore) return ranked[Math.floor(rng() * Math.min(depth, ranked.length))];
+  if (temperature <= 0 || topN <= 1) return ranked[0];
+  const top = ranked.slice(0, topN);
+  const weights = top.map((s) => Math.exp((s.score - top[0].score) / temperature));
+  let r = rng() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < top.length; i++) if ((r -= weights[i]) <= 0) return top[i];
+  return top[0];
 }
 
 /** Updates affinity maps after an action. Returns new maps. */
@@ -239,7 +270,8 @@ export function learn(
   signal: number,
 ) {
   const L = tuning.learning;
-  const d = { ...deckAff }, g = { ...globalAff };
+  const d: Record<string, number> = {}, g = { ...globalAff };
+  for (const [k, v] of Object.entries(deckAff)) if (Math.abs(v * L.decay) > 0.01) d[k] = v * L.decay; // older taste fades
   const clamp = (x: number) => Math.max(-L.clamp, Math.min(L.clamp, x));
   for (const f of features) {
     d[f] = clamp((d[f] || 0) + signal * L.deckRate);

@@ -33,6 +33,7 @@ export const tuning = {
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     visionPerfect: 6, // matches a starred (perfect fit) theme
+    recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
@@ -69,6 +70,7 @@ export const tuning = {
     seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
     poolSize: 150, // how many top candidates the rounds draw from
+    roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
   },
 
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------
@@ -115,6 +117,8 @@ export const tuning = {
     globalRate: 0.05, // how fast your cross-deck affinity moves
     globalShare: 0.4, // how much global affinity counts vs. deck affinity
     clamp: 3, // max absolute affinity per feature
+    decay: 0.97, // each swipe, this deck's existing taste fades a little so early picks don't dominate
+    saturateAt: 10, // once this many deck cards share a mechanic, matching it counts for less
   },
 
   /* ---------- Roles ----------
@@ -176,8 +180,14 @@ export const tuning = {
   feed: {
     lookahead: 3, // images to preload
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
-    explore: 0.1, // chance the next card is drawn from further down the ranking
+    explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,
+    // Variety
+    sampleTopN: 6, // otherwise pick randomly among the top N, weighted by score...
+    temperature: 0.8, // ...higher = flatter odds among those N, 0 = always the #1 card
+    recentWindow: 6, // compare each candidate with the last N cards you were shown
+    recentSimilarity: 0.45, // overlap (0-1) with a recent card above which it's "too similar"
+    jitterReshuffleEvery: 8, // re-roll the random tiebreak every N swipes
   },
 
   /* ---------- Commander Brackets (1-5) ----------

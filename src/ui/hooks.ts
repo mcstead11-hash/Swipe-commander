@@ -20,6 +20,16 @@ function seeded(seed: number) {
   return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296;
 }
 
+/** Features of the last few cards you were shown (swiped either way or added). */
+function recentFeatures(deck: Deck): string[][] {
+  const out: string[][] = [];
+  for (let i = deck.history.length - 1; i >= 0 && out.length < tuning.feed.recentWindow; i--) {
+    const a = deck.history[i];
+    if (a.kind === 'swipe' || a.kind === 'add') out.push(a.features);
+  }
+  return out;
+}
+
 export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' };
 
 export function useFeed(filter: FeedFilter) {
@@ -28,7 +38,7 @@ export function useFeed(filter: FeedFilter) {
   return useMemo(() => {
     if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[] };
     const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
-    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached) };
+    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck) };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
     const ranked = rank(cards, pool, ctx, identity);
