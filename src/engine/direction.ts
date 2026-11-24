@@ -1,0 +1,79 @@
+import { tuning } from '../config/tuning';
+import type { Card, Deck } from '../data/types';
+import type { Candidate } from '../sources/types';
+import { featuresOf } from './roles';
+import { isMechanic } from './score';
+import { isGenericStaple } from './phase';
+
+/** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
+
+const mech = (c: Card) => new Set(featuresOf(c).filter(isMechanic));
+
+function similarity(a: Set<string>, b: Set<string>) {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+/** How much a card says "this is what the deck is about": synergy, theme-ness, not a staple. */
+export function directionScore(c: Card, cand?: Candidate) {
+  const s = cand?.signals || {};
+  let v = (s['edhrec.synergy'] ?? 0) * 3 + (s['edhrec.inclusion'] ?? 0) + (s['spellbook.combo'] ?? 0) + (s['edhrec.theme'] ?? 0);
+  v += Math.min(1, mech(c).size / 4) * 0.5;
+  if (isGenericStaple(c, cand)) v -= 3;
+  return v;
+}
+
+export function visionFeatures(picks: Card[], commanders: Card[]): string[] {
+  const counts = new Map<string, number>();
+  const cmdr = new Set(commanders.flatMap((c) => [...mech(c)]));
+  for (const c of picks) for (const f of mech(c)) counts.set(f, (counts.get(f) || 0) + (cmdr.has(f) ? 1.5 : 1));
+  return [...counts.entries()]
+    .filter(([f]) => f !== 'theme:etb' && f !== 'theme:draw') // too generic to steer by
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, tuning.direction.visionFeatures)
+    .map(([f]) => f);
+}
+
+/**
+ * The next round's options. Round 1: diverse directions. Later: cards that
+ * build on the picks, plus contrast card(s) that go somewhere new.
+ */
+export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck): Card[] {
+  const D = tuning.direction;
+  const eligible = pool
+    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name))
+    .map((c) => ({ c, base: directionScore(c, cands.get(c.name)), f: mech(c) }))
+    .filter((x) => x.f.size > 0)
+    .sort((a, b) => b.base - a.base)
+    .slice(0, D.poolSize);
+  if (!eligible.length) return [];
+  const out: typeof eligible = [];
+  const diversePick = (from: typeof eligible, n: number, lambda = D.diversity) => {
+    for (let k = 0; k < n && from.length; k++) {
+      let best = -Infinity, bi = 0;
+      from.forEach((x, i) => {
+        if (out.includes(x)) return;
+        const maxSim = Math.max(0, ...out.map((o) => similarity(o.f, x.f)));
+        const v = x.base - lambda * maxSim;
+        if (v > best) { best = v; bi = i; }
+      });
+      if (best > -Infinity) out.push(from[bi]);
+    }
+  };
+  if (!picks.length) {
+    diversePick(eligible, D.cardsPerRound);
+  } else {
+    const picked = new Set(picks.flatMap((p) => [...mech(p)]));
+    const withFit = eligible.map((x) => ({ ...x, fit: similarity(x.f, picked) + [...x.f].filter((f) => picked.has(f)).length * 0.15 }));
+    const building = [...withFit].sort((a, b) => b.fit * 2 + b.base - (a.fit * 2 + a.base));
+    const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound);
+    // build-on options: strong fit, but different from each other
+    diversePick(building.slice(0, 40).map((x) => ({ ...x, base: x.base + x.fit * 2 })), nBuild, D.buildDiversity);
+    const contrast = withFit.filter((x) => x.fit < 0.1 && !out.some((o) => o.c === x.c)).sort((a, b) => b.base - a.base);
+    out.push(...contrast.slice(0, D.cardsPerRound - out.length));
+    if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
+  }
+  return out.map((x) => x.c);
+}

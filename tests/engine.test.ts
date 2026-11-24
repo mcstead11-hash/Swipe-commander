@@ -206,3 +206,34 @@ describe('spice', () => {
     expect(r[0].reasons[0]).toMatch(/Shares elfs|Shares/);
   });
 });
+
+import { nextRound, visionFeatures } from '../src/engine/direction';
+describe('deck direction', () => {
+  const mkc = (name: string, sub: string, oracle: string) => card(name, { identity: ['G'], typeLine: `Creature — ${sub}`, oracle });
+  const elves = ['Elf 1', 'Elf 2', 'Elf 3', 'Elf 4'].map((n) => mkc(n, 'Elf', 'Create a 1/1 Elf token.'));
+  const counters = ['Hydra 1', 'Hydra 2', 'Hydra 3'].map((n) => mkc(n, 'Hydra', 'Put a +1/+1 counter on target creature.'));
+  const lands = ['Wurm 1', 'Wurm 2'].map((n) => mkc(n, 'Wurm', 'Landfall — whenever a land enters, draw.'));
+  const all = [...elves, ...counters, ...lands];
+  seedCards(all);
+  const cands = new Map(all.map((c) => [c.name, { name: c.name, signals: { 'edhrec.synergy': 0.3 }, reasons: [] }]));
+  it('round 1 offers three different directions', () => {
+    const r = nextRound(all, cands, [], new Set(), deck());
+    expect(r).toHaveLength(3);
+    const subs = new Set(r.map((c) => c.typeLine));
+    expect(subs.size).toBe(3);
+  });
+  it('later rounds build on picks with one contrast card', () => {
+    const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name]), deck());
+    expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBe(2);
+    expect(r.filter((c) => !c.typeLine.includes('Elf')).length).toBe(1);
+  });
+  it('infers vision features and boosts matching cards', () => {
+    const f = visionFeatures([elves[0], elves[1]], []);
+    expect(f).toContain('sub:elf');
+    const d = deck({ vision: { picks: ['Elf 1'], features: f } });
+    const s = deckStats(d);
+    const ranked = rank([counters[0], elves[2]], cands, { deck: d, stats: s, baseline, settings }, ['G']);
+    expect(ranked[0].card.name).toBe('Elf 3');
+    expect(ranked[0].reasons[0]).toMatch(/Fits your vision/);
+  });
+});

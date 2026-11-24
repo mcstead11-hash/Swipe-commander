@@ -31,6 +31,7 @@ export const tuning = {
     owned: 1.5, // only when the collection toggle is on
     nearBudget: -2.0, // price close to the remaining deck budget
     noRole: -0.3, // card fills none of the tracked roles
+    vision: 2.5, // matches the deck vision from the direction rounds
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
@@ -50,6 +51,22 @@ export const tuning = {
     earlyPenalty: -6, // score for a generic staple at phase 0 (scaled down to 0 as it phases in)
     latePenalty: -0.75, // generic staples still sit slightly behind synergistic ones later
     applyInRoleFeeds: false, // Roles tab feeds ignore phasing
+  },
+
+  /* ---------- Deck direction (rounds after picking the commander) ----------
+   * Round 1 shows deliberately different directions; later rounds build on
+   * your picks and keep `contrastPerRound` card(s) that go somewhere else.
+   * Picks aren't added to the deck; their mechanics steer the feed.
+   */
+  direction: {
+    rounds: 5,
+    cardsPerRound: 3,
+    contrastPerRound: 1, // from round 2 on
+    diversity: 2.5, // how hard round 1 pushes the options apart
+    buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
+    visionFeatures: 6, // mechanic chips inferred from your picks
+    seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
+    poolSize: 150, // how many top candidates the rounds draw from
   },
 
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------

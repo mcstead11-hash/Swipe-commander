@@ -51,6 +51,12 @@ export interface CardPackage {
   updatedAt: number;
 }
 
+/** The idea behind a deck: cards picked in the direction rounds plus the mechanics inferred from them. */
+export interface DeckVision {
+  picks: string[];
+  features: string[]; // e.g. 'sub:elf', 'theme:tokens' (editable as chips)
+}
+
 export interface Deck {
   id: string;
   name: string;
@@ -58,6 +64,7 @@ export interface Deck {
   companion?: string;
   bracket: number;
   spice?: number; // 1-5
+  vision?: DeckVision; // direction picked after choosing the commander
   budgetCard?: number;
   budgetDeck?: number;
   theme: string;

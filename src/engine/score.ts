@@ -40,6 +40,7 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
     const c = lookup(n);
     if (c) for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + 3); // commander counts extra
   }
+  for (const f of deck.vision?.features || []) m.set(f, (m.get(f) || 0) + tuning.direction.seedCount);
   return m;
 }
 export const isMechanic = (f: string) => f.startsWith('sub:') || f.startsWith('kw:') || f.startsWith('theme:');
@@ -66,7 +67,7 @@ export function affinityScore(features: string[], deck: Deck, settings: Settings
   return { value: Math.max(-1, Math.min(1, sum / Math.sqrt(features.length) / tuning.learning.clamp)), top };
 }
 
-const featureLabel = (f: string) => {
+export const featureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;
@@ -138,6 +139,16 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (sum > 0) {
       signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
       reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(', ')} with your picks`);
+    }
+  }
+
+  // Deck vision
+  const vf = ctx.deck.vision?.features || [];
+  if (vf.length) {
+    const hits = featuresOf(card).filter((f) => vf.includes(f));
+    if (hits.length) {
+      signals.vision = Math.min(1, hits.length / 2);
+      reasons.unshift(`Fits your vision: ${hits.slice(0, 3).map(featureLabel).join(', ')}`);
     }
   }
 

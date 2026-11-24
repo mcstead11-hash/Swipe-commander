@@ -192,3 +192,18 @@ select.input { appearance: none; }
 .spice-pop input[type=range] { width: 100%; accent-color: var(--accent); }
 .spice-ends { display: flex; justify-content: space-between; }
 .swipe-buttons { gap: 14px; }
+
+/* Deck direction */
+.direction-screen { display: flex; flex-direction: column; min-height: 100%; padding-top: env(safe-area-inset-top); }
+.direction-screen .subhead { justify-content: space-between; }
+.direction-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 16px 4px; flex: 1; align-items: center; }
+.direction-card { flex: 0 0 74%; scroll-snap-align: center; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.direction-card .card-img { width: 100%; height: auto; }
+.direction-card:active { transform: scale(.98); }
+.vision-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 12px 0; }
+.vision-pick { display: flex; flex-direction: column; gap: 6px; }
+.vision-pick .card-img { width: 100%; height: auto; }
+.vision-pick .toggle { margin: 0; }
+.chip button { margin-left: 4px; color: inherit; opacity: .7; }
+.vision-summary { margin-top: 14px; padding: 10px 12px; background: var(--panel); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.vision-thumbs { display: flex; gap: 6px; overflow-x: auto; }

@@ -47,18 +47,20 @@ export function useFeed(filter: FeedFilter) {
 export function longPress(onLong: () => void, onTap?: () => void, ms = 450) {
   let t: ReturnType<typeof setTimeout> | undefined;
   let fired = false;
+  let moved = false;
   let start = { x: 0, y: 0 };
   return {
     onPointerDown: (e: React.PointerEvent) => {
       fired = false;
+      moved = false;
       start = { x: e.clientX, y: e.clientY };
       t = setTimeout(() => { fired = true; onLong(); }, ms);
     },
     onPointerMove: (e: React.PointerEvent) => {
-      if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 10) clearTimeout(t);
+      if (Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 10) { moved = true; clearTimeout(t); }
     },
-    onPointerUp: () => { clearTimeout(t); if (!fired) onTap?.(); },
-    onPointerCancel: () => clearTimeout(t),
+    onPointerUp: () => { clearTimeout(t); if (!fired && !moved) onTap?.(); },
+    onPointerCancel: () => { moved = true; clearTimeout(t); },
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
 }

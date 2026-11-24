@@ -14,6 +14,10 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 - **Upgrade mode:** import a deck, pick a goal (power up, power down, cut cost, theme shift), and swipe through cut/add pairs.
 - **Home:** favorite decks (your baseline), collection toggle, desktop sync.
 
+## Deck direction
+
+Right after choosing a commander, five quick rounds of "pick 1 of 3" set the deck's vision. Round 1 offers three different directions for the commander. Each later round shows two cards that build on your picks and one that goes somewhere else. You can search your own card or skip a round. Picks aren't added to the deck unless you tick them at the end. Their creature types, keywords and mechanics become theme chips that steer the feed and the deep-cut searches. Drop chips or redo the rounds from the Overview tab. Settings are under `direction` in the tuning file.
+
 ## Feed order
 
 The main feed opens with the cards that make the deck unique (EDHREC synergy, theme matches, combos). Generic staples like low-synergy ramp, draw and removal are held back until you've picked about 20 core cards, then phase in over the next 15, with synergistic ones first. A ramp card that synergizes, like Elvish Archdruid in elves, counts as core and can show up early. The thresholds are under `phasing` in the tuning file. The Roles tab feeds aren't phased.

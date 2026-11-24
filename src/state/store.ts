@@ -160,7 +160,7 @@ export const useStore = create<Store>((set, get) => {
       if (!d) return;
       set({ pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
-      const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name)];
+      const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
       const db = await getCards(names);
       const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
       set({ identity });

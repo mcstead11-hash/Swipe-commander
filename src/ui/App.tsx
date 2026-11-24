@@ -11,8 +11,9 @@ import { OverviewView } from './OverviewView';
 import { UpgradeView } from './UpgradeView';
 import { SearchSheet } from './Sheets';
 import { fmt } from '../engine/stats';
+import { DirectionScreen } from './Direction';
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck';
+type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction';
 type Tab = 'swipe' | 'roles' | 'lands' | 'deck' | 'overview';
 
 export function App() {
@@ -29,7 +30,10 @@ export function App() {
   if (!ready) return <div className="loading">Loading…</div>;
 
   if (screen === 'new' || screen === 'upgrade')
-    return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} />;
+    return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
+
+  if (screen === 'direction' && deck)
+    return <div className="app"><main className="content"><DirectionScreen onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
     return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onOpen={(id) => { setTab('swipe'); setScreen('deck'); openDeck(id); }} />;
@@ -50,7 +54,7 @@ export function App() {
         {tab === 'roles' && <RolesView />}
         {tab === 'lands' && <LandsView />}
         {tab === 'deck' && <DeckView />}
-        {tab === 'overview' && <OverviewView />}
+        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} />}
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (

@@ -6,8 +6,9 @@ import { exportText } from '../engine/importExport';
 import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { Bar } from './RolesView';
+import { VisionSummary } from './Direction';
 
-export function OverviewView() {
+export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, updateDeck, identity } = useStore();
   const [copied, setCopied] = useState('');
@@ -34,6 +35,8 @@ export function OverviewView() {
         <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
         <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
       </div>
+
+      <VisionSummary onEdit={onEditVision} />
 
       {notes.length > 0 && (
         <ul className="notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
