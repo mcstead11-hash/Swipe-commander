@@ -183,3 +183,26 @@ describe('feed phasing', () => {
     expect(staplePhase(deck(), new Map())).toBe(0);
   });
 });
+
+import { deckFeatureCounts } from '../src/engine/score';
+import { cached } from '../src/data/cards';
+describe('spice', () => {
+  const popular = card('Popular Elf', { identity: ['G'], typeLine: 'Creature — Elf', edhrecRank: 50 });
+  const obscure = card('Obscure Elf', { identity: ['G'], typeLine: 'Creature — Elf', edhrecRank: 15000, oracle: 'Elf thing.' });
+  const offTheme = card('Obscure Beast', { identity: ['G'], typeLine: 'Creature — Beast', edhrecRank: 15000 });
+  const picks = ['Elf A', 'Elf B', 'Elf C'].map((n) => card(n, { identity: ['G'], typeLine: 'Creature — Elf' }));
+  seedCards([popular, obscure, offTheme, ...picks]);
+  const pool = new Map([['Popular Elf', { name: 'Popular Elf', signals: { 'edhrec.inclusion': 0.8, 'scryfall.popularity': 0.8 }, reasons: ['In 80% of EDHREC decks'] }]]);
+  const mk = (spice: number) => {
+    const d = deck({ spice, cards: picks.map((c) => ({ name: c.name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const })) });
+    return { deck: d, stats: deckStats(d), baseline, settings, deckFeatures: deckFeatureCounts(d, cached) };
+  };
+  it('spice 1 favors the popular card', () => {
+    expect(rank([popular, obscure], pool, mk(1), ['G'])[0].card.name).toBe('Popular Elf');
+  });
+  it('spice 5 favors the deep cut that shares your mechanics over an off-theme one', () => {
+    const r = rank([popular, obscure, offTheme], pool, mk(5), ['G']);
+    expect(r[0].card.name).toBe('Obscure Elf');
+    expect(r[0].reasons[0]).toMatch(/Shares elfs|Shares/);
+  });
+});

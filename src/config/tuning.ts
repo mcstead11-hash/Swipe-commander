@@ -31,6 +31,8 @@ export const tuning = {
     owned: 1.5, // only when the collection toggle is on
     nearBudget: -2.0, // price close to the remaining deck budget
     noRole: -0.3, // card fills none of the tracked roles
+    mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
+    'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
   } as Record<string, number>,
 
@@ -48,6 +50,38 @@ export const tuning = {
     earlyPenalty: -6, // score for a generic staple at phase 0 (scaled down to 0 as it phases in)
     latePenalty: -0.75, // generic staples still sit slightly behind synergistic ones later
     applyInRoleFeeds: false, // Roles tab feeds ignore phasing
+  },
+
+  /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------
+   * 1 = close to consensus. 5 = mostly deep cuts and wildcards.
+   * Each level's `weights` override the weights above. `explore` is the
+   * chance the next card is drawn from further down the ranking, up to
+   * `exploreDepth` places. `deepPages` = how many random-order Scryfall
+   * pages per deck mechanic to pull in as extra candidates (0 = none).
+   */
+  spice: {
+    default: 2,
+    deepCutRank: 3000,
+    topMechanics: 3, // how many of the deck's most common mechanics to search for deep cuts
+    levels: {
+      1: { label: 'Mild', explore: 0.1, exploreDepth: 25, deepPages: 0, weights: {} },
+      2: { label: 'A little', explore: 0.15, exploreDepth: 40, deepPages: 1,
+        weights: { 'edhrec.inclusion': 1.5, 'scryfall.popularity': 0.5, mechanicOverlap: 1.5, affinity: 2, 'spice.deepcut': 0.5 } },
+      3: { label: 'Medium', explore: 0.2, exploreDepth: 60, deepPages: 1,
+        weights: { 'edhrec.inclusion': 0, 'scryfall.popularity': 0, 'edhrec.synergy': 2.5, mechanicOverlap: 2.5, affinity: 2.5, theme: 2.5, 'spice.deepcut': 1 } },
+      4: { label: 'Hot', explore: 0.3, exploreDepth: 100, deepPages: 2,
+        weights: { 'edhrec.inclusion': -1.5, 'scryfall.popularity': -1.5, 'edhrec.synergy': 2, mechanicOverlap: 3, affinity: 3, theme: 3, 'spice.deepcut': 2, roleGap: 2, 'userDecks.frequency': 1 } },
+      5: { label: 'Wild', explore: 0.45, exploreDepth: 200, deepPages: 2,
+        weights: { 'edhrec.inclusion': -3, 'scryfall.popularity': -3, 'edhrec.synergy': 1.5, mechanicOverlap: 3.5, affinity: 3, theme: 3, 'spice.deepcut': 3, roleGap: 1.5, 'userDecks.frequency': 0.5, jitter: 1 } },
+    } as Record<number, { label: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
+    // Scryfall query per mechanic, used to find deep cuts that share your deck's mechanics.
+    mechanicQueries: {
+      'theme:counters': 'o:"+1/+1 counter"', 'theme:tokens': 'o:create o:token', 'theme:sacrifice': 'o:"sacrifice a"',
+      'theme:graveyard': 'o:graveyard', 'theme:lifegain': '(o:"gain" o:"life" or keyword:lifelink)', 'theme:spells': 'o:"instant or sorcery"',
+      'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:attack': 'o:attacks',
+      'theme:discard': 'o:discard', 'theme:flying': 'keyword:flying', 'theme:blink': 'o:exile o:return o:battlefield',
+      'theme:landfall': '(keyword:landfall or o:"land enters")',
+    } as Record<string, string>,
   },
 
   /* ---------- Learning from swipes ---------- */

@@ -21,7 +21,28 @@ export interface ScoreContext {
   settings: Settings;
   weights?: Record<string, number>; // overrides (upgrade goals)
   phase?: number; // staple phase-in 0..1 (undefined = no phasing)
+  deckFeatures?: Map<string, number>; // mechanic counts across your picks
 }
+
+export const spiceLevel = (deck: Deck) => Math.min(5, Math.max(1, deck.spice ?? tuning.spice.default));
+export const spiceOf = (deck: Deck) => tuning.spice.levels[spiceLevel(deck)];
+
+/** Counts of shareable features (creature types, keywords, mechanics) across the deck's nonland picks. */
+export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | undefined): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = lookup(dc.name);
+    if (!c || c.isLand) continue;
+    for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + dc.qty);
+  }
+  for (const n of deck.commanders) {
+    const c = lookup(n);
+    if (c) for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + 3); // commander counts extra
+  }
+  return m;
+}
+export const isMechanic = (f: string) => f.startsWith('sub:') || f.startsWith('kw:') || f.startsWith('theme:');
 
 function hash(s: string) {
   let h = 2166136261;
@@ -50,7 +71,8 @@ const featureLabel = (f: string) => {
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;
   if (kind === 'theme') return `${v} cards`;
-  return v + (kind === 'type' || kind === 'sub' ? 's' : '');
+  if (kind === 'sub' || kind === 'kw') return `${v} cards`;
+  return v + (kind === 'type' ? 's' : '');
 };
 
 /** Excluded from suggestion feeds (never because of brackets: those are only flagged). */
@@ -66,7 +88,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
 }
 
 export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreContext): Scored {
-  const w = { ...tuning.weights, ...(ctx.weights || {}) };
+  const w = { ...tuning.weights, ...spiceOf(ctx.deck).weights, ...(ctx.weights || {}) };
   const signals: Record<string, number> = { ...(cand?.signals || {}) };
   const reasons: string[] = [];
   const t = targets(ctx.baseline);
@@ -103,6 +125,27 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const aff = affinityScore(featuresOf(card), ctx.deck, ctx.settings);
   if (aff.value) signals.affinity = aff.value;
   if (aff.value > 0.15 && aff.top) reasons.push(`You've been picking ${featureLabel(aff.top)}`);
+
+  // Mechanic overlap with your picks (what makes spicy picks still fit)
+  if (ctx.deckFeatures && ctx.deckFeatures.size) {
+    const mine = featuresOf(card).filter(isMechanic);
+    let sum = 0;
+    const shared: string[] = [];
+    for (const f of mine) {
+      const n = ctx.deckFeatures.get(f) || 0;
+      if (n >= 2) { sum += Math.min(1, n / 6); shared.push(f); }
+    }
+    if (sum > 0) {
+      signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
+      reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(', ')} with your picks`);
+    }
+  }
+
+  // Deep cut
+  if (!card.edhrecRank || card.edhrecRank > tuning.spice.deepCutRank) {
+    signals['spice.deepcut'] = 1;
+    if (spiceLevel(ctx.deck) >= 3) reasons.push('Deep cut: rarely played');
+  }
 
   // Theme notes
   const words = themeWords(ctx.deck.theme);
@@ -143,7 +186,12 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   let score = 0;
   for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
-  return { card, score, signals, reasons: [...(cand?.reasons || []), ...reasons], roles };
+  // At higher spice, lead the "why" with synergy and put popularity last.
+  const all = [...(cand?.reasons || []), ...reasons];
+  const ordered = spiceLevel(ctx.deck) >= 3
+    ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))]
+    : all;
+  return { card, score, signals, reasons: ordered, roles };
 }
 
 export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[]): Scored[] {
@@ -154,10 +202,10 @@ export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreCont
 }
 
 /** Picks the next card: usually the best, sometimes one a bit further down (exploration). */
-export function pickNext(ranked: Scored[], rng = Math.random): Scored | undefined {
+export function pickNext(ranked: Scored[], rng = Math.random, explore = tuning.feed.explore, depth = tuning.feed.exploreDepth): Scored | undefined {
   if (!ranked.length) return undefined;
-  if (rng() < tuning.feed.explore) {
-    const i = Math.floor(rng() * Math.min(tuning.feed.exploreDepth, ranked.length));
+  if (rng() < explore) {
+    const i = Math.floor(rng() * Math.min(depth, ranked.length));
     return ranked[i];
   }
   return ranked[0];

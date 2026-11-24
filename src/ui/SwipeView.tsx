@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import { useFeed, type FeedFilter } from './hooks';
 import { SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
+import { SpiceControl } from './Spice';
 
 export function SwipeView({ filter, header }: { filter: FeedFilter; header?: React.ReactNode }) {
   const feed = useFeed(filter);
@@ -31,6 +32,7 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
         <button className="round" onClick={() => swipeVia('left')} aria-label="Skip" disabled={!cur}>✕</button>
         <button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>☆</button>
         <button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" disabled={!cur}>✓</button>
+        <SpiceControl />
       </div>
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>

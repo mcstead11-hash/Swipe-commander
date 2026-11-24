@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
-import { rank, pickNext, type Scored } from '../engine/score';
+import { rank, pickNext, spiceOf, deckFeatureCounts, type Scored } from '../engine/score';
+import { cached } from '../data/cards';
 import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
@@ -27,12 +28,13 @@ export function useFeed(filter: FeedFilter) {
   return useMemo(() => {
     if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[] };
     const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
-    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined };
+    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached) };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
     const ranked = rank(cards, pool, ctx, identity);
     const status = bracketStatus(deck, stats, combos.included);
-    const current = pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion));
+    const sp = spiceOf(deck);
+    const current = pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth);
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     return { ranked, current, next: rest, status, flagsFor };

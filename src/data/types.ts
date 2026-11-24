@@ -57,6 +57,7 @@ export interface Deck {
   commanders: string[]; // 1 or 2 (partner / background)
   companion?: string;
   bracket: number;
+  spice?: number; // 1-5
   budgetCard?: number;
   budgetDeck?: number;
   theme: string;

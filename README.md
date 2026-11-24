@@ -18,6 +18,10 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 
 The main feed opens with the cards that make the deck unique (EDHREC synergy, theme matches, combos). Generic staples like low-synergy ramp, draw and removal are held back until you've picked about 20 core cards, then phase in over the next 15, with synergistic ones first. A ramp card that synergizes, like Elvish Archdruid in elves, counts as core and can show up early. The thresholds are under `phasing` in the tuning file. The Roles tab feeds aren't phased.
 
+## Spice (1-5)
+
+Tap the 🌶 button on the swipe screen (or use Overview → Deck settings) to set how adventurous the feed is, per deck. 1 sticks close to consensus. Higher levels turn down, then flip, the EDHREC popularity weights, reward cards that share creature types, keywords and mechanics with your picks, pull in deep cuts from random-order Scryfall searches on your deck's main mechanics, and add more wildcards. From 3 up, the "why" drill-down leads with synergy reasons. Every level's weights are under `spice` in the tuning file. New decks start at 2.
+
 ## Base packages
 
 Reusable bundles of cards, like a ramp core or a removal suite. Create them from Home → Packages (paste a list or start from a deck) or from the Deck tab. "Add a package" in the Deck tab previews what fits the deck's colors, what's already in, and anything over your per-card cap, then adds the rest in one tap. Undo takes the whole package back out. Packages sync with your decks.

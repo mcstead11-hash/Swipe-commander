@@ -180,3 +180,15 @@ textarea.input { resize: vertical; }
 .flag-inline { color: var(--accent); font-size: 12px; }
 .ok-box { color: var(--yes); background: rgba(76,195,138,.12); }
 select.input { appearance: none; }
+
+/* Spice */
+.spice { position: relative; }
+.spice-btn { display: flex; flex-direction: column; gap: 0; line-height: 1; font-size: 15px; }
+.spice-btn b { font-size: 11px; color: var(--accent); }
+.spice-btn.on { outline: 1px solid var(--accent); }
+.spice-scrim { position: fixed; inset: 0; z-index: 9; }
+.spice-pop { position: absolute; bottom: 56px; right: -8px; width: 230px; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.spice-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.spice-pop input[type=range] { width: 100%; accent-color: var(--accent); }
+.spice-ends { display: flex; justify-content: space-between; }
+.swipe-buttons { gap: 14px; }

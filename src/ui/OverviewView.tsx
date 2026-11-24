@@ -91,6 +91,9 @@ export function OverviewView() {
       <p className="muted small">Copies the list and opens the site so you can paste it into its import box.</p>
 
       <h5>Deck settings</h5>
+      <label className="field">Spice: {deck.spice ?? tuning.spice.default} ({tuning.spice.levels[deck.spice ?? tuning.spice.default].label})
+        <input type="range" min={1} max={5} step={1} value={deck.spice ?? tuning.spice.default} onChange={(e) => updateDeck({ spice: Number(e.target.value) })} style={{ accentColor: 'var(--accent)' }} />
+      </label>
       <label className="field">Theme notes<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>
       <div className="row">
         <label className="field">Max per card $<input className="input" inputMode="decimal" value={deck.budgetCard ?? ''} onChange={(e) => updateDeck({ budgetCard: e.target.value ? Number(e.target.value) : undefined })} /></label>
