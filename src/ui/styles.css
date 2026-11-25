@@ -307,3 +307,30 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .drawer-card.on { border-color: var(--accent); }
 .drawer-card img, .drawer-card .card-img { width: 100%; border-radius: 6px; }
 .drawer > .btn { margin-bottom: 12px; }
+/* Loader: a fan of mana-colored cards that spreads and shuffles */
+.loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 40px 16px; text-align: center; }
+.loader.full { min-height: 70vh; }
+.loader-fan { position: relative; width: 200px; height: 150px; }
+.loader-card {
+  position: absolute; left: 50%; bottom: 0; width: 72px; height: 100px; margin-left: -36px; border-radius: 8px;
+  background: linear-gradient(160deg, #2b2b36, #17171d); border: 2px solid var(--pip); box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  transform-origin: 50% 120%; animation: fan 2.4s ease-in-out infinite; animation-delay: calc((var(--k) + 2) * 60ms);
+  display: grid; place-items: center;
+}
+.loader-pip { width: 26px; height: 26px; border-radius: 50%; background: var(--pip); opacity: .9; box-shadow: 0 0 14px var(--pip); animation: glow 2.4s ease-in-out infinite; }
+.c-w { --pip: #f4eccd; } .c-u { --pip: #4a9fe0; } .c-b { --pip: #a58dc9; } .c-r { --pip: #e5614b; } .c-g { --pip: #4cb873; }
+@keyframes fan {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  35%, 60% { transform: rotate(calc(var(--k) * 16deg)) translateY(-6px); }
+  80% { transform: rotate(0deg) translateX(calc(var(--k) * -6px)) translateY(-14px); }
+}
+@keyframes glow { 0%, 100% { transform: scale(.85); opacity: .6; } 45% { transform: scale(1.05); opacity: 1; } }
+.loader-text { font-size: 16px; color: var(--text); min-height: 1.4em; animation: fadeText 1.8s ease-in-out infinite; }
+@keyframes fadeText { 0%, 100% { opacity: .35; } 30%, 70% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loader-card, .loader-pip, .loader-text { animation: none; } .loader-card { transform: rotate(calc(var(--k) * 14deg)); } }
+/* Direction cards scale to the screen: the whole card fits vertically; on wide screens all three sit side by side. */
+.direction-card { flex: 0 0 auto; width: min(74vw, calc((100dvh - 330px) * 0.716), 360px); }
+@media (min-width: 700px) {
+  .direction-row { justify-content: center; overflow-x: visible; scroll-snap-type: none; }
+  .direction-card { width: min(28vw, calc((100dvh - 330px) * 0.716), 340px); }
+}

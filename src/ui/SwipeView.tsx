@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Loader } from './Loader';
 import { useStore } from '../state/store';
 import { useFeed, type FeedFilter } from './hooks';
 import { SwipeStack, swipeVia } from './SwipeStack';
@@ -29,8 +30,8 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
         onTap={() => setDetails(true)}
         onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
         overlay={
-          <div className="empty-note">
-            {loading || 'Nothing left in this feed.'}
+          loading ? <Loader /> : <div className="empty-note">
+            {'Nothing left in this feed.'}
             {!loading && filter.kind !== 'lands' && <button className="btn ghost" onClick={() => loadMore()}>Find more</button>}
           </div>
         }

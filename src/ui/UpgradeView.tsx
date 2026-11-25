@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Loader } from './Loader';
 import { cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { rolesOf } from '../engine/roles';
@@ -61,7 +62,7 @@ export function UpgradeView() {
         labels={{ right: 'Swap', left: 'Keep', up: 'Add, cut later' }}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
-        overlay={<div className="empty-note">{loading || 'No more swaps for this goal. Try another goal, or the Swipe tab.'}</div>}
+        overlay={loading ? <Loader /> : <div className="empty-note">No more swaps for this goal. Try another goal, or the Swipe tab.</div>}
       />
       <div className="swipe-buttons">
         <button className="round small" onClick={undo} aria-label="Undo">↺</button>

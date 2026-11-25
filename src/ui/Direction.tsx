@@ -7,6 +7,7 @@ import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from
 import { goalFeatures } from '../engine/goal';
 import { featureLabel } from '../engine/score';
 import { CardImage } from './SwipeStack';
+import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
 import { longPress } from './hooks';
 
@@ -54,6 +55,19 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const inferred = useMemo(() => visionFeatures(picks, commanders, perfect), [picks, commanders, perfect]);
   const chips = [...new Set([...goalFeats, ...inferred.features])].filter((f) => !dropped.has(f));
   const isStar = (f: string) => starToggle.get(f) ?? inferred.starred.includes(f);
+
+  // Hold the round until every option's image has loaded, so the three appear together.
+  const optKey = options.map((o) => o.name).join('|');
+  const [imgsReady, setImgsReady] = useState('');
+  useEffect(() => {
+    if (!options.length) return setImgsReady(optKey);
+    let left = options.length, alive = true;
+    const doneOne = () => { if (--left <= 0 && alive) setImgsReady(optKey); };
+    for (const o of options) { const im = new Image(); im.onload = im.onerror = doneOne; im.src = o.images[0] || ''; if (!o.images[0]) doneOne(); }
+    const t = setTimeout(() => alive && setImgsReady(optKey), 8000);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optKey]);
 
   if (!deck) return null;
 
@@ -154,6 +168,10 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     );
   }
 
+  if (!ready || imgsReady !== optKey) {
+    return <div className="direction-screen"><Loader full text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} /></div>;
+  }
+
   return (
     <div className="direction-screen">
       <div className="subhead">
@@ -161,10 +179,8 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         <span>Pick {Math.min(picks.length + 1, D.targetPicks)} of {D.targetPicks}</span>
         <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
       </div>
-      <p className="muted small center">Which feels most like the deck you want? Scroll to see all {tuning.direction.cardsPerRound}. Tap to pick, ★ if it's a perfect fit, hold for details.</p>
-      {!ready ? (
-        <div className="empty-note">{loading || 'Finding directions…'}</div>
-      ) : (
+      <p className="muted small center">Which feels most like the deck you want? Tap to pick, ★ if it's a perfect fit, hold for details.</p>
+      {(
         <div className="direction-row">
           {options.map((c) => (
             <div key={c.name} className="direction-card">
@@ -178,7 +194,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         </div>
       )}
       <div className="pad tight">
-        <input className="input" placeholder="Or pick your own card…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder="Add your own signpost card…" value={q} onChange={(e) => setQ(e.target.value)} />
         {hits.length > 0 && (
           <ul className="list">
             {hits.slice(0, 6).map((h) => <li key={h} onClick={async () => { const c = await getCard(h); if (c) choose(c); }}>{h}</li>)}
