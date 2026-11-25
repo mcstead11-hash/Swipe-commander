@@ -91,6 +91,9 @@ export const tuning = {
   goal: {
     chips: ['Go wide with tokens', "Steal opponents' stuff", 'Big splashy turns', 'Grind value from the graveyard', 'Voltron one big threat', 'Spells matter', 'Drain and lifegain', 'Lock the table down', 'Mill everyone', 'Blink and ETB value', '+1/+1 counters', 'Landfall'],
     keywords: {
+      removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
+      'card draw': ['role:draw'], 'more cards': ['role:draw'], 'board wipe': ['role:wipe'], wipes: ['role:wipe'], wrath: ['role:wipe'],
+      counterspell: ['role:counter'], tutor: ['role:tutor'], protection: ['role:protection'],
       token: ['theme:tokens'], 'go wide': ['theme:tokens', 'theme:attack'], wide: ['theme:tokens'],
       steal: ['theme:theft'], theft: ['theme:theft'], 'opponents\' stuff': ['theme:theft'], control: ['theme:theft'],
       big: ['theme:big'], splash: ['theme:big'], huge: ['theme:big'], ramp: ['theme:big', 'theme:landfall'],
@@ -314,6 +317,8 @@ export const tuning = {
     powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5 }, cutBias: 'strongest' },
     budget: { label: 'Cut cost', weights: { nearBudget: -4 }, cutBias: 'priciest' },
     theme: { label: 'Theme shift', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
+    // Free text ("more removal", "lean into sacrifice"...): parsed like the deck goal, steers via vision features.
+    custom: { label: 'Something else', weights: { vision: 5, visionPerfect: 6, theme: 3, mechanicOverlap: 1.5, 'edhrec.synergy': 1.5 }, cutBias: 'offGoal' },
   } as Record<string, { label: string; weights: Record<string, number>; cutBias: string }>,
 
   /* ---------- Network ---------- */

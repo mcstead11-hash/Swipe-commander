@@ -15,7 +15,7 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
       <h1 className="logo">Swipe Commander</h1>
       <div className="row">
         <button className="btn wide" onClick={onNew}>New deck</button>
-        <button className="btn ghost wide" onClick={onUpgrade}>Upgrade a deck</button>
+        <button className="btn ghost wide" onClick={onUpgrade}>Upgrade / finish a deck</button>
       </div>
       {decks.length > 0 && <h5>Your decks</h5>}
       <ul className="deck-cards">

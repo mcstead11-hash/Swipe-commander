@@ -7,6 +7,9 @@ import { rolesOf } from './roles';
 
 /** Upgrade mode: cut/add pairs for a goal (power up/down, budget, theme). */
 
+/** How well a card matches a free-text upgrade goal (via the deck vision). */
+const goalFit = (s: Scored) => (s.signals.vision || 0) + (s.signals.visionPerfect || 0) * 1.5 + (s.signals.theme || 0) + (s.signals.lookingFor || 0) + (s.signals.mechanicOverlap || 0) * 0.3;
+
 export interface UpgradePair { cut: Scored; add: Scored; note: string }
 
 export function upgradePairs(
@@ -32,6 +35,7 @@ export function upgradePairs(
       case 'strongest': return -((s.signals['edhrec.inclusion'] || 0) + (s.signals['scryfall.popularity'] || 0) + (s.card.gameChanger ? 2 : 0));
       case 'priciest': return -(s.card.priceUsd || 0);
       case 'offTheme': return (s.signals.theme || 0) + (s.signals['edhrec.theme'] || 0) + (s.signals.affinity || 0);
+      case 'offGoal': return goalFit(s);
       default: return s.score;
     }
   };
@@ -52,6 +56,7 @@ export function upgradePairs(
       if (goal === 'budget' && (a.card.priceUsd ?? 0) >= (cut.card.priceUsd ?? 0) * 0.8) return false;
       if (goal === 'powerUp' && a.score <= cut.score) return false;
       if (goal === 'powerDown' && (a.signals['scryfall.popularity'] || 0) >= (cut.signals['scryfall.popularity'] || 0)) return false;
+      if (goal === 'custom' && goalFit(a) <= goalFit(cut)) return false;
       if (goal === 'theme' && (a.signals.theme || 0) + (a.signals['edhrec.theme'] || 0) <= (cut.signals.theme || 0) + (cut.signals['edhrec.theme'] || 0)) return false;
       return true;
     });
@@ -59,6 +64,7 @@ export function upgradePairs(
     used.add(add.card.name);
     const role = cutRoles[0] ? tuning.roles.find((r) => r.key === cutRoles[0])?.label.toLowerCase() : 'slot';
     let note = `Same role: ${role}`;
+    if (goal === 'custom') note = add.reasons.find((r) => /vision|theme|🎯/.test(r)) || note;
     if (goal === 'budget' && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
     pairs.push({ cut, add, note });
   }

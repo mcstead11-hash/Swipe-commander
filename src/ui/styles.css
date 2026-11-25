@@ -275,3 +275,5 @@ select.input { appearance: none; }
 .challenge-prompt.shown { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .reel-strip.looping { animation: none; filter: none; } }
 .round.small.maybe-btn { font-size: 10px; font-weight: 600; letter-spacing: .02em; }
+
+.finish-banner { display: block; margin: 6px auto 0; padding: 6px 14px; border-radius: 999px; border: 1px dashed var(--accent); background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }

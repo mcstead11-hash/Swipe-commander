@@ -6,12 +6,15 @@ import { useStats } from './hooks';
 import { CardImage, swipeVia } from './SwipeStack';
 import { SwipeStack } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
+import { FinishSheet } from './Finish';
+import { UpgradeGoalText } from './Setup';
 
 /** Swipe through cut/add pairs for the deck's upgrade goal. */
 export function UpgradeView() {
   const { deck, stats } = useStats();
   const { pool, poolCards, baseline, settings, identity, upgradeDismissed, acceptUpgrade, rejectUpgrade, undo, updateDeck, loading } = useStore();
   const [details, setDetails] = useState(false);
+  const [finish, setFinish] = useState(false);
   const goal = deck?.upgradeGoal || 'powerUp';
   const pairs = useMemo(
     () => (deck && stats ? upgradePairs(goal, pool, poolCards, { deck, stats, baseline, settings }, identity, upgradeDismissed, 5) : []),
@@ -26,6 +29,10 @@ export function UpgradeView() {
           <button key={k} className={'chip' + (goal === k ? ' on' : '')} onClick={() => updateDeck({ upgradeGoal: k })}>{g.label}</button>
         ))}
       </div>
+      {goal === 'custom' && <UpgradeGoalText />}
+      {stats && stats.size < 100 && (
+        <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · ✨ Finish my deck</button>
+      )}
       {pair && (
         <div className="cut-strip">
           <span className="muted small">Cut</span>
@@ -46,6 +53,7 @@ export function UpgradeView() {
         <button className="round" onClick={() => swipeVia('left')} disabled={!pair}>✕</button>
         <button className="round yes" onClick={() => swipeVia('right')} disabled={!pair}>✓</button>
       </div>
+      {finish && <FinishSheet onClose={() => setFinish(false)} />}
       {details && pair && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={pair.add.card} scored={pair.add} />

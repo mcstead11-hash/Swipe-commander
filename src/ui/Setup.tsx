@@ -3,6 +3,8 @@ import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { autocomplete, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
+import { goalFeatures } from '../engine/goal';
+import { featureLabel } from '../engine/score';
 import { parseText, importUrl, isDeckLink, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
 
@@ -98,6 +100,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [budgetDeck, setBudgetDeck] = useState('');
   const [theme, setTheme] = useState('');
   const [goal, setGoal] = useState('powerUp');
+  const [goalText, setGoalText] = useState('');
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
   const [err, setErr] = useState('');
@@ -120,6 +123,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
       commanders, companion: companion?.name, bracket, theme, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
       budgetCard: budgetCard ? Number(budgetCard) : undefined, budgetDeck: budgetDeck ? Number(budgetDeck) : undefined,
+      vision: mode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], goal: goalText.trim(), goalFeatures: goalFeatures(goalText) } : undefined,
       cards: imported
         ? [
             ...imported.cards.filter((c) => !skip.has(norm(c.name))).map((c) => ({ name: c.name, qty: c.qty, board: 'main' as const, addedBy: 'import' as const })),
@@ -133,7 +137,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
 
   return (
     <div className="pad setup">
-      <div className="subhead"><button className="link" onClick={onCancel}>‹ Back</button><span>{mode === 'build' ? 'New deck' : 'Upgrade a deck'}</span></div>
+      <div className="subhead"><button className="link" onClick={onCancel}>‹ Back</button><span>{mode === 'build' ? 'New deck' : 'Upgrade or finish a deck'}</span></div>
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} />}
       {mode === 'upgrade' && imported && <p className="muted small">Imported {imported.cards.reduce((s, c) => s + c.qty, 0)} cards from “{imported.name}”.</p>}
       {(mode === 'build' || imported) && (
@@ -160,6 +164,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
                   <button key={k} className={'chip' + (goal === k ? ' on' : '')} onClick={() => setGoal(k)}>{g.label}</button>
                 ))}
               </div>
+              {goal === 'custom' && <input className="input" autoFocus placeholder="What should change? e.g. more removal, lean into sacrifice" value={goalText} onChange={(e) => setGoalText(e.target.value)} />}
             </>
           )}
           <label className="field">Theme notes (optional)<input className="input" placeholder="e.g. +1/+1 counters, tokens, no infinite combos" value={theme} onChange={(e) => setTheme(e.target.value)} /></label>
@@ -191,5 +196,24 @@ export function ComboChips({ value, onChange }: { value: 'off' | 'flag' | 'seek'
       </div>
       <div className="muted small">{COMBO_HELP[value]}</div>
     </>
+  );
+}
+
+/** Free-text upgrade goal ("Something else"), saved as the deck's goal so it steers like one. */
+export function UpgradeGoalText() {
+  const deck = useStore((s) => s.decks.find((d) => d.id === s.currentDeckId));
+  const { updateDeck, poolCards } = useStore();
+  const [text, setText] = useState(deck?.vision?.goal || '');
+  if (!deck) return null;
+  const save = () => {
+    const v = deck.vision || { picks: [], features: [] };
+    updateDeck({ vision: { ...v, goal: text.trim() || undefined, goalFeatures: goalFeatures(text, poolCards) } });
+  };
+  return (
+    <div className="pad tight">
+      <input className="input" placeholder="What should change? e.g. more removal, lean into sacrifice" value={text}
+        onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      {(deck.vision?.goalFeatures?.length || 0) > 0 && <div className="muted small">Looking for: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</div>}
+    </div>
   );
 }
