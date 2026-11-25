@@ -90,7 +90,9 @@ const THEME_LABELS: Record<string, string> = {
   gifts: 'giving opponents things', theft: 'stealing', sacrifice: 'sacrifice', transform: 'flip/transform cards',
   sagas: 'sagas', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
 };
-export const featureLabel = (f: string) => {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
+const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;

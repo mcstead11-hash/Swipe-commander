@@ -22,6 +22,7 @@ export function UpgradeView() {
   const [override, setOverride] = useState<Record<string, string>>({});
   const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const goal = deck?.upgradeGoal || 'powerUp';
   const pairs = useMemo(
     () => (deck && stats ? upgradePairs(goal, pool, poolCards, { deck, stats, baseline, settings }, identity, upgradeDismissed, 5) : []),
@@ -48,22 +49,12 @@ export function UpgradeView() {
         <button className="finish-banner over" onClick={() => setReview(true)}>{stats.size}/100 · ✂ Choose {stats.size - 100} cut{stats.size - 100 > 1 ? 's' : ''}</button>
       )}
       {pair && cutCard && (
-        <div className="cut-panel">
-          <div className="cut-strip">
-            <span className="muted small">Cut</span>
-            <CardImage card={cutCard} className="mini" />
-            <span className="small">{cutCard.name}<br /><span className="muted">{chosenAlt ? 'Your pick' : pair.note}</span></span>
-          </div>
-          <div className="cut-options">
-            <span className="muted small">or cut</span>
-            {[pair.cut, ...pair.alts].filter((a) => a.card.name !== cutName).slice(0, tuning.upgrade.cutOptions).map((a) => (
-              <button key={a.card.name} className="cut-option" onClick={() => pick(a.card.name)} title={a.card.name} aria-label={`Cut ${a.card.name} instead`}>
-                <CardImage card={a.card} className="mini" />
-              </button>
-            ))}
-            <button className="btn ghost small" onClick={() => setPicker(true)}>Pick from deck…</button>
-          </div>
-        </div>
+        <button className="cut-strip" onClick={() => setDrawer(true)} aria-label="Choose what to cut">
+          <span className="muted small">Cut</span>
+          <CardImage card={cutCard} className="mini" />
+          <span className="small grow">{cutCard.name}<br /><span className="muted">{chosenAlt ? 'Your pick' : pair.note}</span></span>
+          <span className="cut-change">Change ›</span>
+        </button>
       )}
       <SwipeStack
         card={pair?.add.card}
@@ -80,6 +71,26 @@ export function UpgradeView() {
       </div>
       {deck.history.some((h) => (h.kind === 'upgradePair' && h.accepted) || h.kind === 'finish') && <CopyExport compact />}
       {finish && <FinishSheet onClose={() => setFinish(false)} />}
+      {drawer && pair && (
+        <div className="drawer-backdrop" onClick={() => setDrawer(false)}>
+          <div className="drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-head">
+              <h3>Cut what for {pair.add.card.name}?</h3>
+              <button className="link" onClick={() => setDrawer(false)} aria-label="Close">✕</button>
+            </div>
+            <button className="btn ghost wide" onClick={() => { setDrawer(false); setPicker(true); }}>Pick from the whole deck…</button>
+            <div className="drawer-grid">
+              {[pair.cut, ...pair.alts].slice(0, tuning.upgrade.cutOptions + 1).map((a) => (
+                <button key={a.card.name} className={'drawer-card' + (a.card.name === cutName ? ' on' : '')}
+                  onClick={() => { pick(a.card.name); setDrawer(false); }}>
+                  <CardImage card={a.card} />
+                  <span className="small">{a.card.name === pair.cut.card.name ? 'Suggested' : a.roles.some((r) => pair.add.roles.includes(r)) ? 'Same role' : 'Weak fit'}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {picker && pair && <CutPicker addCard={pair.add.card} onPick={(n) => { pick(n); setPicker(false); }} onClose={() => setPicker(false)} />}
       {review && stats && (
         <CutPicker need={stats.size - 100}
@@ -159,7 +170,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
       )}
       {multi && !q.trim() && suggested.length > 0 && (
         <section>
-          <h5>Suggested cuts <span className="muted">weakest for your goal</span></h5>
+          <h5>Suggested cuts <span className="muted">Weakest for your goal</span></h5>
           {suggested.map((n) => cached(n)).filter((c): c is Card => !!c).map((c) => row(c))}
         </section>
       )}

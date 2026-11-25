@@ -140,10 +140,10 @@ export const tuning = {
       'Muldrotha, the Gravetide', 'Lathril, Blade of the Elves', 'Yuriko, the Tiger\'s Shadow', 'Chulane, Teller of Tales', 'Prosper, Tome-Bound',
       'Sythis, Harvest\'s Hand', 'Wilhelt, the Rotcleaver', 'Kaalia of the Vast', 'Omnath, Locus of Creation', 'Feather, the Redeemed'],
     themes: [
-      'artifact tokens', 'enchantress', 'go-wide tokens', 'stealing opponents\' cards', 'graveyard value', 'voltron', 'spellslinger',
-      'lifegain and drain', 'stax and taxes', 'mill', 'blink and ETBs', '+1/+1 counters', 'landfall', 'sacrifice / aristocrats',
-      'discard and wheels', 'flyers', 'big X spells', 'copy everything', 'dragons', 'group hug politics', 'one creature type',
-      'only commons', 'no creatures but the commander', 'extra combats', 'lands matter', 'chaos and randomness',
+      'Artifact tokens', 'Enchantress', 'Go-wide tokens', 'Stealing opponents\' cards', 'Graveyard value', 'Voltron', 'Spellslinger',
+      'Lifegain and drain', 'Stax and taxes', 'Mill', 'Blink and ETBs', '+1/+1 counters', 'Landfall', 'Sacrifice / aristocrats',
+      'Discard and wheels', 'Flyers', 'Big X spells', 'Copy everything', 'Dragons', 'Group hug politics', 'One creature type',
+      'Only commons', 'No creatures but the commander', 'Extra combats', 'Lands matter', 'Chaos and randomness',
     ],
   },
 

@@ -44,7 +44,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
           <>
             {preview && (
               <div className="muted small" style={{ width: '100%' }}>
-                {tags === null ? 'Looking up Scryfall tags… ' : tags.length ? <>Scryfall tags: <b>{tags.map((t) => t.replace(/-/g, ' ')).join(', ')}</b>. </> : 'No Scryfall tags found. '}
+                {tags === null ? 'Looking up Scryfall tags… ' : tags.length ? <>Scryfall tags: <b>{tags.map((t) => featureLabel('otag:' + t)).join(', ')}</b>. </> : 'No Scryfall tags found. '}
                 Also steers toward: {[...themes.filter((f) => !f.startsWith('otag:')).map(featureLabel), ...phrases.map((p) => `“${p.replace(/~/g, 'this')}”`)].join(', ')}.
               </div>
             )}

@@ -294,3 +294,16 @@ select.input { appearance: none; }
 .advanced { margin: 12px 0 4px; border-top: 1px solid var(--line); padding-top: 10px; }
 .advanced summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .advanced[open] summary { margin-bottom: 4px; }
+button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cut-strip .grow { flex: 1; min-width: 0; }
+.cut-change { color: var(--accent); font-size: 13px; white-space: nowrap; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); display: flex; justify-content: flex-end; }
+.drawer { width: min(88vw, 440px); height: 100%; overflow-y: auto; background: var(--panel); padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); animation: slideIn .22s ease-out; box-shadow: -8px 0 24px rgba(0,0,0,.4); }
+@keyframes slideIn { from { transform: translateX(100%); } to { transform: none; } }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.drawer-head h3 { margin: 0 0 10px; font-size: 17px; }
+.drawer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.drawer-card { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 4px; border: 2px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.drawer-card.on { border-color: var(--accent); }
+.drawer-card img, .drawer-card .card-img { width: 100%; border-radius: 6px; }
+.drawer > .btn { margin-bottom: 12px; }
