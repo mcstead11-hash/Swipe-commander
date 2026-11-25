@@ -1118,6 +1118,7 @@ const flagIndex = /* @__PURE__ */ new Map();
 const loadedIdentities = /* @__PURE__ */ new Set();
 const cardOtags = /* @__PURE__ */ new Map();
 function addCardOtags(name, tags) {
+  indexVersion++;
   const n = norm(name);
   if (!cardOtags.has(n)) cardOtags.set(n, /* @__PURE__ */ new Set());
   for (const t of tags) cardOtags.get(n).add(t);
@@ -1151,6 +1152,7 @@ function bracketFlagsOf(card) {
   return [...out];
 }
 function tag(index, name, key) {
+  indexVersion++;
   const n = norm(name);
   if (!index.has(n)) index.set(n, /* @__PURE__ */ new Set());
   index.get(n).add(key);
@@ -1181,9 +1183,22 @@ function caresAboutType(card, sub) {
   return re.test(card.oracle.split(first).join(""));
 }
 function steeringFeatures(card) {
-  return featuresOf(card).filter((f) => !f.startsWith("mv:") && f !== "theme:etb" && f !== "theme:draw" && (!f.startsWith("sub:") || caresAboutType(card, f)));
+  const all = featuresOf(card);
+  const hit = featureCache.get(card);
+  if (hit.s) return hit.s;
+  hit.s = all.filter((f) => !f.startsWith("mv:") && f !== "theme:etb" && f !== "theme:draw" && (!f.startsWith("sub:") || caresAboutType(card, f)));
+  return hit.s;
 }
+let indexVersion = 0;
+const featureCache = /* @__PURE__ */ new WeakMap();
 function featuresOf(card) {
+  const hit = featureCache.get(card);
+  if (hit && hit.v === indexVersion) return hit.f;
+  const f = computeFeatures(card);
+  featureCache.set(card, { v: indexVersion, f });
+  return f;
+}
+function computeFeatures(card) {
   const f = [];
   for (const r of rolesOf(card)) f.push("role:" + r);
   const faces = card.typeLine.split(" // ");
@@ -1234,6 +1249,7 @@ function dumpIndexes() {
   return { roles: ser(otagIndex), flags: ser(flagIndex), otags: ser(cardOtags) };
 }
 function loadIndexes(d) {
+  indexVersion++;
   for (const [k, v] of Object.entries(d.roles)) otagIndex.set(k, new Set(v));
   for (const [k, v] of Object.entries(d.flags)) flagIndex.set(k, new Set(v));
   for (const [k, v] of Object.entries(d.otags)) cardOtags.set(k, new Set(v));
@@ -1956,6 +1972,7 @@ function install(s, poolOtags) {
   }
   bumpOtagVersion();
 }
+const simOpts = { seeds: 8, pullIn: true, poolOtags: true };
 const settings0 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
 const baseline = { deckCount: 0, roles: {}, curve: tuning.defaults.curve, lands: 36, cardFrequency: {} };
 function rng(seed) {
@@ -1983,6 +2000,8 @@ function run(s, persona, n, seed, onShow) {
   };
   let settings = settings0;
   const r = rng(seed);
+  const pulled = /* @__PURE__ */ new Set();
+  const pullIn = simOpts.pullIn && simOpts.poolOtags;
   const shown = [];
   for (let i = 0; i < n; i++) {
     const stats = deckStats(deck);
@@ -1995,6 +2014,19 @@ function run(s, persona, n, seed, onShow) {
     shown.push({ name: next.card.name, liked });
     onShow == null ? void 0 : onShow(i, deck, next.card.name);
     ({ deck, settings } = swipeDeck(deck, settings, next.card.name, liked ? "right" : "left"));
+    if (liked && pullIn) {
+      for (const t of otagsOf(next.card)) {
+        if (pulled.has(t)) continue;
+        pulled.add(t);
+        for (const nm of (s.otagMembers[t] || []).slice(0, 175 * tuning.steering.tagPages)) {
+          const c = cached(nm);
+          if (c && !c.isLand && !pool.has(nm) && c.identity.every((x) => s.identity.includes(x))) {
+            pool.set(nm, { name: nm, signals: {}, reasons: [] });
+            cards.push(c);
+          }
+        }
+      }
+    }
   }
   return shown;
 }
@@ -2016,7 +2048,6 @@ function baseRate(s, likes, k = 40) {
   return top.filter((x) => likes(x.card.name)).length / Math.max(1, top.length);
 }
 const memberSet = (s, tags) => new Set(tags.flatMap((t) => s.otagMembers[t] || []));
-const simOpts = { seeds: 8 };
 function windows(s, persona, wins, seeds = simOpts.seeds, hit) {
   const n = Math.max(...wins.map((w) => w[1]));
   const sums = wins.map(() => 0);
@@ -2044,6 +2075,7 @@ const AVOIDS = [
 ];
 function report(poolOtags, only) {
   installed.clear();
+  simOpts.poolOtags = poolOtags;
   const lines = [];
   const W = [[0, 10], [10, 20], [20, 40]];
   for (const sc of SCENARIOS) {

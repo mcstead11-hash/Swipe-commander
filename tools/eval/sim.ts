@@ -5,7 +5,7 @@
  *   npx vite-node tools/eval/sim.ts [snapshot names...]
  */
 import { seedCards, cached } from '../../src/data/cards';
-import { loadIndexes, addCardOtags } from '../../src/engine/roles';
+import { loadIndexes, addCardOtags, otagsOf } from '../../src/engine/roles';
 import { rank, pickNext, deckFeatureCounts, spiceOf } from '../../src/engine/score';
 import { deckStats } from '../../src/engine/stats';
 import { staplePhase } from '../../src/engine/phase';
@@ -31,6 +31,7 @@ export function install(s: Snapshot, poolOtags: boolean) {
   bumpOtagVersion();
 }
 
+export const simOpts = { seeds: 8, pullIn: true, poolOtags: true };
 const settings0: Settings = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
 const baseline = { deckCount: 0, roles: {}, curve: tuning.defaults.curve, lands: 36, cardFrequency: {} };
 
@@ -49,6 +50,8 @@ export function run(s: Snapshot, persona: Persona, n: number, seed: number, onSh
     vision: { picks: [], features: [], goal: s.goal, goalFeatures: s.goalFeatures } };
   let settings = settings0;
   const r = rng(seed);
+  const pulled = new Set<string>();
+  const pullIn = simOpts.pullIn && simOpts.poolOtags;
   const shown: { name: string; liked: boolean }[] = [];
   for (let i = 0; i < n; i++) {
     const stats = deckStats(deck);
@@ -61,6 +64,17 @@ export function run(s: Snapshot, persona: Persona, n: number, seed: number, onSh
     shown.push({ name: next.card.name, liked });
     onShow?.(i, deck, next.card.name);
     ({ deck, settings } = swipeDeck(deck, settings, next.card.name, liked ? 'right' : 'left'));
+    if (liked && pullIn) {
+      // Mirror the store: an accept pulls its otags' tagged cards into the pool.
+      for (const t of otagsOf(next.card)) {
+        if (pulled.has(t)) continue;
+        pulled.add(t);
+        for (const nm of (s.otagMembers[t] || []).slice(0, 175 * tuning.steering.tagPages)) {
+          const c = cached(nm);
+          if (c && !c.isLand && !pool.has(nm) && c.identity.every((x) => s.identity.includes(x))) { pool.set(nm, { name: nm, signals: {}, reasons: [] }); cards.push(c); }
+        }
+      }
+    }
   }
   return shown;
 }
@@ -88,7 +102,6 @@ export function baseRate(s: Snapshot, likes: (n: string) => boolean, k = 40) {
 export const memberSet = (s: Snapshot, tags: string[]) => new Set(tags.flatMap((t) => s.otagMembers[t] || []));
 
 /** Average hit rate per window over several seeds. */
-export const simOpts = { seeds: 8 };
 export function windows(s: Snapshot, persona: Persona, wins: [number, number][], seeds = simOpts.seeds, hit?: (name: string, i: number) => boolean) {
   const n = Math.max(...wins.map((w) => w[1]));
   const sums = wins.map(() => 0);
@@ -120,6 +133,7 @@ export const AVOIDS = [
 
 export function report(poolOtags: boolean, only?: string[]) {
   installed.clear();
+  simOpts.poolOtags = poolOtags;
   const lines: string[] = [];
   const W: [number, number][] = [[0, 10], [10, 20], [20, 40]];
   for (const sc of SCENARIOS) {

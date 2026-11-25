@@ -46,6 +46,9 @@ async function run(card: Card, key: string): Promise<string[]> {
  * Searches are cached for a day.
  */
 const taggedIdentities = new Set<string>();
+const tagMembers = new Map<string, string[]>(); // otag -> cards found for it (most-played first)
+/** Cards tagged with an otag by tagPool (empty until it ran). */
+export const membersOf = (tag: string) => tagMembers.get(tag) || [];
 export async function tagPool(identityQ: string): Promise<boolean> {
   if (taggedIdentities.has(identityQ)) return false;
   taggedIdentities.add(identityQ);
@@ -54,6 +57,7 @@ export async function tagPool(identityQ: string): Promise<boolean> {
     try {
       const cards = await search(`otag:${t} id<=${identityQ} f:commander -t:land`, S.tagPages);
       for (const c of cards) addCardOtags(c.name, [t]);
+      tagMembers.set(t, cards.map((c) => c.name));
     } catch { /* offline: skip */ }
   }
   return true;
