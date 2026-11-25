@@ -94,7 +94,6 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
         <button className="btn ghost" disabled={busy} onClick={() => rerollCommander(true)}>🎲 Both</button>
         <button className="btn wide" disabled={!cmdr || spinning} onClick={accept}>Accept challenge</button>
       </div>
-      <p className="muted small center">Rolls {tuning.challenge.rollsPerPick} random commanders and keeps the least played one.</p>
     </div>
   );
 }
