@@ -78,7 +78,7 @@ textarea.input { resize: vertical; }
 .swipe-label.right { color: var(--yes); left: 18px; transform: rotate(-12deg); }
 .swipe-label.left { color: var(--no); right: 18px; transform: rotate(12deg); }
 .swipe-label.up { color: var(--maybe); top: auto; bottom: 18%; }
-.swipe-buttons { display: flex; justify-content: center; align-items: center; gap: 18px; padding: 12px 0 14px; }
+.swipe-buttons { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 12px 0 14px; }
 .round { width: 58px; height: 58px; border-radius: 50%; background: var(--panel-2); font-size: 24px; color: var(--no); display: grid; place-items: center; }
 .round.small { width: 44px; height: 44px; font-size: 19px; color: var(--muted); }
 .round.yes { color: var(--yes); }

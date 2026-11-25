@@ -9,6 +9,7 @@ import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type Combo } from '../sources/spellbook';
 import { computeBaseline } from '../engine/baseline';
 import { featuresOf } from '../engine/roles';
+import { isMechanic } from '../engine/score';
 import { learn } from '../engine/score';
 import { applyAdds } from '../engine/finish';
 
@@ -60,6 +61,7 @@ interface Actions {
   deletePackage(id: string): void;
   applyPackage(pkgName: string, names: string[]): Promise<void>;
   applyFinish(adds: { name: string; qty: number }[]): void;
+  superLike(name: string, addToDeck: boolean): Promise<void>;
 }
 
 export type Store = Persisted & Session & Actions;
@@ -283,6 +285,7 @@ export const useStore = create<Store>((set, get) => {
       let skipped = d.skipped;
       let skips = d.skips || {};
       let swipeCount = d.swipeCount ?? 0;
+      let vision = d.vision;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
         ({ affinity, global } = reverse(last.features, { right: L.right, left: L.left, up: L.maybe }[last.dir]));
@@ -307,6 +310,10 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'package') {
         const added = new Set(last.added);
         cards = cards.filter((c) => !(added.has(c.name) && c.addedBy === 'package'));
+      } else if (last.kind === 'superLike') {
+        ({ affinity, global } = reverse(last.features, L.superLike));
+        if (last.added) cards = cards.filter((c) => !(c.name === last.name && c.board === 'main'));
+        vision = last.prevVision;
       } else if (last.kind === 'finish') {
         cards = last.before;
       } else if (last.kind === 'upgradePair') {
@@ -314,7 +321,7 @@ export const useStore = create<Store>((set, get) => {
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
       set({ settings: { ...settings, globalAffinity: global } });
-      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, affinity, history: d.history.slice(0, -1) }));
+      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, history: d.history.slice(0, -1) }));
     },
 
     acceptUpgrade(cut, add) {
@@ -400,6 +407,30 @@ export const useStore = create<Store>((set, get) => {
           ...added.map((name) => ({ name, qty: 1, board: 'main' as const, addedBy: 'package' as const })),
         ];
         return { ...d, cards, history: [...d.history, { kind: 'package', name: pkgName, added }] };
+      });
+    },
+
+    async superLike(name, addToDeck) {
+      const card = cached(name) || (await getCards([name])).get(norm(name));
+      const d = deck();
+      if (!card || !d) return;
+      const features = featuresOf(card);
+      const mech = features.filter((f) => isMechanic(f) && f !== 'theme:etb' && f !== 'theme:draw').slice(0, tuning.direction.superLikeFeatures);
+      const { affinity, global } = applyLearning(features, tuning.learning.superLike);
+      set({ settings: { ...get().settings, globalAffinity: global } });
+      const v = d.vision || { picks: [], features: [] };
+      const vision = {
+        ...v,
+        picks: v.picks.includes(card.name) ? v.picks : [...v.picks, card.name],
+        perfect: [...new Set([...(v.perfect || []), card.name])],
+        features: [...new Set([...v.features, ...mech])],
+        starred: [...new Set([...(v.starred || []), ...mech])],
+      };
+      mutateDeck((x) => {
+        const inMain = x.cards.some((c) => c.name === card.name && c.board === 'main');
+        const add = addToDeck && !inMain;
+        const cards = add ? [...x.cards.filter((c) => c.name !== card.name), { name: card.name, qty: 1, board: 'main' as const, addedBy: 'search' as const }] : x.cards;
+        return { ...x, cards, vision, affinity, history: [...x.history, { kind: 'superLike', name: card.name, prevVision: d.vision, added: add, features }] };
       });
     },
 

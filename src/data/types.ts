@@ -42,7 +42,8 @@ export type DeckAction =
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
   | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean }
   | { kind: 'package'; name: string; added: string[] }
-  | { kind: 'finish'; before: DeckCard[]; added: number };
+  | { kind: 'finish'; before: DeckCard[]; added: number }
+  | { kind: 'superLike'; name: string; prevVision?: DeckVision; added: boolean; features: string[] };
 
 /** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
 export interface CardPackage {

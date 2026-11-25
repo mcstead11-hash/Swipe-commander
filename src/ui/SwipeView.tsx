@@ -4,10 +4,12 @@ import { useFeed, type FeedFilter } from './hooks';
 import { SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
+import { LookingForSheet } from './LookingFor';
 
 export function SwipeView({ filter, header }: { filter: FeedFilter; header?: React.ReactNode }) {
   const feed = useFeed(filter);
-  const { swipe, undo, loading, loadMore } = useStore();
+  const { swipe, undo, loading, loadMore, superLike } = useStore();
+  const [lookingFor, setLookingFor] = useState(false);
   const [details, setDetails] = useState(false);
   const cur = feed.current;
   const flags = cur ? feed.flagsFor(cur.card) : [];
@@ -38,11 +40,15 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
         <button className="round" onClick={() => swipeVia('left')} aria-label="Skip" disabled={!cur}>✕</button>
         <button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>☆</button>
         <button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" disabled={!cur}>✓</button>
+        <button className="round small" onClick={() => setLookingFor(true)} aria-label="What I'm looking for">🎯</button>
         <SpiceControl />
       </div>
+      {lookingFor && <LookingForSheet onClose={() => setLookingFor(false)} />}
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
-          <CardDetails card={cur.card} scored={cur} flags={flags} />
+          <CardDetails card={cur.card} scored={cur} flags={flags} actions={
+            <button className="btn" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}>🎯 Add + more like this</button>
+          } />
         </Sheet>
       )}
     </div>

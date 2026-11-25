@@ -18,6 +18,14 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 
 Right after choosing a commander, the app asks "What do you want this deck to do?" Type anything or tap quick picks like "Go wide with tokens". Phrases and creature types in your answer become themes that steer the rounds and the feed (phrase map under `goal` in the tuning file; edit the answer later on the Overview tab). Then rounds of "pick 1 of 3" set the deck's vision. They keep coming until you've picked 5 cards (`direction.targetPicks`), up to 12 rounds (`direction.maxRounds`), and you can tap Done picking any time. Round 1 offers three different directions for the commander. Each later round shows two cards that build on your picks and one that goes somewhere else. You can search your own card, or tap "None of these": that counts against those cards' mechanics, so later rounds steer away from them (cards you pass over in a round you did pick from count a little too; anything you picked is forgiven). See `skipWeight`, `passedWeight` and `rejectPenalty`. Picks aren't added to the deck unless you tick them at the end. Their creature types, keywords and mechanics become theme chips that steer the feed and the deep-cut searches. Tap ★ Perfect fit instead of a plain pick (or star it on the summary) and that card's themes carry much more weight, in the later rounds and in the feed (`direction.perfectMultiplier` and the `visionPerfect` weight). Star or drop chips, toggle perfect fits, or redo the rounds from the Overview tab. Settings are under `direction` in the tuning file.
 
+## What I'm looking for (super-likes)
+
+The 🎯 button on the swipe screen. Search any card and tap "This is what I'm looking for": it becomes a starred (perfect-fit) vision pick, its mechanics become starred theme chips, and the next cards steer toward it. Adding it to the deck is optional. From a feed card's details, "🎯 Add + more like this" does the same and adds it. Super-likes show starred in the Overview vision, where a tap unstars them. Undo reverses it.
+
+## Skipped cards
+
+A card you skip rests for `feed.resurfaceAfter` (100) swipes, then may come back once. Skip it again and it never shows in that deck's feeds again. Search can still add it.
+
 ## Feed order
 
 The main feed opens with the cards that make the deck unique (EDHREC synergy, theme matches, combos). Generic staples like low-synergy ramp, draw and removal are held back until you've picked about 20 core cards, then phase in over the next 15, with synergistic ones first. A ramp card that synergizes, like Elvish Archdruid in elves, counts as core and can show up early. The thresholds are under `phasing` in the tuning file. The Roles tab feeds aren't phased.

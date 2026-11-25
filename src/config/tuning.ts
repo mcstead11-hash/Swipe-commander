@@ -74,6 +74,7 @@ export const tuning = {
     buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
     visionFeatures: 6, // mechanic chips inferred from your picks
     seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
+    superLikeFeatures: 4, // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
     poolSize: 150, // how many top candidates the rounds draw from
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
@@ -178,6 +179,7 @@ export const tuning = {
     left: -0.4,
     maybe: 0.4,
     manualAdd: 1.2,
+    superLike: 2.0, // "this is what I'm looking for"
     swapIn: 0.8,
     swapOut: -0.5,
     deckRate: 0.15, // how fast this deck's affinity moves
