@@ -6,6 +6,7 @@ import { Wheel } from './Wheel';
 import { goalFeatures } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
+import { getCard } from '../data/cards';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
 
@@ -23,15 +24,17 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   const [revealed, setRevealed] = useState(false);
   const [seen, setSeen] = useState<string[]>([]);
   const [spinningTheme, setSpinningTheme] = useState(false);
+  const [cheated, setCheated] = useState(0); // >0 = picked by dragging a wheel; the number restarts the stamp animation
 
   const spinTheme = (c: Card | undefined, avoid: string) => {
+    setCheated(0);
     setTheme(rollTheme(c, Math.random, avoid));
     setSpinningTheme(true);
     setThemeSpin((n) => n + 1);
   };
   const rerollCommander = async (alsoTheme: boolean) => {
     if (busy) return;
-    setBusy(true); setErr(''); setRevealed(false);
+    setBusy(true); setErr(''); setRevealed(false); setCheated(0);
     if (alsoTheme) setSpinningTheme(true);
     const { pick, rolls } = await rollCommanders(filters);
     setBusy(false);
@@ -77,12 +80,15 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       )}
       <div className="wheels-stage">
         <Wheel side="left" label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
-          duration={tuning.challenge.spinMs.commander} onSpin={() => rerollCommander(false)} onLanded={() => setRevealed(true)} />
+          duration={tuning.challenge.spinMs.commander} onSpin={() => rerollCommander(false)} onLanded={() => setRevealed(true)}
+          onPick={async (name) => { if (name === cmdr?.name) return; const c = await getCard(name); if (c) { setCmdr(c); setRevealed(true); setCheated((n) => n + 1); } else setErr(`Couldn't load ${name}.`); }} />
         <Wheel side="right" label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
-          duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)} />
+          duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)}
+          onPick={(t) => { if (t === theme) return; setTheme(t); setSpinningTheme(false); setCheated((n) => n + 1); }} />
         <div className="wheels-center">
           <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')}>
             {cmdr && <CardImage card={cmdr} />}
+            {cheated > 0 && <div key={cheated} className="cheater-stamp">Cheater</div>}
           </div>
           <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>
             {cmdr && <>Build <b>{cmdr.name}</b> around <b className="accent">{theme}</b></>}

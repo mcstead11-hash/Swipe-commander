@@ -13,9 +13,11 @@ const mod = (a: number, m: number) => ((a % m) + m) % m;
  * on the inner edge; `spinId` changes spin it (free-spinning while `waiting`)
  * and it eases out to land `value` under the pointer, ticking past each segment.
  */
-export function Wheel({ side, label, value, decoys, spinId, waiting, duration, onSpin, onLanded }: {
+export function Wheel({ side, label, value, decoys, spinId, waiting, duration, onSpin, onLanded, onPick }: {
   side: 'left' | 'right'; label: string; value: string; decoys: string[]; spinId: number; waiting: boolean;
   duration: number; onSpin: () => void; onLanded?: () => void;
+  /** Dragged (not spun) onto an option. */
+  onPick?: (value: string) => void;
 }) {
   const pointer = side === 'left' ? 0 : 180; // degrees, SVG frame (0 = pointing right)
   const [items, setItems] = useState<string[]>(() => fill(decoys, value));
@@ -25,6 +27,9 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
   const ang = useRef(angle);
   const raf = useRef(0);
   const lastSeg = useRef(0);
+  const animating = useRef(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const drag = useRef<{ prev: number; t: number; vel: number; moved: number } | null>(null);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   const setA = (a: number) => {
@@ -65,16 +70,61 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
     const base = pointer - k * SEG - SEG / 2;
     const a1 = a0 + minTravel + mod(base - (a0 + minTravel), 360);
     const t0 = performance.now();
+    animating.current = true;
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / ms);
       setA(a0 + (a1 - a0) * easeOut(t));
       if (t < 1) raf.current = requestAnimationFrame(step);
-      else { setLanded(true); onLanded?.(); }
+      else { animating.current = false; setLanded(true); onLanded?.(); }
     };
     raf.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spinId, waiting]);
+
+  // Drag the wheel by hand: a slow drag snaps to the nearest option (cheating!), a fast flick spins for real.
+  const pointerAngle = (e: React.PointerEvent) => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (waiting || animating.current || !onPick) return;
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    cancelAnimationFrame(raf.current);
+    drag.current = { prev: pointerAngle(e), t: performance.now(), vel: 0, moved: 0 };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const a = pointerAngle(e), now = performance.now();
+    const delta = mod(a - d.prev + 180, 360) - 180;
+    const dt = Math.max(1, now - d.t);
+    d.vel = 0.6 * (delta / dt) + 0.4 * d.vel;
+    d.moved += Math.abs(delta);
+    d.prev = a; d.t = now;
+    setLanded(false);
+    setA(ang.current + delta);
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (d.moved < 3) { setLanded(true); return; }
+    if (Math.abs(d.vel) > tuning.challenge.wheel.flickSpeed) return onSpin(); // a real spin
+    const seg = under();
+    const a0 = ang.current;
+    const target = pointer - seg * SEG - SEG / 2;
+    const a1 = a0 + (mod(target - a0 + 180, 360) - 180);
+    const t0 = performance.now();
+    animating.current = true;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / 220);
+      setA(a0 + (a1 - a0) * easeOut(t));
+      if (t < 1) raf.current = requestAnimationFrame(step);
+      else { animating.current = false; setLanded(true); if (items[seg]) onPick?.(items[seg]); }
+    };
+    raf.current = requestAnimationFrame(step);
+  };
 
   const R = 100;
   // How many characters fit in the visible slice of the wheel (mirrors the CSS sizes).
@@ -94,7 +144,8 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
   const win = landed ? under() : -1;
   return (
     <div className={'wheel ' + side + (landed ? ' landed' : '')}>
-      <svg viewBox="-100 -100 200 200" className="wheel-svg" aria-hidden>
+      <svg ref={svgRef} viewBox="-100 -100 200 200" className="wheel-svg" aria-hidden
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <g transform={`rotate(${angle})`}>
           {items.map((t, i) => {
             const a0 = (i * SEG * Math.PI) / 180, a1 = ((i + 1) * SEG * Math.PI) / 180;

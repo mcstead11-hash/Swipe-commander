@@ -386,3 +386,15 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
   .wheels-center { inset: 0 calc(clamp(118px, 30vw, 300px) + 6px); }
   .wheel-text { font-size: 4.2px; }
 }
+.wheel-svg { touch-action: none; cursor: grab; }
+.wheel-svg:active { cursor: grabbing; }
+.challenge-card { position: relative; }
+.cheater-stamp {
+  position: absolute; left: 50%; top: 42%; z-index: 4; padding: 6px 16px; pointer-events: none;
+  font: 900 clamp(22px, 6vw, 40px)/1 'Impact', 'Arial Black', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase;
+  color: #e0353f; border: 4px double #e0353f; border-radius: 8px; background: rgba(224,53,63,.08);
+  transform: translate(-50%, -50%) rotate(-16deg); mix-blend-mode: screen; text-shadow: 0 0 1px #e0353f;
+  -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.75) 61%, #000 75%);
+  animation: stamp .32s cubic-bezier(.2,.9,.3,1.4) both;
+}
+@keyframes stamp { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-16deg) scale(2.6); } 70% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, -50%) rotate(-16deg) scale(1); } }
