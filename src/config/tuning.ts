@@ -322,7 +322,7 @@ export const tuning = {
     // Moxfield blocks browser requests. Put a CORS proxy prefix here to
     // enable Moxfield link import (see worker/cors-proxy.js), e.g.
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.
-    corsProxy: '',
+    corsProxy: 'https://jolly-wave-86e5.mcstead11.workers.dev/?url=', // your Cloudflare worker (proxy/worker.js); overridable in Home > Collection & sync
   },
 };
 

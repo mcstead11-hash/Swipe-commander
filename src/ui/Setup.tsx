@@ -42,7 +42,7 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
 }
 
 export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) {
-  const proxy = useStore((s) => s.settings.corsProxy || '');
+  const proxy = useStore((s) => s.settings.corsProxy || tuning.network.corsProxy);
   const [link, setLink] = useState('');
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
