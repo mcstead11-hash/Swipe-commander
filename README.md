@@ -38,6 +38,13 @@ A card you skip rests for `feed.resurfaceAfter` (100) swipes, then may come back
 
 The main feed opens with the cards that make the deck unique (EDHREC synergy, theme matches, combos). Generic staples like low-synergy ramp, draw and removal are held back until you've picked about 20 core cards, then phase in over the next 15, with synergistic ones first. A ramp card that synergizes, like Elvish Archdruid in elves, counts as core and can show up early. The thresholds are under `phasing` in the tuning file. The Roles tab feeds aren't phased.
 
+### Steering: your swipes change what comes next
+
+Every swipe re-ranks everything after the card on screen (the card you're looking at never changes under you). Your last ~20 swipes pull the feed toward their mechanics and skips push it away, with the newest swipes counting most (`tuning.steering.halfLife`). Mechanics come from Scryfall otags first: when a deck opens, the app tags its pool with ~65 mechanic otags in the background (`tuning.steering.otags`), so a card reads as "donate" or "sacrifice outlet" rather than "3-mana creature". Rare, specific mechanics steer harder than ones half the pool shares. Accepting a card also pulls the other cards with its otags into the pool. Tap a card: "Because you added X (mechanic)" says which recent pick pulled it up. Strength is `weights.steer`.
+
+`tools/eval` measures this on live data: `collect.ts` snapshots a real pool (EDHREC + Scryfall) in a browser, `sim.ts` replays simulated players who accept one mechanic and skip the rest, and reports how fast the feed follows them.
+
+
 ## Infinite combos (2-3 cards)
 
 Per deck (set at setup or in Overview → Deck settings), using Commander Spellbook. Only combos of 2 or 3 cards that produce something infinite count. **Off** pushes cards that would complete one way down. **Flag** (default) shows an ∞ badge naming the partner cards. **Seek** boosts them. The bracket guard uses the same 2-card infinite list, and when both apply the card shows one "⚠ ∞" badge. Settings under `combos` and the `comboOff` / `comboSeek` weights.
