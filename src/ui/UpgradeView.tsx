@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Loader } from './Loader';
+import { Cap } from './SwipeView';
 import { cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { rolesOf } from '../engine/roles';
@@ -65,10 +66,10 @@ export function UpgradeView() {
         overlay={loading ? <Loader /> : <div className="empty-note">No more swaps for this goal. Try another goal, or the Swipe tab.</div>}
       />
       <div className="swipe-buttons">
-        <button className="round small" onClick={undo} aria-label="Undo">↺</button>
-        <button className="round" onClick={() => swipeVia('left')} disabled={!pair}>✕</button>
-        <button className="round small" onClick={() => swipeVia('up')} disabled={!pair} aria-label="Add, cut later" title="Add now, choose a cut later">＋</button>
-        <button className="round yes" onClick={() => swipeVia('right')} disabled={!pair}>✓</button>
+        <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo last action">↺</button></Cap>
+        <Cap label="Keep"><button className="round" onClick={() => swipeVia('left')} disabled={!pair} title="Keep your card, skip this swap">✕</button></Cap>
+        <Cap label="Add only"><button className="round small" onClick={() => swipeVia('up')} disabled={!pair} aria-label="Add, cut later" title="Add now, choose a cut later">＋</button></Cap>
+        <Cap label="Swap"><button className="round yes" onClick={() => swipeVia('right')} disabled={!pair} title="Swap: cut the card above, add this one">✓</button></Cap>
       </div>
       {deck.history.some((h) => (h.kind === 'upgradePair' && h.accepted) || h.kind === 'finish') && <CopyExport compact />}
       {finish && <FinishSheet onClose={() => setFinish(false)} />}

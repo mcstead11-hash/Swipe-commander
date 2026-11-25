@@ -1,7 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
-import { rank, pickNext, spiceOf, deckFeatureCounts, type Scored } from '../engine/score';
+import { rank, pickNext, spiceOf, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
 import { cached, isBasic } from '../data/cards';
 import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
@@ -39,8 +39,8 @@ export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { k
  * the card you just swiped.
  */
 interface Pin { key: string; stack: string[]; len: number }
-export function pinCurrent(pin: Pin, key: string, histLen: number, ranked: Scored[], pick: () => Scored | undefined): Scored | undefined {
-  if (pin.key !== key) { pin.key = key; pin.stack = []; pin.len = histLen; }
+export function pinCurrent(pin: Pin, key: string, histLen: number, ranked: Scored[], pick: () => Scored | undefined, saved?: string): Scored | undefined {
+  if (pin.key !== key) { pin.key = key; pin.stack = saved ? [saved] : []; pin.len = histLen; }
   const byName = new Map(ranked.map((r) => [r.card.name, r]));
   if (histLen < pin.len && pin.stack.length > 1 && byName.has(pin.stack[pin.stack.length - 2])) pin.stack.pop(); // undo
   pin.len = histLen;
@@ -51,7 +51,7 @@ export function pinCurrent(pin: Pin, key: string, histLen: number, ranked: Score
   return next;
 }
 
-export function useFeed(filter: FeedFilter) {
+function useFeedInner(filter: FeedFilter) {
   const pin = useRef<Pin>({ key: '', stack: [], len: 0 });
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
@@ -61,19 +61,42 @@ export function useFeed(filter: FeedFilter) {
     const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
-    const ranked = rank(cards, pool, ctx, identity);
+    let ranked = rank(cards, pool, ctx, identity);
+    // Resume on the saved undecided card even if this batch of candidates doesn't include it yet.
+    const savedName = deck.pinned?.[filter.kind + ':' + ((filter as { role?: string }).role || '')];
+    const savedCard = savedName ? cached(savedName) : undefined;
+    if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctx), ...ranked];
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
-    const pinKey = deck.id + ':' + filter.kind + ':' + ((filter as { role?: string }).role || '');
+    const feedKey = filter.kind + ':' + ((filter as { role?: string }).role || '');
+    const pinKey = deck.id + ':' + feedKey;
+    const saved = deck.pinned?.[feedKey];
     const current = filter.kind === 'lands'
-      ? pinCurrent(pin.current, pinKey, deck.history.length, ranked.filter((r) => !isBasic(r.card.name)), () => ranked.find((r) => !isBasic(r.card.name)))
-      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth));
+      ? pinCurrent(pin.current, pinKey, deck.history.length, ranked.filter((r) => !isBasic(r.card.name)), () => ranked.find((r) => !isBasic(r.card.name)), saved)
+      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth), saved);
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));
-    return { ranked, current, next: rest, status, flagsFor, comboFor };
+    return { ranked, current, next: rest, status, flagsFor, comboFor, feedKey };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, (filter as { role?: string }).role]);
+}
+
+export function useFeed(filter: FeedFilter) {
+  const feed = useFeedInner(filter);
+  useRememberPinned((feed as { feedKey?: string }).feedKey, feed.current?.card.name);
+  return feed;
+}
+
+/** Remember the undecided card per feed on the deck, so reopening the app resumes on it. */
+function useRememberPinned(feedKey: string | undefined, name: string | undefined) {
+  const deck = useDeck();
+  const updateDeck = useStore((s) => s.updateDeck);
+  useEffect(() => {
+    if (!deck || !feedKey || !name || deck.pinned?.[feedKey] === name) return;
+    updateDeck({ pinned: { ...deck.pinned, [feedKey]: name } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedKey, name]);
 }
 
 

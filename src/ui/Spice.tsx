@@ -12,7 +12,7 @@ export function SpiceControl() {
   const level = spiceLevel(deck);
   return (
     <div className="spice">
-      <button className={'round small spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice level ${level}`}>
+      <button className={'round small spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice level ${level}`} title={`Spice ${level} of 5: how deep the suggestions go. Tap to change.`}>
         <span>🌶</span><b>{level}</b>
       </button>
       {open && (

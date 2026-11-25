@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
-import { cached, getCard, autocomplete } from '../data/cards';
+import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from '../engine/direction';
 import { goalFeatures } from '../engine/goal';
@@ -38,13 +38,42 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const finished = done || picks.length >= D.targetPicks || round >= D.maxRounds;
   const ready = !loading && poolCards.length > 0;
 
+  // Resume a half-finished set of rounds saved on the deck.
+  const [restored, setRestored] = useState(!deck?.directionDraft);
+  const [optRound, setOptRound] = useState(-1);
   useEffect(() => {
-    if (!deck || !ready || finished || !goalDone) return;
+    const d = deck?.directionDraft;
+    if (!d) return;
+    const names = [...new Set([...d.options, ...d.log.flatMap((r) => [...r.shown, ...(r.pick ? [r.pick] : [])])])];
+    getCards(names).then((db) => {
+      const get = (n: string) => cached(n) || db.get(norm(n));
+      const all = (ns: string[]) => ns.map(get).filter((c): c is Card => !!c);
+      const lg: DirectionRound[] = d.log.map((r) => ({ shown: all(r.shown), pick: r.pick ? get(r.pick) || null : null }));
+      setGoal(d.goal); setGoalDone(d.goalDone); setLog(lg);
+      setPicks(lg.map((r) => r.pick).filter((c): c is Card => !!c));
+      setOptions(all(d.options)); setOptRound(d.options.length ? d.log.length : -1);
+      setShown(new Set(d.shown)); setPerfect(new Set(d.perfect)); setAddPicks(new Set(d.addPicks)); setDone(d.done);
+      setRestored(true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!restored || !deck) return;
+    updateDeck({ directionDraft: {
+      goal, goalDone, log: log.map((r) => ({ shown: r.shown.map((c) => c.name), pick: r.pick?.name ?? null })),
+      options: options.map((o) => o.name), shown: [...shown], perfect: [...perfect], addPicks: [...addPicks], done,
+    } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored, goal, goalDone, log, options, perfect, addPicks, done]);
+
+  useEffect(() => {
+    if (!deck || !restored || !ready || finished || !goalDone || optRound === round) return;
+    setOptRound(round);
     const opts = nextRound(poolCards, pool, picks, shown, deck, perfect, Math.random, goalFeats, rejectedFeatures(log));
     setOptions(opts);
     setShown((s) => new Set([...s, ...opts.map((o) => o.name)]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round, ready, goalDone]);
+  }, [round, ready, goalDone, restored]);
 
   useEffect(() => {
     const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
@@ -70,6 +99,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   }, [optKey]);
 
   if (!deck) return null;
+  if (!restored) return <div className="direction-screen"><Loader full text="Picking up where you left off" /></div>;
 
   const choose = (c: Card | null, isPerfect = false) => {
     if (c) setPicks((p) => [...p, c]);
@@ -89,7 +119,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
-    updateDeck({ vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats } });
+    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats } });
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
   };
@@ -105,7 +135,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         <div className="subhead">
           <span />
           <span>Deck direction</span>
-          <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
+          <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip all</button>
         </div>
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
@@ -168,7 +198,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     );
   }
 
-  if (!ready || imgsReady !== optKey) {
+  if (!restored || !ready || imgsReady !== optKey) {
     return <div className="direction-screen"><Loader full text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} /></div>;
   }
 
@@ -177,7 +207,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
       <div className="subhead">
         {round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}
         <span>Pick {Math.min(picks.length + 1, D.targetPicks)} of {D.targetPicks}</span>
-        <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
+        <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip all</button>
       </div>
       <p className="muted small center">Which feels most like the deck you want? Tap to pick, ★ if it's a perfect fit, hold for details.</p>
       {(

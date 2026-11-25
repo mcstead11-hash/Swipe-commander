@@ -40,7 +40,7 @@ export function App() {
     return <div className="app"><main className="content"><DirectionScreen onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); setScreen('deck'); openDeck(id); }} />;
+    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); setScreen(useStore.getState().decks.find((d) => d.id === id)?.directionDraft ? 'direction' : 'deck'); openDeck(id); }} />;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['roles', 'Roles'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (

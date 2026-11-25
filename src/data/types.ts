@@ -79,6 +79,10 @@ export interface Deck {
   skipped: string[]; // swiped left at least once
   /** Per skipped card: times swiped left and the swipe number of the last skip. */
   skips?: Record<string, { n: number; at: number }>;
+  /** Card on screen per feed (main/role/lands) that hasn't been decided on yet, so reopening resumes there. */
+  pinned?: Record<string, string>;
+  /** Half-finished signpost (direction) rounds, so reopening the deck resumes them. */
+  directionDraft?: DirectionDraft;
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;
@@ -114,4 +118,15 @@ export interface Settings {
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;
+}
+
+export interface DirectionDraft {
+  goal: string;
+  goalDone: boolean;
+  log: { shown: string[]; pick: string | null }[];
+  options: string[];
+  shown: string[];
+  perfect: string[];
+  addPicks: string[];
+  done: boolean;
 }
