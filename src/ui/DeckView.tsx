@@ -4,7 +4,7 @@ import { cached } from '../data/cards';
 import type { Card, DeckCard } from '../data/types';
 import { useStats, longPress } from './hooks';
 import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
-import { CardImage } from './SwipeStack';
+import { CardImage, GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
 import { CopyExport } from './CopyExport';
@@ -23,7 +23,7 @@ function Row({ dc, onTap, onLong }: { dc: DeckCard; onTap: () => void; onLong: (
   return (
     <li className="deck-row" {...longPress(onLong, onTap)}>
       <span className="qty">{dc.qty > 1 ? dc.qty : ''}</span>
-      <span className="name">{dc.name}</span>
+      <span className="name">{dc.name}{card?.gameChanger && <> <GcStamp small /></>}</span>
       <span className="muted small">{card?.manaCost.replace(/[{}]/g, '') || ''}</span>
     </li>
   );

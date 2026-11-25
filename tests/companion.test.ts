@@ -43,3 +43,13 @@ describe('staple limiter', () => {
     expect(isGenericStaple(niche, { name: 'Niche', signals: { 'edhrec.synergy': 0, 'edhrec.inclusion': 0.1 }, reasons: [] })).toBe(false);
   });
 });
+
+import { isTutor } from '../src/engine/phase';
+describe('tutors', () => {
+  it('counts real tutors but not land fetches', () => {
+    expect(isTutor(card('Demonic Tutor', { oracle: 'Search your library for a card, put that card into your hand, then shuffle.' }))).toBe(true);
+    expect(isTutor(card('Worldly Tutor', { oracle: 'Search your library for a creature card, reveal it, then shuffle and put that card on top.' }))).toBe(true);
+    expect(isTutor(card('Cultivate', { oracle: 'Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.' }))).toBe(false);
+    expect(isTutor(card('Farseek', { oracle: 'Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.' }))).toBe(false);
+  });
+});

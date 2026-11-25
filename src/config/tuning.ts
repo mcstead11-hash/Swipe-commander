@@ -32,6 +32,7 @@ export const tuning = {
     nearBudget: -2.0, // price close to the remaining deck budget
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
+    goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
     visionPerfect: 6, // matches a starred (perfect fit) theme
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
@@ -54,6 +55,9 @@ export const tuning = {
     stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'counter', 'protection', 'tutor'],
     ubiquitousRank: 300, // EDHREC rank at or below this = played in nearly every deck of its colors (staple whatever its role)
     ubiquitousInclusion: 0.4, // ...or in this share of this commander's decks with no synergy
+    tutorPenalty: -14, // tutors (not land fetches) are held back like ubiquitous staples early...
+    tutorLatePenalty: -2, // ...still sit well behind other cards later...
+    tutorCap: 3, // ...and once the deck has this many tutors, more are pushed way down
     ubiquitousPenalty: -14, // early score for those: held back almost entirely until the deck has a theme base
     synergyCutoff: 0.15, // EDHREC synergy at or above this = synergistic, not a vegetable
     coreUntil: 25, // core (non-staple) picks before staples start appearing
@@ -92,6 +96,14 @@ export const tuning = {
    * `chips` are the quick picks shown under the question.
    */
   goal: {
+    // The goal pulls its own candidates: Scryfall searches for each goal mechanic in your colors.
+    feed: {
+      searchPages: 2, // pages (175 cards each, most-played first) per goal mechanic
+      maxMechanics: 4, // goal mechanics searched
+      fadeFrom: 20, // goal cards in the deck before the goal boost starts fading...
+      fadeTo: 45, // ...down to fadeFloor by this many
+      fadeFloor: 0.35,
+    },
     chips: ['Go wide with tokens', "Steal opponents' stuff", 'Big splashy turns', 'Grind value from the graveyard', 'Voltron one big threat', 'Spells matter', 'Drain and lifegain', 'Lock the table down', 'Mill everyone', 'Blink and ETB value', '+1/+1 counters', 'Landfall'],
     keywords: {
       removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
@@ -178,7 +190,7 @@ export const tuning = {
       'theme:graveyard': 'o:graveyard', 'theme:lifegain': '(o:"gain" o:"life" or keyword:lifelink)', 'theme:spells': 'o:"instant or sorcery"',
       'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:attack': 'o:attacks',
       'theme:discard': 'o:discard', 'theme:flying': 'keyword:flying', 'theme:blink': 'o:exile o:return o:battlefield',
-      'theme:landfall': '(keyword:landfall or o:"land enters")',
+      'theme:landfall': '(keyword:landfall or o:"land you control enters" or o:"land enters" or o:"lands you control enter" or o:"additional land" or o:"land cards from your graveyard" or o:"for each land you control")',
       'theme:gifts': '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
       'theme:theft': '(o:"gain control of" or o:"you don\'t own")', 'theme:sacrifice': 'o:"sacrifice another"',
       'theme:transform': '(is:transform or is:mdfc o:transform)', 'theme:sagas': 't:saga', 'theme:ninjutsu': '(keyword:ninjutsu or o:unblocked)',

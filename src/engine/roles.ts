@@ -147,7 +147,8 @@ const THEME_HINTS: [string, RegExp][] = [
   ['discard', /discard/i],
   ['flying', /flying/i],
   ['blink', /exile .* return .* to the battlefield/i],
-  ['landfall', /landfall|land enters/i],
+  // Oracle text now reads "Whenever a land you control enters", so match that too.
+  ['landfall', /landfall|lands? (you control )?enters?\b|lands? enter (the battlefield )?under your control|play an additional land|play (lands|land cards) from|land cards? from your graveyard|sacrifice a land|lands you control (have|are)|for each land you control/i],
   ['theft', /gain control of|you don't own|cast .* spells? (from among|exiled with)|an opponent's library/i],
   ['mill', /mills?\b|puts? the top .* cards? of (their|his or her) library into/i],
   ['voltron', /\bequip\b|equipped creature|enchanted creature gets/i],

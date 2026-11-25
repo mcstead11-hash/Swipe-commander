@@ -6,7 +6,7 @@ import type { Card } from '../data/types';
 import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from '../engine/direction';
 import { goalFeatures } from '../engine/goal';
 import { featureLabel } from '../engine/score';
-import { CardImage } from './SwipeStack';
+import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
 import { longPress } from './hooks';
@@ -216,6 +216,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
             <div key={c.name} className="direction-card">
               <button className="direction-hit" {...longPress(() => setPeek(c), () => choose(c))}>
                 <CardImage card={c} />
+                {c.gameChanger && <GcStamp />}
               </button>
               <button className="perfect-btn" onClick={() => choose(c, true)}>★ Perfect fit</button>
             </div>

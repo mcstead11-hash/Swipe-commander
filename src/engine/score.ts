@@ -6,7 +6,7 @@ import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf } from './roles';
 import { targets, type DeckStats } from './stats';
-import { isGenericStaple, isUbiquitous } from './phase';
+import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 
@@ -91,6 +91,31 @@ const THEME_LABELS: Record<string, string> = {
   sagas: 'sagas', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const tutorCache = new WeakMap<Deck, number>();
+function tutorCount(deck: Deck): number {
+  let n = tutorCache.get(deck);
+  if (n === undefined) {
+    n = deck.cards.filter((dc) => dc.board === 'main' && (() => { const c = cached(dc.name); return !!c && isTutor(c); })()).length;
+    tutorCache.set(deck, n);
+  }
+  return n;
+}
+
+/** How many cards in the deck hit one of the goal mechanics (cached per deck version). */
+const goalCountCache = new WeakMap<Deck, number>();
+function goalCardCount(deck: Deck, gf: string[]): number {
+  const hit = goalCountCache.get(deck);
+  if (hit !== undefined) return hit;
+  let n = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = cached(dc.name);
+    if (c && !c.isLand && featuresOf(c).some((f) => gf.includes(f))) n += dc.qty;
+  }
+  goalCountCache.set(deck, n);
+  return n;
+}
+
 export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
 const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
@@ -187,6 +212,19 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
+  // Deck goal: its mechanics lead the feed until the deck has plenty of them.
+  const gf = (ctx.deck.vision?.goalFeatures || []).filter((f) => !f.startsWith('role:'));
+  if (gf.length && !card.isLand) {
+    const hits = featuresOf(card).filter((f) => gf.includes(f));
+    if (hits.length) {
+      const G = tuning.goal.feed;
+      const have = goalCardCount(ctx.deck, gf);
+      const fade = have <= G.fadeFrom ? 1 : Math.max(G.fadeFloor, 1 - (1 - G.fadeFloor) * (have - G.fadeFrom) / Math.max(1, G.fadeTo - G.fadeFrom));
+      signals.goal = fade;
+      reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(', ')}`);
+    }
+  }
+
   // Deck vision
   const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
   if (vf.length) {
@@ -244,8 +282,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme)) {
     const P = tuning.phasing;
     signals.staplePhase = 1;
-    const early = isUbiquitous(card, cand) ? P.ubiquitousPenalty : P.earlyPenalty;
-    w.staplePhase = early * (1 - ctx.phase) + P.latePenalty * ctx.phase;
+    const tutor = isTutor(card);
+    const early = tutor ? P.tutorPenalty : isUbiquitous(card, cand) ? P.ubiquitousPenalty : P.earlyPenalty;
+    const late = tutor ? (tutorCount(ctx.deck) >= P.tutorCap ? P.tutorPenalty : P.tutorLatePenalty) : P.latePenalty;
+    w.staplePhase = early * (1 - ctx.phase) + late * ctx.phase;
     if (signals.roleGap) {
       signals.roleGap *= ctx.phase;
       if (!signals.roleGap) reasons.splice(reasons.findIndex((r) => r.startsWith('Fills')), 1);

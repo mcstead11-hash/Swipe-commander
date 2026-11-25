@@ -1,0 +1,31 @@
+import { companionQuery } from '../engine/companion';
+import { tuning } from '../config/tuning';
+import type { CardSource, Candidate, SourceContext } from './types';
+import { search, identityQuery } from '../data/cards';
+import { mechanicQuery } from './spice';
+
+/**
+ * Deck goal: "What do you want this deck to do?" becomes mechanics (e.g.
+ * theme:landfall). Search Scryfall for each one in your colors, most-played
+ * first, so the feed has plenty of on-goal cards to rank, not only what
+ * EDHREC happens to list for the commander.
+ */
+export function goalQueries(features: string[]): string[] {
+  return features
+    .filter((f) => !f.startsWith('role:'))
+    .map((f) => (f.startsWith('otag:') ? `otag:${f.slice(5)}` : mechanicQuery(f)))
+    .filter((q): q is string => !!q)
+    .slice(0, tuning.goal.feed.maxMechanics);
+}
+
+async function gather(ctx: SourceContext): Promise<Candidate[]> {
+  const qs = goalQueries(ctx.deck.vision?.goalFeatures || []);
+  const out = new Map<string, Candidate>();
+  for (const q of qs) {
+    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
+    for (const c of cards) if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
+  }
+  return [...out.values()];
+}
+
+export const goalSource: CardSource = { id: 'goal', label: 'Your goal', gather, refresh: gather };

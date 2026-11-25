@@ -20,6 +20,11 @@ export function CardImage({ card, face = 0, className = '' }: { card: Card; face
   );
 }
 
+/** Small corner stamp for cards on the Commander Game Changers list. */
+export function GcStamp({ small }: { small?: boolean }) {
+  return <span className={'gc-stamp' + (small ? ' small' : '')} title="Game Changer: on the official Commander Game Changers list (counts toward your bracket)">GC</span>;
+}
+
 interface Props {
   card?: Card;
   upcoming?: Card[];
@@ -98,7 +103,10 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
         }}
         onPointerCancel={() => setDrag({ x: 0, y: 0, active: false })}
       >
-        <CardImage card={card} face={face} />
+        <div className="card-frame">
+          <CardImage card={card} face={face} />
+          {card.gameChanger && <GcStamp />}
+        </div>
         {(flags.length > 0 || combo) && (
           <div className="pills">
             {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
