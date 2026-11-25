@@ -42,11 +42,10 @@ export interface Momentum {
 export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   const S = tuning.steering;
   const { n, df } = poolStats(pool);
+  // Rare, specific mechanics steer hardest: full strength at rareShare of the pool, fading (log scale) as they get common.
   const idf = (f: string) => {
-    const d = df.get(f) || 0;
-    const share = d / Math.max(1, n);
-    if (share >= S.commonShare) return S.commonFloor;
-    return Math.max(S.commonFloor, 1 - share / S.commonShare);
+    const share = Math.max(1, df.get(f) || 0) / Math.max(1, n);
+    return Math.max(S.commonFloor, Math.min(1, Math.log(1 / share) / Math.log(1 / S.rareShare)));
   };
   const pull = new Map<string, number>();
   const accepts: Momentum['accepts'] = [];

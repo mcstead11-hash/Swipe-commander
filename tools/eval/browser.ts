@@ -1,6 +1,6 @@
 /** Browser entry for the steering evaluation: collect snapshots and run the simulator in the page. */
 export { collect, pack } from './collect';
-export { report, snapshots, SCENARIOS, PIVOTS, AVOIDS, run, install } from './sim';
+export { report, simOpts, snapshots, SCENARIOS, PIVOTS, AVOIDS, run, install } from './sim';
 export { tuning } from '../../src/config/tuning';
 import type { Snapshot } from './collect';
 

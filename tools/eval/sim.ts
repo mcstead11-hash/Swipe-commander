@@ -88,7 +88,8 @@ export function baseRate(s: Snapshot, likes: (n: string) => boolean, k = 40) {
 export const memberSet = (s: Snapshot, tags: string[]) => new Set(tags.flatMap((t) => s.otagMembers[t] || []));
 
 /** Average hit rate per window over several seeds. */
-export function windows(s: Snapshot, persona: Persona, wins: [number, number][], seeds = 12, hit?: (name: string, i: number) => boolean) {
+export const simOpts = { seeds: 8 };
+export function windows(s: Snapshot, persona: Persona, wins: [number, number][], seeds = simOpts.seeds, hit?: (name: string, i: number) => boolean) {
   const n = Math.max(...wins.map((w) => w[1]));
   const sums = wins.map(() => 0);
   for (let seed = 1; seed <= seeds; seed++) {
@@ -134,8 +135,8 @@ export function report(poolOtags: boolean, only?: string[]) {
     const s = loadSnapshot(p.snap); install(s, poolOtags);
     const A = memberSet(s, p.a), B = memberSet(s, p.b);
     const base = baseRate(s, (n) => B.has(n));
-    const w = windows(s, { label: p.label, likes: (n, i) => (i < 15 ? A.has(n) : B.has(n)) }, [[10, 15], [15, 25], [25, 40]], 12, (n) => B.has(n));
-    const wa = windows(s, { label: p.label, likes: (n, i) => (i < 15 ? A.has(n) : B.has(n)) }, [[10, 15], [15, 25], [25, 40]], 12, (n) => A.has(n) && !B.has(n));
+    const w = windows(s, { label: p.label, likes: (n, i) => (i < 15 ? A.has(n) : B.has(n)) }, [[10, 15], [15, 25], [25, 40]], simOpts.seeds, (n) => B.has(n));
+    const wa = windows(s, { label: p.label, likes: (n, i) => (i < 15 ? A.has(n) : B.has(n)) }, [[10, 15], [15, 25], [25, 40]], simOpts.seeds, (n) => A.has(n) && !B.has(n));
     lines.push(`${p.label}\n  new theme share: unsteered ${pct(base)} | swipes 11-15: ${pct(w[0])} | 16-25: ${pct(w[1])} | 26-40: ${pct(w[2])}\n  old theme share:                swipes 11-15: ${pct(wa[0])} | 16-25: ${pct(wa[1])} | 26-40: ${pct(wa[2])}`);
   }
   for (const a of AVOIDS) {
@@ -143,7 +144,7 @@ export function report(poolOtags: boolean, only?: string[]) {
     const s = loadSnapshot(a.snap); install(s, poolOtags);
     const X = memberSet(s, a.avoid);
     const base = baseRate(s, (n) => X.has(n));
-    const w = windows(s, { label: a.label, likes: (n) => !X.has(n) }, W, 12, (n) => X.has(n));
+    const w = windows(s, { label: a.label, likes: (n) => !X.has(n) }, W, simOpts.seeds, (n) => X.has(n));
     lines.push(`${a.label}\n  share of avoided cards: unsteered ${pct(base)} | swipes 1-10: ${pct(w[0])} | 11-20: ${pct(w[1])} | 21-40: ${pct(w[2])}`);
   }
   return lines.join('\n');

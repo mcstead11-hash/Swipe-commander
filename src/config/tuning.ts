@@ -37,7 +37,7 @@ export const tuning = {
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
-    steer: 0, // set below in the steering pass
+    steer: 4, // pull from your last few swipes toward their mechanics, away from skipped ones (see steering below)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
     'lookingFor.found': 0.5, // found by a text search built from a 🎯 card
@@ -237,8 +237,8 @@ export const tuning = {
     add: 1, // manual add from search
     superLike: 2, // 🎯
     skip: -0.6, // left swipe: pushes away from that card's mechanics
-    commonShare: 0.25, // a mechanic on this share of the pool or more barely steers (e.g. "mentions artifacts")
-    commonFloor: 0.1,
+    rareShare: 0.02, // a mechanic on this share of the pool (or less) steers at full strength...
+    commonFloor: 0.1, // ...fading as it gets common, down to this (e.g. "mentions artifacts")
     scale: 1.2, // how much pull it takes to reach full strength (smaller = sharper)
     reasonMin: 0.4, // pull from one card needed to say "Because you added X"
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
