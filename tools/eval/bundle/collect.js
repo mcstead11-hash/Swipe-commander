@@ -1,14 +1,136 @@
 const tuning = {
+  /* ---------- Scoring weights ----------
+   * A card's score = sum(signal * weight). Signals are roughly 0..1
+   * (synergy can be -1..1). Source signals are named "<source>.<signal>".
+   */
+  weights: {
+    // Source signals (produced by modules in src/sources)
+    "edhrec.synergy": 2,
+    "edhrec.inclusion": 3,
+    "edhrec.theme": 1.5,
+    // card appears on an EDHREC theme page matching your theme notes
+    "edhrec.budget": 1,
+    // card appears on the commander's EDHREC budget page (only when a budget is set)
+    "scryfall.popularity": 1,
+    // derived from Scryfall's edhrec_rank
+    "spellbook.combo": 1.5,
+    // completes a combo with cards already in the deck
+    "userDecks.frequency": 2,
+    // share of your favorite decks that run it
+    "history.picked": 1,
+    // you picked it in other decks
+    // Engine signals (computed in src/engine/score.ts)
+    roleGap: 3,
+    // fills a role that's below its target
+    curveFit: 1,
+    // its mana value bucket is below the target curve
+    curveOver: -1,
+    // its mana value bucket is already over target
+    affinity: 1.5,
+    // learned from your swipes (this deck + global)
+    theme: 2,
+    // matches words in your theme notes
+    owned: 1.5,
+    // only when the collection toggle is on
+    nearBudget: -2,
+    // price close to the remaining deck budget
+    noRole: -0.3,
+    // card fills none of the tracked roles
+    vision: 2.5,
+    // matches the deck vision from the direction rounds
+    goal: 5,
+    // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
+    visionPerfect: 6,
+    // matches a starred (perfect fit) theme
+    comboOff: -8,
+    // completes a 2-3 card infinite and the deck's combo setting is Off
+    comboSeek: 4,
+    // completes a 2-3 card infinite and the setting is Seek
+    recentSimilar: -2.5,
+    // very similar to a card you just saw (same type, mechanic, mana value)
+    steer: 0,
+    // set below in the steering pass
+    mechanicOverlap: 0.75,
+    // shares creature types, keywords or mechanics with cards you've picked
+    lookingFor: 7,
+    // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
+    "lookingFor.found": 0.5,
+    // found by a text search built from a 🎯 card
+    "lookingFor.otag": 3,
+    // shares a Scryfall otag with a 🎯 card (found by an otag search)
+    "spice.deepcut": 0,
+    // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
+    jitter: 0.25
+    // random exploration so the feed doesn't get stale
+  },
+  /* ---------- Feed phasing: unique cards first, "vegetables" later ----------
+   * The main feed opens with cards that make the deck unique (synergy,
+   * theme, combos). Generic staples (ramp, draw, removal...) with low
+   * synergy are held back, then phase in once you've picked enough core
+   * cards. Staples that synergize with your picks are allowed early.
+   */
+  phasing: {
+    stapleRoles: ["ramp", "draw", "removal", "wipe", "counter", "protection", "tutor"],
+    ubiquitousRank: 300,
+    // EDHREC rank at or below this = played in nearly every deck of its colors (staple whatever its role)
+    ubiquitousInclusion: 0.4,
+    // ...or in this share of this commander's decks with no synergy
+    tutorPenalty: -14,
+    // tutors (not land fetches) are held back like ubiquitous staples early...
+    tutorLatePenalty: -2,
+    // ...still sit well behind other cards later...
+    tutorCap: 3,
+    // ...and once the deck has this many tutors, more are pushed way down
+    ubiquitousPenalty: -14,
+    // early score for those: held back almost entirely until the deck has a theme base
+    synergyCutoff: 0.15,
+    // EDHREC synergy at or above this = synergistic, not a vegetable
+    coreUntil: 25,
+    // core (non-staple) picks before staples start appearing
+    rampUp: 15,
+    // over this many more core picks, staples phase fully in
+    earlyPenalty: -6,
+    // score for a generic staple at phase 0 (scaled down to 0 as it phases in)
+    latePenalty: -0.75,
+    // generic staples still sit slightly behind synergistic ones later
+    applyInRoleFeeds: false
+    // Roles tab feeds ignore phasing
+  },
   /* ---------- Deck direction (rounds after picking the commander) ----------
    * Round 1 shows deliberately different directions; later rounds build on
    * your picks and keep `contrastPerRound` card(s) that go somewhere else.
    * Picks aren't added to the deck; their mechanics steer the feed.
    */
   direction: {
+    targetPicks: 5,
+    // rounds keep coming until you've picked this many cards
+    maxRounds: 12,
+    // ...or this many rounds have gone by (you can also tap Done any time)
+    skipWeight: 1,
+    // a skipped round counts against each shown card's mechanics this much
+    passedWeight: 0.3,
+    // the cards you didn't pick in a round you did pick from count a little against too
+    rejectPenalty: 1.5,
+    // how hard later rounds steer away from rejected mechanics
+    cardsPerRound: 3,
+    contrastPerRound: 1,
+    // from round 2 on
+    diversity: 2.5,
+    // how hard round 1 pushes the options apart
+    buildDiversity: 0.5,
+    // how different the build-on options are from each other in later rounds
+    visionFeatures: 6,
     // mechanic chips inferred from your picks
     seedCount: 3,
+    // each vision mechanic counts like this many picked cards for mechanic overlap
+    superLikeFeatures: 4,
     // most mechanics a super-like adds to the vision
-    perfectMultiplier: 2.5
+    perfectMultiplier: 2.5,
+    // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
+    poolSize: 150,
+    // how many top candidates the rounds draw from
+    roundNoise: 0.8
+    // randomness in each round so the same commander doesn't always get the same options
   },
   /* ---------- "What do you want this deck to do?" ----------
    * Phrases in your answer map to mechanics (same keys as theme chips).
@@ -20,8 +142,15 @@ const tuning = {
     feed: {
       searchPages: 2,
       // pages (175 cards each, most-played first) per goal mechanic
-      maxMechanics: 4
+      maxMechanics: 4,
+      // goal mechanics searched
+      fadeFrom: 20,
+      // goal cards in the deck before the goal boost starts fading...
+      fadeTo: 45,
+      // ...down to fadeFloor by this many
+      fadeFloor: 0.35
     },
+    chips: ["Go wide with tokens", "Steal opponents' stuff", "Big splashy turns", "Grind value from the graveyard", "Voltron one big threat", "Spells matter", "Drain and lifegain", "Lock the table down", "Mill everyone", "Blink and ETB value", "+1/+1 counters", "Landfall"],
     keywords: {
       removal: ["role:removal"],
       "kill spell": ["role:removal"],
@@ -86,7 +215,90 @@ const tuning = {
       dragon: ["theme:dragons", "sub:dragon"],
       politic: ["theme:politics"],
       group: ["theme:politics"]
-    }
+    },
+    roundBoost: 1.5
+    // how much the direction rounds favor cards matching your goal
+  },
+  /* ---------- Combos (2-3 card infinites, via Commander Spellbook) ----------
+   * Per deck: off = push combo-completing cards way down, flag = show an ∞
+   * badge, seek = boost them. Combos with more than maxCards pieces are ignored.
+   */
+  combos: {
+    default: "flag",
+    maxCards: 3,
+    infiniteOnly: true
+    // only combos whose results include something infinite
+    // weights: comboOff / comboSeek in `weights` above
+  },
+  /* ---------- Challenge: roll a surprising commander + theme ---------- */
+  // "Finish my deck": fills the open slots, spells first, then lands.
+  finish: {
+    poolDepth: 250,
+    // re-rank only the best N candidates after each pick (speed)
+    nonbasicShareMono: 0.2,
+    // share of open land slots given to nonbasic lands
+    nonbasicShareMulti: 0.45,
+    alternates: 6
+    // swap options shown per card
+  },
+  challenge: {
+    rollsPerPick: 3,
+    // roll this many random commanders and keep the least played (1 = pure random)
+    themeFromCommander: 0.4,
+    // chance the theme comes from the commander's own mechanics instead of the list
+    spinMs: { commander: 3200, theme: 2600 },
+    // how long each wheel takes to land
+    wheel: { turns: 3, freeSpeed: 0.5 },
+    // full turns before landing; degrees per ms while waiting for a roll
+    reelLength: 18,
+    // decoy rows that fly past before the result
+    // Shown flying past on the commander reel until real rolls fill it in.
+    reelDecoys: [
+      "Atraxa, Praetors' Voice",
+      "Krenko, Mob Boss",
+      "Meren of Clan Nel Toth",
+      "Edgar Markov",
+      "The Ur-Dragon",
+      "Kenrith, the Returned King",
+      "Muldrotha, the Gravetide",
+      "Lathril, Blade of the Elves",
+      "Yuriko, the Tiger's Shadow",
+      "Chulane, Teller of Tales",
+      "Prosper, Tome-Bound",
+      "Sythis, Harvest's Hand",
+      "Wilhelt, the Rotcleaver",
+      "Kaalia of the Vast",
+      "Omnath, Locus of Creation",
+      "Feather, the Redeemed"
+    ],
+    themes: [
+      "Artifact tokens",
+      "Enchantress",
+      "Go-wide tokens",
+      "Stealing opponents' cards",
+      "Graveyard value",
+      "Voltron",
+      "Spellslinger",
+      "Lifegain and drain",
+      "Stax and taxes",
+      "Mill",
+      "Blink and ETBs",
+      "+1/+1 counters",
+      "Landfall",
+      "Sacrifice / aristocrats",
+      "Discard and wheels",
+      "Flyers",
+      "Big X spells",
+      "Copy everything",
+      "Dragons",
+      "Group hug politics",
+      "One creature type",
+      "Only commons",
+      "No creatures but the commander",
+      "Extra combats",
+      "Lands matter",
+      "Chaos and randomness"
+    ]
   },
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------
    * 1 = close to consensus. 5 = mostly deep cuts and wildcards.
@@ -97,6 +309,7 @@ const tuning = {
    */
   spice: {
     default: 2,
+    deepCutRank: 3e3,
     topMechanics: 3,
     // how many of the deck's most common mechanics to search for deep cuts
     levels: {
@@ -155,6 +368,228 @@ const tuning = {
       "theme:copy": "o:copy",
       "theme:stax": `(o:"can't" o:"each opponent")`
     }
+  },
+  /* ---------- 🎯 "What I'm looking for" ---------- */
+  lookingFor: {
+    featureShare: 0.45,
+    // similarity = this much shared features (types, keywords, roles, themes)...
+    phraseShare: 0.55,
+    // ...plus this much shared oracle-text phrases
+    minToShow: 0.2,
+    // below this a card isn't called "like your 🎯 card"
+    searchesPerCard: 4,
+    // Scryfall searches run from each 🎯 card to find more like it
+    targets: "perfect",
+    // which vision picks count as 🎯 targets: 'perfect' (starred) picks
+    otagShare: 0.5,
+    // in similarity, how much shared Scryfall otags count (the rest is features + phrases)
+    otagGroupSize: 8,
+    // tags tested per lookup search (bigger = fewer searches for cards with few tags)
+    maxOtagSearches: 5,
+    // otag searches run per 🎯 card to find more like it
+    // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.
+    otags: [
+      "donate",
+      "gain-control",
+      "threaten",
+      "group-hug",
+      "symmetrical",
+      "punisher",
+      "goad",
+      "forced-attack",
+      "monarch",
+      "vote",
+      "gives-opponent-tokens",
+      "opponent-gains-life",
+      "gift",
+      "sacrifice-outlet",
+      "death-trigger",
+      "aristocrats",
+      "edict",
+      "token-generator",
+      "tokens-matter",
+      "anthem",
+      "blink",
+      "flicker",
+      "clone",
+      "copy-spell",
+      "copy-permanent",
+      "reanimation",
+      "recursion",
+      "self-mill",
+      "mill",
+      "graveyard-hate",
+      "wheel",
+      "loot",
+      "rummage",
+      "impulse-draw",
+      "cantrip",
+      "card-advantage",
+      "draw",
+      "tutor",
+      "discard",
+      "hand-disruption",
+      "ramp",
+      "mana-rock",
+      "mana-dork",
+      "cost-reducer",
+      "ritual",
+      "untapper",
+      "extra-land-drop",
+      "land-destruction",
+      "removal",
+      "board-wipe",
+      "counterspell",
+      "bounce",
+      "fight",
+      "pacifism",
+      "burn",
+      "pinger",
+      "life-drain",
+      "lifegain",
+      "evasion",
+      "extra-combat",
+      "extra-turn",
+      "pump",
+      "protection",
+      "pillowfort",
+      "stax",
+      "tax",
+      "lure",
+      "chaos",
+      "coin-flip",
+      "enchantress",
+      "spellslinger",
+      "storm",
+      "proliferate",
+      "counters-matter",
+      "equipment-matters",
+      "voltron",
+      "theft",
+      "steal"
+    ]
+  },
+  /* ---------- Steering: your last swipes change what comes next, right away ----------
+   * Every swipe re-ranks everything after the card on screen. Recent accepts pull
+   * toward their mechanics (Scryfall otags, text themes, keywords), skips push away,
+   * newer swipes count more. Weight: weights.steer. Tested with tools/eval (live data).
+   */
+  steering: {
+    halfLife: 5,
+    // a swipe this many swipes ago counts half as much as the newest one
+    window: 20,
+    // swipes looked back at
+    accept: 1,
+    // right swipe
+    maybe: 0.5,
+    // up (maybe pile)
+    add: 1,
+    // manual add from search
+    superLike: 2,
+    // 🎯
+    skip: -0.6,
+    // left swipe: pushes away from that card's mechanics
+    commonShare: 0.25,
+    // a mechanic on this share of the pool or more barely steers (e.g. "mentions artifacts")
+    commonFloor: 0.1,
+    scale: 1.2,
+    // how much pull it takes to reach full strength (smaller = sharper)
+    reasonMin: 0.4,
+    // pull from one card needed to say "Because you added X"
+    tagPages: 1,
+    // Scryfall pages (175 most-played) per otag when tagging the pool
+    // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
+    otags: [
+      "landfall",
+      "lands-matter",
+      "extra-land",
+      "land-ramp",
+      "sacrifice-outlet",
+      "free-sacrifice-outlet",
+      "death-trigger",
+      "edict",
+      "synergy-sacrifice",
+      "synergy-token",
+      "anthem",
+      "blink",
+      "flicker-creature",
+      "clone",
+      "copy-spell",
+      "copy",
+      "reanimate",
+      "recursion",
+      "self-mill",
+      "mill",
+      "wheel",
+      "loot",
+      "rummage",
+      "impulse-draw",
+      "cantrip",
+      "discard",
+      "hand-disruption",
+      "discard-matters",
+      "madness",
+      "mana-rock",
+      "mana-dork",
+      "cost-reducer",
+      "ritual",
+      "untapper",
+      "bounce",
+      "pacifism",
+      "pinger",
+      "life-drain",
+      "lifegain",
+      "synergy-lifegain",
+      "lifegain-matters",
+      "extra-combat",
+      "pillowfort",
+      "tax",
+      "lure",
+      "coin-flip",
+      "enchantress",
+      "synergy-enchantment",
+      "synergy-artifact",
+      "synergy-equipment",
+      "counters-matter",
+      "theft",
+      "donate",
+      "threaten",
+      "group-hug",
+      "symmetrical",
+      "punisher",
+      "voting",
+      "cast-trigger",
+      "attack-trigger",
+      "graveyard-hate",
+      "tutor",
+      "fog",
+      "board-wipe",
+      "counterspell",
+      "spot-removal"
+    ]
+  },
+  /* ---------- Learning from swipes ---------- */
+  learning: {
+    right: 1,
+    left: -0.4,
+    maybe: 0.4,
+    manualAdd: 1.2,
+    superLike: 3,
+    // "this is what I'm looking for"
+    swapIn: 0.8,
+    swapOut: -0.5,
+    deckRate: 0.15,
+    // how fast this deck's affinity moves
+    globalRate: 0.05,
+    // how fast your cross-deck affinity moves
+    globalShare: 0.4,
+    // how much global affinity counts vs. deck affinity
+    clamp: 3,
+    // max absolute affinity per feature
+    decay: 0.97,
+    // each swipe, this deck's existing taste fades a little so early picks don't dominate
+    saturateAt: 10
+    // once this many deck cards share a mechanic, matching it counts for less
   },
   /* ---------- Roles ----------
    * Each role is detected from Scryfall oracle tags (otags) first, then
@@ -224,13 +659,94 @@ const tuning = {
   roleIndexPages: 2,
   /* ---------- Deck shape defaults (used before you import favorite decks) ---------- */
   defaults: {
+    lands: 36,
     // Target count of nonland cards at each mana value. Index = MV (6 means 6+).
     curve: [1, 11, 14, 13, 9, 6, 7]
   },
+  /* ---------- Lands ---------- */
+  lands: {
+    mdfcLandValue: 0.5
+    // a spell // land double-faced card counts as this much of a land
+  },
+  /* ---------- Deck notes on the overview ("light on draw") ---------- */
+  notes: {
+    lightBelow: 0.7,
+    // count / target below this = "light"
+    heavyAbove: 1.4,
+    // count / target above this = "heavy"
+    curveHeavyBy: 3
+    // a mana value bucket this many over target = "heavy on N-drops"
+  },
+  /* ---------- Swap stack ---------- */
+  swap: {
+    mvRange: 1,
+    // replacement mana value within +/- this
+    priceFactor: 1.5,
+    // replacement price at most this x the original...
+    priceSlack: 2,
+    // ...plus this many dollars
+    size: 12
+    // cards in the stack
+  },
+  /* ---------- Feed ---------- */
+  feed: {
+    resurfaceAfter: 100,
+    // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
+    lookahead: 3,
+    // images to preload
+    refillBelow: 40,
+    // fetch more candidates when unseen pool drops below this
+    explore: 0.1,
+    // chance the next card is drawn from further down the ranking (spice levels override)
+    exploreDepth: 25,
+    // Variety
+    sampleTopN: 6,
+    // otherwise pick randomly among the top N, weighted by score...
+    temperature: 0.8,
+    // ...higher = flatter odds among those N, 0 = always the #1 card
+    recentWindow: 6,
+    // compare each candidate with the last N cards you were shown
+    recentSimilarity: 0.45,
+    // overlap (0-1) with a recent card above which it's "too similar"
+    jitterReshuffleEvery: 8
+    // re-roll the random tiebreak every N swipes
+  },
+  /* ---------- Commander Brackets (1-5) ----------
+   * A card is flagged if adding it would push the deck past these limits.
+   * Infinity = no limit.
+   */
+  brackets: {
+    1: { label: "Exhibition", gameChangers: 0, massLandDenial: false, extraTurns: 0, twoCardCombos: false, tutors: 2 },
+    2: { label: "Core", gameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    3: { label: "Upgraded", gameChangers: 3, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    4: { label: "Optimized", gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+    5: { label: "cEDH", gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity }
+  },
   bracketOtags: { massLandDenial: ["mass-land-denial"], extraTurn: ["extra-turn"] },
+  bracketPatterns: {
+    massLandDenial: ["destroy all lands", "each player sacrifices .* lands", "lands don't untap"],
+    extraTurn: ["take an extra turn", "takes an extra turn"]
+  },
+  /* ---------- Upgrade mode: weight overrides per goal ---------- */
+  upgrade: { cutOptions: 4 },
+  // other cards offered as the cut for each suggested add
+  upgradeGoals: {
+    powerUp: { label: "Power up", weights: { "edhrec.inclusion": 4, "scryfall.popularity": 2, curveFit: 1.5 }, cutBias: "weakest" },
+    powerDown: { label: "Power down", weights: { "edhrec.inclusion": -1, "scryfall.popularity": -1, "edhrec.synergy": 2.5 }, cutBias: "strongest" },
+    budget: { label: "Cut cost", weights: { nearBudget: -4 }, cutBias: "priciest" },
+    theme: { label: "Theme shift", weights: { theme: 5, "edhrec.theme": 4, affinity: 0.5 }, cutBias: "offTheme" },
+    // Free text ("more removal", "lean into sacrifice"...): parsed like the deck goal, steers via vision features.
+    custom: { label: "Something else", weights: { vision: 5, visionPerfect: 6, theme: 3, mechanicOverlap: 1.5, "edhrec.synergy": 1.5 }, cutBias: "offGoal" }
+  },
   /* ---------- Network ---------- */
   network: {
-    scryfallDelayMs: 100
+    scryfallDelayMs: 100,
+    // Scryfall asks for 50-100ms between requests
+    // Moxfield blocks browser requests. Put a CORS proxy prefix here to
+    // enable Moxfield link import (see worker/cors-proxy.js), e.g.
+    // 'https://your-worker.workers.dev/?url='. Pasting text always works.
+    corsProxy: "https://jolly-wave-86e5.mcstead11.workers.dev/?url="
+    // your Cloudflare worker (proxy/worker.js); overridable in Home > Collection & sync
   }
 };
 let scryfallQueue = Promise.resolve();
@@ -782,5 +1298,6 @@ async function pack(snap) {
 }
 export {
   collect,
-  pack
+  pack,
+  tuning
 };

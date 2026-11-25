@@ -11,8 +11,10 @@ import { computeBaseline } from '../engine/baseline';
 import { featuresOf, steeringFeatures } from '../engine/roles';
 import { isMechanic } from '../engine/score';
 import { learn } from '../engine/score';
+import { swipeDeck } from '../engine/swipe';
 import { applyAdds } from '../engine/finish';
-import { lookupOtags } from '../engine/otags';
+import { lookupOtags, tagPool } from '../engine/otags';
+import { bumpOtagVersion } from '../engine/steer';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw']; // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -186,6 +188,8 @@ export const useStore = create<Store>((set, get) => {
       await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
       set({ loading: '' });
       get().refreshCombos();
+      // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
+      tagPool(identityQuery(identity)).then((did) => { if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); } });
     },
 
     updateDeck(patch) {
@@ -193,28 +197,9 @@ export const useStore = create<Store>((set, get) => {
     },
 
     swipe(name, dir) {
-      const card = cached(name);
-      const features = card ? featuresOf(card) : [];
-      const sig = { right: tuning.learning.right, left: tuning.learning.left, up: tuning.learning.maybe }[dir];
-      const { affinity, global } = applyLearning(features, sig);
-      const cur = deck()!;
-      const prevSkip = cur.skips?.[name] ?? (cur.skipped.includes(name) ? { n: 1, at: 0 } : undefined);
-      const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip };
-      const settings = { ...get().settings, globalAffinity: global };
-      if (dir === 'right') settings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
-      set({ settings });
-      mutateDeck((d) => {
-        const cards = [...d.cards];
-        const swipeCount = (d.swipeCount ?? 0) + 1;
-        const skips = dir === 'left' ? { ...(d.skips || {}), [name]: { n: (prevSkip?.n ?? 0) + 1, at: swipeCount } } : d.skips;
-        if (dir !== 'left') {
-          const existing = cards.findIndex((c) => c.name === name);
-          if (existing >= 0) cards.splice(existing, 1);
-          cards.push({ name, qty: 1, board: dir === 'right' ? 'main' : 'maybe', addedBy: 'swipe' });
-        }
-        const skipped = dir === 'left' && !d.skipped.includes(name) ? [...d.skipped, name] : d.skipped;
-        return { ...d, cards, affinity, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) };
-      });
+      const r = swipeDeck(deck()!, get().settings, name, dir);
+      set({ settings: r.settings });
+      mutateDeck(() => r.deck);
       const unseen = get().poolCards.length - (deck()?.cards.length || 0) - (deck()?.skipped.length || 0);
       if (unseen < tuning.feed.refillBelow) get().loadMore();
     },

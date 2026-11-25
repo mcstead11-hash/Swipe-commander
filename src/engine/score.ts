@@ -9,6 +9,7 @@ import { targets, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
+import { momentum, steerScore, type Momentum } from './steer';
 
 export interface Scored {
   card: Card;
@@ -28,6 +29,7 @@ export interface ScoreContext {
   deckFeatures?: Map<string, number>; // mechanic counts across your picks
   recent?: string[][]; // features of the last few cards shown, newest last
   comboMap?: Map<string, Combo[]>; // cards that would complete a 2-3 card infinite
+  momentum?: Momentum | null; // pull from your last swipes (computed by rank() when left out; null = off)
 }
 
 /** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
@@ -192,6 +194,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (aff.value) signals.affinity = aff.value;
   if (aff.value > 0.15 && aff.top) reasons.push(`You've been picking ${featureLabel(aff.top)}`);
 
+  // Steering: your last few swipes pull toward / push away from mechanics, immediately.
+  if (ctx.momentum && w.steer && !card.isLand) {
+    const st = steerScore(card, ctx.momentum);
+    if (st.value) signals.steer = st.value;
+    if (st.because) reasons.unshift(`Because you added ${st.because}`);
+  }
+
   // Mechanic overlap with your picks (what makes spicy picks still fit)
   if (ctx.deckFeatures && ctx.deckFeatures.size) {
     const mine = featuresOf(card).filter(isMechanic);
@@ -322,6 +331,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 }
 
 export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[]): Scored[] {
+  if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
   return cards
     .filter((c) => !excluded(c, ctx.deck, ctx.stats, identity))
     .map((c) => scoreCard(c, pool.get(c.name), ctx))
