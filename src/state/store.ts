@@ -12,7 +12,9 @@ import { featuresOf, steeringFeatures } from '../engine/roles';
 import { isMechanic } from '../engine/score';
 import { learn } from '../engine/score';
 import { applyAdds } from '../engine/finish';
+import { lookupOtags } from '../engine/otags';
 
+const ORDER = ['otag', 'theme', 'sub', 'kw']; // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 interface Persisted {
@@ -415,7 +417,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       if (!card || !d) return;
       const features = featuresOf(card);
-      const mech = steeringFeatures(card).filter((f) => isMechanic(f) && !f.startsWith('type:')).sort((a, b) => Number(a.startsWith('kw:')) - Number(b.startsWith('kw:'))).slice(0, tuning.direction.superLikeFeatures);
+      const mech = steeringFeatures(card).filter((f) => isMechanic(f) && !f.startsWith('type:')).sort((a, b) => ORDER.indexOf(a.split(':')[0]) - ORDER.indexOf(b.split(':')[0])).slice(0, tuning.direction.superLikeFeatures);
       const { affinity, global } = applyLearning(features, tuning.learning.superLike);
       set({ settings: { ...get().settings, globalAffinity: global } });
       const v = d.vision || { picks: [], features: [] };
@@ -432,6 +434,16 @@ export const useStore = create<Store>((set, get) => {
         const cards = add ? [...x.cards.filter((c) => c.name !== card.name), { name: card.name, qty: 1, board: 'main' as const, addedBy: 'search' as const }] : x.cards;
         return { ...x, cards, vision, affinity, history: [...x.history, { kind: 'superLike', name: card.name, prevVision: d.vision, added: add, features }] };
       });
+      // Scryfall otags arrive a moment later; they become the lead themes.
+      lookupOtags(card).then((tags) => {
+        const cur = deck();
+        if (!cur?.vision || !tags.length || !cur.vision.perfect?.includes(card.name)) return;
+        const tf = tags.map((t) => 'otag:' + t);
+        const v2 = cur.vision;
+        set({ decks: get().decks.map((x) => (x.id === cur.id ? { ...x, vision: { ...v2, features: [...new Set([...tf, ...v2.features])], starred: [...new Set([...tf, ...(v2.starred || [])])] } } : x)) });
+        persist();
+        get().refreshCombos(); // re-runs sources, including the 🎯 otag searches
+      }).catch(() => undefined);
     },
 
     applyFinish(adds) {

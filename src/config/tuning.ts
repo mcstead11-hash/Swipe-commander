@@ -38,7 +38,8 @@ export const tuning = {
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
-    'lookingFor.found': 0.5, // found by a search built from a 🎯 card
+    'lookingFor.found': 0.5, // found by a text search built from a 🎯 card
+    'lookingFor.otag': 3, // shares a Scryfall otag with a 🎯 card (found by an otag search)
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
   } as Record<string, number>,
@@ -186,6 +187,21 @@ export const tuning = {
     minToShow: 0.2, // below this a card isn't called "like your 🎯 card"
     searchesPerCard: 4, // Scryfall searches run from each 🎯 card to find more like it
     targets: 'perfect', // which vision picks count as 🎯 targets: 'perfect' (starred) picks
+    otagShare: 0.5, // in similarity, how much shared Scryfall otags count (the rest is features + phrases)
+    otagGroupSize: 8, // tags tested per lookup search (bigger = fewer searches for cards with few tags)
+    maxOtagSearches: 5, // otag searches run per 🎯 card to find more like it
+    // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.
+    otags: [
+      'donate', 'gain-control', 'threaten', 'group-hug', 'symmetrical', 'punisher', 'goad', 'forced-attack', 'monarch', 'vote',
+      'gives-opponent-tokens', 'opponent-gains-life', 'gift',
+      'sacrifice-outlet', 'death-trigger', 'aristocrats', 'edict', 'token-generator', 'tokens-matter', 'anthem',
+      'blink', 'flicker', 'clone', 'copy-spell', 'copy-permanent', 'reanimation', 'recursion', 'self-mill', 'mill', 'graveyard-hate',
+      'wheel', 'loot', 'rummage', 'impulse-draw', 'cantrip', 'card-advantage', 'draw', 'tutor', 'discard', 'hand-disruption',
+      'ramp', 'mana-rock', 'mana-dork', 'cost-reducer', 'ritual', 'untapper', 'extra-land-drop', 'land-destruction',
+      'removal', 'board-wipe', 'counterspell', 'bounce', 'fight', 'pacifism', 'burn', 'pinger', 'life-drain', 'lifegain',
+      'evasion', 'extra-combat', 'extra-turn', 'pump', 'protection', 'pillowfort', 'stax', 'tax', 'lure', 'chaos', 'coin-flip',
+      'enchantress', 'spellslinger', 'storm', 'proliferate', 'counters-matter', 'equipment-matters', 'voltron', 'theft', 'steal',
+    ] as string[],
   },
 
   /* ---------- Learning from swipes ---------- */

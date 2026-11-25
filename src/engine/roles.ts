@@ -10,6 +10,17 @@ import { search, identityQuery, norm } from '../data/cards';
 const otagIndex = new Map<string, Set<string>>(); // normalized card name -> role keys from otags
 const flagIndex = new Map<string, Set<string>>(); // normalized name -> 'massLandDenial' | 'extraTurn'
 const loadedIdentities = new Set<string>();
+const cardOtags = new Map<string, Set<string>>(); // normalized name -> Scryfall otags we know it has
+
+/** Record Scryfall otags for a card (from a tag lookup or from an otag search that found it). */
+export function addCardOtags(name: string, tags: string[]) {
+  const n = norm(name);
+  if (!cardOtags.has(n)) cardOtags.set(n, new Set());
+  for (const t of tags) cardOtags.get(n)!.add(t);
+}
+export function otagsOf(card: Card): string[] {
+  return [...(cardOtags.get(norm(card.name)) || [])];
+}
 
 const compiled = tuning.roles.map((r) => ({ key: r.key, res: r.patterns.map((p) => new RegExp(p, 'i')) }));
 
@@ -106,6 +117,7 @@ export function featuresOf(card: Card): string[] {
   f.push('mv:' + Math.min(6, Math.round(card.mv)));
   for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
   for (const [label, re] of THEME_HINTS) if (re.test(card.oracle)) f.push('theme:' + label);
+  for (const t of otagsOf(card)) f.push('otag:' + t);
   return f;
 }
 
@@ -134,7 +146,7 @@ const THEME_HINTS: [string, RegExp][] = [
   ['big', /\{X\}|double (the|its)|extra combat/i],
   ['dragons', /\bdragon\b/i],
   ['politics', /each player|each opponent may|vote|goad/i],
-  ['gifts', /(each|target) opponent creates|(target|an) opponent gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
+  ['gifts', /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
   ['ninjutsu', /ninjutsu|unblocked/i],
   ['sagas', /\bsagas?\b|lore counter|chapter/i],
 ];

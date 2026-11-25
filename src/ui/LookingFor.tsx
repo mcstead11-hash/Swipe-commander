@@ -4,6 +4,7 @@ import { autocomplete, getCard, cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { steeringFeatures } from '../engine/roles';
 import { keyPhrases } from '../engine/similar';
+import { lookupOtags } from '../engine/otags';
 import { isMechanic, featureLabel } from '../engine/score';
 import { Sheet, CardDetails } from './Sheets';
 import { CardImage } from './SwipeStack';
@@ -16,6 +17,11 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
   const [hits, setHits] = useState<string[]>([]);
   const [preview, setPreview] = useState<Card | null>(null);
   const [add, setAdd] = useState(false);
+  const [tags, setTags] = useState<string[] | null>(null);
+  useEffect(() => {
+    setTags(null);
+    if (preview) lookupOtags(preview).then(setTags).catch(() => setTags([]));
+  }, [preview]);
   useEffect(() => {
     const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
     return () => clearTimeout(t);
@@ -36,9 +42,10 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
       {preview ? (
         <CardDetails card={preview} actions={
           <>
-            {(themes.length > 0 || phrases.length > 0) && (
+            {preview && (
               <div className="muted small" style={{ width: '100%' }}>
-                Steers toward: {[...themes.map(featureLabel), ...phrases.map((p) => `“${p.replace(/~/g, 'this')}”`)].join(', ')}, and cards with similar text.
+                {tags === null ? 'Looking up Scryfall tags… ' : tags.length ? <>Scryfall tags: <b>{tags.map((t) => t.replace(/-/g, ' ')).join(', ')}</b>. </> : 'No Scryfall tags found. '}
+                Also steers toward: {[...themes.filter((f) => !f.startsWith('otag:')).map(featureLabel), ...phrases.map((p) => `“${p.replace(/~/g, 'this')}”`)].join(', ')}.
               </div>
             )}
             <label className="toggle small" style={{ width: '100%' }}><input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />Also add it to the deck</label>

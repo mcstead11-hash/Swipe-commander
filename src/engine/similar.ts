@@ -1,6 +1,6 @@
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
-import { steeringFeatures } from './roles';
+import { steeringFeatures, otagsOf } from './roles';
 
 /**
  * "More like this": how much a card resembles a card you marked 🎯.
@@ -10,18 +10,24 @@ import { steeringFeatures } from './roles';
 
 const STOP = new Set(['a', 'an', 'the', 'of', 'to', 'and', 'or', 'you', 'your', 'it', 'its', 'that', 'this', 'is', 'are', 'on', 'in', 'for', 'with', 'from', 'at', 'as', 'be', 'if', 'may', 'each', 'until', 'end', 'turn', 'card', 'cards', 'control', 'target', '~', '#']);
 
-export function oracleText(card: Card): string {
-  const first = card.name.split(' // ')[0];
-  return card.oracle
-    .replace(/\([^)]*\)/g, ' ') // reminder text
-    .split(first).join('~')
-    .replace(/\b(this (creature|artifact|enchantment|card))\b/gi, '~')
+function prep(card: Card): string {
+  let t = card.oracle.replace(/\([^)]*\)/g, ' '); // reminder text
+  for (const face of card.name.split(' // ')) t = t.split(face).join('~');
+  return t.replace(/\b(this (creature|artifact|enchantment|card|saga))\b/gi, '~');
+}
+
+function clean(t: string): string {
+  return t
     .replace(/\{[^}]+\}/g, ' ')
     .replace(/[+-]?\d+\/[+-]?\d+|\b\d+\b|\bx\b/gi, '#')
     .toLowerCase()
     .replace(/[^a-z#~'\s/-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function oracleText(card: Card): string {
+  return clean(prep(card));
 }
 
 function shingles(text: string, n = 3): Set<string> {
@@ -38,14 +44,15 @@ export interface Profile { name: string; features: Set<string>; phrases: Set<str
 const cache = new Map<string, Profile>();
 
 export function profile(card: Card): Profile {
-  const hit = cache.get(card.name);
-  if (hit && hit.name === card.name) return hit;
+  const key = card.name + '#' + otagsOf(card).length;
+  const hit = cache.get(key);
+  if (hit) return hit;
   const p = {
     name: card.name,
     features: new Set(steeringFeatures(card)),
     phrases: shingles(oracleText(card)),
   };
-  cache.set(card.name, p);
+  cache.set(key, p);
   return p;
 }
 
@@ -64,7 +71,12 @@ export function cardSimilarity(a: Card, b: Card): number {
   for (const x of A.phrases) if (B.phrases.has(x)) shared++;
   const phr = A.phrases.size && B.phrases.size ? Math.min(1, shared / Math.min(A.phrases.size, B.phrases.size) * 1.5) : 0;
   const S = tuning.lookingFor;
-  return Math.min(1, S.featureShare * feat + S.phraseShare * phr);
+  const base = Math.min(1, S.featureShare * feat + S.phraseShare * phr);
+  const tb = otagsOf(b);
+  if (!tb.length) return base;
+  const ta = new Set(otagsOf(a));
+  const tagShare = tb.filter((t) => ta.has(t)).length / tb.length;
+  return Math.min(1, S.otagShare * Math.min(1, tagShare * 2) + (1 - S.otagShare) * base);
 }
 
 /** Best match among your 🎯 cards, and which one it was. */
@@ -80,10 +92,11 @@ export function lookingForMatch(card: Card, targets: Card[]): { value: number; t
 
 /** Short readable phrases that say what a card does (for "Steers toward" and searches). */
 export function keyPhrases(card: Card, max = 3): string[] {
-  const clauses = oracleText(card)
-    .split(/[.;:\n•—]|, then |\bwhenever\b|\bwhen\b/)
-    .map((c) => c.replace(/^[\s,]+|[\s,]+$/g, ''))
-    .filter((c) => c.split(' ').length >= 2 && c.split(' ').length <= 9 && c !== '~' && !/^(flying|trample|haste|vigilance|reach|deathtouch|lifelink)\b/.test(c));
+  const clauses = prep(card)
+    .split(/[.;:\n•—]|\/\/|, then |\bwhenever\b|\bwhen\b|\bif you do\b/i)
+    .map(clean)
+    .map((c) => c.replace(/^(~ )?(enters|attacks)( the battlefield)?\s*,?\s*/, '').replace(/^[\s,]+|[\s,]+$/g, ''))
+    .filter((c) => c.split(' ').length >= 3 && c.split(' ').length <= 16 && !/^(i|ii|iii|iv)( |$)/.test(c));
   return [...new Set(clauses)].slice(0, max);
 }
 

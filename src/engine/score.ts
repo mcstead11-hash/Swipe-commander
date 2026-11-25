@@ -61,7 +61,7 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
   }
   return m;
 }
-export const isMechanic = (f: string) => f.startsWith('sub:') || f.startsWith('kw:') || f.startsWith('theme:');
+export const isMechanic = (f: string) => f.startsWith('sub:') || f.startsWith('kw:') || f.startsWith('theme:') || f.startsWith('otag:');
 
 function hash(s: string) {
   let h = 2166136261;
@@ -93,6 +93,7 @@ export const featureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;
+  if (kind === 'otag') return v.replace(/-/g, ' ');
   if (kind === 'theme') return THEME_LABELS[v] || `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');

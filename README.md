@@ -20,7 +20,15 @@ Right after choosing a commander, the app asks "What do you want this deck to do
 
 ## What I'm looking for (super-likes)
 
-The 🎯 button on the swipe screen. Search any card and tap "This is what I'm looking for": it becomes a starred (perfect-fit) vision pick, its mechanics become starred theme chips, and the next cards steer toward it. Adding it to the deck is optional. From a feed card's details, "🎯 Add + more like this" does the same and adds it. Super-likes show starred in the Overview vision, where a tap unstars them. Undo reverses it.
+The 🎯 button on the swipe screen. Search any card and tap "This is what I'm looking for": it becomes a starred (perfect-fit) vision pick and the feed steers toward cards that do the same things. Adding it to the deck is optional. From a feed card's details, "🎯 Add + more like this" does the same and adds it. Super-likes show starred in the Overview vision, where a tap unstars them. Undo reverses it.
+
+How "the same things" is decided, mechanics first:
+
+1. **Scryfall otags.** The app finds which of the tags in `lookingFor.otags` the card has (Scryfall's API doesn't list a card's tags, so it asks a group of tags at a time and narrows down; cached a month). Those tags lead the steering, and `otag:` searches pull in more cards with them (`lookingFor.otag` weight).
+2. **Text.** Themes read from the oracle text (giving opponents things, stealing, sacrifice, sagas, flip cards, ninjutsu…) and key phrases, used for similarity and for extra searches.
+3. **Creature types** count only when the card's text cares about that tribe, so Akroan Horse means "donate", not "horses".
+
+Every card is then scored by how much it resembles your 🎯 cards (`lookingFor` weight; shares under `lookingFor`).
 
 ## Skipped cards
 
