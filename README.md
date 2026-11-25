@@ -111,3 +111,11 @@ npm run build   # production build in dist/
 ```
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+
+## Companions
+
+Pick a companion on setup and the feed, Finish my deck and Upgrade only offer cards that meet its deckbuilding rule (Lurrus, Keruga, Gyruda, Obosh, Jegantha, Kaheera, Zirda, Umori). Cards already in the deck that break the rule are flagged on the Deck tab. Rules live in `src/engine/companion.ts`.
+
+## Upgrade: add now, cut later
+
+In Upgrade, swipe up (or tap ＋) to add a card without cutting anything. Once the deck is over 100, a "Choose N cuts" banner opens a picker with suggested cuts for your goal; group the deck by role, mana value, color or type. Each swap also offers a few other cuts plus "Pick from deck…". "📋 Copy for Moxfield" (Deck tab, and in Upgrade after a swap) copies the list in Moxfield's import format with the commander marked.

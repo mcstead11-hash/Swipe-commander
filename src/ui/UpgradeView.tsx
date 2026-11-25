@@ -1,20 +1,27 @@
 import { useMemo, useState } from 'react';
+import { cached } from '../data/cards';
+import type { Card } from '../data/types';
+import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { upgradePairs } from '../engine/upgrade';
+import { upgradePairs, rankCuts } from '../engine/upgrade';
 import { useStats } from './hooks';
 import { CardImage, swipeVia } from './SwipeStack';
 import { SwipeStack } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { FinishSheet } from './Finish';
 import { UpgradeGoalText } from './Setup';
+import { CopyExport } from './CopyExport';
 
 /** Swipe through cut/add pairs for the deck's upgrade goal. */
 export function UpgradeView() {
   const { deck, stats } = useStats();
-  const { pool, poolCards, baseline, settings, identity, upgradeDismissed, acceptUpgrade, rejectUpgrade, undo, updateDeck, loading } = useStore();
+  const { pool, poolCards, baseline, settings, identity, upgradeDismissed, acceptUpgrade, rejectUpgrade, addCard, removeCard, undo, updateDeck, loading } = useStore();
   const [details, setDetails] = useState(false);
   const [finish, setFinish] = useState(false);
+  const [override, setOverride] = useState<Record<string, string>>({});
+  const [picker, setPicker] = useState(false);
+  const [review, setReview] = useState(false);
   const goal = deck?.upgradeGoal || 'powerUp';
   const pairs = useMemo(
     () => (deck && stats ? upgradePairs(goal, pool, poolCards, { deck, stats, baseline, settings }, identity, upgradeDismissed, 5) : []),
@@ -22,6 +29,10 @@ export function UpgradeView() {
   );
   if (!deck) return null;
   const pair = pairs[0];
+  const cutName = pair ? override[pair.add.card.name] || pair.cut.card.name : '';
+  const cutCard = cutName ? cached(cutName) : undefined;
+  const chosenAlt = pair && override[pair.add.card.name];
+  const pick = (name: string) => pair && setOverride({ ...override, [pair.add.card.name]: name });
   return (
     <div className="swipe-view">
       <div className="chips center">
@@ -33,34 +44,139 @@ export function UpgradeView() {
       {stats && stats.size < 100 && (
         <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · ✨ Finish my deck</button>
       )}
-      {pair && (
-        <div className="cut-strip">
-          <span className="muted small">Cut</span>
-          <CardImage card={pair.cut.card} className="mini" />
-          <span className="small">{pair.cut.card.name}<br /><span className="muted">{pair.note}</span></span>
+      {stats && stats.size > 100 && (
+        <button className="finish-banner over" onClick={() => setReview(true)}>{stats.size}/100 · ✂ Choose {stats.size - 100} cut{stats.size - 100 > 1 ? 's' : ''}</button>
+      )}
+      {pair && cutCard && (
+        <div className="cut-panel">
+          <div className="cut-strip">
+            <span className="muted small">Cut</span>
+            <CardImage card={cutCard} className="mini" />
+            <span className="small">{cutCard.name}<br /><span className="muted">{chosenAlt ? 'Your pick' : pair.note}</span></span>
+          </div>
+          <div className="cut-options">
+            <span className="muted small">or cut</span>
+            {[pair.cut, ...pair.alts].filter((a) => a.card.name !== cutName).slice(0, tuning.upgrade.cutOptions).map((a) => (
+              <button key={a.card.name} className="cut-option" onClick={() => pick(a.card.name)} title={a.card.name} aria-label={`Cut ${a.card.name} instead`}>
+                <CardImage card={a.card} className="mini" />
+              </button>
+            ))}
+            <button className="btn ghost small" onClick={() => setPicker(true)}>Pick from deck…</button>
+          </div>
         </div>
       )}
       <SwipeStack
         card={pair?.add.card}
-        allowUp={false}
-        labels={{ right: 'Swap', left: 'Keep' }}
+        labels={{ right: 'Swap', left: 'Keep', up: 'Add, cut later' }}
         onTap={() => setDetails(true)}
-        onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(pair.cut.card.name, pair.add.card.name) : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
+        onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
         overlay={<div className="empty-note">{loading || 'No more swaps for this goal. Try another goal, or the Swipe tab.'}</div>}
       />
       <div className="swipe-buttons">
         <button className="round small" onClick={undo} aria-label="Undo">↺</button>
         <button className="round" onClick={() => swipeVia('left')} disabled={!pair}>✕</button>
+        <button className="round small" onClick={() => swipeVia('up')} disabled={!pair} aria-label="Add, cut later" title="Add now, choose a cut later">＋</button>
         <button className="round yes" onClick={() => swipeVia('right')} disabled={!pair}>✓</button>
       </div>
+      {deck.history.some((h) => (h.kind === 'upgradePair' && h.accepted) || h.kind === 'finish') && <CopyExport compact />}
       {finish && <FinishSheet onClose={() => setFinish(false)} />}
+      {picker && pair && <CutPicker addCard={pair.add.card} onPick={(n) => { pick(n); setPicker(false); }} onClose={() => setPicker(false)} />}
+      {review && stats && (
+        <CutPicker need={stats.size - 100}
+          suggested={rankCuts(goal, pool, { deck, stats, baseline, settings }).cuts.map((c) => c.card.name).slice(0, Math.max(6, (stats.size - 100) * 2))}
+          onCut={(names) => { names.forEach((n) => removeCard(n)); setReview(false); }} onClose={() => setReview(false)} />
+      )}
       {details && pair && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={pair.add.card} scored={pair.add} />
           <h5>Replacing</h5>
-          <CardDetails card={pair.cut.card} scored={pair.cut} />
+          {cutCard && <CardDetails card={cutCard} scored={cutName === pair.cut.card.name ? pair.cut : undefined} />}
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** Every card in the deck, grouped by role, searchable: pick what to cut. */
+function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }: {
+  addCard?: Card; onPick?: (name: string) => void; need?: number; suggested?: string[]; onCut?: (names: string[]) => void; onClose: () => void;
+}) {
+  const [marked, setMarked] = useState<string[]>([]);
+  const multi = !!onCut;
+  const tap = (name: string) => {
+    if (!multi) return onPick?.(name);
+    setMarked(marked.includes(name) ? marked.filter((n) => n !== name) : [...marked, name]);
+  };
+  const { deck } = useStats();
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState<'role' | 'mv' | 'color' | 'type'>('role');
+  if (!deck) return null;
+  const cards = deck.cards
+    .filter((c) => c.board === 'main' && !deck.commanders.includes(c.name))
+    .map((c) => cached(c.name))
+    .filter((c): c is Card => !!c && !c.isLand)
+    .filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const addRoles = addCard ? rolesOf(addCard) : [];
+  const typeOf = (c: Card) => (c.typeLine.split(' // ')[0].match(/Creature|Planeswalker|Battle|Artifact|Enchantment|Instant|Sorcery/)?.[0] || 'Other');
+  const COLOR_NAMES: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+  const label = (c: Card): string => {
+    if (sort === 'mv') return `${Math.min(c.mv, 7)}${c.mv >= 7 ? '+' : ''} mana`;
+    if (sort === 'color') return c.colors.length === 0 ? 'Colorless' : c.colors.length > 1 ? 'Multicolor' : COLOR_NAMES[c.colors[0]];
+    if (sort === 'type') return typeOf(c) + 's';
+    const r = rolesOf(c)[0];
+    return r ? tuning.roles.find((x) => x.key === r)?.label || 'Other' : typeOf(c) + 's';
+  };
+  const groups = new Map<string, Card[]>();
+  for (const c of cards.sort((a, b) => a.name.localeCompare(b.name))) {
+    const g = label(c);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g)!.push(c);
+  }
+  const addRoleLabels = addRoles.map((r) => tuning.roles.find((x) => x.key === r)?.label);
+  const same = (g: string) => !!addCard && (sort === 'role' ? addRoleLabels.includes(g) : g === label(addCard));
+  const ORDERS: Record<string, string[]> = {
+    color: ['White', 'Blue', 'Black', 'Red', 'Green', 'Multicolor', 'Colorless'],
+    type: ['Creatures', 'Planeswalkers', 'Battles', 'Artifacts', 'Enchantments', 'Instants', 'Sorcerys', 'Others'],
+  };
+  const rank = (g: string) => (sort === 'mv' ? parseInt(g) : ORDERS[sort]?.indexOf(g) ?? 0);
+  const order = [...groups.keys()].sort((a, b) =>
+    sort === 'role' ? Number(!same(a)) - Number(!same(b)) || a.localeCompare(b) : rank(a) - rank(b) || a.localeCompare(b));
+  const row = (c: Card) => (
+    <button key={c.name} className={'picker-row' + (marked.includes(c.name) ? ' marked' : '')} onClick={() => tap(c.name)}>
+      <CardImage card={c} className="thumb" />
+      <span>{c.name}<br /><span className="muted small">{c.typeLine.split(' // ')[0]}</span></span>
+      {multi && <span className="mark">{marked.includes(c.name) ? '✂' : ''}</span>}
+    </button>
+  );
+  return (
+    <Sheet onClose={onClose} title={addCard ? `Cut what for ${addCard.name}?` : `Cut ${need} card${need > 1 ? 's' : ''} to get to 100`}>
+      {multi && (
+        <div className="sheet-actions sticky">
+          <button className="btn wide" disabled={!marked.length} onClick={() => onCut!(marked)}>
+            Cut {marked.length || ''} card{marked.length === 1 ? '' : 's'}{marked.length && marked.length !== need ? ` (${need} needed)` : ''}
+          </button>
+        </div>
+      )}
+      {multi && !q.trim() && suggested.length > 0 && (
+        <section>
+          <h5>Suggested cuts <span className="muted">weakest for your goal</span></h5>
+          {suggested.map((n) => cached(n)).filter((c): c is Card => !!c).map((c) => row(c))}
+        </section>
+      )}
+      <input className="input" autoFocus placeholder="Search your deck" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="chips">
+        <span className="muted small">Group by</span>
+        {([['role', 'Role'], ['mv', 'Mana value'], ['color', 'Color'], ['type', 'Type']] as const).map(([k, l]) => (
+          <button key={k} className={'chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>
+        ))}
+      </div>
+      {order.map((g) => (
+        <section key={g}>
+          <h5>{g === 'Sorcerys' ? 'Sorceries' : g}{same(g) ? (sort === 'role' ? ' · same role' : ' · like the new card') : ''} <span className="muted">{groups.get(g)!.length}</span></h5>
+          {groups.get(g)!.map((c) => row(c))}
+        </section>
+      ))}
+      {!cards.length && <div className="muted">No cards match.</div>}
+    </Sheet>
   );
 }

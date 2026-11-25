@@ -1,3 +1,4 @@
+import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -115,6 +116,11 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
   if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
   if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
   if (!card.legalCommander) return 'not legal';
+  if (deck.companion) {
+    const others = deck.companion.startsWith('Umori') ? deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c) : [];
+    const why = companionBlock(card, deck.companion, others);
+    if (why) return 'companion';
+  }
   if (deck.budgetCard && (card.priceUsd ?? 0) > deck.budgetCard) return 'over card budget';
   if (deck.budgetDeck && (card.priceUsd ?? 0) > deck.budgetDeck - stats.price) return 'over deck budget';
   return null;

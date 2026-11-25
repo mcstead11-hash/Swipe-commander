@@ -167,10 +167,10 @@ export function canBeCommander(c: Card) {
 }
 
 /** What kind of second commander this card allows, if any. */
-export function partnerKind(c: Card): null | { kind: string; query: string; label: string } {
+export function partnerKind(c: Card): null | { kind: string; query: string; label: string; name?: string } {
   const o = c.oracle;
   const pw = o.match(/Partner with ([^\n(]+)/);
-  if (pw) return { kind: 'partnerWith', query: `!"${pw[1].trim()}"`, label: `Partner with ${pw[1].trim()}` };
+  if (pw) return { kind: 'partnerWith', query: `!"${pw[1].trim()}"`, label: `Partner with ${pw[1].trim()}`, name: pw[1].trim() };
   if (/\bPartner\b/.test(o) || c.keywords.includes('Partner')) return { kind: 'partner', query: 'keyword:partner -o:"partner with"', label: 'Partner' };
   if (/Friends forever/i.test(o)) return { kind: 'friends', query: 'o:"friends forever"', label: 'Friends forever' };
   if (/Choose a Background/i.test(o)) return { kind: 'background', query: 't:background', label: 'Background' };

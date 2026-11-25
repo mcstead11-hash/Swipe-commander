@@ -102,7 +102,7 @@ export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />
       </div>
-      <label className="field">Theme notes<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>
+      {deck.theme && <label className="field">Theme notes (older decks; the goal now covers this)<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>}
       <div className="row">
         <label className="field">Max per card $<input className="input" inputMode="decimal" value={deck.budgetCard ?? ''} onChange={(e) => updateDeck({ budgetCard: e.target.value ? Number(e.target.value) : undefined })} /></label>
         <label className="field">Max deck $<input className="input" inputMode="decimal" value={deck.budgetDeck ?? ''} onChange={(e) => updateDeck({ budgetDeck: e.target.value ? Number(e.target.value) : undefined })} /></label>

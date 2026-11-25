@@ -39,8 +39,9 @@ async function loadPage(path: string): Promise<Page | null> {
   return page;
 }
 
+const STOP = new Set(['want', 'deck', 'cards', 'card', 'that', 'this', 'with', 'into', 'more', 'less', 'lots', 'play', 'make', 'have', 'like', 'some', 'them', 'they', 'their', 'from', 'lean', 'just', 'game', 'games', 'good', 'really', 'should', 'would', 'every', 'turn', 'turns']);
 function themeMatches(theme: string, themes: Page['themes']) {
-  const words = theme.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 2);
+  const words = theme.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 3 && !STOP.has(w));
   return themes.filter((t) => words.some((w) => t.label.toLowerCase().includes(w) || t.slug.includes(w))).slice(0, 2);
 }
 
@@ -59,8 +60,9 @@ export const edhrecSource: CardSource = {
         reasons: [`In ${Math.round(c.inclusion * 100)}% of EDHREC decks${c.synergy > 0.1 ? `, +${Math.round(c.synergy * 100)}% synergy` : ''}`],
       });
     }
-    if (ctx.deck.theme) {
-      for (const t of themeMatches(ctx.deck.theme, main.themes)) {
+    const themeText = [ctx.deck.theme, ctx.deck.vision?.goal].filter(Boolean).join(' ');
+    if (themeText) {
+      for (const t of themeMatches(themeText, main.themes)) {
         const page = await loadPage(`${slug}/${t.slug}`);
         for (const c of page?.cards || []) {
           const cand = out.get(c.name) || { name: c.name, signals: {}, reasons: [] };

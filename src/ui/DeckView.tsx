@@ -7,6 +7,8 @@ import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
 import { CardImage } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
+import { CopyExport } from './CopyExport';
+import { companionRule, companionBlock } from '../engine/companion';
 import { FinishSheet } from './Finish';
 
 const GROUPS = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
@@ -53,8 +55,18 @@ export function DeckView() {
           const c = cached(n);
           return c ? <div key={n} className="cmdr" onClick={() => setOpen(n)}><CardImage card={c} className="thumb" /><span>{n}</span></div> : <div key={n}>{n}</div>;
         })}
-        {deck.companion && <div className="muted small">Companion: {deck.companion}</div>}
+        {deck.companion && <div className="muted small">Companion: {deck.companion}{companionRule(deck.companion) ? ` · ${companionRule(deck.companion)!.rule}` : ''}</div>}
       </div>
+      {(() => {
+        if (!companionRule(deck.companion)) return null;
+        const all = [...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)].map((n) => cached(n)).filter((c): c is NonNullable<typeof c> => !!c);
+        const bad = all.map((c) => [c.name, companionBlock(c, deck.companion, all)] as const).filter(([, why]) => why);
+        return bad.length ? (
+          <div className="flag-box">
+            {bad.length} card{bad.length > 1 ? 's' : ''} break {deck.companion!.split(',')[0]}'s rule: {bad.map(([n, why]) => `${n} (${why})`).join(', ')}
+          </div>
+        ) : null;
+      })()}
       <div className="row">
         <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search a card</button>
         <button className="btn ghost wide" onClick={() => setPkgs(true)}>+ Add a package</button>
@@ -63,6 +75,7 @@ export function DeckView() {
         <button className="btn ghost wide" onClick={() => setFinish(true)}>✨ Finish my deck</button>
         <button className="btn ghost wide" onClick={() => setPlaytest(true)}>🃏 Playtest hand</button>
       </div>
+      <CopyExport />
       {deck.history[deck.history.length - 1]?.kind === 'finish' && (
         <button className="link small" onClick={undo}>Undo finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
       )}

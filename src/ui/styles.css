@@ -277,3 +277,20 @@ select.input { appearance: none; }
 .round.small.maybe-btn { font-size: 10px; font-weight: 600; letter-spacing: .02em; }
 
 .finish-banner { display: block; margin: 6px auto 0; padding: 6px 14px; border-radius: 999px; border: 1px dashed var(--accent); background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+
+.cut-panel { padding: 0 12px; }
+.cut-options { display: flex; align-items: center; gap: 8px; padding: 4px 0 2px; overflow-x: auto; }
+.cut-option { padding: 0; border: 0; background: none; flex: none; cursor: pointer; }
+.cut-option .mini { width: 38px !important; border-radius: 4px; display: block; }
+.picker-row { display: flex; gap: 10px; align-items: center; width: 100%; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.picker-row .thumb { width: 40px !important; }
+.copy-export.compact { padding: 0 16px 8px; }
+.copy-export.compact .btn { padding: 6px 10px; font-size: 13px; }
+.finish-banner.over { border-color: var(--no); color: var(--no); }
+.picker-row.marked { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.picker-row .mark { margin-left: auto; padding-right: 6px; }
+.sheet-actions.sticky { position: sticky; top: -8px; z-index: 2; background: var(--panel); padding: 6px 0; }
+.companion-slot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.advanced { margin: 12px 0 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.advanced summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.advanced[open] summary { margin-bottom: 4px; }

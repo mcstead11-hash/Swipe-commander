@@ -10,19 +10,11 @@ import { rolesOf } from './roles';
 /** How well a card matches a free-text upgrade goal (via the deck vision). */
 const goalFit = (s: Scored) => (s.signals.vision || 0) + (s.signals.visionPerfect || 0) * 1.5 + (s.signals.theme || 0) + (s.signals.lookingFor || 0) + (s.signals.mechanicOverlap || 0) * 0.3;
 
-export interface UpgradePair { cut: Scored; add: Scored; note: string }
+export interface UpgradePair { cut: Scored; add: Scored; note: string; alts: Scored[] }
 
-export function upgradePairs(
-  goal: string,
-  pool: Map<string, Candidate>,
-  candidates: Card[],
-  ctx: ScoreContext,
-  identity: string[],
-  dismissed: Set<string>,
-  limit = 30,
-): UpgradePair[] {
-  const g = tuning.upgradeGoals[goal];
-  if (!g) return [];
+/** Deck cards (non-land, non-commander) ordered best-to-cut first for this goal. */
+export function rankCuts(goal: string, pool: Map<string, Candidate>, ctx: ScoreContext): { cuts: Scored[]; sctx: ScoreContext } {
+  const g = tuning.upgradeGoals[goal] || tuning.upgradeGoals.powerUp;
   const weights = { ...tuning.weights, ...g.weights, roleGap: 0, curveFit: 0, curveOver: 0 };
   const sctx = { ...ctx, weights };
   const deckCards = ctx.deck.cards
@@ -40,6 +32,21 @@ export function upgradePairs(
     }
   };
   const cuts = deckCards.map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => cutScore(a) - cutScore(b));
+  return { cuts, sctx };
+}
+
+export function upgradePairs(
+  goal: string,
+  pool: Map<string, Candidate>,
+  candidates: Card[],
+  ctx: ScoreContext,
+  identity: string[],
+  dismissed: Set<string>,
+  limit = 30,
+): UpgradePair[] {
+  const g = tuning.upgradeGoals[goal];
+  if (!g) return [];
+  const { cuts, sctx } = rankCuts(goal, pool, ctx);
   const adds = candidates
     .filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, identity))
     .map((c) => scoreCard(c, pool.get(c.name), sctx))
@@ -70,7 +77,12 @@ export function upgradePairs(
     let note = role ? `Same role: ${role}` : why[g.cutBias] || 'Weakest fit in the deck';
     if (goal === 'custom') note = add.reasons.find((r) => /vision|theme|🎯/.test(r)) || note;
     if (goal === 'budget' && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
-    pairs.push({ cut, add, note });
+    // Other cards that could make room for the same add: same role first, then the next-weakest overall.
+    const addRoles = add.roles;
+    const others = cuts.filter((c) => c !== cut);
+    const sameRole = others.filter((c) => addRoles.length && c.roles.some((r) => addRoles.includes(r)));
+    const alts = [...sameRole, ...others.filter((c) => !sameRole.includes(c))].slice(0, tuning.upgrade.cutOptions);
+    pairs.push({ cut, add, note, alts });
   }
   return pairs;
 }

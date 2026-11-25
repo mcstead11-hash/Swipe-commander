@@ -7,6 +7,7 @@ import { goalFeatures } from '../engine/goal';
 import { featureLabel } from '../engine/score';
 import { parseText, importUrl, isDeckLink, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
+import { companionRule, companionBlock } from '../engine/companion';
 
 function CardPicker({ label, value, onPick, query }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string }) {
   const [q, setQ] = useState('');
@@ -98,7 +99,6 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [bracket, setBracket] = useState(3);
   const [budgetCard, setBudgetCard] = useState('');
   const [budgetDeck, setBudgetDeck] = useState('');
-  const [theme, setTheme] = useState('');
   const [goal, setGoal] = useState('powerUp');
   const [goalText, setGoalText] = useState('');
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
@@ -121,7 +121,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
     createDeck({
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
-      commanders, companion: companion?.name, bracket, theme, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
+      commanders, companion: companion?.name, bracket, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
       budgetCard: budgetCard ? Number(budgetCard) : undefined, budgetDeck: budgetDeck ? Number(budgetDeck) : undefined,
       vision: mode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], goal: goalText.trim(), goalFeatures: goalFeatures(goalText) } : undefined,
       cards: imported
@@ -143,10 +143,19 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
       {(mode === 'build' || imported) && (
         <>
           <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query="is:commander" />
-          {pk && <CardPicker label={pk.label + ' (optional)'} value={second} onPick={setSecond} query={pk.query} />}
-          {showCompanion
-            ? <CardPicker label="Companion (optional)" value={companion} onPick={setCompanion} query="keyword:companion" />
-            : <button className="link" onClick={() => setShowCompanion(true)}>+ Companion</button>}
+          {pk?.name && !second && (
+            <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add partner: {pk.name}</button>
+          )}
+          {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={pk.query} />}
+          <div className="companion-slot">
+            {showCompanion
+              ? <CardPicker label="Companion (optional, goes outside the deck)" value={companion} onPick={setCompanion} query={`keyword:companion id<=${[...new Set([...(cmdr?.identity || []), ...(second?.identity || [])])].join('').toLowerCase() || 'c'}`} />
+              : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a companion (optional, not a partner)</button>}
+            {companion && companionRule(companion.name) && (
+              <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
+                {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
+            )}
+          </div>
           <h5>Bracket</h5>
           <div className="chips">
             {[1, 2, 3, 4, 5].map((b) => (
@@ -154,8 +163,6 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             ))}
             <span className="muted small">{tuning.brackets[bracket].label}</span>
           </div>
-          <h5>Infinite combos (2-3 cards)</h5>
-          <ComboChips value={combo} onChange={setCombo} />
           {mode === 'upgrade' && (
             <>
               <h5>Goal</h5>
@@ -167,11 +174,15 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
               {goal === 'custom' && <input className="input" autoFocus placeholder="What should change? e.g. more removal, lean into sacrifice" value={goalText} onChange={(e) => setGoalText(e.target.value)} />}
             </>
           )}
-          <label className="field">Theme notes (optional)<input className="input" placeholder="e.g. +1/+1 counters, tokens, no infinite combos" value={theme} onChange={(e) => setTheme(e.target.value)} /></label>
+          <details className="advanced">
+            <summary>Advanced options</summary>
+            <h5>Infinite combos (2-3 cards)</h5>
+            <ComboChips value={combo} onChange={setCombo} />
           <div className="row">
             <label className="field">Max per card $<input className="input" inputMode="decimal" value={budgetCard} onChange={(e) => setBudgetCard(e.target.value)} /></label>
             <label className="field">Max deck $<input className="input" inputMode="decimal" value={budgetDeck} onChange={(e) => setBudgetDeck(e.target.value)} /></label>
           </div>
+          </details>
           {err && <div className="error">{err}</div>}
           <button className="btn wide" onClick={start}>{mode === 'build' ? 'Start swiping' : 'Start upgrading'}</button>
         </>

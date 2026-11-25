@@ -1,3 +1,4 @@
+import { companionQuery } from '../engine/companion';
 import type { CardSource, Candidate, SourceContext } from './types';
 import { search, identityQuery } from '../data/cards';
 import { loadRoleIndex } from '../engine/roles';
@@ -22,7 +23,7 @@ export const scryfallSource: CardSource = {
   },
   async more(ctx: SourceContext, page: number) {
     // Each "page" pulls the next 175 most-played nonland cards in your colors.
-    const q = `id<=${identityQuery(ctx.identity)} f:commander -t:land`;
+    const q = `id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`;
     const cards = await search(q, page + 1);
     return cards.slice(page * 175).map(toCandidate);
   },
