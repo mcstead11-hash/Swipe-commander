@@ -1,7 +1,8 @@
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
-import { fitsIdentity, norm } from '../data/cards';
+import { fitsIdentity, norm, cached } from '../data/cards';
+import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf } from './roles';
 import { targets, type DeckStats } from './stats';
 import { isGenericStaple } from './phase';
@@ -84,11 +85,15 @@ export function affinityScore(features: string[], deck: Deck, settings: Settings
   return { value: Math.max(-1, Math.min(1, sum / Math.sqrt(features.length) / tuning.learning.clamp)), top };
 }
 
+const THEME_LABELS: Record<string, string> = {
+  gifts: 'giving opponents things', theft: 'stealing', sacrifice: 'sacrifice', transform: 'flip/transform cards',
+  sagas: 'sagas', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
+};
 export const featureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;
-  if (kind === 'theme') return `${v} cards`;
+  if (kind === 'theme') return THEME_LABELS[v] || `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');
 };
@@ -186,6 +191,14 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
       const label = [...starHits.map((f) => '★ ' + featureLabel(f)), ...normal.map(featureLabel)].slice(0, 3).join(', ');
       reasons.unshift(`${starHits.length ? 'Perfect fit for' : 'Fits'} your vision: ${label}`);
     }
+  }
+
+  // 🎯 More like the cards you marked "what I'm looking for"
+  if (!card.isLand && ctx.deck.vision?.perfect?.length) {
+    const targets = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean) as Card[];
+    const m = lookingForMatch(card, targets);
+    if (m.value > 0) signals.lookingFor = m.value;
+    if (m.target && m.value >= tuning.lookingFor.minToShow) reasons.unshift(`Like your 🎯 ${m.target.name}`);
   }
 
   // Deep cut

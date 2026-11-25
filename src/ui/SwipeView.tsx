@@ -38,7 +38,7 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
       <div className="swipe-buttons">
         <button className="round small" onClick={undo} aria-label="Undo">↺</button>
         <button className="round" onClick={() => swipeVia('left')} aria-label="Skip" disabled={!cur}>✕</button>
-        <button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>☆</button>
+        <button className="round small maybe-btn" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>Maybe</button>
         <button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" disabled={!cur}>✓</button>
         <button className="round small" onClick={() => setLookingFor(true)} aria-label="What I'm looking for">🎯</button>
         <SpiceControl />

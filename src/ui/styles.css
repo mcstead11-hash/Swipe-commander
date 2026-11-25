@@ -274,3 +274,4 @@ select.input { appearance: none; }
 .challenge-prompt { opacity: 0; transition: opacity .3s; min-height: 2.7em; margin: 0; }
 .challenge-prompt.shown { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .reel-strip.looping { animation: none; filter: none; } }
+.round.small.maybe-btn { font-size: 11px; font-weight: 600; letter-spacing: .02em; }

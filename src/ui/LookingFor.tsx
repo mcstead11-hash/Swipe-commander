@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { autocomplete, getCard, cached } from '../data/cards';
 import type { Card } from '../data/types';
-import { featuresOf } from '../engine/roles';
+import { steeringFeatures } from '../engine/roles';
+import { keyPhrases } from '../engine/similar';
 import { isMechanic, featureLabel } from '../engine/score';
 import { Sheet, CardDetails } from './Sheets';
 import { CardImage } from './SwipeStack';
@@ -21,7 +22,8 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
   }, [q]);
   if (!deck) return null;
   const perfect = deck.vision?.perfect || [];
-  const themes = preview ? featuresOf(preview).filter(isMechanic).filter((f) => f !== 'theme:etb' && f !== 'theme:draw').slice(0, 4) : [];
+  const themes = preview ? steeringFeatures(preview).filter(isMechanic).slice(0, 5) : [];
+  const phrases = preview ? keyPhrases(preview, 3) : [];
   return (
     <Sheet onClose={onClose} title="What are you looking for?">
       <p className="muted small">Pick any card that captures what you want. Its themes get perfect-fit weight, so the next cards steer toward it.</p>
@@ -34,7 +36,11 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
       {preview ? (
         <CardDetails card={preview} actions={
           <>
-            {themes.length > 0 && <div className="muted small" style={{ width: '100%' }}>Steers toward: {themes.map(featureLabel).join(', ')}</div>}
+            {(themes.length > 0 || phrases.length > 0) && (
+              <div className="muted small" style={{ width: '100%' }}>
+                Steers toward: {[...themes.map(featureLabel), ...phrases.map((p) => `“${p.replace(/~/g, 'this')}”`)].join(', ')}, and cards with similar text.
+              </div>
+            )}
             <label className="toggle small" style={{ width: '100%' }}><input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />Also add it to the deck</label>
             <button className="btn" onClick={async () => { await superLike(preview.name, add); onClose(); }}>🎯 This is what I'm looking for</button>
             <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>

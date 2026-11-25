@@ -75,15 +75,36 @@ export function setOtagRoles(name: string, roles: string[]) {
   otagIndex.set(norm(name), new Set(roles));
 }
 
+/** Does the card's text care about this creature type (vs. just being one)? */
+export function caresAboutType(card: Card, sub: string): boolean {
+  const v = sub.replace(/^sub:/, '');
+  const re = new RegExp(`\\b${v.replace(/[^a-z-]/g, '')}(s|es)?\\b`, 'i');
+  const first = card.name.split(' // ')[0];
+  return re.test(card.oracle.split(first).join(''));
+}
+
+/**
+ * Features that say what a card is about: creature types only when the text
+ * cares about that tribe, no mana value, no generic ETB/draw tags.
+ */
+export function steeringFeatures(card: Card): string[] {
+  return featuresOf(card).filter((f) =>
+    !f.startsWith('mv:') && f !== 'theme:etb' && f !== 'theme:draw' && (!f.startsWith('sub:') || caresAboutType(card, f)));
+}
+
 /** Coarse features used to learn your taste from swipes. */
 export function featuresOf(card: Card): string[] {
   const f: string[] = [];
   for (const r of rolesOf(card)) f.push('role:' + r);
-  const types = card.typeLine.split(' // ')[0].split(/\s+—\s+|\s+-\s+/);
-  for (const t of (types[0] || '').split(' ')) if (t && t !== 'Legendary' && t !== 'Basic') f.push('type:' + t.toLowerCase());
-  for (const t of (types[1] || '').split(' ')) if (t) f.push('sub:' + t.toLowerCase());
+  const faces = card.typeLine.split(' // ');
+  faces.forEach((face, i) => {
+    const types = face.split(/\s+—\s+|\s+-\s+/);
+    for (const t of (types[0] || '').split(' ')) if (t && t !== 'Legendary' && t !== 'Basic' && (i === 0 || t !== 'Land')) f.push('type:' + t.toLowerCase());
+    for (const t of (types[1] || '').split(' ')) if (t) f.push('sub:' + t.toLowerCase());
+  });
+  if (faces.length > 1 || /\btransform/i.test(card.oracle)) f.push('theme:transform');
   f.push('mv:' + Math.min(6, Math.round(card.mv)));
-  for (const k of card.keywords.slice(0, 4)) f.push('kw:' + k.toLowerCase());
+  for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
   for (const [label, re] of THEME_HINTS) if (re.test(card.oracle)) f.push('theme:' + label);
   return f;
 }
@@ -113,4 +134,7 @@ const THEME_HINTS: [string, RegExp][] = [
   ['big', /\{X\}|double (the|its)|extra combat/i],
   ['dragons', /\bdragon\b/i],
   ['politics', /each player|each opponent may|vote|goad/i],
+  ['gifts', /(each|target) opponent creates|(target|an) opponent gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
+  ['ninjutsu', /ninjutsu|unblocked/i],
+  ['sagas', /\bsagas?\b|lore counter|chapter/i],
 ];

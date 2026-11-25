@@ -8,7 +8,7 @@ import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type Combo } from '../sources/spellbook';
 import { computeBaseline } from '../engine/baseline';
-import { featuresOf } from '../engine/roles';
+import { featuresOf, steeringFeatures } from '../engine/roles';
 import { isMechanic } from '../engine/score';
 import { learn } from '../engine/score';
 import { applyAdds } from '../engine/finish';
@@ -415,7 +415,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       if (!card || !d) return;
       const features = featuresOf(card);
-      const mech = features.filter((f) => isMechanic(f) && f !== 'theme:etb' && f !== 'theme:draw').slice(0, tuning.direction.superLikeFeatures);
+      const mech = steeringFeatures(card).filter((f) => isMechanic(f) && !f.startsWith('type:')).sort((a, b) => Number(a.startsWith('kw:')) - Number(b.startsWith('kw:'))).slice(0, tuning.direction.superLikeFeatures);
       const { affinity, global } = applyLearning(features, tuning.learning.superLike);
       set({ settings: { ...get().settings, globalAffinity: global } });
       const v = d.vision || { picks: [], features: [] };

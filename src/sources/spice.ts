@@ -8,7 +8,7 @@ import { deckFeatureCounts, spiceOf } from '../engine/score';
  * deck's most common mechanics (creature types, keywords, themes).
  * Only runs at spice levels with deepPages > 0.
  */
-function mechanicQuery(f: string): string | null {
+export function mechanicQuery(f: string): string | null {
   const [kind, v] = f.split(':');
   if (kind === 'sub') return `t:${v}`;
   if (kind === 'kw') return `keyword:"${v}"`;

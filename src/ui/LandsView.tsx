@@ -66,7 +66,7 @@ export function LandsView() {
         <div className="swipe-buttons">
           <button className="round small" onClick={undo} aria-label="Undo">↺</button>
           <button className="round" onClick={() => swipeVia('left')} disabled={!cur}>✕</button>
-          <button className="round small" onClick={() => swipeVia('up')} disabled={!cur}>☆</button>
+          <button className="round small maybe-btn" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>Maybe</button>
           <button className="round yes" onClick={() => swipeVia('right')} disabled={!cur}>✓</button>
         </div>
       </div>

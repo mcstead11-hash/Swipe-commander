@@ -37,6 +37,8 @@ export const tuning = {
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
+    lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
+    'lookingFor.found': 0.5, // found by a search built from a 🎯 card
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
   } as Record<string, number>,
@@ -165,12 +167,25 @@ export const tuning = {
     } as Record<number, { label: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
     // Scryfall query per mechanic, used to find deep cuts that share your deck's mechanics.
     mechanicQueries: {
-      'theme:counters': 'o:"+1/+1 counter"', 'theme:tokens': 'o:create o:token', 'theme:sacrifice': 'o:"sacrifice a"',
+      'theme:counters': 'o:"+1/+1 counter"', 'theme:tokens': 'o:create o:token',
       'theme:graveyard': 'o:graveyard', 'theme:lifegain': '(o:"gain" o:"life" or keyword:lifelink)', 'theme:spells': 'o:"instant or sorcery"',
       'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:attack': 'o:attacks',
       'theme:discard': 'o:discard', 'theme:flying': 'keyword:flying', 'theme:blink': 'o:exile o:return o:battlefield',
       'theme:landfall': '(keyword:landfall or o:"land enters")',
+      'theme:gifts': '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
+      'theme:theft': '(o:"gain control of" or o:"you don\'t own")', 'theme:sacrifice': 'o:"sacrifice another"',
+      'theme:transform': '(is:transform or is:mdfc o:transform)', 'theme:sagas': 't:saga', 'theme:ninjutsu': '(keyword:ninjutsu or o:unblocked)',
+      'theme:mill': 'o:mill', 'theme:copy': 'o:copy', 'theme:stax': '(o:"can\'t" o:"each opponent")',
     } as Record<string, string>,
+  },
+
+  /* ---------- 🎯 "What I'm looking for" ---------- */
+  lookingFor: {
+    featureShare: 0.45, // similarity = this much shared features (types, keywords, roles, themes)...
+    phraseShare: 0.55, // ...plus this much shared oracle-text phrases
+    minToShow: 0.2, // below this a card isn't called "like your 🎯 card"
+    searchesPerCard: 4, // Scryfall searches run from each 🎯 card to find more like it
+    targets: 'perfect', // which vision picks count as 🎯 targets: 'perfect' (starred) picks
   },
 
   /* ---------- Learning from swipes ---------- */
@@ -179,7 +194,7 @@ export const tuning = {
     left: -0.4,
     maybe: 0.4,
     manualAdd: 1.2,
-    superLike: 2.0, // "this is what I'm looking for"
+    superLike: 3.0, // "this is what I'm looking for"
     swapIn: 0.8,
     swapOut: -0.5,
     deckRate: 0.15, // how fast this deck's affinity moves
