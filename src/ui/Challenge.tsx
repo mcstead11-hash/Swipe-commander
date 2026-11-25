@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card, Color } from '../data/types';
-import { rollCommander, rollTheme, type ChallengeFilters } from '../engine/challenge';
+import { rollCommanders, rollTheme, type ChallengeFilters } from '../engine/challenge';
+import { Reel } from './Reel';
 import { goalFeatures } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
@@ -17,17 +18,33 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [cmdrSpin, setCmdrSpin] = useState(0);
+  const [themeSpin, setThemeSpin] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [seen, setSeen] = useState<string[]>([]);
+  const [spinningTheme, setSpinningTheme] = useState(false);
 
+  const spinTheme = (c: Card | undefined, avoid: string) => {
+    setTheme(rollTheme(c, Math.random, avoid));
+    setSpinningTheme(true);
+    setThemeSpin((n) => n + 1);
+  };
   const rerollCommander = async (alsoTheme: boolean) => {
-    setBusy(true); setErr('');
-    const c = await rollCommander(filters);
+    if (busy) return;
+    setBusy(true); setErr(''); setRevealed(false);
+    if (alsoTheme) setSpinningTheme(true);
+    const { pick, rolls } = await rollCommanders(filters);
     setBusy(false);
-    if (!c) return setErr("Couldn't roll a commander. Check your filters or connection.");
-    setCmdr(c);
-    if (alsoTheme || !theme) setTheme(rollTheme(c));
+    if (!pick) { setSpinningTheme(false); return setErr("Couldn't roll a commander. Check your filters or connection."); }
+    setSeen((s) => [...new Set([...s, ...rolls.map((r) => r.name)])].slice(-40));
+    setCmdr(pick);
+    setCmdrSpin((n) => n + 1);
+    if (alsoTheme || !theme) spinTheme(pick, theme);
   };
   useEffect(() => { rerollCommander(true); /* first roll */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const decoys = [...new Set([...seen, ...tuning.challenge.reelDecoys])];
+  const spinning = busy || !revealed || spinningTheme;
 
   const accept = async () => {
     if (!cmdr) return;
@@ -58,21 +75,26 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
           <label className="field">Max commander price $<input className="input" inputMode="decimal" value={filters.maxPrice ?? ''} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value ? Number(e.target.value) : undefined })} /></label>
         </div>
       )}
-      <div className="challenge-card">
-        {cmdr ? <CardImage card={cmdr} /> : <div className="empty-note">{busy ? 'Rolling…' : err}</div>}
+      <div className="reels">
+        <Reel label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
+          duration={tuning.challenge.spinMs.commander} length={tuning.challenge.reelLength}
+          onTap={() => rerollCommander(false)} onLanded={() => setRevealed(true)} />
+        <Reel label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
+          duration={tuning.challenge.spinMs.theme} length={tuning.challenge.reelLength}
+          onTap={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)} />
       </div>
-      {cmdr && (
-        <div className="challenge-prompt">
-          Build <b>{cmdr.name}</b> around <b className="accent">{theme}</b>
-        </div>
-      )}
-      {err && cmdr && <div className="error">{err}</div>}
-      <div className="row wrap center">
-        <button className="btn ghost" disabled={busy} onClick={() => rerollCommander(false)}>🎲 Commander</button>
-        <button className="btn ghost" disabled={busy || !cmdr} onClick={() => setTheme(rollTheme(cmdr, Math.random, theme))}>🎲 Theme</button>
+      <div className="muted small center">Tap a wheel to spin just that one.</div>
+      {err && <div className="error">{err}</div>}
+      <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')}>
+        {cmdr && <CardImage card={cmdr} />}
+      </div>
+      <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>
+        {cmdr && <>Build <b>{cmdr.name}</b> around <b className="accent">{theme}</b></>}
+      </div>
+      <div className="row" style={{ alignItems: 'center' }}>
         <button className="btn ghost" disabled={busy} onClick={() => rerollCommander(true)}>🎲 Both</button>
+        <button className="btn wide" disabled={!cmdr || spinning} onClick={accept}>Accept challenge</button>
       </div>
-      <button className="btn wide" disabled={!cmdr || busy} onClick={accept}>Accept challenge</button>
       <p className="muted small center">Rolls {tuning.challenge.rollsPerPick} random commanders and keeps the least played one.</p>
     </div>
   );

@@ -122,6 +122,12 @@ export const tuning = {
   challenge: {
     rollsPerPick: 3, // roll this many random commanders and keep the least played (1 = pure random)
     themeFromCommander: 0.4, // chance the theme comes from the commander's own mechanics instead of the list
+    spinMs: { commander: 1900, theme: 1500 }, // how long each reel takes to land
+    reelLength: 18, // decoy rows that fly past before the result
+    // Shown flying past on the commander reel until real rolls fill it in.
+    reelDecoys: ['Atraxa, Praetors\' Voice', 'Krenko, Mob Boss', 'Meren of Clan Nel Toth', 'Edgar Markov', 'The Ur-Dragon', 'Kenrith, the Returned King',
+      'Muldrotha, the Gravetide', 'Lathril, Blade of the Elves', 'Yuriko, the Tiger\'s Shadow', 'Chulane, Teller of Tales', 'Prosper, Tome-Bound',
+      'Sythis, Harvest\'s Hand', 'Wilhelt, the Rotcleaver', 'Kaalia of the Vast', 'Omnath, Locus of Creation', 'Feather, the Redeemed'],
     themes: [
       'artifact tokens', 'enchantress', 'go-wide tokens', 'stealing opponents\' cards', 'graveyard value', 'voltron', 'spellslinger',
       'lifegain and drain', 'stax and taxes', 'mill', 'blink and ETBs', '+1/+1 counters', 'landfall', 'sacrifice / aristocrats',

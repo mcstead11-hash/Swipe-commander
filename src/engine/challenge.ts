@@ -19,13 +19,18 @@ export function commanderQuery(f: ChallengeFilters): string {
 
 /** Rolls a few random commanders and keeps the least played one, for surprise. */
 export async function rollCommander(f: ChallengeFilters): Promise<Card | undefined> {
+  return (await rollCommanders(f)).pick;
+}
+
+/** Same, but also returns every roll (the losers make good reel decoys). */
+export async function rollCommanders(f: ChallengeFilters): Promise<{ pick?: Card; rolls: Card[] }> {
   const q = commanderQuery(f);
   const rolls: Card[] = [];
   for (let i = 0; i < Math.max(1, tuning.challenge.rollsPerPick); i++) {
     const c = await randomCard(q);
     if (c) rolls.push(c);
   }
-  return pickLeastPlayed(rolls);
+  return { pick: pickLeastPlayed(rolls), rolls };
 }
 
 export function pickLeastPlayed(cards: Card[]): Card | undefined {

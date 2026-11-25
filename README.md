@@ -50,7 +50,7 @@ The worker only forwards to Moxfield and Archidekt. If Moxfield still refuses, e
 
 ## Challenge
 
-A Home tile, off the main flow. It rolls a few random legal commanders (Scryfall `/cards/random`) and keeps the least played one by EDHREC rank, then pairs it with a theme: sometimes one of the commander's own mechanics, otherwise from `tuning.challenge.themes`. Reroll the commander, the theme or both, and filter by colors (exact or within) and max price. Accepting creates a deck with the theme as its goal and goes straight to deck direction.
+A Home tile, off the main flow. It rolls a few random legal commanders (Scryfall `/cards/random`) and keeps the least played one by EDHREC rank, then pairs it with a theme: sometimes one of the commander's own mechanics, otherwise from `tuning.challenge.themes`. Two wheels spin side by side (commander, theme) and land on the result; tap one to respin just that half, or spin both. Filter by colors (exact or within) and max price. Accepting creates a deck with the theme as its goal and goes straight to deck direction.
 
 ## Playtest hand
 
