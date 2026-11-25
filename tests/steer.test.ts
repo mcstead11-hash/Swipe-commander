@@ -1,0 +1,46 @@
+import { describe, it, expect } from 'vitest';
+import { rank } from '../src/engine/score';
+import { deckStats } from '../src/engine/stats';
+import { seedCards } from '../src/data/cards';
+import { addCardOtags } from '../src/engine/roles';
+import { swipeDeck } from '../src/engine/swipe';
+import { bumpOtagVersion } from '../src/engine/steer';
+import { card, deck, settings, baseline } from './fixtures';
+import type { Candidate } from '../src/sources/types';
+
+function pool() {
+  const cards = [];
+  for (let i = 0; i < 40; i++) cards.push(card(`Donate ${i}`, { typeLine: 'Enchantment', oracle: 'Target opponent gains control of target permanent you control.', mv: 2 + (i % 4) }));
+  for (let i = 0; i < 40; i++) cards.push(card(`Sac ${i}`, { typeLine: 'Creature — Human', oracle: 'Sacrifice another creature: Scry 1.', mv: 2 + (i % 4) }));
+  for (let i = 0; i < 120; i++) cards.push(card(`Generic ${i}`, { typeLine: 'Creature — Beast', oracle: 'Trample.', mv: 2 + (i % 4) }));
+  seedCards(cards);
+  for (let i = 0; i < 40; i++) { addCardOtags(`Donate ${i}`, ['donate']); addCardOtags(`Sac ${i}`, ['sacrifice-outlet']); }
+  bumpOtagVersion();
+  const cands = new Map<string, Candidate>(cards.map((c, i) => [c.name, { name: c.name, signals: { 'edhrec.inclusion': c.name.startsWith('Generic') ? 0.6 - i / 1000 : 0.2 }, reasons: [] }]));
+  return { cards, cands };
+}
+
+describe('steering', () => {
+  it('one accept moves same-mechanic cards up right away and explains why', () => {
+    const { cards, cands } = pool();
+    let d = deck({ spice: 2 });
+    const before = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []);
+    const pos = (r: typeof before, n: string) => r.findIndex((x) => x.card.name === n);
+    ({ deck: d } = swipeDeck(d, settings, 'Donate 0', 'right'));
+    const after = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []);
+    expect(pos(after, 'Donate 5')).toBeLessThan(pos(before, 'Donate 5'));
+    expect(after.slice(0, 5).every((x) => x.card.name.startsWith('Donate'))).toBe(true);
+    expect(after[0].reasons[0]).toBe('Because you added Donate 0 (Donate)');
+  });
+
+  it('a skip pushes that mechanic down', () => {
+    const { cards, cands } = pool();
+    let d = deck({ spice: 2 });
+    ({ deck: d } = swipeDeck(d, settings, 'Donate 0', 'right'));
+    ({ deck: d } = swipeDeck(d, settings, 'Sac 0', 'left'));
+    const r = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []);
+    const firstSac = r.findIndex((x) => x.card.name.startsWith('Sac'));
+    const firstGeneric = r.findIndex((x) => x.card.name.startsWith('Generic'));
+    expect(firstSac).toBeGreaterThan(firstGeneric);
+  });
+});

@@ -4,8 +4,6 @@
  * moves toward what they accept and away from what they skip.
  *   npx vite-node tools/eval/sim.ts [snapshot names...]
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { seedCards, cached } from '../../src/data/cards';
 import { loadIndexes, addCardOtags } from '../../src/engine/roles';
 import { rank, pickNext, deckFeatureCounts, spiceOf } from '../../src/engine/score';
@@ -18,14 +16,15 @@ import type { Card, Deck, Settings } from '../../src/data/types';
 import type { Candidate } from '../../src/sources/types';
 import type { Snapshot } from './collect';
 
-const DIR = 'tools/eval/snapshots/';
-export function loadSnapshot(name: string): Snapshot {
-  const raw = readFileSync(DIR + name + '.b64', 'utf8').trim();
-  return JSON.parse(gunzipSync(Buffer.from(raw, 'base64')).toString('utf8'));
-}
+/** Snapshots by name (fill before calling report). */
+export const snapshots: Record<string, Snapshot> = {};
+const loadSnapshot = (name: string) => snapshots[name];
 
 /** Install a snapshot into the card cache and otag indexes. With poolOtags, every pool card also learns its otags (what the app's pool tagging does). */
+const installed = new Set<Snapshot>();
 export function install(s: Snapshot, poolOtags: boolean) {
+  if (installed.has(s)) return;
+  installed.add(s);
   seedCards(s.cards.map((c) => ({ ...c, images: [], scryfallUri: '' }) as Card));
   loadIndexes(s.indexes);
   if (poolOtags) for (const [t, names] of Object.entries(s.otagMembers)) for (const n of names.slice(0, 175 * tuning.steering.tagPages)) if (tuning.steering.otags.includes(t)) addCardOtags(n, [t]);
@@ -119,6 +118,7 @@ export const AVOIDS = [
 ];
 
 export function report(poolOtags: boolean, only?: string[]) {
+  installed.clear();
   const lines: string[] = [];
   const W: [number, number][] = [[0, 10], [10, 20], [20, 40]];
   for (const sc of SCENARIOS) {
@@ -149,9 +149,3 @@ export function report(poolOtags: boolean, only?: string[]) {
   return lines.join('\n');
 }
 
-if (process.argv[1]?.endsWith('sim.ts')) {
-  const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-  const pool = !process.argv.includes('--no-pool-otags');
-  console.log(report(pool, only.length ? only : undefined));
-  void readdirSync;
-}

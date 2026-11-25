@@ -72,7 +72,7 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
 }
 
 /** Steering value for a card (-1..1) and the recent accept that pulled it most. */
-export function steerScore(card: Card, m: Momentum): { value: number; because?: string } {
+export function steerScore(card: Card, m: Momentum): { value: number; because?: string; via?: string } {
   const S = tuning.steering;
   const feats = steerFeatures(card);
   if (!feats.length) return { value: 0 };
@@ -82,11 +82,11 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
     if (p) s += p * m.idf(f);
   }
   const value = Math.tanh(s / S.scale);
-  let because: string | undefined, best = 0;
+  let because: string | undefined, via: string | undefined, best = 0;
   for (const a of m.accepts) {
-    let c = 0;
-    for (const f of feats) if (a.feats.has(f)) c += a.w * m.idf(f);
-    if (c > best) { best = c; because = a.name; }
+    let c = 0, top = 0, topF = '';
+    for (const f of feats) if (a.feats.has(f)) { const v = a.w * m.idf(f); c += v; if (v > top || (v === top && f.startsWith('otag:'))) { top = v; topF = f; } }
+    if (c > best) { best = c; because = a.name; via = topF; }
   }
-  return { value, because: best >= S.reasonMin && value > 0 ? because : undefined };
+  return best >= S.reasonMin && value > 0 ? { value, because, via } : { value };
 }

@@ -751,13 +751,13 @@ const tuning = {
 };
 let scryfallQueue = Promise.resolve();
 function scryfallFetch(url, init) {
-  const run = scryfallQueue.then(async () => {
+  const run2 = scryfallQueue.then(async () => {
     const res = await fetch(url, { ...init, headers: { Accept: "application/json", ...(init == null ? void 0 : init.headers) || {} } });
     await new Promise((r) => setTimeout(r, tuning.network.scryfallDelayMs));
     return res;
   });
-  scryfallQueue = run.catch(() => void 0);
-  return run;
+  scryfallQueue = run2.catch(() => void 0);
+  return run2;
 }
 async function getJson(url, init) {
   try {
@@ -876,9 +876,9 @@ async function loadPage(path) {
   await kvSet("meta", key, { at: Date.now(), page });
   return page;
 }
-const STOP = /* @__PURE__ */ new Set(["want", "deck", "cards", "card", "that", "this", "with", "into", "more", "less", "lots", "play", "make", "have", "like", "some", "them", "they", "their", "from", "lean", "just", "game", "games", "good", "really", "should", "would", "every", "turn", "turns"]);
+const STOP$1 = /* @__PURE__ */ new Set(["want", "deck", "cards", "card", "that", "this", "with", "into", "more", "less", "lots", "play", "make", "have", "like", "some", "them", "they", "their", "from", "lean", "just", "game", "games", "good", "really", "should", "would", "every", "turn", "turns"]);
 function themeMatches(theme, themes) {
-  const words = theme.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 3 && !STOP.has(w));
+  const words = theme.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 3 && !STOP$1.has(w));
   return themes.filter((t) => words.some((w) => t.label.toLowerCase().includes(w) || t.slug.includes(w))).slice(0, 2);
 }
 const edhrecSource = {
@@ -922,6 +922,74 @@ const edhrecSource = {
     return [...out.values()];
   }
 };
+const front = (c) => c.typeLine.split(" // ")[0];
+const isPermanent = (c) => /Creature|Artifact|Enchantment|Planeswalker|Battle|Land/.test(front(c));
+const TYPES = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "Tribal"];
+const ACTIVATED_KEYWORDS = /^(Equip|Crew|Cycling|Ninjutsu|Level up|Reconfigure|Outlast|Scavenge|Unearth|Embalm|Eternalize|Channel|Transmute|Forecast|Boast|Exhaust)\b/;
+const typesOf = (c) => TYPES.filter((t) => front(c).includes(t));
+const COMPANIONS = {
+  "Lurrus of the Dream-Den": {
+    name: "Lurrus of the Dream-Den",
+    rule: "Every permanent has mana value 2 or less",
+    check: (c) => isPermanent(c) && c.mv > 2 ? `permanent with mana value ${c.mv}` : null
+  },
+  "Keruga, the Macrosage": {
+    name: "Keruga, the Macrosage",
+    rule: "Every nonland card has mana value 3 or more",
+    check: (c) => c.mv < 3 ? `mana value ${c.mv}` : null
+  },
+  "Gyruda, Doom of Depths": {
+    name: "Gyruda, Doom of Depths",
+    rule: "Every nonland card has an even mana value",
+    check: (c) => c.mv % 2 ? `odd mana value (${c.mv})` : null
+  },
+  "Obosh, the Preypiercer": {
+    name: "Obosh, the Preypiercer",
+    rule: "Every nonland card has an odd mana value",
+    check: (c) => c.mv % 2 ? null : `even mana value (${c.mv})`
+  },
+  "Jegantha, the Wellspring": {
+    name: "Jegantha, the Wellspring",
+    rule: "No card has the same mana symbol twice in its cost",
+    check: (c) => {
+      const syms = (c.manaCost.split(" // ")[0].match(/\{[^}]+\}/g) || []).filter((s) => !/^\{\d+\}$/.test(s));
+      const dup = syms.find((s, i) => syms.indexOf(s) !== i);
+      return dup ? `two ${dup} in its cost` : null;
+    }
+  },
+  "Kaheera, the Orphanguard": {
+    name: "Kaheera, the Orphanguard",
+    rule: "Every creature is a Cat, Elemental, Nightmare, Dinosaur or Beast",
+    check: (c) => /Creature/.test(front(c)) && !/\b(Cat|Elemental|Nightmare|Dinosaur|Beast)\b/.test(front(c)) ? "creature of another type" : null
+  },
+  "Zirda, the Dawnwaker": {
+    name: "Zirda, the Dawnwaker",
+    rule: "Every permanent has an activated ability",
+    check: (c) => {
+      if (!isPermanent(c)) return null;
+      const lines = c.oracle.replace(/\([^)]*\)/g, "").replace(/"[^"]*"/g, "").split("\n");
+      return lines.some((l) => /^[^:]{1,80}:/.test(l) || ACTIVATED_KEYWORDS.test(l)) ? null : "no activated ability";
+    }
+  },
+  "Umori, the Collector": {
+    name: "Umori, the Collector",
+    rule: "Every nonland card shares a card type",
+    check: (c, deck) => {
+      const counts = TYPES.map((t) => [t, deck.filter((d) => typesOf(d).includes(t)).length]).sort((x, y) => y[1] - x[1]);
+      if (!counts[0][1]) return null;
+      const main = counts[0][0];
+      return typesOf(c).includes(main) ? null : `not a ${main.toLowerCase()}`;
+    }
+  },
+  "Lutri, the Spellchaser": { name: "Lutri, the Spellchaser", rule: "No duplicate nonland cards (always true in Commander)", check: () => null },
+  "Yorion, Sky Nomad": { name: "Yorion, Sky Nomad", rule: "Needs 20 extra cards, which Commander does not allow", check: () => null }
+};
+const companionRule = (name) => name ? COMPANIONS[name] || null : null;
+function companionBlock(card, companion, deck = []) {
+  const r = companionRule(companion);
+  if (!r || card.isLand || card.name === companion) return null;
+  return r.check(card, deck.filter((d) => !d.isLand && d.name !== card.name));
+}
 const QUERY = {
   "Lurrus of the Dream-Den": "-(t:permanent mv>2)",
   "Keruga, the Macrosage": "mv>=3",
@@ -937,9 +1005,9 @@ const frontFace = (name) => name.split(" // ")[0];
 function trimCard(c) {
   var _a, _b, _c, _d, _e;
   const faces = c.card_faces || [];
-  const front = faces[0] || c;
+  const front2 = faces[0] || c;
   const typeLine = c.type_line || faces.map((f) => f.type_line).join(" // ");
-  const frontType = front.type_line || typeLine;
+  const frontType = front2.type_line || typeLine;
   const backType = ((_a = faces[1]) == null ? void 0 : _a.type_line) || "";
   const images = c.image_uris ? [c.image_uris.normal] : faces.map((f) => {
     var _a2;
@@ -951,12 +1019,12 @@ function trimCard(c) {
   return {
     name: c.name,
     id: c.id,
-    oracleId: c.oracle_id || front.oracle_id || c.id,
-    manaCost: c.mana_cost ?? front.mana_cost ?? "",
+    oracleId: c.oracle_id || front2.oracle_id || c.id,
+    manaCost: c.mana_cost ?? front2.mana_cost ?? "",
     mv: c.cmc ?? 0,
     typeLine,
     oracle,
-    colors: c.colors || front.colors || [],
+    colors: c.colors || front2.colors || [],
     identity: c.color_identity || [],
     images,
     priceUsd: price != null ? Number(price) : null,
@@ -978,6 +1046,9 @@ function remember(cards) {
 }
 function cached(name) {
   return mem.get(norm(name));
+}
+function seedCards(cards) {
+  remember(cards);
 }
 async function getCards(names) {
   const out = /* @__PURE__ */ new Map();
@@ -1038,10 +1109,18 @@ async function search(query, pages = 1, order = "edhrec") {
   return out;
 }
 const identityQuery = (ci) => ci.length ? ci.join("").toLowerCase() : "c";
+function fitsIdentity(card, ci) {
+  return card.identity.every((c) => ci.includes(c));
+}
 const otagIndex = /* @__PURE__ */ new Map();
 const flagIndex = /* @__PURE__ */ new Map();
 const loadedIdentities = /* @__PURE__ */ new Set();
 const cardOtags = /* @__PURE__ */ new Map();
+function addCardOtags(name, tags) {
+  const n = norm(name);
+  if (!cardOtags.has(n)) cardOtags.set(n, /* @__PURE__ */ new Set());
+  for (const t of tags) cardOtags.get(n).add(t);
+}
 function otagsOf(card) {
   return [...cardOtags.get(norm(card.name)) || []];
 }
@@ -1061,6 +1140,14 @@ function rolesOf(card) {
   const tagged = otagIndex.get(norm(card.name));
   if (tagged && tagged.size) return [...tagged];
   return heuristicRoles(card);
+}
+function bracketFlagsOf(card) {
+  const out = new Set(flagIndex.get(norm(card.name)) || []);
+  const text = card.oracle;
+  for (const [flag, pats] of Object.entries(tuning.bracketPatterns)) {
+    if (pats.some((p) => new RegExp(p, "i").test(text))) out.add(flag);
+  }
+  return [...out];
 }
 function tag(index, name, key) {
   const n = norm(name);
@@ -1085,6 +1172,15 @@ async function loadRoleIndex(ci) {
     for (const c of cards) tag(flagIndex, c.name, flag);
   }
   return found;
+}
+function caresAboutType(card, sub) {
+  const v = sub.replace(/^sub:/, "");
+  const re = new RegExp(`\\b${v.replace(/[^a-z-]/g, "")}(s|es)?\\b`, "i");
+  const first = card.name.split(" // ")[0];
+  return re.test(card.oracle.split(first).join(""));
+}
+function steeringFeatures(card) {
+  return featuresOf(card).filter((f) => !f.startsWith("mv:") && f !== "theme:etb" && f !== "theme:draw" && (!f.startsWith("sub:") || caresAboutType(card, f)));
 }
 function featuresOf(card) {
   const f = [];
@@ -1136,6 +1232,11 @@ function dumpIndexes() {
   const ser = (m) => Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
   return { roles: ser(otagIndex), flags: ser(flagIndex), otags: ser(cardOtags) };
 }
+function loadIndexes(d) {
+  for (const [k, v] of Object.entries(d.roles)) otagIndex.set(k, new Set(v));
+  for (const [k, v] of Object.entries(d.flags)) flagIndex.set(k, new Set(v));
+  for (const [k, v] of Object.entries(d.otags)) cardOtags.set(k, new Set(v));
+}
 function toCandidate(c) {
   const pop = c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0;
   return { name: c.name, signals: { "scryfall.popularity": pop }, reasons: [] };
@@ -1153,6 +1254,267 @@ const scryfallSource = {
     return cards.slice(page * 175).map(toCandidate);
   }
 };
+const STOP = /* @__PURE__ */ new Set(["a", "an", "the", "of", "to", "and", "or", "you", "your", "it", "its", "that", "this", "is", "are", "on", "in", "for", "with", "from", "at", "as", "be", "if", "may", "each", "until", "end", "turn", "card", "cards", "control", "target", "~", "#"]);
+function prep(card) {
+  let t = card.oracle.replace(/\([^)]*\)/g, " ");
+  for (const face of card.name.split(" // ")) t = t.split(face).join("~");
+  return t.replace(/\b(this (creature|artifact|enchantment|card|saga))\b/gi, "~");
+}
+function clean(t) {
+  return t.replace(/\{[^}]+\}/g, " ").replace(/[+-]?\d+\/[+-]?\d+|\b\d+\b|\bx\b/gi, "#").toLowerCase().replace(/[^a-z#~'\s/-]/g, " ").replace(/\s+/g, " ").trim();
+}
+function oracleText(card) {
+  return clean(prep(card));
+}
+function shingles(text, n = 3) {
+  const w = text.split(" ").filter(Boolean);
+  const out = /* @__PURE__ */ new Set();
+  for (let i = 0; i + n <= w.length; i++) {
+    const g = w.slice(i, i + n);
+    if (g.filter((x) => !STOP.has(x)).length >= 1) out.add(g.join(" "));
+  }
+  return out;
+}
+const cache = /* @__PURE__ */ new Map();
+function profile(card) {
+  const key = card.name + "#" + otagsOf(card).length;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const p = {
+    name: card.name,
+    features: new Set(steeringFeatures(card)),
+    phrases: shingles(oracleText(card))
+  };
+  cache.set(key, p);
+  return p;
+}
+function jaccard(a, b) {
+  if (!a.size || !b.size) return 0;
+  let i = 0;
+  for (const x of a) if (b.has(x)) i++;
+  return i / (a.size + b.size - i);
+}
+function cardSimilarity(a, b) {
+  const A = profile(a), B = profile(b);
+  const feat = jaccard(A.features, B.features);
+  let shared = 0;
+  for (const x of A.phrases) if (B.phrases.has(x)) shared++;
+  const phr = A.phrases.size && B.phrases.size ? Math.min(1, shared / Math.min(A.phrases.size, B.phrases.size) * 1.5) : 0;
+  const S = tuning.lookingFor;
+  const base = Math.min(1, S.featureShare * feat + S.phraseShare * phr);
+  const tb = otagsOf(b);
+  if (!tb.length) return base;
+  const ta = new Set(otagsOf(a));
+  const tagShare = tb.filter((t) => ta.has(t)).length / tb.length;
+  return Math.min(1, S.otagShare * Math.min(1, tagShare * 2) + (1 - S.otagShare) * base);
+}
+function lookingForMatch(card, targets2) {
+  let best = 0, target;
+  for (const t of targets2) {
+    if (t.name === card.name) continue;
+    const v = cardSimilarity(card, t);
+    if (v > best) {
+      best = v;
+      target = t;
+    }
+  }
+  return { value: best, target };
+}
+const comboMode = (deck) => deck.comboMode ?? tuning.combos.default;
+function mainCards(deck) {
+  return deck.cards.filter((c) => c.board === "main").map((c) => ({ card: cached(c.name), qty: c.qty })).filter((x) => x.card);
+}
+function deckStats(deck) {
+  const cards = mainCards(deck);
+  const roles = Object.fromEntries(tuning.roles.map((r) => [r.key, 0]));
+  const curve = Array(7).fill(0);
+  const pips = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const sources = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  let realLands = 0, mdfcs = 0, price = 0, mvSum = 0, nonlandCount = 0;
+  const nonland = [];
+  const gameChangers = [], massLandDenial = [], extraTurns = [], tutors = [];
+  const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n), qty: 1 })).filter((x) => x.card)];
+  for (const { card, qty } of all) {
+    price += (card.priceUsd || 0) * qty;
+    if (card.gameChanger) gameChangers.push(card.name);
+    const flags = bracketFlagsOf(card);
+    if (flags.includes("massLandDenial")) massLandDenial.push(card.name);
+    if (flags.includes("extraTurn")) extraTurns.push(card.name);
+    if (rolesOf(card).includes("tutor")) tutors.push(card.name);
+    if (card.isLand) {
+      realLands += qty;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty;
+      continue;
+    }
+    if (card.isMdfcLand) {
+      mdfcs += qty;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.lands.mdfcLandValue;
+    } else if (card.producedMana.length && rolesOf(card).includes("ramp")) {
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * 0.5;
+    }
+    if (deck.commanders.includes(card.name)) continue;
+    nonland.push(card);
+    nonlandCount += qty;
+    mvSum += card.mv * qty;
+    curve[Math.min(6, Math.round(card.mv))] += qty;
+    for (const r of rolesOf(card)) if (r in roles) roles[r] += qty;
+    for (const sym of card.manaCost.match(/\{[^}]+\}/g) || []) {
+      for (const c of "WUBRG") if (sym.includes(c)) pips[c] += qty;
+    }
+  }
+  const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
+  return {
+    size,
+    nonland,
+    roles,
+    curve,
+    realLands,
+    mdfcs,
+    lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
+    pips,
+    sources,
+    price,
+    avgMv: nonlandCount ? mvSum / nonlandCount : 0,
+    gameChangers,
+    massLandDenial,
+    extraTurns,
+    tutors
+  };
+}
+function targets(baseline2) {
+  const roles = {};
+  for (const r of tuning.roles) roles[r.key] = baseline2.deckCount ? baseline2.roles[r.key] ?? r.target : r.target;
+  return {
+    roles,
+    curve: baseline2.deckCount ? baseline2.curve : tuning.defaults.curve,
+    lands: baseline2.deckCount ? baseline2.lands : tuning.defaults.lands
+  };
+}
+function isTutor(card) {
+  var _a;
+  if (card.isLand) return false;
+  const t = card.oracle;
+  if (/search your library for (a|an|up to \w+|any number of|two|three)? ?(\w+ )?(card|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|equipment|aura|permanent)s?\b/i.test(t) && !/search your library for (a|an|up to \w+|two)? ?(basic )?(land|forest|plains|island|swamp|mountain)/i.test(t)) return true;
+  return rolesOf(card).includes("tutor") && !/\bland\b|forest|plains|island|swamp|mountain/i.test(((_a = t.match(/search your library for [^.]*/i)) == null ? void 0 : _a[0]) || "x land");
+}
+function isUbiquitous(card, cand) {
+  if (card.isLand) return false;
+  const P = tuning.phasing;
+  const sig = (cand == null ? void 0 : cand.signals) || {};
+  if ((sig["edhrec.synergy"] ?? 0) >= P.synergyCutoff || sig["spellbook.combo"]) return false;
+  if (card.edhrecRank != null && card.edhrecRank <= P.ubiquitousRank) return true;
+  return (sig["edhrec.inclusion"] ?? 0) >= P.ubiquitousInclusion && (sig["edhrec.synergy"] ?? 0) < 0.05;
+}
+function isGenericStaple(card, cand, themeHit = false) {
+  if (card.isLand) return false;
+  const P = tuning.phasing;
+  if (isUbiquitous(card, cand) || isTutor(card)) return true;
+  const roles = rolesOf(card);
+  if (!roles.some((r) => P.stapleRoles.includes(r))) return false;
+  const sig = (cand == null ? void 0 : cand.signals) || {};
+  if ((sig["edhrec.synergy"] ?? 0) >= P.synergyCutoff) return false;
+  if (sig["spellbook.combo"] || sig["edhrec.theme"] || themeHit) return false;
+  return true;
+}
+function staplePhase(deck, pool) {
+  const P = tuning.phasing;
+  let core = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== "main") continue;
+    const c = cached(dc.name);
+    if (!c || c.isLand) continue;
+    if (!isGenericStaple(c, pool.get(c.name))) core += dc.qty;
+  }
+  if (core <= P.coreUntil) return 0;
+  return Math.min(1, (core - P.coreUntil) / Math.max(1, P.rampUp));
+}
+function steerFeatures(card) {
+  return steeringFeatures(card).filter((f) => !f.startsWith("role:") && !f.startsWith("type:"));
+}
+const dfCache = /* @__PURE__ */ new WeakMap();
+let otagVersion = 0;
+function bumpOtagVersion() {
+  otagVersion++;
+}
+function poolStats(cards) {
+  const hit = dfCache.get(cards);
+  if (hit && hit.otagKey === otagVersion) return hit;
+  const df = /* @__PURE__ */ new Map();
+  for (const c of cards) for (const f of new Set(steerFeatures(c))) df.set(f, (df.get(f) || 0) + 1);
+  const out = { n: cards.length, df, otagKey: otagVersion };
+  dfCache.set(cards, out);
+  return out;
+}
+function momentum(deck, pool) {
+  const S = tuning.steering;
+  const { n, df } = poolStats(pool);
+  const idf = (f) => {
+    const d = df.get(f) || 0;
+    const share = d / Math.max(1, n);
+    if (share >= S.commonShare) return S.commonFloor;
+    return Math.max(S.commonFloor, 1 - share / S.commonShare);
+  };
+  const pull = /* @__PURE__ */ new Map();
+  const accepts = [];
+  let age = 0;
+  for (let i = deck.history.length - 1; i >= 0 && age < S.window; i--) {
+    const a = deck.history[i];
+    let sign = 0;
+    if (a.kind === "swipe") sign = a.dir === "right" ? S.accept : a.dir === "up" ? S.maybe : S.skip;
+    else if (a.kind === "add") sign = S.add;
+    else if (a.kind === "superLike") sign = S.superLike;
+    else continue;
+    const name = a.kind === "swipe" || a.kind === "add" || a.kind === "superLike" ? a.name : "";
+    const card = cached(name);
+    if (!card) {
+      age++;
+      continue;
+    }
+    const w = sign * Math.pow(0.5, age / S.halfLife);
+    const feats = new Set(steerFeatures(card));
+    for (const f of feats) pull.set(f, (pull.get(f) || 0) + w);
+    if (sign > 0) accepts.push({ name: card.name, w, feats });
+    age++;
+  }
+  if (!pull.size) return void 0;
+  return { pull, accepts, idf };
+}
+function steerScore(card, m) {
+  const S = tuning.steering;
+  const feats = steerFeatures(card);
+  if (!feats.length) return { value: 0 };
+  let s = 0;
+  for (const f of feats) {
+    const p = m.pull.get(f);
+    if (p) s += p * m.idf(f);
+  }
+  const value = Math.tanh(s / S.scale);
+  let because, via, best = 0;
+  for (const a of m.accepts) {
+    let c = 0, top = 0, topF = "";
+    for (const f of feats) if (a.feats.has(f)) {
+      const v = a.w * m.idf(f);
+      c += v;
+      if (v > top || v === top && f.startsWith("otag:")) {
+        top = v;
+        topF = f;
+      }
+    }
+    if (c > best) {
+      best = c;
+      because = a.name;
+      via = topF;
+    }
+  }
+  return best >= S.reasonMin && value > 0 ? { value, because, via } : { value };
+}
+function featureSimilarity(a, b) {
+  const A = new Set(a.filter((f) => !f.startsWith("role:"))), B = new Set(b.filter((f) => !f.startsWith("role:")));
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
+}
 const spiceLevel = (deck) => Math.min(5, Math.max(1, deck.spice ?? tuning.spice.default));
 const spiceOf = (deck) => tuning.spice.levels[spiceLevel(deck)];
 function deckFeatureCounts(deck, lookup) {
@@ -1178,6 +1540,271 @@ function deckFeatureCounts(deck, lookup) {
   return m;
 }
 const isMechanic = (f) => f.startsWith("sub:") || f.startsWith("kw:") || f.startsWith("theme:") || f.startsWith("otag:");
+function hash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) % 1e4 / 1e4;
+}
+function themeWords(theme) {
+  const stop = /* @__PURE__ */ new Set(["the", "and", "with", "deck", "for", "that", "cards", "card", "lots", "more", "want", "like"]);
+  return theme.toLowerCase().split(/[^a-z0-9+/-]+/).filter((w) => w.length > 2 && !stop.has(w));
+}
+function affinityScore(features, deck, settings) {
+  if (!features.length) return { value: 0, top: "" };
+  let sum = 0, best = 0, top = "";
+  for (const f of features) {
+    const v = (deck.affinity[f] || 0) + tuning.learning.globalShare * (settings.globalAffinity[f] || 0);
+    sum += v;
+    if (v > best) {
+      best = v;
+      top = f;
+    }
+  }
+  return { value: Math.max(-1, Math.min(1, sum / Math.sqrt(features.length) / tuning.learning.clamp)), top };
+}
+const THEME_LABELS = {
+  gifts: "giving opponents things",
+  theft: "stealing",
+  sacrifice: "sacrifice",
+  transform: "flip/transform cards",
+  sagas: "sagas",
+  ninjutsu: "ninjutsu & sneaking in",
+  big: "big X spells",
+  politics: "politics",
+  stax: "stax",
+  burn: "burn"
+};
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const tutorCache = /* @__PURE__ */ new WeakMap();
+function tutorCount(deck) {
+  let n = tutorCache.get(deck);
+  if (n === void 0) {
+    n = deck.cards.filter((dc) => dc.board === "main" && (() => {
+      const c = cached(dc.name);
+      return !!c && isTutor(c);
+    })()).length;
+    tutorCache.set(deck, n);
+  }
+  return n;
+}
+const goalCountCache = /* @__PURE__ */ new WeakMap();
+function goalCardCount(deck, gf) {
+  const hit = goalCountCache.get(deck);
+  if (hit !== void 0) return hit;
+  let n = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== "main") continue;
+    const c = cached(dc.name);
+    if (c && !c.isLand && featuresOf(c).some((f) => gf.includes(f))) n += dc.qty;
+  }
+  goalCountCache.set(deck, n);
+  return n;
+}
+const featureLabel = (f) => cap(rawFeatureLabel(f));
+const rawFeatureLabel = (f) => {
+  var _a;
+  const [kind, v] = f.split(":");
+  if (kind === "role") return ((_a = tuning.roles.find((r) => r.key === v)) == null ? void 0 : _a.label.toLowerCase()) || v;
+  if (kind === "mv") return `${v}-drops`;
+  if (kind === "otag") return v.replace(/-/g, " ");
+  if (kind === "theme") return THEME_LABELS[v] || `${v} cards`;
+  if (kind === "sub" || kind === "kw") return `${v} cards`;
+  return v + (kind === "type" ? "s" : "");
+};
+function skipState(deck, name) {
+  var _a;
+  if (!deck.skipped.includes(name)) return null;
+  const s = ((_a = deck.skips) == null ? void 0 : _a[name]) ?? { n: 1, at: 0 };
+  if (s.n >= 2) return "blacklisted";
+  return (deck.swipeCount ?? 0) - s.at < tuning.feed.resurfaceAfter ? "skipped" : null;
+}
+function excluded(card, deck, stats, identity) {
+  if (deck.cards.some((c) => c.name === card.name) && !/^Basic/.test(card.typeLine)) return "in deck";
+  const skip = skipState(deck, card.name);
+  if (skip) return skip;
+  if (deck.commanders.includes(card.name) || deck.companion === card.name) return "commander";
+  if (!fitsIdentity(card, identity)) return "colors";
+  if (!card.legalCommander) return "not legal";
+  if (deck.companion) {
+    const others = deck.companion.startsWith("Umori") ? deck.cards.filter((c) => c.board === "main").map((c) => cached(c.name)).filter((c) => !!c) : [];
+    const why = companionBlock(card, deck.companion, others);
+    if (why) return "companion";
+  }
+  if (deck.budgetCard && (card.priceUsd ?? 0) > deck.budgetCard) return "over card budget";
+  if (deck.budgetDeck && (card.priceUsd ?? 0) > deck.budgetDeck - stats.price) return "over deck budget";
+  return null;
+}
+function scoreCard(card, cand, ctx) {
+  var _a, _b, _c, _d, _e, _f, _g, _h;
+  const w = { ...tuning.weights, ...spiceOf(ctx.deck).weights, ...ctx.weights || {} };
+  const signals = { ...(cand == null ? void 0 : cand.signals) || {} };
+  const reasons = [];
+  const t = targets(ctx.baseline);
+  const roles = rolesOf(card);
+  let gap = 0, gapRole = "";
+  for (const r of roles) {
+    const want = t.roles[r] || 0;
+    if (!want) continue;
+    const g = Math.max(0, want - (ctx.stats.roles[r] || 0)) / want;
+    if (g > gap) {
+      gap = g;
+      gapRole = r;
+    }
+  }
+  if (gap > 0) {
+    signals.roleGap = gap;
+    const label = tuning.roles.find((r) => r.key === gapRole).label;
+    reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
+  }
+  if (!roles.length && !card.isLand) signals.noRole = 1;
+  if (!card.isLand) {
+    const b = Math.min(6, Math.round(card.mv));
+    const totalTarget = t.curve.reduce((a, x) => a + x, 0) || 1;
+    const nonland = ctx.stats.curve.reduce((a, x) => a + x, 0);
+    const progress = nonland / totalTarget;
+    const want = t.curve[b] || 0;
+    const fill = want ? ctx.stats.curve[b] / want : 1;
+    if (ctx.stats.curve[b] >= want && want >= 0 && nonland > 10) signals.curveOver = Math.min(1, (ctx.stats.curve[b] - want + 1) / 3);
+    else if (fill < progress) signals.curveFit = Math.min(1, progress - fill);
+  }
+  const aff = affinityScore(featuresOf(card), ctx.deck, ctx.settings);
+  if (aff.value) signals.affinity = aff.value;
+  if (aff.value > 0.15 && aff.top) reasons.push(`You've been picking ${featureLabel(aff.top)}`);
+  if (ctx.momentum && w.steer && !card.isLand) {
+    const st = steerScore(card, ctx.momentum);
+    if (st.value) signals.steer = st.value;
+    if (st.because) reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ""}`);
+  }
+  if (ctx.deckFeatures && ctx.deckFeatures.size) {
+    const mine = featuresOf(card).filter(isMechanic);
+    let sum = 0;
+    const shared = [];
+    for (const f of mine) {
+      const n = ctx.deckFeatures.get(f) || 0;
+      if (n >= 2) {
+        const sat = tuning.learning.saturateAt;
+        const v = n <= sat ? Math.min(1, n / 6) : Math.max(0.2, 1 - (n - sat) / sat);
+        sum += v;
+        shared.push(f);
+      }
+    }
+    if (sum > 0) {
+      signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
+      reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(", ")} with your picks`);
+    }
+  }
+  const gf = (((_a = ctx.deck.vision) == null ? void 0 : _a.goalFeatures) || []).filter((f) => !f.startsWith("role:"));
+  if (gf.length && !card.isLand) {
+    const hits = featuresOf(card).filter((f) => gf.includes(f));
+    if (hits.length) {
+      const G = tuning.goal.feed;
+      const have = goalCardCount(ctx.deck, gf);
+      const fade = have <= G.fadeFrom ? 1 : Math.max(G.fadeFloor, 1 - (1 - G.fadeFloor) * (have - G.fadeFrom) / Math.max(1, G.fadeTo - G.fadeFrom));
+      signals.goal = fade;
+      reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(", ")}`);
+    }
+  }
+  const vf = [...((_b = ctx.deck.vision) == null ? void 0 : _b.features) || [], ...((_c = ctx.deck.vision) == null ? void 0 : _c.goalFeatures) || []];
+  if (vf.length) {
+    const hits = featuresOf(card).filter((f) => vf.includes(f));
+    const star = new Set(((_d = ctx.deck.vision) == null ? void 0 : _d.starred) || []);
+    const starHits = hits.filter((f) => star.has(f));
+    const normal = hits.filter((f) => !star.has(f));
+    if (normal.length) signals.vision = Math.min(1, normal.length / 2);
+    if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
+    if (hits.length) {
+      const label = [...starHits.map((f) => "★ " + featureLabel(f)), ...normal.map(featureLabel)].slice(0, 3).join(", ");
+      reasons.unshift(`${starHits.length ? "Perfect fit for" : "Fits"} your vision: ${label}`);
+    }
+  }
+  if (!card.isLand && ((_f = (_e = ctx.deck.vision) == null ? void 0 : _e.perfect) == null ? void 0 : _f.length)) {
+    const targets2 = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean);
+    const m = lookingForMatch(card, targets2);
+    if (m.value > 0) signals.lookingFor = m.value;
+    if (m.target && m.value >= tuning.lookingFor.minToShow) reasons.unshift(`Like your 🎯 ${m.target.name}`);
+  }
+  if (!card.edhrecRank || card.edhrecRank > tuning.spice.deepCutRank) {
+    signals["spice.deepcut"] = 1;
+    if (spiceLevel(ctx.deck) >= 3) reasons.push("Deep cut: rarely played");
+  }
+  const words = themeWords(ctx.deck.theme);
+  if (words.length) {
+    const text = (card.oracle + " " + card.typeLine + " " + card.name).toLowerCase();
+    const hits = words.filter((x) => text.includes(x.replace(/s$/, "")));
+    if (hits.length) {
+      signals.theme = Math.min(1, hits.length / Math.min(2, words.length));
+      reasons.push(`Matches your theme: ${hits.join(", ")}`);
+    }
+  }
+  if (ctx.settings.collectionOn && ctx.settings.collection.some((n) => norm(n) === norm(card.name))) {
+    signals.owned = 1;
+    reasons.push("You own it");
+  }
+  if (ctx.deck.budgetDeck && card.priceUsd) {
+    const remaining = Math.max(1, ctx.deck.budgetDeck - ctx.stats.price);
+    const slotsLeft = Math.max(1, 100 - ctx.stats.size);
+    if (card.priceUsd > remaining / slotsLeft * 4) signals.nearBudget = Math.min(1, card.priceUsd / remaining);
+  }
+  if (ctx.phase !== void 0 && isGenericStaple(card, cand, !!signals.theme)) {
+    const P = tuning.phasing;
+    signals.staplePhase = 1;
+    const tutor = isTutor(card);
+    const early = tutor ? P.tutorPenalty : isUbiquitous(card, cand) ? P.ubiquitousPenalty : P.earlyPenalty;
+    const late = tutor ? tutorCount(ctx.deck) >= P.tutorCap ? P.tutorPenalty : P.tutorLatePenalty : P.latePenalty;
+    w.staplePhase = early * (1 - ctx.phase) + late * ctx.phase;
+    if (signals.roleGap) {
+      signals.roleGap *= ctx.phase;
+      if (!signals.roleGap) reasons.splice(reasons.findIndex((r) => r.startsWith("Fills")), 1);
+    }
+  }
+  const combos = (_g = ctx.comboMap) == null ? void 0 : _g.get(card.name);
+  if (combos == null ? void 0 : combos.length) {
+    const mode = comboMode(ctx.deck);
+    const partners = combos[0].cards.filter((n) => n !== card.name).join(" + ");
+    if (mode === "off") {
+      signals.comboOff = 1;
+      delete signals["spellbook.combo"];
+    }
+    if (mode === "seek") signals.comboSeek = 1;
+    reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ""}`);
+  }
+  if ((_h = ctx.recent) == null ? void 0 : _h.length) {
+    const mine = featuresOf(card);
+    const sim = Math.max(...ctx.recent.map((r) => featureSimilarity(mine, r)));
+    if (sim > tuning.feed.recentSimilarity) signals.recentSimilar = sim;
+  }
+  signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
+  let score = 0;
+  for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
+  const all = [...(cand == null ? void 0 : cand.reasons) || [], ...reasons];
+  const ordered = spiceLevel(ctx.deck) >= 3 ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))] : all;
+  return { card, score, signals, reasons: ordered, roles };
+}
+function rank(cards, pool, ctx, identity) {
+  if (ctx.momentum === void 0) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
+  return cards.filter((c) => !excluded(c, ctx.deck, ctx.stats, identity)).map((c) => scoreCard(c, pool.get(c.name), ctx)).sort((a, b) => b.score - a.score);
+}
+function pickNext(ranked, rng2 = Math.random, explore = tuning.feed.explore, depth = tuning.feed.exploreDepth, topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature) {
+  if (!ranked.length) return void 0;
+  if (rng2() < explore) return ranked[Math.floor(rng2() * Math.min(depth, ranked.length))];
+  if (temperature <= 0 || topN <= 1) return ranked[0];
+  const top = ranked.slice(0, topN);
+  const weights = top.map((s) => Math.exp((s.score - top[0].score) / temperature));
+  let r = rng2() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < top.length; i++) if ((r -= weights[i]) <= 0) return top[i];
+  return top[0];
+}
+function learn(deckAff, globalAff, features, signal) {
+  const L = tuning.learning;
+  const d = {}, g = { ...globalAff };
+  for (const [k, v] of Object.entries(deckAff)) if (Math.abs(v * L.decay) > 0.01) d[k] = v * L.decay;
+  const clamp = (x) => Math.max(-L.clamp, Math.min(L.clamp, x));
+  for (const f of features) {
+    d[f] = clamp((d[f] || 0) + signal * L.deckRate);
+    g[f] = clamp((g[f] || 0) + signal * L.globalRate);
+  }
+  return { deck: d, global: g };
+}
 function mechanicQuery(f) {
   const [kind, v] = f.split(":");
   if (kind === "sub") return `t:${v}`;
@@ -1296,8 +1923,185 @@ async function pack(snap) {
   for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
   return btoa(s);
 }
+function swipeDeck(d, settings, name, dir) {
+  var _a;
+  const card = cached(name);
+  const features = card ? featuresOf(card) : [];
+  const sig = { right: tuning.learning.right, left: tuning.learning.left, up: tuning.learning.maybe }[dir];
+  const r = learn(d.affinity, settings.globalAffinity, features, sig);
+  const prevSkip = ((_a = d.skips) == null ? void 0 : _a[name]) ?? (d.skipped.includes(name) ? { n: 1, at: 0 } : void 0);
+  const action = { kind: "swipe", name, dir, features, prevSkip };
+  const nextSettings = { ...settings, globalAffinity: r.global };
+  if (dir === "right") nextSettings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
+  const cards = [...d.cards];
+  const swipeCount = (d.swipeCount ?? 0) + 1;
+  const skips = dir === "left" ? { ...d.skips || {}, [name]: { n: ((prevSkip == null ? void 0 : prevSkip.n) ?? 0) + 1, at: swipeCount } } : d.skips;
+  if (dir !== "left") {
+    const existing = cards.findIndex((c) => c.name === name);
+    if (existing >= 0) cards.splice(existing, 1);
+    cards.push({ name, qty: 1, board: dir === "right" ? "main" : "maybe", addedBy: "swipe" });
+  }
+  const skipped = dir === "left" && !d.skipped.includes(name) ? [...d.skipped, name] : d.skipped;
+  return { deck: { ...d, cards, affinity: r.deck, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) }, settings: nextSettings };
+}
+const snapshots = {};
+const loadSnapshot = (name) => snapshots[name];
+const installed = /* @__PURE__ */ new Set();
+function install(s, poolOtags) {
+  if (installed.has(s)) return;
+  installed.add(s);
+  seedCards(s.cards.map((c) => ({ ...c, images: [], scryfallUri: "" })));
+  loadIndexes(s.indexes);
+  if (poolOtags) {
+    for (const [t, names] of Object.entries(s.otagMembers)) for (const n of names.slice(0, 175 * tuning.steering.tagPages)) if (tuning.steering.otags.includes(t)) addCardOtags(n, [t]);
+  }
+  bumpOtagVersion();
+}
+const settings0 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
+const baseline = { deckCount: 0, roles: {}, curve: tuning.defaults.curve, lands: 36, cardFrequency: {} };
+function rng(seed) {
+  let s = seed || 1;
+  return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
+}
+function run(s, persona, n, seed, onShow) {
+  const pool = new Map(s.candidates.map((c) => [c.name, c]));
+  const cards = [...new Set(s.candidates.map((c) => c.name))].map((x) => cached(x)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
+  let deck = {
+    id: "eval" + seed,
+    name: "eval",
+    commanders: s.commanders,
+    bracket: 3,
+    spice: 2,
+    theme: "",
+    cards: [],
+    skipped: [],
+    history: [],
+    affinity: {},
+    mode: "build",
+    createdAt: 0,
+    updatedAt: 0,
+    vision: { picks: [], features: [], goal: s.goal, goalFeatures: s.goalFeatures }
+  };
+  let settings = settings0;
+  const r = rng(seed);
+  const shown = [];
+  for (let i = 0; i < n; i++) {
+    const stats = deckStats(deck);
+    const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
+    const ranked = rank(cards, pool, ctx, s.identity);
+    const sp = spiceOf(deck);
+    const next = pickNext(ranked, r, sp.explore, sp.exploreDepth);
+    if (!next) break;
+    const liked = persona.likes(next.card.name, i);
+    shown.push({ name: next.card.name, liked });
+    onShow == null ? void 0 : onShow(i, deck, next.card.name);
+    ({ deck, settings } = swipeDeck(deck, settings, next.card.name, liked ? "right" : "left"));
+  }
+  return shown;
+}
+function recent(deck) {
+  const out = [];
+  for (let i = deck.history.length - 1; i >= 0 && out.length < tuning.feed.recentWindow; i--) {
+    const a = deck.history[i];
+    if (a.kind === "swipe" || a.kind === "add") out.push(a.features);
+  }
+  return out;
+}
+function baseRate(s, likes, k = 40) {
+  const pool = new Map(s.candidates.map((c) => [c.name, c]));
+  const cards = [...pool.keys()].map((x) => cached(x)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
+  const deck = { id: "base", name: "b", commanders: s.commanders, bracket: 3, spice: 2, theme: "", cards: [], skipped: [], history: [], affinity: {}, mode: "build", createdAt: 0, updatedAt: 0, vision: { picks: [], features: [], goal: s.goal, goalFeatures: s.goalFeatures } };
+  const stats = deckStats(deck);
+  const ranked = rank(cards, pool, { deck, stats, baseline, settings: settings0, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached) }, s.identity);
+  const top = ranked.slice(0, k);
+  return top.filter((x) => likes(x.card.name)).length / Math.max(1, top.length);
+}
+const memberSet = (s, tags) => new Set(tags.flatMap((t) => s.otagMembers[t] || []));
+function windows(s, persona, wins, seeds = 12, hit) {
+  const n = Math.max(...wins.map((w) => w[1]));
+  const sums = wins.map(() => 0);
+  for (let seed = 1; seed <= seeds; seed++) {
+    const shown = run(s, persona, n, seed * 101);
+    wins.forEach(([a, b], k) => {
+      const part = shown.slice(a, b);
+      sums[k] += part.filter((x, j) => hit ? hit(x.name, a + j) : x.liked).length / Math.max(1, part.length);
+    });
+  }
+  return sums.map((x) => x / seeds);
+}
+const pct = (x) => `${Math.round(x * 100)}%`.padStart(4);
+const SCENARIOS = [
+  { snap: "tatyova", label: "Tatyova, no goal: player wants landfall", like: ["landfall", "lands-matter"] },
+  { snap: "teysa", label: "Teysa Karlov, no goal: player wants sacrifice/death triggers", like: ["sacrifice-outlet", "death-trigger"] },
+  { snap: "zedruu", label: "Zedruu, no goal: player wants donate/give-away", like: ["donate", "threaten", "group-hug", "punisher"] },
+  { snap: "tatyova-goal", label: 'Tatyova, goal "landfall": player wants bounce within it', like: ["bounce"] }
+];
+const PIVOTS = [
+  { snap: "teysa", label: "Teysa: sacrifice for 15 swipes, then switches to lifegain", a: ["sacrifice-outlet", "death-trigger"], b: ["lifegain", "life-drain"] }
+];
+const AVOIDS = [
+  { snap: "tatyova", label: "Tatyova: player takes anything except mana dorks/rocks", avoid: ["mana-dork", "mana-rock"] }
+];
+function report(poolOtags, only) {
+  installed.clear();
+  const lines = [];
+  const W = [[0, 10], [10, 20], [20, 40]];
+  for (const sc of SCENARIOS) {
+    if (only && !only.includes(sc.snap)) continue;
+    const s = loadSnapshot(sc.snap);
+    install(s, poolOtags);
+    const like = memberSet(s, sc.like);
+    const base = baseRate(s, (n) => like.has(n));
+    const w = windows(s, { label: sc.label, likes: (n) => like.has(n) }, W);
+    lines.push(`${sc.label}
+  unsteered top-40: ${pct(base)} | swipes 1-10: ${pct(w[0])} | 11-20: ${pct(w[1])} | 21-40: ${pct(w[2])}`);
+  }
+  for (const p of PIVOTS) {
+    if (only && !only.includes(p.snap)) continue;
+    const s = loadSnapshot(p.snap);
+    install(s, poolOtags);
+    const A = memberSet(s, p.a), B = memberSet(s, p.b);
+    const base = baseRate(s, (n) => B.has(n));
+    const w = windows(s, { label: p.label, likes: (n, i) => i < 15 ? A.has(n) : B.has(n) }, [[10, 15], [15, 25], [25, 40]], 12, (n) => B.has(n));
+    const wa = windows(s, { label: p.label, likes: (n, i) => i < 15 ? A.has(n) : B.has(n) }, [[10, 15], [15, 25], [25, 40]], 12, (n) => A.has(n) && !B.has(n));
+    lines.push(`${p.label}
+  new theme share: unsteered ${pct(base)} | swipes 11-15: ${pct(w[0])} | 16-25: ${pct(w[1])} | 26-40: ${pct(w[2])}
+  old theme share:                swipes 11-15: ${pct(wa[0])} | 16-25: ${pct(wa[1])} | 26-40: ${pct(wa[2])}`);
+  }
+  for (const a of AVOIDS) {
+    if (only && !only.includes(a.snap)) continue;
+    const s = loadSnapshot(a.snap);
+    install(s, poolOtags);
+    const X = memberSet(s, a.avoid);
+    const base = baseRate(s, (n) => X.has(n));
+    const w = windows(s, { label: a.label, likes: (n) => !X.has(n) }, W, 12, (n) => X.has(n));
+    lines.push(`${a.label}
+  share of avoided cards: unsteered ${pct(base)} | swipes 1-10: ${pct(w[0])} | 11-20: ${pct(w[1])} | 21-40: ${pct(w[2])}`);
+  }
+  return lines.join("\n");
+}
+async function unpack(b64) {
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}
+function patch(target, p) {
+  for (const [k, v] of Object.entries(p)) {
+    if (v && typeof v === "object" && !Array.isArray(v)) patch(target[k], v);
+    else target[k] = v;
+  }
+}
 export {
+  AVOIDS,
+  PIVOTS,
+  SCENARIOS,
   collect,
+  install,
   pack,
-  tuning
+  patch,
+  report,
+  run,
+  snapshots,
+  tuning,
+  unpack
 };

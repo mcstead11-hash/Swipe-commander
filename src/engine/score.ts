@@ -198,7 +198,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (ctx.momentum && w.steer && !card.isLand) {
     const st = steerScore(card, ctx.momentum);
     if (st.value) signals.steer = st.value;
-    if (st.because) reasons.unshift(`Because you added ${st.because}`);
+    if (st.because) reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ''}`);
   }
 
   // Mechanic overlap with your picks (what makes spicy picks still fit)
