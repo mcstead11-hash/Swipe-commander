@@ -34,6 +34,14 @@ Tap the 🌶 button on the swipe screen (or use Overview → Deck settings) to s
 
 Reusable bundles of cards, like a ramp core or a removal suite. Create them from Home → Packages (paste a list or start from a deck) or from the Deck tab. "Add a package" in the Deck tab previews what fits the deck's colors, what's already in, and anything over your per-card cap, then adds the rest in one tap. Undo takes the whole package back out. Packages sync with your decks.
 
+## Challenge
+
+A Home tile, off the main flow. It rolls a few random legal commanders (Scryfall `/cards/random`) and keeps the least played one by EDHREC rank, then pairs it with a theme: sometimes one of the commander's own mechanics, otherwise from `tuning.challenge.themes`. Reroll the commander, the theme or both, and filter by colors (exact or within) and max price. Accepting creates a deck with the theme as its goal and goes straight to deck direction.
+
+## Playtest hand
+
+On the Deck tab. Draws 7 from the 99 (commanders excluded), London mulligan (redraw 7, tap cards to bottom), draw the next card, reset. Shows lands in hand.
+
 ## Tuning
 
 Every weight, target and threshold is in [`src/config/tuning.ts`](src/config/tuning.ts): scoring weights per signal, how fast swipes teach it, role definitions (Scryfall otags + text patterns), default targets and curve, the half-land MDFC value, bracket rules, swap ranges and upgrade-goal weights.

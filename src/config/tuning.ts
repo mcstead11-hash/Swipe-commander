@@ -111,6 +111,18 @@ export const tuning = {
     // weights: comboOff / comboSeek in `weights` above
   },
 
+  /* ---------- Challenge: roll a surprising commander + theme ---------- */
+  challenge: {
+    rollsPerPick: 3, // roll this many random commanders and keep the least played (1 = pure random)
+    themeFromCommander: 0.4, // chance the theme comes from the commander's own mechanics instead of the list
+    themes: [
+      'artifact tokens', 'enchantress', 'go-wide tokens', 'stealing opponents\' cards', 'graveyard value', 'voltron', 'spellslinger',
+      'lifegain and drain', 'stax and taxes', 'mill', 'blink and ETBs', '+1/+1 counters', 'landfall', 'sacrifice / aristocrats',
+      'discard and wheels', 'flyers', 'big X spells', 'copy everything', 'dragons', 'group hug politics', 'one creature type',
+      'only commons', 'no creatures but the commander', 'extra combats', 'lands matter', 'chaos and randomness',
+    ],
+  },
+
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------
    * 1 = close to consensus. 5 = mostly deep cuts and wildcards.
    * Each level's `weights` override the weights above. `explore` is the

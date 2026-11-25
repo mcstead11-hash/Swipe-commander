@@ -12,8 +12,9 @@ import { UpgradeView } from './UpgradeView';
 import { SearchSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
+import { ChallengeScreen } from './Challenge';
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction';
+type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
 type Tab = 'swipe' | 'roles' | 'lands' | 'deck' | 'overview';
 
 export function App() {
@@ -32,11 +33,14 @@ export function App() {
   if (screen === 'new' || screen === 'upgrade')
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
 
+  if (screen === 'challenge')
+    return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
+
   if (screen === 'direction' && deck)
     return <div className="app"><main className="content"><DirectionScreen onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onOpen={(id) => { setTab('swipe'); setScreen('deck'); openDeck(id); }} />;
+    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); setScreen('deck'); openDeck(id); }} />;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['roles', 'Roles'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (

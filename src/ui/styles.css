@@ -224,3 +224,21 @@ select.input { appearance: none; }
 .goal-chips { margin: 12px 0; }
 .goal-line { font-style: italic; color: var(--muted); margin: 6px 0; }
 .goal-step .subhead { justify-content: space-between; }
+
+/* Challenge */
+.challenge-tile { display: flex; gap: 12px; align-items: center; width: 100%; margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--accent); background: rgba(232,182,76,.08); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.challenge-tile b { display: block; }
+.challenge-dice { font-size: 26px; }
+.challenge { display: flex; flex-direction: column; gap: 10px; }
+.challenge-card { width: min(78%, 340px); margin: 6px auto 0; }
+.challenge-card img { width: 100%; border-radius: 4.75% / 3.5%; display: block; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+.challenge-prompt { text-align: center; font-size: 17px; line-height: 1.35; margin: 4px 0; }
+.accent { color: var(--accent); }
+.pip { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; }
+
+/* Playtest */
+.hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 12px; }
+.hand-card { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; overflow: hidden; }
+.hand-card img { width: 100%; display: block; border-radius: 6px; }
+.hand-card.bottom { opacity: .35; border-color: var(--accent); }
+.hand-card.new { border-color: rgba(120,200,140,.8); }

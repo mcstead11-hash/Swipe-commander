@@ -7,7 +7,7 @@ import { PackagesPanel } from './Packages';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { parseText } from '../engine/importExport';
 
-export function Home({ onNew, onUpgrade, onOpen }: { onNew: () => void; onUpgrade: () => void; onOpen: (id: string) => void }) {
+export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
   const [panel, setPanel] = useState<'' | 'baseline' | 'packages' | 'settings'>('');
   return (
@@ -33,6 +33,10 @@ export function Home({ onNew, onUpgrade, onOpen }: { onNew: () => void; onUpgrad
           );
         })}
       </ul>
+      <button className="challenge-tile" onClick={onChallenge}>
+        <span className="challenge-dice">🎲</span>
+        <span><b>Challenge</b><span className="muted small"> Roll a surprising commander and a theme to build around</span></span>
+      </button>
       <div className="row">
         <button className={'tab-link' + (panel === 'baseline' ? ' on' : '')} onClick={() => setPanel(panel === 'baseline' ? '' : 'baseline')}>Favorite decks</button>
         <button className={'tab-link' + (panel === 'packages' ? ' on' : '')} onClick={() => setPanel(panel === 'packages' ? '' : 'packages')}>Packages</button>

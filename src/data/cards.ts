@@ -129,6 +129,19 @@ export async function search(query: string, pages = 1, order = 'edhrec'): Promis
   return out;
 }
 
+/** One random card matching a Scryfall query (not cached, on purpose). */
+export async function randomCard(query: string): Promise<Card | undefined> {
+  try {
+    const res = await scryfallFetch(`${API}/cards/random?q=${encodeURIComponent(query)}`);
+    if (!res.ok) return undefined;
+    const c = trimCard(await res.json());
+    remember([c]);
+    return c;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function autocomplete(q: string): Promise<string[]> {
   if (q.trim().length < 2) return [];
   try {
