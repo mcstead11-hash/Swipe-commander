@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
 import { rank, pickNext, spiceOf, deckFeatureCounts, type Scored } from '../engine/score';
-import { cached } from '../data/cards';
+import { cached, isBasic } from '../data/cards';
 import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
@@ -33,7 +33,26 @@ function recentFeatures(deck: Deck): string[][] {
 
 export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' };
 
+/**
+ * Keeps the card on screen fixed until it's acted on. Background loads and
+ * re-ranking only change what comes after it. A stack so undo brings back
+ * the card you just swiped.
+ */
+interface Pin { key: string; stack: string[]; len: number }
+export function pinCurrent(pin: Pin, key: string, histLen: number, ranked: Scored[], pick: () => Scored | undefined): Scored | undefined {
+  if (pin.key !== key) { pin.key = key; pin.stack = []; pin.len = histLen; }
+  const byName = new Map(ranked.map((r) => [r.card.name, r]));
+  if (histLen < pin.len && pin.stack.length > 1 && byName.has(pin.stack[pin.stack.length - 2])) pin.stack.pop(); // undo
+  pin.len = histLen;
+  const top = pin.stack[pin.stack.length - 1];
+  if (top && byName.has(top)) return byName.get(top);
+  const next = pick();
+  if (next) pin.stack = [...pin.stack.slice(-49), next.card.name];
+  return next;
+}
+
 export function useFeed(filter: FeedFilter) {
+  const pin = useRef<Pin>({ key: '', stack: [], len: 0 });
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
   return useMemo(() => {
@@ -45,7 +64,10 @@ export function useFeed(filter: FeedFilter) {
     const ranked = rank(cards, pool, ctx, identity);
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
-    const current = pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth);
+    const pinKey = deck.id + ':' + filter.kind + ':' + ((filter as { role?: string }).role || '');
+    const current = filter.kind === 'lands'
+      ? pinCurrent(pin.current, pinKey, deck.history.length, ranked.filter((r) => !isBasic(r.card.name)), () => ranked.find((r) => !isBasic(r.card.name)))
+      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth));
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));

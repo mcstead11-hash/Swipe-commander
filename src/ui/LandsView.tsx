@@ -17,7 +17,7 @@ export function LandsView() {
   if (!deck || !stats) return null;
   const want = targets(baseline).lands;
   const ranked = feed.ranked.filter((s) => !isBasic(s.card.name));
-  const cur = ranked[0];
+  const cur = feed.current;
   const basics = identity.length ? identity.map((c) => BASICS[c]) : ['Wastes'];
   const qty = (n: string) => deck.cards.find((c) => c.name === n && c.board === 'main')?.qty || 0;
 
@@ -58,7 +58,7 @@ export function LandsView() {
       <div className="swipe-view">
         <SwipeStack
           card={cur?.card}
-          upcoming={ranked.slice(1, 4).map((r) => r.card)}
+          upcoming={ranked.filter((r) => r !== cur).slice(0, 3).map((r) => r.card)}
           onTap={() => setDetails(true)}
           onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
           overlay={<div className="empty-note">No more nonbasic lands to suggest.</div>}
