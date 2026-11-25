@@ -162,3 +162,14 @@ const THEME_HINTS: [string, RegExp][] = [
   ['ninjutsu', /ninjutsu|unblocked/i],
   ['sagas', /\bsagas?\b|lore counter|chapter/i],
 ];
+
+/** Snapshot / restore of the otag-derived indexes (used by the steering evaluation harness). */
+export function dumpIndexes() {
+  const ser = (m: Map<string, Set<string>>) => Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
+  return { roles: ser(otagIndex), flags: ser(flagIndex), otags: ser(cardOtags) };
+}
+export function loadIndexes(d: { roles: Record<string, string[]>; flags: Record<string, string[]>; otags: Record<string, string[]> }) {
+  for (const [k, v] of Object.entries(d.roles)) otagIndex.set(k, new Set(v));
+  for (const [k, v] of Object.entries(d.flags)) flagIndex.set(k, new Set(v));
+  for (const [k, v] of Object.entries(d.otags)) cardOtags.set(k, new Set(v));
+}
