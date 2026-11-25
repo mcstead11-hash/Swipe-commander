@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState } from 'react';
+import { tuning } from '../config/tuning';
+
+const N = 12; // segments on the wheel
+const SEG = 360 / N;
+
+const shorten = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+const mod = (a: number, m: number) => ((a % m) + m) % m;
+
+/**
+ * A big prize wheel peeking in from one side of the screen. The pointer sits
+ * on the inner edge; `spinId` changes spin it (free-spinning while `waiting`)
+ * and it eases out to land `value` under the pointer, ticking past each segment.
+ */
+export function Wheel({ side, label, value, decoys, spinId, waiting, duration, onSpin, onLanded }: {
+  side: 'left' | 'right'; label: string; value: string; decoys: string[]; spinId: number; waiting: boolean;
+  duration: number; onSpin: () => void; onLanded?: () => void;
+}) {
+  const pointer = side === 'left' ? 0 : 180; // degrees, SVG frame (0 = pointing right)
+  const [items, setItems] = useState<string[]>(() => fill(decoys, value));
+  const [angle, setAngle] = useState(() => pointer - SEG / 2); // segment 0 starts under the pointer
+  const [landed, setLanded] = useState(true);
+  const [tick, setTick] = useState(0);
+  const ang = useRef(angle);
+  const raf = useRef(0);
+  const lastSeg = useRef(0);
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  const setA = (a: number) => {
+    ang.current = a;
+    setAngle(a);
+    const seg = Math.floor(mod(pointer - a, 360) / SEG);
+    if (seg !== lastSeg.current) { lastSeg.current = seg; setTick((t) => t + 1); }
+  };
+  const under = () => Math.floor(mod(pointer - ang.current, 360) / SEG);
+
+  // Free-spin while waiting for a result.
+  useEffect(() => {
+    if (!waiting) return;
+    setLanded(false);
+    let prev = performance.now();
+    const step = (now: number) => {
+      setA(ang.current + (now - prev) * tuning.challenge.wheel.freeSpeed);
+      prev = now;
+      raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
+  // Land on the value.
+  useEffect(() => {
+    if (waiting || !value || spinId === 0) return;
+    cancelAnimationFrame(raf.current);
+    setLanded(false);
+    // Put the value on the segment opposite the pointer (off screen), so labels never change in view.
+    const k = (under() + N / 2) % N;
+    setItems((it) => { const next = [...it]; next[k] = value; return next; });
+    const a0 = ang.current;
+    const ms = reduced ? 150 : duration;
+    // Segment k's centre sits at a + k*SEG + SEG/2; land it on the pointer after a few turns.
+    const minTravel = reduced ? 0 : 360 * tuning.challenge.wheel.turns;
+    const base = pointer - k * SEG - SEG / 2;
+    const a1 = a0 + minTravel + mod(base - (a0 + minTravel), 360);
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / ms);
+      setA(a0 + (a1 - a0) * easeOut(t));
+      if (t < 1) raf.current = requestAnimationFrame(step);
+      else { setLanded(true); onLanded?.(); }
+    };
+    raf.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spinId, waiting]);
+
+  const R = 100;
+  // How many characters fit in the visible slice of the wheel (mirrors the CSS sizes).
+  const [maxChars, setMaxChars] = useState(26);
+  useEffect(() => {
+    const calc = () => {
+      const d = Math.min(window.innerHeight * 0.64, 560);
+      const narrow = window.innerWidth < 700;
+      const peek = Math.min(300, Math.max(narrow ? 118 : 96, window.innerWidth * (narrow ? 0.3 : 0.24)));
+      const units = (100 * peek) / (d / 2) - 9;
+      setMaxChars(Math.max(8, Math.min(28, Math.floor(units / ((narrow ? 4.2 : 5.2) * 0.56)))));
+    };
+    calc();
+    window.addEventListener('resize', calc);
+    return () => window.removeEventListener('resize', calc);
+  }, []);
+  const win = landed ? under() : -1;
+  return (
+    <div className={'wheel ' + side + (landed ? ' landed' : '')}>
+      <svg viewBox="-100 -100 200 200" className="wheel-svg" aria-hidden>
+        <g transform={`rotate(${angle})`}>
+          {items.map((t, i) => {
+            const a0 = (i * SEG * Math.PI) / 180, a1 = ((i + 1) * SEG * Math.PI) / 180;
+            const path = `M0 0 L${R * Math.cos(a0)} ${R * Math.sin(a0)} A${R} ${R} 0 0 1 ${R * Math.cos(a1)} ${R * Math.sin(a1)} Z`;
+            const mid = i * SEG + SEG / 2;
+            return (
+              <g key={i}>
+                <path d={path} className={'wheel-seg' + (i % 2 ? ' alt' : '') + (i === win ? ' win' : '')} />
+                <text transform={`rotate(${mid}) translate(${R * 0.93} 0)${side === 'right' ? ' rotate(180)' : ''}`}
+                  textAnchor={side === 'right' ? 'start' : 'end'} dominantBaseline="middle" className="wheel-text">{shorten(t, maxChars)}</text>
+              </g>
+            );
+          })}
+        </g>
+        <circle r={R - 0.6} className="wheel-rim" />
+        <circle r={14} className="wheel-hub" />
+      </svg>
+      <div key={tick} className="wheel-pointer" />
+      <button className="wheel-btn" onClick={onSpin} disabled={waiting} aria-label={`Spin ${label}`} title={`Reroll the ${label.toLowerCase()}`}>
+        <span>↻</span>{label}
+      </button>
+    </div>
+  );
+}
+
+function fill(decoys: string[], value: string): string[] {
+  const pool = [...new Set(decoys.filter((d) => d && d !== value))];
+  const out = [value || pool[0] || ''];
+  for (let i = 1; i < N; i++) out.push(pool.length ? pool[(i * 7) % pool.length] : '');
+  return out;
+}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card, Color } from '../data/types';
 import { rollCommanders, rollTheme, type ChallengeFilters } from '../engine/challenge';
-import { Reel } from './Reel';
+import { Wheel } from './Wheel';
 import { goalFeatures } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
@@ -75,22 +75,21 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
           <label className="field">Max commander price $<input className="input" inputMode="decimal" value={filters.maxPrice ?? ''} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value ? Number(e.target.value) : undefined })} /></label>
         </div>
       )}
-      <div className="reels">
-        <Reel label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
-          duration={tuning.challenge.spinMs.commander} length={tuning.challenge.reelLength}
-          onTap={() => rerollCommander(false)} onLanded={() => setRevealed(true)} />
-        <Reel label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
-          duration={tuning.challenge.spinMs.theme} length={tuning.challenge.reelLength}
-          onTap={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)} />
+      <div className="wheels-stage">
+        <Wheel side="left" label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
+          duration={tuning.challenge.spinMs.commander} onSpin={() => rerollCommander(false)} onLanded={() => setRevealed(true)} />
+        <Wheel side="right" label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
+          duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)} />
+        <div className="wheels-center">
+          <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')}>
+            {cmdr && <CardImage card={cmdr} />}
+          </div>
+          <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>
+            {cmdr && <>Build <b>{cmdr.name}</b> around <b className="accent">{theme}</b></>}
+          </div>
+        </div>
       </div>
-      <div className="muted small center">Tap a wheel to spin just that one.</div>
       {err && <div className="error">{err}</div>}
-      <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')}>
-        {cmdr && <CardImage card={cmdr} />}
-      </div>
-      <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>
-        {cmdr && <>Build <b>{cmdr.name}</b> around <b className="accent">{theme}</b></>}
-      </div>
       <div className="row" style={{ alignItems: 'center' }}>
         <button className="btn ghost" disabled={busy} onClick={() => rerollCommander(true)}>🎲 Both</button>
         <button className="btn wide" disabled={!cmdr || spinning} onClick={accept}>Accept challenge</button>

@@ -148,7 +148,8 @@ export const tuning = {
   challenge: {
     rollsPerPick: 3, // roll this many random commanders and keep the least played (1 = pure random)
     themeFromCommander: 0.4, // chance the theme comes from the commander's own mechanics instead of the list
-    spinMs: { commander: 1900, theme: 1500 }, // how long each reel takes to land
+    spinMs: { commander: 3200, theme: 2600 }, // how long each wheel takes to land
+    wheel: { turns: 3, freeSpeed: 0.5 }, // full turns before landing; degrees per ms while waiting for a roll
     reelLength: 18, // decoy rows that fly past before the result
     // Shown flying past on the commander reel until real rolls fill it in.
     reelDecoys: ['Atraxa, Praetors\' Voice', 'Krenko, Mob Boss', 'Meren of Clan Nel Toth', 'Edgar Markov', 'The Ur-Dragon', 'Kenrith, the Returned King',
