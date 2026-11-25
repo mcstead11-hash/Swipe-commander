@@ -26,3 +26,26 @@ describe('swipe card stays put', () => {
     expect(pinCurrent(pin, 'other', 0, ranked, pick(ranked))?.card.name).toBe('C');
   });
 });
+
+import { skipState, excluded } from '../src/engine/score';
+import { deckStats } from '../src/engine/stats';
+import { deck } from './fixtures';
+import { tuning } from '../src/config/tuning';
+
+describe('skipped cards', () => {
+  const R = tuning.feed.resurfaceAfter;
+  it('rests for resurfaceAfter swipes, then may show once', () => {
+    const d = deck({ skipped: ['X'], skips: { X: { n: 1, at: 10 } }, swipeCount: 10 + R - 1 });
+    expect(skipState(d, 'X')).toBe('skipped');
+    expect(skipState({ ...d, swipeCount: 10 + R }, 'X')).toBeNull();
+  });
+  it('a second skip blacklists it for good', () => {
+    const d = deck({ skipped: ['X'], skips: { X: { n: 2, at: 0 } }, swipeCount: 10_000 });
+    expect(skipState(d, 'X')).toBe('blacklisted');
+    expect(excluded(card('X', { identity: [] }), d, deckStats(d), ['G'])).toBe('blacklisted');
+  });
+  it('older decks without skip data treat skips as one skip at the start', () => {
+    expect(skipState(deck({ skipped: ['X'] }), 'X')).toBe('skipped');
+    expect(skipState(deck({ skipped: ['X'], swipeCount: R }), 'X')).toBeNull();
+  });
+});

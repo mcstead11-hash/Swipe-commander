@@ -36,7 +36,7 @@ export interface DeckCard {
 export type SwipeDir = 'right' | 'left' | 'up';
 
 export type DeckAction =
-  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[] }
+  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[]; prevSkip?: { n: number; at: number } }
   | { kind: 'add'; name: string; features: string[] }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
@@ -75,7 +75,10 @@ export interface Deck {
   budgetDeck?: number;
   theme: string;
   cards: DeckCard[];
-  skipped: string[];
+  skipped: string[]; // swiped left at least once
+  /** Per skipped card: times swiped left and the swipe number of the last skip. */
+  skips?: Record<string, { n: number; at: number }>;
+  swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;
   mode: 'build' | 'upgrade';

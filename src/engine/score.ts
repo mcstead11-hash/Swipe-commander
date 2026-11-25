@@ -93,10 +93,19 @@ export const featureLabel = (f: string) => {
   return v + (kind === 'type' ? 's' : '');
 };
 
+/** 'skipped' while a skipped card is resting, 'blacklisted' after a second skip, null when it may show. */
+export function skipState(deck: Deck, name: string): 'skipped' | 'blacklisted' | null {
+  if (!deck.skipped.includes(name)) return null;
+  const s = deck.skips?.[name] ?? { n: 1, at: 0 }; // older decks: treat as one skip at the start
+  if (s.n >= 2) return 'blacklisted';
+  return (deck.swipeCount ?? 0) - s.at < tuning.feed.resurfaceAfter ? 'skipped' : null;
+}
+
 /** Excluded from suggestion feeds (never because of brackets: those are only flagged). */
 export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: string[]): string | null {
   if (deck.cards.some((c) => c.name === card.name) && !/^Basic/.test(card.typeLine)) return 'in deck';
-  if (deck.skipped.includes(card.name)) return 'skipped';
+  const skip = skipState(deck, card.name);
+  if (skip) return skip;
   if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
   if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
   if (!card.legalCommander) return 'not legal';

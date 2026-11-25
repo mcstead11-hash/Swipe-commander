@@ -245,6 +245,7 @@ export const tuning = {
 
   /* ---------- Feed ---------- */
   feed: {
+    resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     lookahead: 3, // images to preload
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)

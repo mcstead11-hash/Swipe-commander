@@ -193,18 +193,23 @@ export const useStore = create<Store>((set, get) => {
       const features = card ? featuresOf(card) : [];
       const sig = { right: tuning.learning.right, left: tuning.learning.left, up: tuning.learning.maybe }[dir];
       const { affinity, global } = applyLearning(features, sig);
-      const action: DeckAction = { kind: 'swipe', name, dir, features };
+      const cur = deck()!;
+      const prevSkip = cur.skips?.[name] ?? (cur.skipped.includes(name) ? { n: 1, at: 0 } : undefined);
+      const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip };
       const settings = { ...get().settings, globalAffinity: global };
       if (dir === 'right') settings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
       set({ settings });
       mutateDeck((d) => {
         const cards = [...d.cards];
+        const swipeCount = (d.swipeCount ?? 0) + 1;
+        const skips = dir === 'left' ? { ...(d.skips || {}), [name]: { n: (prevSkip?.n ?? 0) + 1, at: swipeCount } } : d.skips;
         if (dir !== 'left') {
           const existing = cards.findIndex((c) => c.name === name);
           if (existing >= 0) cards.splice(existing, 1);
           cards.push({ name, qty: 1, board: dir === 'right' ? 'main' : 'maybe', addedBy: 'swipe' });
         }
-        return { ...d, cards, affinity, skipped: dir === 'left' ? [...d.skipped, name] : d.skipped, history: [...d.history, action].slice(-200) };
+        const skipped = dir === 'left' && !d.skipped.includes(name) ? [...d.skipped, name] : d.skipped;
+        return { ...d, cards, affinity, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) };
       });
       const unseen = get().poolCards.length - (deck()?.cards.length || 0) - (deck()?.skipped.length || 0);
       if (unseen < tuning.feed.refillBelow) get().loadMore();
@@ -276,10 +281,18 @@ export const useStore = create<Store>((set, get) => {
       let global = get().settings.globalAffinity;
       let cards: DeckCard[] = d.cards;
       let skipped = d.skipped;
+      let skips = d.skips || {};
+      let swipeCount = d.swipeCount ?? 0;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
         ({ affinity, global } = reverse(last.features, { right: L.right, left: L.left, up: L.maybe }[last.dir]));
-        if (last.dir === 'left') skipped = skipped.filter((n) => n !== last.name);
+        swipeCount = Math.max(0, swipeCount - 1);
+        if (last.dir === 'left') {
+          const rest = { ...skips };
+          if (last.prevSkip) rest[last.name] = last.prevSkip;
+          else { delete rest[last.name]; skipped = skipped.filter((n) => n !== last.name); }
+          skips = rest;
+        }
         else cards = cards.filter((c) => c.name !== last.name);
         if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
       } else if (last.kind === 'add') {
@@ -301,7 +314,7 @@ export const useStore = create<Store>((set, get) => {
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
       set({ settings: { ...settings, globalAffinity: global } });
-      mutateDeck(() => ({ ...d, cards, skipped, affinity, history: d.history.slice(0, -1) }));
+      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, affinity, history: d.history.slice(0, -1) }));
     },
 
     acceptUpgrade(cut, add) {
