@@ -44,18 +44,42 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
   return { features, starred: features.filter((f) => starred.has(f)) };
 }
 
+export interface DirectionRound { shown: Card[]; pick: Card | null }
+
+/**
+ * Mechanics you've said "not this" to: every card in a skipped round, and
+ * (more lightly) the cards you passed over when you did pick. Anything that
+ * also shows up in a pick is forgiven.
+ */
+export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
+  const D = tuning.direction;
+  const out = new Map<string, number>();
+  const liked = new Set(log.flatMap((r) => (r.pick ? [...mech(r.pick)] : [])));
+  for (const r of log) {
+    const w = r.pick ? D.passedWeight : D.skipWeight;
+    for (const c of r.shown) {
+      if (r.pick && c.name === r.pick.name) continue;
+      for (const f of mech(c)) if (!liked.has(f)) out.set(f, (out.get(f) || 0) + w);
+    }
+  }
+  return out;
+}
+
 /**
  * The next round's options. Round 1: diverse directions. Later: cards that
  * build on the picks, plus contrast card(s) that go somewhere new.
  */
-export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = []): Card[] {
+export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = [], rejected: Map<string, number> = new Map()): Card[] {
   const D = tuning.direction;
   const eligible = pool
     .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name))
     .map((c) => {
       const f = mech(c);
       const goalHits = seed.filter((x) => f.has(x)).length;
-      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost, f };
+      let rej = 0;
+      for (const x of f) rej += rejected.get(x) || 0;
+      const penalty = f.size ? (D.rejectPenalty * rej) / f.size : 0;
+      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty, f };
     })
     .filter((x) => x.f.size > 0)
     .sort((a, b) => b.base - a.base)

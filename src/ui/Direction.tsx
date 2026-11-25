@@ -3,7 +3,7 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, autocomplete } from '../data/cards';
 import type { Card } from '../data/types';
-import { nextRound, visionFeatures } from '../engine/direction';
+import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from '../engine/direction';
 import { goalFeatures } from '../engine/goal';
 import { featureLabel } from '../engine/score';
 import { CardImage } from './SwipeStack';
@@ -19,7 +19,8 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const { poolCards, pool, loading, updateDeck, addCard } = useStore();
   const [picks, setPicks] = useState<Card[]>([]);
   const [shown, setShown] = useState<Set<string>>(new Set());
-  const [round, setRound] = useState(0);
+  const [log, setLog] = useState<DirectionRound[]>([]);
+  const round = log.length;
   const [options, setOptions] = useState<Card[]>([]);
   const [q, setQ] = useState('');
   const [goal, setGoal] = useState(deck?.vision?.goal || '');
@@ -31,13 +32,14 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const [perfect, setPerfect] = useState<Set<string>>(new Set());
   const [dropped, setDropped] = useState<Set<string>>(new Set());
   const [starToggle, setStarToggle] = useState<Map<string, boolean>>(new Map());
-  const rounds = tuning.direction.rounds;
-  const finished = round >= rounds;
+  const D = tuning.direction;
+  const [done, setDone] = useState(false);
+  const finished = done || picks.length >= D.targetPicks || round >= D.maxRounds;
   const ready = !loading && poolCards.length > 0;
 
   useEffect(() => {
     if (!deck || !ready || finished || !goalDone) return;
-    const opts = nextRound(poolCards, pool, picks, shown, deck, perfect, Math.random, goalFeats);
+    const opts = nextRound(poolCards, pool, picks, shown, deck, perfect, Math.random, goalFeats, rejectedFeatures(log));
     setOptions(opts);
     setShown((s) => new Set([...s, ...opts.map((o) => o.name)]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,14 +61,18 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     if (c) setPicks((p) => [...p, c]);
     if (c && isPerfect) setPerfect((s) => new Set([...s, c.name]));
     setQ(''); setHits([]);
-    setRound((r) => r + 1);
+    setLog((l) => [...l, { shown: options, pick: c }]);
   };
   const back = () => {
-    if (round === 0) return;
-    const last = picks[picks.length - 1];
-    if (last) setPerfect((s) => { const n = new Set(s); n.delete(last.name); return n; });
-    setPicks((p) => p.slice(0, -1));
-    setRound((r) => r - 1);
+    if (done) return setDone(false);
+    const last = log[log.length - 1];
+    if (!last) return;
+    if (last.pick) {
+      const name = last.pick.name;
+      setPerfect((s) => { const n = new Set(s); n.delete(name); return n; });
+      setPicks((p) => p.slice(0, -1));
+    }
+    setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
     updateDeck({ vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats } });
@@ -152,7 +158,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     <div className="direction-screen">
       <div className="subhead">
         {round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}
-        <span>Deck direction · {round + 1} of {rounds}</span>
+        <span>Pick {Math.min(picks.length + 1, D.targetPicks)} of {D.targetPicks}</span>
         <button className="link" onClick={() => { updateDeck({ vision: undefined }); onDone(); }}>Skip all</button>
       </div>
       <p className="muted small center">Which feels most like the deck you want? Scroll to see all {tuning.direction.cardsPerRound}. Tap to pick, ★ if it's a perfect fit, hold for details.</p>
@@ -178,7 +184,11 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
             {hits.slice(0, 6).map((h) => <li key={h} onClick={async () => { const c = await getCard(h); if (c) choose(c); }}>{h}</li>)}
           </ul>
         )}
-        <div className="row center"><button className="link" onClick={() => choose(null)}>Skip this round</button></div>
+        <div className="row center">
+          <button className="link" onClick={() => choose(null)}>None of these</button>
+          {picks.length > 0 && <button className="link" onClick={() => setDone(true)}>Done picking</button>}
+        </div>
+        <div className="muted small center">Round {round + 1} of up to {D.maxRounds}. "None of these" steers the next round away from these ideas.</div>
         {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
       </div>
       {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); choose(peek); }}>Pick this</button><button className="btn ghost" onClick={() => { setPeek(null); choose(peek, true); }}>★ Perfect fit</button></>} /></Sheet>}

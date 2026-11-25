@@ -63,7 +63,11 @@ export const tuning = {
    * Picks aren't added to the deck; their mechanics steer the feed.
    */
   direction: {
-    rounds: 5,
+    targetPicks: 5, // rounds keep coming until you've picked this many cards
+    maxRounds: 12, // ...or this many rounds have gone by (you can also tap Done any time)
+    skipWeight: 1, // a skipped round counts against each shown card's mechanics this much
+    passedWeight: 0.3, // the cards you didn't pick in a round you did pick from count a little against too
+    rejectPenalty: 1.5, // how hard later rounds steer away from rejected mechanics
     cardsPerRound: 3,
     contrastPerRound: 1, // from round 2 on
     diversity: 2.5, // how hard round 1 pushes the options apart

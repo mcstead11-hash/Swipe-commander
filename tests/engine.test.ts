@@ -207,7 +207,7 @@ describe('spice', () => {
   });
 });
 
-import { nextRound, visionFeatures } from '../src/engine/direction';
+import { nextRound, visionFeatures, rejectedFeatures } from '../src/engine/direction';
 describe('deck direction', () => {
   const mkc = (name: string, sub: string, oracle: string) => card(name, { identity: ['G'], typeLine: `Creature — ${sub}`, oracle });
   const elves = ['Elf 1', 'Elf 2', 'Elf 3', 'Elf 4'].map((n) => mkc(n, 'Elf', 'Create a 1/1 Elf token.'));
@@ -226,6 +226,20 @@ describe('deck direction', () => {
     const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name]), deck(), new Set(), () => 0);
     expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBe(2);
     expect(r.filter((c) => !c.typeLine.includes('Elf')).length).toBe(1);
+  });
+  it('a skipped round steers the next round away from those mechanics', () => {
+    const shownR1 = [elves[0], counters[0], lands[0]];
+    const rej = rejectedFeatures([{ shown: [elves[0], counters[0]], pick: null }]);
+    expect(rej.get('sub:elf')).toBe(1);
+    const r = nextRound(all, cands, [], new Set(shownR1.map((c) => c.name)), deck(), new Set(), () => 0, [], rej);
+    expect(r[0].typeLine).toContain('Wurm');
+    expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBeLessThanOrEqual(1);
+  });
+  it('passed-over cards count lightly, and anything you picked is forgiven', () => {
+    const rej = rejectedFeatures([{ shown: [elves[0], counters[0], lands[0]], pick: elves[0] }, { shown: [elves[1], counters[1]], pick: null }]);
+    expect(rej.has('sub:elf')).toBe(false);
+    expect(rej.get('sub:hydra')).toBeCloseTo(1.3);
+    expect(rej.get('sub:wurm')).toBeCloseTo(0.3);
   });
   it('infers vision features and boosts matching cards', () => {
     const f = visionFeatures([elves[0], elves[1]], []).features;
