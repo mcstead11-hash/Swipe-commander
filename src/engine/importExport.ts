@@ -54,11 +54,27 @@ export function parseText(text: string): ParsedDeck {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export async function importUrl(url: string): Promise<ParsedDeck | { error: string }> {
+export const MOXFIELD_HELP = 'On Moxfield: open the deck, tap More (⋯) > Export > Copy for MTGO/plain text, then paste the list below.';
+export const ARCHIDEKT_HELP = 'On Archidekt: open the deck, tap Export (or Extras > Export) > Copy, then paste the list below.';
+
+/** Direct first, then through the proxy (if one is set). */
+async function fetchDeckJson(url: string, proxy: string): Promise<any | null> {
+  const direct = await getJson<any>(url);
+  if (direct) return direct;
+  return proxy.trim() ? getJson<any>(withProxy(url, proxy)) : null;
+}
+
+export function isDeckLink(s: string) {
+  return /moxfield\.com\/decks\/|archidekt\.com\/(api\/)?decks\//.test(s);
+}
+
+export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | { error: string }> {
   const mox = url.match(/moxfield\.com\/decks\/([\w-]+)/);
   if (mox) {
-    const json = await getJson<any>(withProxy(`https://api2.moxfield.com/v3/decks/all/${mox[1]}`));
-    if (!json) return { error: 'Moxfield blocks direct browser requests. Set a CORS proxy in the tuning config, or use Export > Text on Moxfield and paste it here.' };
+    const json = await fetchDeckJson(`https://api2.moxfield.com/v3/decks/all/${mox[1]}`, proxy);
+    if (!json) return { error: proxy.trim()
+      ? `Moxfield didn't answer through your link proxy. ${MOXFIELD_HELP}`
+      : `Moxfield links need a link proxy (Home > Collection & sync). ${MOXFIELD_HELP}` };
     const board = (b: any) => Object.values(b?.cards || {}).map((e: any) => ({ name: e.card.name, qty: e.quantity }));
     const boards = json.boards || {};
     return {
@@ -71,8 +87,8 @@ export async function importUrl(url: string): Promise<ParsedDeck | { error: stri
   }
   const arch = url.match(/archidekt\.com\/(?:api\/)?decks\/(\d+)/);
   if (arch) {
-    const json = await getJson<any>(withProxy(`https://archidekt.com/api/decks/${arch[1]}/`));
-    if (!json) return { error: "Couldn't reach Archidekt. Export the deck as text there and paste it here." };
+    const json = await fetchDeckJson(`https://archidekt.com/api/decks/${arch[1]}/`, proxy);
+    if (!json) return { error: `Couldn't reach Archidekt${proxy.trim() ? '' : ' (a link proxy may help: Home > Collection & sync)'}. ${ARCHIDEKT_HELP}` };
     const out: ParsedDeck = { name: json.name || 'Archidekt deck', commanders: [], cards: [], maybe: [] };
     const excludedCats = new Set((json.categories || []).filter((c: any) => c.includedInDeck === false).map((c: any) => c.name));
     for (const e of json.cards || []) {

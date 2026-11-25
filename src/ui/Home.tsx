@@ -96,6 +96,9 @@ function SettingsPanel() {
         <button className="btn ghost" onClick={() => { if (confirm('Clear your collection?')) updateSettings({ collection: [] }); }}>Clear</button>
       </div>
 
+      <h5>Link proxy (for Moxfield links)</h5>
+      <p className="muted small">Moxfield doesn't let other sites read decks directly, so links go through a small proxy you own. See “Link proxy” in the README for a 2-minute free Cloudflare setup, then paste its address here.</p>
+      <input className="input" inputMode="url" placeholder="https://your-proxy.workers.dev/?url=" value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
       <h5>Sync with desktop</h5>
       <p className="muted small">Uses a private GitHub Gist. Make a token at github.com/settings/tokens with only the “gist” scope, paste it on both devices, then tap Sync.</p>
       <input className="input" type="password" placeholder="GitHub token (gist scope)" value={settings.gistToken || ''} onChange={(e) => updateSettings({ gistToken: e.target.value.trim() })} />

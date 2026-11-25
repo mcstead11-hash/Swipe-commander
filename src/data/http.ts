@@ -23,7 +23,9 @@ export async function getJson<T>(url: string, init?: RequestInit): Promise<T | n
   }
 }
 
-export function withProxy(url: string): string {
-  const p = tuning.network.corsProxy;
-  return p ? p + encodeURIComponent(url) : url;
+/** Prefix a URL with a CORS proxy (one set in the app wins over the tuning default). */
+export function withProxy(url: string, proxy = tuning.network.corsProxy): string {
+  const p = proxy.trim();
+  if (!p) return url;
+  return p.includes('{url}') ? p.replace('{url}', encodeURIComponent(url)) : p + encodeURIComponent(url);
 }

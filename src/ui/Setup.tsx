@@ -3,7 +3,7 @@ import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { autocomplete, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { parseText, importUrl, type ParsedDeck } from '../engine/importExport';
+import { parseText, importUrl, isDeckLink, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
 
 function CardPicker({ label, value, onPick, query }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string }) {
@@ -42,25 +42,46 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
 }
 
 export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) {
+  const proxy = useStore((s) => s.settings.corsProxy || '');
+  const [link, setLink] = useState('');
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const go = async () => {
-    setErr('');
-    const t = text.trim();
-    if (!t) return;
-    setBusy(true);
-    const res = /^https?:\/\//.test(t) ? await importUrl(t) : parseText(t);
-    setBusy(false);
+  const done = (res: ParsedDeck | { error: string }) => {
     if ('error' in res) return setErr(res.error);
     if (!res.cards.length) return setErr("Couldn't find any cards in that.");
     onParsed(res);
   };
+  const goLink = async () => {
+    setErr('');
+    const t = link.trim();
+    if (!t) return;
+    if (!isDeckLink(t)) return setErr("That doesn't look like a Moxfield or Archidekt deck link.");
+    setBusy(true);
+    const res = await importUrl(t, proxy);
+    setBusy(false);
+    done(res);
+  };
+  const goText = () => {
+    setErr('');
+    const t = text.trim();
+    if (!t) return;
+    if (/^https?:\/\//.test(t) && isDeckLink(t)) { setLink(t); setText(''); return void importUrl(t, proxy).then(done); }
+    done(parseText(t));
+  };
   return (
     <div className="field">
-      <textarea className="input" rows={6} placeholder={'Moxfield or Archidekt link, or paste a list:\n1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
+      <span className="small">Deck link</span>
+      <div className="link-import">
+        <input className="input" inputMode="url" placeholder="moxfield.com/decks/… or archidekt.com/decks/…" value={link}
+          onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goLink()} />
+        <button className="btn" disabled={busy || !link.trim()} onClick={goLink}>{busy ? '…' : 'Import'}</button>
+      </div>
+      {!proxy && <span className="muted small">Archidekt links may work as is. Moxfield links need a link proxy, set under Home &gt; Collection &amp; sync.</span>}
       {err && <div className="error">{err}</div>}
-      <button className="btn" disabled={busy} onClick={go}>{busy ? 'Importing…' : 'Import'}</button>
+      <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
+      <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
+      <button className="btn ghost" disabled={busy || !text.trim()} onClick={goText}>Import list</button>
     </div>
   );
 }

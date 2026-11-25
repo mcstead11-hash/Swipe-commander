@@ -24,7 +24,7 @@ export interface Card {
 }
 
 export type Board = 'main' | 'maybe';
-export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package';
+export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package' | 'finish';
 
 export interface DeckCard {
   name: string;
@@ -41,7 +41,8 @@ export type DeckAction =
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
   | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean }
-  | { kind: 'package'; name: string; added: string[] };
+  | { kind: 'package'; name: string; added: string[] }
+  | { kind: 'finish'; before: DeckCard[]; added: number };
 
 /** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
 export interface CardPackage {
@@ -106,6 +107,7 @@ export interface Settings {
   globalAffinity: Record<string, number>;
   pickCounts: Record<string, number>; // name -> times picked across decks
   gistId?: string;
+  corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;
 }

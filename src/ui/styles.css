@@ -242,3 +242,15 @@ select.input { appearance: none; }
 .hand-card img { width: 100%; display: block; border-radius: 6px; }
 .hand-card.bottom { opacity: .35; border-color: var(--accent); }
 .hand-card.new { border-color: rgba(120,200,140,.8); }
+
+/* Finish my deck */
+.finish-row { display: flex; gap: 10px; align-items: center; padding: 7px 2px; border-bottom: 1px solid var(--line); }
+.finish-row .thumb { width: 44px !important; }
+.finish-row .name { flex: 1; min-width: 0; }
+.finish-row .link { font-size: 18px; padding: 4px 6px; }
+.finish-qty { width: 44px; text-align: center; font-weight: 600; color: var(--accent); }
+.finish-alts { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 10px; }
+.finish-alt { flex: none; width: 92px; padding: 0; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
+.finish-alt img { width: 100%; border-radius: 5px; display: block; margin-bottom: 3px; }
+.link-import { display: flex; gap: 8px; }
+.link-import .input { flex: 1; min-width: 0; }

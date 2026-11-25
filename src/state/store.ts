@@ -10,6 +10,7 @@ import { findCombos, type Combo } from '../sources/spellbook';
 import { computeBaseline } from '../engine/baseline';
 import { featuresOf } from '../engine/roles';
 import { learn } from '../engine/score';
+import { applyAdds } from '../engine/finish';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -58,6 +59,7 @@ interface Actions {
   savePackage(p: { id?: string; name: string; cards: string[] }): void;
   deletePackage(id: string): void;
   applyPackage(pkgName: string, names: string[]): Promise<void>;
+  applyFinish(adds: { name: string; qty: number }[]): void;
 }
 
 export type Store = Persisted & Session & Actions;
@@ -292,6 +294,8 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'package') {
         const added = new Set(last.added);
         cards = cards.filter((c) => !(added.has(c.name) && c.addedBy === 'package'));
+      } else if (last.kind === 'finish') {
+        cards = last.before;
       } else if (last.kind === 'upgradePair') {
         if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
@@ -384,6 +388,15 @@ export const useStore = create<Store>((set, get) => {
         ];
         return { ...d, cards, history: [...d.history, { kind: 'package', name: pkgName, added }] };
       });
+    },
+
+    applyFinish(adds) {
+      if (!adds.length) return;
+      mutateDeck((d) => ({
+        ...d,
+        cards: applyAdds(d.cards, adds),
+        history: [...d.history, { kind: 'finish', before: d.cards, added: adds.reduce((n, a) => n + a.qty, 0) }],
+      }));
     },
 
     replaceAll(p) {

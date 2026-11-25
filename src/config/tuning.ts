@@ -112,6 +112,13 @@ export const tuning = {
   },
 
   /* ---------- Challenge: roll a surprising commander + theme ---------- */
+  // "Finish my deck": fills the open slots, spells first, then lands.
+  finish: {
+    poolDepth: 250, // re-rank only the best N candidates after each pick (speed)
+    nonbasicShareMono: 0.2, // share of open land slots given to nonbasic lands
+    nonbasicShareMulti: 0.45,
+    alternates: 6, // swap options shown per card
+  },
   challenge: {
     rollsPerPick: 3, // roll this many random commanders and keep the least played (1 = pure random)
     themeFromCommander: 0.4, // chance the theme comes from the commander's own mechanics instead of the list

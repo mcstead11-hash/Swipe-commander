@@ -34,6 +34,20 @@ Tap the 🌶 button on the swipe screen (or use Overview → Deck settings) to s
 
 Reusable bundles of cards, like a ramp core or a removal suite. Create them from Home → Packages (paste a list or start from a deck) or from the Deck tab. "Add a package" in the Deck tab previews what fits the deck's colors, what's already in, and anything over your per-card cap, then adds the rest in one tap. Undo takes the whole package back out. Packages sync with your decks.
 
+## Finish my deck
+
+On the Deck tab. Fills the open slots: spells first, picked one at a time and re-ranked after each pick so role gaps and the curve update (same scoring as the feed, so vision, spice, budget and taste all apply). Cards that would break your bracket, or complete an infinite when combos are Off, are skipped. Then lands up to your land target: some nonbasics (`tuning.finish`), the rest basics split by pips. It never pads with lands when it runs out of spells; those slots stay open. Review the list grouped by role, swap (⇄) or remove (✕) any card, then add. One undo removes the whole batch.
+
+## Link proxy (Moxfield links)
+
+Archidekt links are tried directly. Moxfield doesn't let other sites read its decks, so links go through a proxy you own. Free setup on Cloudflare:
+
+1. Sign in at dash.cloudflare.com, then Workers & Pages > Create > Create Worker. Name it, Deploy.
+2. Edit code, replace everything with `proxy/worker.js` from this repo, Deploy.
+3. Copy the worker address and paste it with `?url=` on the end (e.g. `https://deck-proxy.yourname.workers.dev/?url=`) into Home > Collection & sync > Link proxy.
+
+The worker only forwards to Moxfield and Archidekt. If Moxfield still refuses, export the deck as text there and paste it.
+
 ## Challenge
 
 A Home tile, off the main flow. It rolls a few random legal commanders (Scryfall `/cards/random`) and keeps the least played one by EDHREC rank, then pairs it with a theme: sometimes one of the commander's own mechanics, otherwise from `tuning.challenge.themes`. Reroll the commander, the theme or both, and filter by colors (exact or within) and max price. Accepting creates a deck with the theme as its goal and goes straight to deck direction.
