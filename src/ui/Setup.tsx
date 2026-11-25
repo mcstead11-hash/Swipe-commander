@@ -147,15 +147,6 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add partner: {pk.name}</button>
           )}
           {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={pk.query} />}
-          <div className="companion-slot">
-            {showCompanion
-              ? <CardPicker label="Companion (optional, goes outside the deck)" value={companion} onPick={setCompanion} query={`keyword:companion id<=${[...new Set([...(cmdr?.identity || []), ...(second?.identity || [])])].join('').toLowerCase() || 'c'}`} />
-              : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a companion (optional, not a partner)</button>}
-            {companion && companionRule(companion.name) && (
-              <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
-                {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
-            )}
-          </div>
           <h5>Bracket</h5>
           <div className="chips">
             {[1, 2, 3, 4, 5].map((b) => (
@@ -174,8 +165,17 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
               {goal === 'custom' && <input className="input" autoFocus placeholder="What should change? e.g. more removal, lean into sacrifice" value={goalText} onChange={(e) => setGoalText(e.target.value)} />}
             </>
           )}
-          <details className="advanced">
+          <details className="advanced" open={companion ? true : undefined}>
             <summary>Advanced options</summary>
+            <div className="companion-slot">
+              {showCompanion
+                ? <CardPicker label="Companion (optional)" value={companion} onPick={setCompanion} query={`keyword:companion id<=${[...new Set([...(cmdr?.identity || []), ...(second?.identity || [])])].join('').toLowerCase() || 'c'}`} />
+                : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a companion (optional)</button>}
+              {companion && companionRule(companion.name) && (
+                <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
+                  {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
+              )}
+            </div>
             <h5>Infinite combos (2-3 cards)</h5>
             <ComboChips value={combo} onChange={setCombo} />
           <div className="row">

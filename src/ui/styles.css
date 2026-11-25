@@ -290,7 +290,7 @@ select.input { appearance: none; }
 .picker-row.marked { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .picker-row .mark { margin-left: auto; padding-right: 6px; }
 .sheet-actions.sticky { position: sticky; top: -8px; z-index: 2; background: var(--panel); padding: 6px 0; }
-.companion-slot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.companion-slot { margin: 6px 0 4px; }
 .advanced { margin: 12px 0 4px; border-top: 1px solid var(--line); padding-top: 10px; }
 .advanced summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .advanced[open] summary { margin-bottom: 4px; }
