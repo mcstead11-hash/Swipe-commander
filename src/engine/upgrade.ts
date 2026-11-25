@@ -62,8 +62,12 @@ export function upgradePairs(
     });
     if (!add) continue;
     used.add(add.card.name);
-    const role = cutRoles[0] ? tuning.roles.find((r) => r.key === cutRoles[0])?.label.toLowerCase() : 'slot';
-    let note = `Same role: ${role}`;
+    const role = cutRoles[0] ? tuning.roles.find((r) => r.key === cutRoles[0])?.label.toLowerCase() : '';
+    const why: Record<string, string> = {
+      strongest: 'One of the strongest cards in the deck', weakest: 'Weakest fit in the deck',
+      offTheme: 'Least on-theme card', offGoal: 'Least in line with your goal', priciest: 'One of the priciest cards',
+    };
+    let note = role ? `Same role: ${role}` : why[g.cutBias] || 'Weakest fit in the deck';
     if (goal === 'custom') note = add.reasons.find((r) => /vision|theme|🎯/.test(r)) || note;
     if (goal === 'budget' && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
     pairs.push({ cut, add, note });

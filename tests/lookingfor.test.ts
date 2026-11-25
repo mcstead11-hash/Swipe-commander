@@ -78,3 +78,17 @@ describe('🎯 Scryfall otags lead', () => {
   });
 });
 
+
+import { heuristicRoles } from '../src/engine/roles';
+describe('roles on spell // land cards', () => {
+  it('Fell the Profane is removal, not ramp', () => {
+    const fell = card('Fell the Profane // Fell Mire', {
+      typeLine: 'Instant // Land', isMdfcLand: true, producedMana: ['B'],
+      oracle: "Destroy target creature or planeswalker.\n//\nAs Fell Mire enters, you may pay 3 life. If you don't, it enters tapped.\n{T}: Add {B}.",
+    });
+    expect(heuristicRoles(fell)).toEqual(['removal']);
+  });
+  it('a transforming creature still reads its back face', () => {
+    expect(heuristicRoles(card('Front // Back', { typeLine: 'Creature — Human // Creature — Horror', oracle: 'Vigilance\n//\nWhen this enters, destroy target artifact.' }))).toContain('removal');
+  });
+});

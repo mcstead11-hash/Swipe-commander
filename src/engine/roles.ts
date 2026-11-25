@@ -24,9 +24,20 @@ export function otagsOf(card: Card): string[] {
 
 const compiled = tuning.roles.map((r) => ({ key: r.key, res: r.patterns.map((p) => new RegExp(p, 'i')) }));
 
+/**
+ * Rules text that counts for a spell's roles: for spell // land cards
+ * (MDFCs) the land face is left out, since it only counts as half a land.
+ */
+export function spellText(card: Card): string {
+  const faces = card.oracle.split('\n//\n');
+  const types = card.typeLine.split(' // ');
+  if (faces.length < 2 || card.isLand) return card.oracle;
+  return faces.filter((_, i) => !/\bLand\b/.test(types[i] || '')).join('\n') || faces[0];
+}
+
 export function heuristicRoles(card: Card): string[] {
   if (card.isLand) return [];
-  const text = card.oracle.replace(/\([^)]*\)/g, ''); // drop reminder text
+  const text = spellText(card).replace(/\([^)]*\)/g, ''); // drop reminder text
   return compiled.filter((r) => r.res.some((re) => re.test(text))).map((r) => r.key);
 }
 
