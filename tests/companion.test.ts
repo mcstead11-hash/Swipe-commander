@@ -32,3 +32,14 @@ describe('companion rules', () => {
     expect(companionQuery(undefined)).toBe('');
   });
 });
+
+import { isGenericStaple } from '../src/engine/phase';
+describe('staple limiter', () => {
+  it('treats ubiquitous cards as staples whatever their role, unless they synergize', () => {
+    const hi = card('Heroic Intervention', { edhrecRank: 60, typeLine: 'Instant', oracle: 'Permanents you control gain hexproof and indestructible until end of turn.' });
+    expect(isGenericStaple(hi, { name: hi.name, signals: { 'edhrec.synergy': 0 }, reasons: [] })).toBe(true);
+    expect(isGenericStaple(hi, { name: hi.name, signals: { 'edhrec.synergy': 0.3 }, reasons: [] })).toBe(false);
+    const niche = card('Niche', { edhrecRank: 9000, oracle: 'Elves you control get +1/+1.' });
+    expect(isGenericStaple(niche, { name: 'Niche', signals: { 'edhrec.synergy': 0, 'edhrec.inclusion': 0.1 }, reasons: [] })).toBe(false);
+  });
+});

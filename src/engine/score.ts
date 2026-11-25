@@ -6,7 +6,7 @@ import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf } from './roles';
 import { targets, type DeckStats } from './stats';
-import { isGenericStaple } from './phase';
+import { isGenericStaple, isUbiquitous } from './phase';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 
@@ -244,7 +244,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme)) {
     const P = tuning.phasing;
     signals.staplePhase = 1;
-    w.staplePhase = P.earlyPenalty * (1 - ctx.phase) + P.latePenalty * ctx.phase;
+    const early = isUbiquitous(card, cand) ? P.ubiquitousPenalty : P.earlyPenalty;
+    w.staplePhase = early * (1 - ctx.phase) + P.latePenalty * ctx.phase;
     if (signals.roleGap) {
       signals.roleGap *= ctx.phase;
       if (!signals.roleGap) reasons.splice(reasons.findIndex((r) => r.startsWith('Fills')), 1);

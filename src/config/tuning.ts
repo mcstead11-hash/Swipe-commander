@@ -51,9 +51,12 @@ export const tuning = {
    * cards. Staples that synergize with your picks are allowed early.
    */
   phasing: {
-    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'counter'],
+    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'counter', 'protection', 'tutor'],
+    ubiquitousRank: 300, // EDHREC rank at or below this = played in nearly every deck of its colors (staple whatever its role)
+    ubiquitousInclusion: 0.4, // ...or in this share of this commander's decks with no synergy
+    ubiquitousPenalty: -14, // early score for those: held back almost entirely until the deck has a theme base
     synergyCutoff: 0.15, // EDHREC synergy at or above this = synergistic, not a vegetable
-    coreUntil: 20, // core (non-staple) picks before staples start appearing
+    coreUntil: 25, // core (non-staple) picks before staples start appearing
     rampUp: 15, // over this many more core picks, staples phase fully in
     earlyPenalty: -6, // score for a generic staple at phase 0 (scaled down to 0 as it phases in)
     latePenalty: -0.75, // generic staples still sit slightly behind synergistic ones later

@@ -69,8 +69,11 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
   const transform = flyTransform || `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 18}deg)`;
   const L = { right: 'Add', left: 'Skip', up: 'Maybe', ...labels };
 
+  const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : drag.x)) / THRESH));
   return (
     <div className="stack">
+      <div className="edge-glow left" style={{ opacity: 0.3 + 0.5 * pull(-1) }} aria-hidden />
+      <div className="edge-glow right" style={{ opacity: 0.3 + 0.5 * pull(1) }} aria-hidden />
       <div
         key={card.name}
         className={'stack-card top' + (drag.active ? ' dragging' : '')}

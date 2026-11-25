@@ -5,9 +5,23 @@ import { cached } from '../data/cards';
 import { rolesOf } from './roles';
 
 /** "Vegetables": cards whose job is a staple role and that don't synergize with this deck. */
+/**
+ * "Ubiquitous": played everywhere regardless of commander (e.g. Heroic Intervention, Swords).
+ * Top of Scryfall's EDHREC rank, or in a big share of this commander's decks with no synergy.
+ */
+export function isUbiquitous(card: Card, cand?: Candidate): boolean {
+  if (card.isLand) return false;
+  const P = tuning.phasing;
+  const sig = cand?.signals || {};
+  if ((sig['edhrec.synergy'] ?? 0) >= P.synergyCutoff || sig['spellbook.combo']) return false;
+  if (card.edhrecRank != null && card.edhrecRank <= P.ubiquitousRank) return true;
+  return (sig['edhrec.inclusion'] ?? 0) >= P.ubiquitousInclusion && (sig['edhrec.synergy'] ?? 0) < 0.05;
+}
+
 export function isGenericStaple(card: Card, cand?: Candidate, themeHit = false): boolean {
   if (card.isLand) return false;
   const P = tuning.phasing;
+  if (isUbiquitous(card, cand)) return true;
   const roles = rolesOf(card);
   if (!roles.some((r) => P.stapleRoles.includes(r))) return false;
   const sig = cand?.signals || {};
