@@ -17,7 +17,7 @@ export function commanderQuery(f: ChallengeFilters): string {
   return parts.join(' ');
 }
 
-/** Rolls a few random commanders and keeps the least played one, for surprise. */
+/** Rolls random commanders (tuning.challenge.rollsPerPick) and keeps the least played; with 1 it is plain random. */
 export async function rollCommander(f: ChallengeFilters): Promise<Card | undefined> {
   return (await rollCommanders(f)).pick;
 }
