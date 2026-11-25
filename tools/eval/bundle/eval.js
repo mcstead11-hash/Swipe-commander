@@ -48,7 +48,7 @@ const tuning = {
     // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5,
     // very similar to a card you just saw (same type, mechanic, mana value)
-    steer: 4,
+    steer: 6,
     // pull from your last few swipes toward their mechanics, away from skipped ones (see steering below)
     mechanicOverlap: 0.75,
     // shares creature types, keywords or mechanics with cards you've picked
@@ -475,7 +475,7 @@ const tuning = {
    * newer swipes count more. Weight: weights.steer. Tested with tools/eval (live data).
    */
   steering: {
-    halfLife: 5,
+    halfLife: 3,
     // a swipe this many swipes ago counts half as much as the newest one
     window: 20,
     // swipes looked back at

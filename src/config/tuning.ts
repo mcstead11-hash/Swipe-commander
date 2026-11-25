@@ -37,7 +37,7 @@ export const tuning = {
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
-    steer: 4, // pull from your last few swipes toward their mechanics, away from skipped ones (see steering below)
+    steer: 6, // pull from your last few swipes toward their mechanics, away from skipped ones (see steering below)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
     'lookingFor.found': 0.5, // found by a text search built from a 🎯 card
@@ -230,7 +230,7 @@ export const tuning = {
    * newer swipes count more. Weight: weights.steer. Tested with tools/eval (live data).
    */
   steering: {
-    halfLife: 5, // a swipe this many swipes ago counts half as much as the newest one
+    halfLife: 3, // a swipe this many swipes ago counts half as much as the newest one
     window: 20, // swipes looked back at
     accept: 1, // right swipe
     maybe: 0.5, // up (maybe pile)
