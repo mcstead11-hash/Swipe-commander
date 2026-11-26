@@ -1,0 +1,51 @@
+import { describe, it, expect } from 'vitest';
+import { featuresOf } from '../src/engine/roles';
+import { themeFeaturesOf } from '../src/engine/direction';
+import { card } from './fixtures';
+
+const themes = (c: ReturnType<typeof card>) => featuresOf(c).filter((f) => f.startsWith('theme:'));
+
+describe('themes ignore passing mentions', () => {
+  it('The Reaver Cleaver is Voltron, not Superfriends', () => {
+    const c = card('The Reaver Cleaver', { typeLine: 'Legendary Artifact — Equipment', keywords: ['Equip'],
+      oracle: "Equipped creature gets +1/+1 and has trample and \"Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens.\" (Treasures are artifacts with \"{T}, Sacrifice this artifact: Add one mana of any color.\")\nEquip {3}" });
+    expect(themes(c)).toContain('theme:voltron');
+    expect(themes(c)).not.toContain('theme:superfriends');
+    expect(themeFeaturesOf(c)).not.toContain('theme:superfriends');
+  });
+  it('removal and attack wording around planeswalkers is not Superfriends', () => {
+    for (const oracle of [
+      'Destroy target creature or planeswalker.',
+      'Lightning deals 3 damage to target creature, player, or planeswalker.',
+      "Creatures can't attack you or planeswalkers you control unless their controller pays {2} for each of those creatures.",
+      'Whenever a creature you control attacks a player or planeswalker, draw a card.',
+      'Counter target creature or planeswalker spell.',
+    ]) expect(themes(card('X', { oracle, typeLine: 'Instant' }))).not.toContain('theme:superfriends');
+  });
+  it('cards that care about walkers still read as Superfriends', () => {
+    for (const oracle of [
+      'Proliferate.',
+      'Planeswalker spells you cast cost {1} less to cast.',
+      'You may activate loyalty abilities of planeswalkers you control twice each turn.',
+      'Whenever a planeswalker you control becomes the target of a spell, draw a card.',
+      'Put a loyalty counter on each planeswalker you control.',
+    ]) expect(themes(card('X', { oracle, typeLine: 'Enchantment' }))).toContain('theme:superfriends');
+    expect(themes(card('Jace', { typeLine: 'Legendary Planeswalker — Jace', oracle: '+1: Draw a card.' }))).toContain('theme:superfriends');
+  });
+  it('artifact/enchantment removal is not an artifacts or enchantments theme', () => {
+    const t = themes(card('Naturalize', { typeLine: 'Instant', oracle: 'Destroy target artifact or enchantment.' }));
+    expect(t).not.toContain('theme:artifacts');
+    expect(t).not.toContain('theme:enchantments');
+    expect(themes(card('Plummet', { typeLine: 'Instant', oracle: 'Destroy target creature with flying.' }))).not.toContain('theme:flying');
+  });
+  it('reminder text does not add themes', () => {
+    expect(themes(card('Treasure maker', { typeLine: 'Creature', oracle: 'When this enters, create a Treasure token. (It\'s an artifact with "{T}, Sacrifice this artifact: Add one mana of any color.")' }))).not.toContain('theme:artifacts');
+  });
+  it('debuff auras are not Voltron; pump auras are', () => {
+    expect(themes(card('Weaken', { typeLine: 'Enchantment — Aura', oracle: 'Enchant creature\nEnchanted creature gets -2/-2.' }))).not.toContain('theme:voltron');
+    expect(themes(card('Pump', { typeLine: 'Enchantment — Aura', oracle: 'Enchant creature\nEnchanted creature gets +2/+2.' }))).toContain('theme:voltron');
+  });
+  it('blink on your own stuff still counts', () => {
+    expect(themes(card('Flicker', { typeLine: 'Instant', oracle: "Exile target creature you control, then return that card to the battlefield under its owner's control." }))).toContain('theme:blink');
+  });
+});
