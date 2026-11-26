@@ -4,7 +4,8 @@ import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, cardThemes, rejectedFeatures, type DirectionRound } from '../engine/direction';
-import { goalFeatures, goalPlan, rankChips } from '../engine/goal';
+import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips } from '../engine/goal';
+import { readGoalAI, readGoalAIWithin } from '../engine/goalAI';
 import { steeringFeatures } from '../engine/roles';
 import { featureLabel, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
@@ -29,7 +30,16 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [q, setQ] = useState('');
   const [goal, setGoal] = useState(deck?.vision?.goal || '');
   const [goalDone, setGoalDone] = useState(false);
-  const goalFeats = useMemo(() => goalFeatures(goal, poolCards), [goal, poolCards]);
+  const [aiTick, setAiTick] = useState(0); // bumps when the model's reading of the goal arrives
+  const goalFeats = useMemo(() => goalFeatures(goal, poolCards), [goal, poolCards, aiTick]);
+  // Ask the model to read the goal once typing pauses; the phrase list shows meanwhile.
+  useEffect(() => {
+    if (!goal.trim() || goalDone) return;
+    let alive = true;
+    const t = setTimeout(() => readGoalAI(goal, deck?.commanders).then((r) => { if (r && alive) setAiTick((n) => n + 1); }), tuning.goal.ai.debounceMs);
+    return () => { alive = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goal, goalDone]);
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
@@ -140,7 +150,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
-    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats,
+    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), ...goalVision(goal, poolCards),
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
@@ -174,14 +184,20 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         </div>
         {goalFeats.length > 0 && (() => {
           const plan = goalPlan(goal);
+          const no = goalAvoid(goal);
+          const not = no.length ? <div className="muted small">Not: {[...new Set(no.map(featureLabel))].slice(0, 4).join(', ')}</div> : null;
           const eng = [...new Set(plan.filter((x) => x.role === 'engine').map((x) => featureLabel(x.features[0])))];
           const fin = [...new Set(plan.filter((x) => x.role === 'finisher').map((x) => featureLabel(x.features[0])))];
-          return plan.length > 1 && fin.length
+          return <>{plan.length > 1 && fin.length
             ? <div className="muted small">Engine: {eng.join(', ') || '—'} · Finish: {fin.join(', ')}</div>
-            : <div className="muted small">Looking for: {goalFeats.slice(0, 6).map(featureLabel).join(', ')}</div>;
+            : <div className="muted small">Looking for: {goalFeats.slice(0, 6).map(featureLabel).join(', ')}</div>}{not}</>;
         })()}
         <button className="btn wide" disabled={goalLoading} onClick={async () => {
-          if (goalFeats.length) { setGoalLoading(true); await loadGoalCards(goalFeats).catch(() => {}); setGoalLoading(false); }
+          setGoalLoading(true);
+          if (goal.trim()) await readGoalAIWithin(goal, deck.commanders, tuning.goal.ai.waitOnNextMs); // a reading still on its way
+          const feats = goalFeatures(goal, poolCards);
+          if (feats.length) await loadGoalCards(feats).catch(() => {});
+          setGoalLoading(false); setAiTick((n) => n + 1);
           setGoalDone(true);
         }}>{goalLoading ? 'Finding cards for your goal…' : goal.trim() ? 'Next: Pick Cards' : 'Skip to Picking Cards'}</button>
       </div>
@@ -341,7 +357,7 @@ function GoalEditor() {
   if (!deck) return null;
   const save = () => {
     const v = deck.vision || { picks: [], features: [] };
-    updateDeck({ vision: { ...v, goal: text.trim() || undefined, goalFeatures: goalFeatures(text, poolCards) } });
+    readGoalAIWithin(text, deck.commanders, tuning.goal.ai.timeoutMs).finally(() => updateDeck({ vision: { ...v, ...goalVision(text, poolCards) } }));
   };
   return (
     <label className="field">What this deck should do

@@ -13,6 +13,7 @@ import { SearchSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
+import { GoalEval } from '../dev/GoalEval';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -29,6 +30,7 @@ export function App() {
   useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
 
   if (!ready) return <div className="loading">Loading…</div>;
+  if (new URLSearchParams(location.search).has('goal-eval')) return <GoalEval />;
 
   if (screen === 'new' || screen === 'upgrade')
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;

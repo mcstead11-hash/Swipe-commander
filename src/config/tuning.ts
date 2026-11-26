@@ -33,6 +33,7 @@ export const tuning = {
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
+    goalAvoid: -4, // has a mechanic the goal says no to ("no sacrifice", "stop their recursion")
     visionPerfect: 6, // matches a starred (perfect fit) theme
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
@@ -146,6 +147,16 @@ export const tuning = {
       discard: ['theme:discard'], wheel: ['theme:discard', 'theme:draw'], flying: ['theme:flying'], fliers: ['theme:flying'],
       attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
     } as Record<string, string[]>,
+    // Reading the goal with a small Claude model, through your Cloudflare worker (proxy/worker.js, POST /goal).
+    // The worker holds the API key. If it isn't set up or can't be reached, the phrase lists below are used.
+    ai: {
+      endpoint: 'https://jolly-wave-86e5.mcstead11.workers.dev/goal',
+      debounceMs: 700, // wait this long after typing stops before asking
+      timeoutMs: 8000, // give up on one request after this
+      waitOnNextMs: 4000, // "Next" waits this long for a reading still on its way
+      retryAfterMs: 10 * 60 * 1000, // after "not set up", don't ask again for this long
+      cacheSize: 300, // readings kept on this device
+    },
     roundBoost: 1.5, // how much the direction rounds favor cards matching your goal
     // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
     // Any word that is itself an otag in steering.otags ("bounce", "wheel", "clone") also matches.
@@ -424,8 +435,27 @@ export const tuning = {
   } as Record<number, BracketRule>,
   bracketOtags: { massLandDenial: ['mass-land-denial'], extraTurn: ['extra-turn'] },
   bracketPatterns: {
-    massLandDenial: ['destroy all lands', 'each player sacrifices .* lands', 'lands don\'t untap'],
+    massLandDenial: ['destroy all lands', 'destroy all (?:[a-z]+, )*(?:[a-z]+,? )?and lands', 'each player sacrifices .* lands', 'lands don\'t untap', 'return all lands', 'exile all lands', 'destroy all nonbasic lands'],
     extraTurn: ['take an extra turn', 'takes an extra turn'],
+  },
+
+  // Mass land denial (Commander Brackets: cards that destroy, exile, bounce or
+  // keep tapped many lands per player). A flag must be confirmed by the card's
+  // own text; loyalty abilities costing −6 or more (ultimates) don't count.
+  bracketMld: {
+    ignoreUltimatesFrom: 6,
+    confirm: [
+      '(destroy|exile|return) all (?:[a-z]+, )*(?:[a-z]+ )?(?:and )?(?:non[a-z]+ )?lands',
+      '(each|that) player (sacrifices|destroys) .*lands?',
+      'sacrifices? (?:all|half|x|two|three|four|five) .*lands',
+      "lands? (?:don't|doesn't|do not) untap",
+      'lands? (?:players|opponents) control (?:don.t untap|are|become)',
+      'each land (?:is|becomes|loses)',
+      'nonbasic lands are mountains',
+      'destroy .*(?:all|each) .*lands?',
+      'tap all lands',
+      "can't untap more than (?:one|two) lands?",
+    ],
   },
 
   /* ---------- Upgrade mode: weight overrides per goal ---------- */
