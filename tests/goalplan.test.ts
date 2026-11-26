@@ -85,7 +85,8 @@ describe('goal chips', () => {
     const { tuning } = await import('../src/config/tuning');
     for (const c of tuning.goal.chips) {
       const fs = goalFeatures(c);
-      expect(fs.some((f) => f.startsWith('otag:') || f.startsWith('kw:')), c + ' -> ' + fs.join(' ')).toBe(true);
+      const searchable = (f: string) => f.startsWith('otag:') || f.startsWith('kw:') || !!tuning.spice.mechanicQueries[f];
+      expect(fs.some(searchable), c + ' -> ' + fs.join(' ')).toBe(true);
     }
   });
   it('ranks chips the commander fits first', async () => {

@@ -2,7 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
-import { isMechanic } from './score';
+import { isMechanic, chipKey } from './score';
 import { isGenericStaple } from './phase';
 import { steerFeatures } from './steer';
 
@@ -28,23 +28,56 @@ export function directionScore(c: Card, cand?: Candidate) {
   return v;
 }
 
+/** A tribe only counts as a direction when the card's text cares about it (not Ashiok's own subtype). */
+const caresAbout = (c: Card, f: string) => !f.startsWith('sub:') || new RegExp('\\b' + f.slice(4).replace(/[^a-z]/g, '.').replace(/f$/, '') + '(f|fs|ves|s|es)?\\b', 'i').test(c.oracle.replace(new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''));
+const PREFER = ['otag:', 'theme:', 'kw:', 'sub:'];
+
 export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): { features: string[]; starred: string[] } {
+  // Near-identical themes (theme:mill, kw:mill, otag:mill) are one chip: counts merge under one key.
   const counts = new Map<string, number>();
+  const rep = new Map<string, string>();
   const starred = new Set<string>();
   const cmdr = new Set(commanders.flatMap((c) => [...mech(c)]));
   for (const c of picks) {
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
+    const seen = new Set<string>();
     for (const f of mech(c)) {
-      counts.set(f, (counts.get(f) || 0) + w * (cmdr.has(f) ? 1.5 : 1));
-      if (w > 1) starred.add(f);
+      if (f === 'theme:etb' || f === 'theme:draw' || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
+      const k = chipKey(f);
+      const r = rep.get(k);
+      if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) rep.set(k, f);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      counts.set(k, (counts.get(k) || 0) + w * (cmdr.has(f) ? 1.5 : 1));
+      if (w > 1) starred.add(k);
     }
   }
-  const features = [...counts.entries()]
-    .filter(([f]) => f !== 'theme:etb' && f !== 'theme:draw') // too generic to steer by
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, tuning.direction.visionFeatures)
-    .map(([f]) => f);
-  return { features, starred: features.filter((f) => starred.has(f)) };
+  const keys = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, tuning.direction.visionFeatures).map(([k]) => k);
+  const features = keys.map((k) => rep.get(k)!);
+  return { features, starred: keys.filter((k) => starred.has(k)).map((k) => rep.get(k)!) };
+}
+
+const dfCache = new WeakMap<Card[], Map<string, number>>();
+/**
+ * The 1-2 themes a signpost card stands for, as shown under it: its most
+ * specific mechanics that enough pool cards share (rarer first), deduped like the vision chips.
+ */
+export function cardThemes(c: Card, pool: Card[], n = 2): string[] {
+  let df = dfCache.get(pool);
+  if (!df) {
+    df = new Map();
+    for (const p of pool) for (const f of new Set(featuresOf(p).filter(isMechanic).map(chipKey))) df.set(f, (df.get(f) || 0) + 1);
+    dfCache.set(pool, df);
+  }
+  const best = new Map<string, string>();
+  for (const f of directionFeatures(c)) {
+    if (!isMechanic(f) || !caresAbout(c, f)) continue;
+    const k = chipKey(f), r = best.get(k);
+    if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) best.set(k, f);
+  }
+  const min = tuning.direction.minClusterSize;
+  const rank = (k: string) => { const d = df!.get(k) || 0; return d >= min ? d : 1e6 - d; }; // shared-but-rare first, one-offs last
+  return [...best].sort((a, b) => rank(a[0]) - rank(b[0])).slice(0, n).map(([, f]) => f);
 }
 
 const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);

@@ -110,7 +110,7 @@ export const tuning = {
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
     chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',
       'Blink & ETB', 'Lifegain & Drain', 'Theft', 'Group Hug', 'Donate', 'Wheels', 'Mill', 'Self-Mill', 'Stax', 'Extra Combats',
-      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort'],
+      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort', 'Superfriends', 'Vehicles'],
     chipsShown: 10, // chips visible before "More"
     chipCommanderWeight: 25, // a chip the commander's own text fits counts as this many pool cards
     keywords: {
@@ -134,6 +134,7 @@ export const tuning = {
       'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'], 'make them huge': ['theme:overrun'], 'make them bigger': ['theme:overrun'],
       'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
       'attack each other': ['kw:goad', 'theme:politics'], 'fight each other': ['kw:goad', 'theme:politics'], goad: ['kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
+      superfriends: ['theme:superfriends'], planeswalker: ['theme:superfriends'], vehicle: ['theme:vehicles'], crew: ['theme:vehicles'], auras: ['theme:auras'], historic: ['theme:historic'], legendar: ['theme:historic'],
       sacrifice: ['theme:sacrifice'], aristocrat: ['theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
       discard: ['theme:discard'], wheel: ['theme:discard', 'theme:draw'], flying: ['theme:flying'], fliers: ['theme:flying'],
       attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
@@ -225,7 +226,7 @@ export const tuning = {
     mechanicQueries: {
       'theme:counters': 'o:"+1/+1 counter"', 'theme:tokens': 'o:create o:token',
       'theme:graveyard': 'o:graveyard', 'theme:lifegain': '(o:"gain" o:"life" or keyword:lifelink)', 'theme:spells': 'o:"instant or sorcery"',
-      'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:attack': 'o:attacks',
+      'theme:superfriends': '(t:planeswalker or o:planeswalker)', 'theme:vehicles': '(t:vehicle or o:vehicle or o:crew)', 'theme:equipment': '(t:equipment or o:equipped)', 'theme:auras': '(t:aura or o:aura)', 'theme:historic': '(o:historic or o:legendary)', 'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:attack': 'o:attacks',
       'theme:discard': 'o:discard', 'theme:flying': 'keyword:flying', 'theme:blink': 'o:exile o:return o:battlefield',
       'theme:landfall': '(keyword:landfall or o:"land you control enters" or o:"land enters" or o:"lands you control enter" or o:"additional land" or o:"land cards from your graveyard" or o:"for each land you control")',
       'theme:gifts': '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
