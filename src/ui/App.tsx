@@ -20,6 +20,21 @@ import { onSave } from '../data/cache';
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
+/** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
+function LoadWarning({ on }: { on: boolean }) {
+  const show = useStore((s) => s.loadWarning && !s.loading && !!s.currentDeckId);
+  const openDeck = useStore((s) => s.openDeck);
+  const [hidden, setHidden] = useState(false);
+  if (!on || !show || hidden) return null;
+  return (
+    <div className="load-warning" role="status">
+      <span>Some suggestions didn't load. The card sites may be busy, or you're offline.</span>
+      <button className="link" onClick={() => void openDeck()}>Retry</button>
+      <button className="link" aria-label="Dismiss" onClick={() => setHidden(true)}>✕</button>
+    </div>
+  );
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const updateDeck = useStore((s) => s.updateDeck);
@@ -30,6 +45,7 @@ export function App() {
   useEffect(() => onSave(setSaveOk), []);
   return (
     <>
+    <LoadWarning on={screen === 'deck'} />
     {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device right now. Keep this tab open and download a backup (Home, Collection &amp; Sync).</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
