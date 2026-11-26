@@ -61,3 +61,16 @@ describe('keyword themes', () => {
     expect(visionFeatures([vraska], []).features).not.toContain('kw:compleated');
   });
 });
+
+describe('passed signposts', () => {
+  it('stay out of the feed until resurfaceAfter swipes, picks do not', async () => {
+    const { excluded, passedSignpost } = await import('../src/engine/score');
+    const { deck } = await import('./fixtures');
+    const { tuning } = await import('../src/config/tuning');
+    const d = deck({ vision: { picks: ['Picked'], features: [], passed: ['Passed'], passedAt: 0 }, swipeCount: 10 });
+    expect(passedSignpost(d, 'Passed')).toBe(true);
+    expect(passedSignpost(d, 'Picked')).toBe(false);
+    expect(excluded(card('Passed'), d, { price: 0 } as any, [])).toBe('passed signpost');
+    expect(passedSignpost({ ...d, swipeCount: tuning.feed.resurfaceAfter }, 'Passed')).toBe(false);
+  });
+});

@@ -61,6 +61,8 @@ export interface DeckVision {
   starred?: string[]; // features that carry perfect-fit weight
   goal?: string; // "what do you want this deck to do?"
   goalFeatures?: string[]; // mechanics parsed from the goal
+  passed?: string[]; // signpost cards shown but not picked: kept out of the feed for a while
+  passedAt?: number; // deck.swipeCount when they were passed
 }
 
 export interface Deck {
