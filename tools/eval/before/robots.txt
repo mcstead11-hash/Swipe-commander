@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://mcstead11-hash.github.io/Swipe-commander/sitemap.xml

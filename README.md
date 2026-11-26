@@ -25,7 +25,7 @@ The 🎯 button on the swipe screen. Search any card and tap "This is what I'm l
 How "the same things" is decided, mechanics first:
 
 1. **Scryfall otags.** The app finds which of the tags in `lookingFor.otags` the card has (Scryfall's API doesn't list a card's tags, so it asks a group of tags at a time and narrows down; cached a month). Those tags lead the steering, and `otag:` searches pull in more cards with them (`lookingFor.otag` weight).
-2. **Text.** Themes read from the oracle text (giving opponents things, stealing, sacrifice, sagas, flip cards, ninjutsu…) and key phrases, used for similarity and for extra searches.
+2. **Text.** Themes from one curated list (`src/config/themes.ts`, about 50 real deck directions like Donate, Theft, Sacrifice, Landfall, Spellslinger) and key phrases, used for similarity and for extra searches. A card earns a theme from a Scryfall otag, a text rule (reminder text and passing mentions like "player or planeswalker" don't count), a keyword that is the mechanic, or its own type, and shows its 2-3 strongest. Roles (ramp, draw, removal…) are never themes. `tools/audit` checks the rules against the top ~2,600 commander cards.
 3. **Creature types** count only when the card's text cares about that tribe, so Akroan Horse means "donate", not "horses".
 
 Every card is then scored by how much it resembles your 🎯 cards (`lookingFor` weight; shares under `lookingFor`).
