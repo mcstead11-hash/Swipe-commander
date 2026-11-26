@@ -7,16 +7,46 @@ import { tuning } from '../config/tuning';
  * when relevant). Tap opens details; swipe right/left/up.
  */
 export function CardImage({ card, face = 0, className = '' }: { card: Card; face?: number; className?: string }) {
-  const src = card.images[face] || card.images[0];
-  return src ? (
-    <img className={'card-img ' + className} src={src} alt={card.name} draggable={false} />
-  ) : (
+  const [shown, setShown] = useState(face);
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const busy = useRef(false);
+  useEffect(() => { setShown(face); }, [card.name, face]);
+  // Warm the cache for the other face so the turn never shows a blank card.
+  useEffect(() => { card.images.slice(1).forEach((u) => { new Image().src = u; }); }, [card.images]);
+  const src = card.images[shown] || card.images[0];
+  if (!src) return (
     <div className={'card-img card-fallback ' + className}>
       <b>{card.name}</b>
       <span>{card.manaCost}</span>
       <i>{card.typeLine}</i>
       <p>{card.oracle}</p>
     </div>
+  );
+  const img = <img className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={src} alt={card.name} draggable={false} />;
+  if (card.images.length < 2) return img;
+
+  // Double-faced: a little 3D card turn. Rotate edge-on, swap the face, rotate back.
+  const flip = async (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+    if (busy.current) return;
+    busy.current = true;
+    const el = boxRef.current;
+    const next = (shown + 1) % card.images.length;
+    const turn = (from: number, to: number, easing: string) =>
+      el?.animate?.([{ transform: `perspective(900px) rotateY(${from}deg) scale(${from ? 0.96 : 1})` }, { transform: `perspective(900px) rotateY(${to}deg) scale(${to ? 0.96 : 1})` }], { duration: 170, easing }).finished;
+    try { await turn(0, 90, 'ease-in'); } catch { /* no animation support */ }
+    setShown(next);
+    try { await turn(-90, 0, 'cubic-bezier(.2,1.4,.5,1)'); } catch { /* ignore */ }
+    busy.current = false;
+  };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <span ref={boxRef} className={'card-img card-flip ' + className}>
+      {img}
+      {!/\bmini\b/.test(className) && (
+        <button className="flip-btn" onPointerDown={stop} onPointerUp={stop} onTouchStart={stop} onClick={flip} aria-label="Turn card over" title="Turn card over">⟲</button>
+      )}
+    </span>
   );
 }
 
@@ -42,10 +72,9 @@ const THRESH = 90;
 export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
-  const [face, setFace] = useState(0);
   const start = useRef({ x: 0, y: 0, t: 0 });
 
-  useEffect(() => { setFace(0); setFly(null); setDrag({ x: 0, y: 0, active: false }); }, [card?.name]);
+  useEffect(() => { setFly(null); setDrag({ x: 0, y: 0, active: false }); }, [card?.name]);
 
   // Preload the next few images
   useEffect(() => {
@@ -104,7 +133,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
         onPointerCancel={() => setDrag({ x: 0, y: 0, active: false })}
       >
         <div className="card-frame">
-          <CardImage card={card} face={face} />
+          <CardImage card={card} />
           {card.gameChanger && <GcStamp />}
         </div>
         {(flags.length > 0 || combo) && (
@@ -112,9 +141,6 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
             {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
             {combo && <div className="flag-pill combo-pill">{combo}</div>}
           </div>
-        )}
-        {card.images.length > 1 && (
-          <button className="flip-btn" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setFace((f) => (f + 1) % card.images.length); }} aria-label="Flip card">⟲</button>
         )}
         {dir && <div className={'swipe-label ' + dir}>{L[dir]}</div>}
       </div>
