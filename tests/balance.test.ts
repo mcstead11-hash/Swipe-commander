@@ -45,3 +45,15 @@ describe('finish offers balance swaps', () => {
     expect(deckStats({ ...d, cards: after }).size).toBe(100);
   });
 });
+
+describe('finish always reaches 100', () => {
+  it('fills to 100 when the last spell it adds is a spell // land card', () => {
+    const mdfcs = Array.from({ length: 6 }, (_, i) => card('Flip ' + i + ' // Flip Land ' + i, { ...B, typeLine: 'Instant // Land', isMdfcLand: true, producedMana: ['B'], oracle: 'Destroy target creature.', mv: 2 }));
+    seedCards(mdfcs);
+    const cards = [...main(theme.slice(0, 58).map((c) => c.name)), ...main(mdfcs.slice(0, 3).map((c) => c.name))];
+    const d = deck({ commanders: ['Bal Cmdr'], cards });
+    const plan = planFinish({ deck: d, baseline, settings, pool: new Map(), poolCards: mdfcs.slice(3), landCards: [swamp], identity: ['B'], combos: { included: [], almost: [] } });
+    expect(plan.adds.some((a) => a.name.startsWith('Flip'))).toBe(true);
+    expect(deckStats({ ...d, cards: applyAdds(d.cards, plan.adds) }).size).toBe(100);
+  });
+});
