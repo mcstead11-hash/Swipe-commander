@@ -25,15 +25,21 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     };
     resize();
     addEventListener('resize', resize);
-    const target = () => Math.round(Math.min(90, (w * h) / 9000) * density);
+    const target = () => Math.round(Math.min(110, (w * h) / 6000) * density);
+    let burstX = -1, burstLeft = 0;
     const spawn = (warm = false): P => {
-      // Most sparks come from the middle of the forge mouth, some from the edges.
+      // Sparks pop off the forge in little bursts, mostly near the middle.
+      if (burstLeft <= 0 && Math.random() < .06) { burstX = (.25 + Math.random() * .5) * w; burstLeft = 6 + Math.floor(Math.random() * 10); }
+      const inBurst = burstLeft > 0; if (inBurst) burstLeft--;
       const spread = (Math.random() + Math.random() + Math.random()) / 3;
-      const max = 2.5 + Math.random() * 4;
+      const max = 1.6 + Math.random() * 2.4;
+      const speed = 260 + Math.random() * 420;
+      const angle = -Math.PI / 2 + (Math.random() - .5) * (inBurst ? 1.1 : .5);
       return {
-        x: spread * w, y: h + 10, vx: (Math.random() - .5) * 30, vy: -(60 + Math.random() * 140),
-        life: warm ? Math.random() * max : 0, max, size: .8 + Math.random() * Math.random() * 2.8,
-        seed: Math.random() * 1000, streak: Math.random() < .25,
+        x: inBurst ? burstX + (Math.random() - .5) * 30 : spread * w, y: h + 4,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        life: warm ? Math.random() * max : 0, max, size: .7 + Math.random() * 1.1,
+        seed: Math.random() * 1000, streak: true,
       };
     };
     for (let i = 0; i < target(); i++) { const p = spawn(true); p.y = h - Math.random() * h * .9; ps.push(p); }
@@ -49,7 +55,7 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
       // Forge mouth glow along the bottom, breathing slowly.
       const breathe = .75 + .25 * Math.sin(now / 900) + .08 * Math.sin(now / 170);
       const g = ctx.createRadialGradient(w / 2, h + h * .1, 0, w / 2, h + h * .1, Math.max(w * .7, h * .45));
-      g.addColorStop(0, `rgba(255,110,40,${.20 * breathe})`);
+      g.addColorStop(0, `rgba(255,120,40,${.30 * breathe})`);
       g.addColorStop(.4, `rgba(220,70,25,${.08 * breathe})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.globalCompositeOperation = 'source-over';
@@ -62,24 +68,23 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
         const t = p.life / p.max;
         if (t >= 1 || p.y < -20) { ps[i] = spawn(); continue; }
         // Heat rises fast then slows; turbulence swirls sideways.
-        const swirl = Math.sin(p.seed + now / 420) * 40 + Math.sin(p.seed * 2 + now / 190) * 18;
-        p.vx += (swirl - p.vx) * dt * 1.6;
-        p.vy *= 1 - dt * .35;
+        const swirl = Math.sin(p.seed + now / 300) * 60 + Math.sin(p.seed * 2 + now / 130) * 30;
+        p.vx += (swirl - p.vx) * dt * .9;
+        p.vy *= 1 - dt * .55;
+        p.vy += 40 * dt;
         p.x += p.vx * dt; p.y += p.vy * dt;
         const flicker = .65 + .35 * Math.sin(p.seed + now / (40 + (p.seed % 50)));
         const fade = t < .08 ? t / .08 : 1 - Math.pow((t - .08) / .92, 1.6);
         const a = Math.max(0, fade * flicker);
         const s = p.size * (1 - t * .5);
-        // Soft halo
-        ctx.fillStyle = color(t, a * .1);
-        ctx.beginPath(); ctx.arc(p.x, p.y, s * 3, 0, Math.PI * 2); ctx.fill();
-        if (p.streak) {
-          ctx.strokeStyle = color(t, a * .9); ctx.lineWidth = s; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .045, p.y - p.vy * .045); ctx.stroke();
-        } else {
-          ctx.fillStyle = color(t, a);
-          ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2); ctx.fill();
-        }
+        // A hot streak along the direction of travel (motion blur), brightest at the head.
+        const len = .05;
+        const tx = p.x - p.vx * len, ty = p.y - p.vy * len;
+        const grad = ctx.createLinearGradient(p.x, p.y, tx, ty);
+        grad.addColorStop(0, color(t, a));
+        grad.addColorStop(1, color(Math.min(1, t + .3), 0));
+        ctx.strokeStyle = grad; ctx.lineWidth = s; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tx, ty); ctx.stroke();
       }
       raf = requestAnimationFrame(frame);
     };
