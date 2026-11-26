@@ -155,7 +155,7 @@ function swipeUntil(w: World, r: () => number, maxSwipes: number, wantSpells: nu
     const m = momentum(deck, w.poolCards) ?? null;
     const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
     const sp = spiceOf(deck);
-    const gapRole = (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, w.identity)?.role : undefined;
+    const gapRole = (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, w.identity, deck)?.role : undefined;
     const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth, gapRole);
     const rankMs = now() - t;
     if (!next) break;

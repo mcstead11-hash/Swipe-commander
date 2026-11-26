@@ -3,7 +3,7 @@ import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/ty
 import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
-import { deckStats, targets, bracketStatus, bracketFlags } from './stats';
+import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck } from './stats';
 import { rank, scoreCard, deckFeatureCounts, type Scored } from './score';
 import { comboPieces, comboMode } from './combos';
 
@@ -124,7 +124,7 @@ export function planFinish(input: FinishInput): FinishPlan {
 function balanceSwaps(done: Deck, input: FinishInput, adds: FinishAdd[], roleTargets: Record<string, number>): BalanceSwap[] {
   const F = tuning.finish;
   const stats = deckStats(done);
-  const short = tuning.balance.roles.filter((r) => (r !== 'counter' || input.identity.includes('U')) && (roleTargets[r] || 0) > 0 && (stats.roles[r] || 0) < roleTargets[r] * F.balanceBelow);
+  const short = tuning.balance.roles.filter((r) => (r !== 'counter' || (input.identity.includes('U') && isControlDeck(input.deck))) && (roleTargets[r] || 0) > 0 && (stats.roles[r] || 0) < roleTargets[r] * F.balanceBelow);
   if (!short.length) return [];
   const ctx = { deck: done, stats, baseline: input.baseline, settings: input.settings, deckFeatures: deckFeatureCounts(done, cached) };
   const isBlocked = blocker(done, input, stats);

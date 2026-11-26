@@ -10,8 +10,8 @@ import { relevantCombos } from './combos';
 export interface DeckStats {
   size: number; // cards in main incl. commanders
   nonland: Card[];
-  roles: Record<string, number>; // removal includes counterspell credit in blue decks (see removalFromCounters)
-  removalFromCounters: number; // blue decks: extra counterspells count as part removal (tuning.balance.counterAsRemoval)
+  roles: Record<string, number>; // removal includes counterspell credit in blue control decks (see removalFromCounters)
+  removalFromCounters: number; // blue control decks: extra counterspells count as part removal (tuning.balance.counterAsRemoval)
   curve: number[]; // nonland count by MV (6 = 6+)
   lands: number; // effective lands incl. MDFC value
   realLands: number;
@@ -31,6 +31,14 @@ export function mainCards(deck: Deck): { card: Card; qty: number }[] {
     .filter((c) => c.board === 'main')
     .map((c) => ({ card: cached(c.name)!, qty: c.qty }))
     .filter((x) => x.card);
+}
+
+/** A deck whose goal or chosen themes are about counterspells / control (not just any blue deck). */
+export function isControlDeck(deck: Deck): boolean {
+  const v = deck.vision;
+  const f = [...(v?.goalFeatures || []), ...(v?.features || []), ...(v?.starred || [])];
+  const avoid = new Set(v?.goalAvoid || []);
+  return f.some((x) => tuning.balance.controlFeatures.includes(x) && !avoid.has(x));
 }
 
 export function deckStats(deck: Deck): DeckStats {
@@ -71,8 +79,9 @@ export function deckStats(deck: Deck): DeckStats {
       for (const c of 'WUBRG') if (sym.includes(c)) pips[c] += qty;
     }
   }
-  // Blue decks: counterspells past the counterspell target also answer threats, so they count as part removal.
-  const blue = deck.commanders.some((n) => cached(n)?.identity.includes('U'));
+  // Control decks: counterspells past the counterspell target also answer threats, so they count as part removal.
+  // Ordinary blue decks keep wanting real removal (Matt: skew to removal unless it's explicitly control).
+  const blue = isControlDeck(deck) && deck.commanders.some((n) => cached(n)?.identity.includes('U'));
   const C = tuning.balance.counterAsRemoval;
   const counterTarget = tuning.roles.find((r) => r.key === 'counter')?.target ?? 2;
   const removalFromCounters = blue ? Math.min(C.cap, Math.max(0, roles.counter - counterTarget) * C.each) : 0;
