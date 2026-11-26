@@ -73,3 +73,24 @@ describe('goal text to otags', () => {
     expect(goalFeatures('+1/+1 counters everywhere')).toContain('otag:counters-matter');
   });
 });
+
+describe('side-theme prompt gating', () => {
+  it('first time ok; after a decline needs suggestAgainAfter more cards; a second decline ends it', async () => {
+    const { promptAllowed, declinePrompt } = await import('../src/engine/steer');
+    const { seedCards } = await import('../src/data/cards');
+    const { tuning } = await import('../src/config/tuning');
+    const { card, deck } = await import('./fixtures');
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => card('Bouncer' + i, { oracle: 'Return target creature to its owner\'s hand. Create a 1/1 token.' }));
+    const cards = mk(30); seedCards(cards);
+    const f = 'theme:tokens';
+    const withN = (n: number, d = deck()) => ({ ...d, cards: cards.slice(0, n).map((c) => ({ name: c.name, qty: 1, board: 'main' as const })) });
+    let d = withN(3);
+    expect(promptAllowed(d, f)).toBe(true);
+    d = { ...d, themePrompts: declinePrompt(d, f) };
+    expect(promptAllowed(withN(3 + tuning.steering.suggestAgainAfter - 1, d), f)).toBe(false);
+    d = withN(3 + tuning.steering.suggestAgainAfter, d);
+    expect(promptAllowed(d, f)).toBe(true);
+    d = { ...d, themePrompts: declinePrompt(d, f) };
+    expect(promptAllowed(withN(30, d), f)).toBe(false);
+  });
+});

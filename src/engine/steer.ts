@@ -94,10 +94,10 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
  * The strongest theme you're picking that isn't part of your deck goal or vision:
  * the mechanic shared by the most recent accepts (Scryfall otags and text themes only).
  */
-export function sideTheme(deck: Deck, m: Momentum | undefined | null, minAccepts: number): { feature: string; count: number } | undefined {
+export function sideTheme(deck: Deck, m: Momentum | undefined | null, minAccepts: number, includeDismissed = false): { feature: string; count: number } | undefined {
   if (!m) return undefined;
   const S = tuning.steering;
-  const own = new Set([...(deck.vision?.goalFeatures || []), ...(deck.vision?.features || []), ...(deck.dismissedThemes || [])]);
+  const own = new Set([...(deck.vision?.goalFeatures || []), ...(deck.vision?.features || []), ...(includeDismissed ? [] : deck.dismissedThemes || [])]);
   const count = new Map<string, number>();
   for (const a of m.accepts) for (const f of a.feats) {
     if (own.has(f) || !(f.startsWith('otag:') || f.startsWith('theme:')) || m.idf(f) < S.sideMinIdf) continue;
@@ -110,4 +110,28 @@ export function sideTheme(deck: Deck, m: Momentum | undefined | null, minAccepts
     if (v > bestV) { bestV = v; best = { feature: f, count: n }; }
   }
   return best;
+}
+
+/** Main-deck cards that have a mechanic. */
+export function themeCount(deck: Deck, f: string): number {
+  let n = 0;
+  for (const dc of deck.cards) { if (dc.board !== 'main') continue; const c = cached(dc.name); if (c && steeringFeatures(c).includes(f)) n += dc.qty; }
+  return n;
+}
+
+/**
+ * May the "You keep picking X" line show? First time: yes (the caller already needs suggestAt recent picks).
+ * Declined once (✕ or timed out): only after suggestAgainAfter more cards in that theme. Declined twice: never for this deck.
+ */
+export function promptAllowed(deck: Deck, f: string): boolean {
+  const r = deck.themePrompts?.[f];
+  if (!r) return true;
+  if (r.n >= 2) return false;
+  return themeCount(deck, f) >= r.at + tuning.steering.suggestAgainAfter;
+}
+
+/** Record a declined prompt (✕ or timeout). */
+export function declinePrompt(deck: Deck, f: string): Deck['themePrompts'] {
+  const r = deck.themePrompts?.[f];
+  return { ...(deck.themePrompts || {}), [f]: { n: (r?.n || 0) + 1, at: themeCount(deck, f) } };
 }

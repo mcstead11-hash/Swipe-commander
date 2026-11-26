@@ -306,6 +306,7 @@ export const tuning = {
     sideMinAccepts: 1, // ...once you've picked this many of its cards recently
     sideMinIdf: 0.3, // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
+    suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
