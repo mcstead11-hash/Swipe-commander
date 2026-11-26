@@ -9,7 +9,7 @@ import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
 import { OverviewView } from './OverviewView';
 import { UpgradeView } from './UpgradeView';
-import { SearchSheet } from './Sheets';
+import { SearchSheet, CommanderSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
@@ -40,6 +40,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>('swipe');
   const [search, setSearch] = useState(false);
+  const [showCmdr, setShowCmdr] = useState(false);
   const { stats } = useStats();
 
   useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
@@ -66,10 +67,10 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     <div className="app">
       <header className="topbar">
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
-        <div className="title">
+        <button className="title title-btn" onClick={() => setShowCmdr(true)} aria-label="Show commander" title="Show commander">
           <span className="deck-name">{deck.name}</span>
           {stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{loading ? ` · ${loading}` : ''}</span>}
-        </div>
+        </button>
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
       <main className="content">
@@ -85,6 +86,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}
+      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} />}
     </div>
   );
 }

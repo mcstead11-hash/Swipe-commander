@@ -153,3 +153,24 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
     </Sheet>
   );
 }
+
+/** Tap the deck header: the commander card(s), plus the companion, big enough to read. DFCs keep their flip button. */
+export function CommanderSheet({ names, companion, onClose }: { names: string[]; companion?: string; onClose: () => void }) {
+  const all = [...names.map((n) => ({ n, label: names.length > 1 ? 'Commander' : '' })), ...(companion ? [{ n: companion, label: 'Companion' }] : [])];
+  const [cards, setCards] = useState<Record<string, Card | undefined>>(() => Object.fromEntries(all.map(({ n }) => [n, cached(n)])));
+  useEffect(() => {
+    all.forEach(({ n }) => { if (!cards[n]) getCard(n).then((c) => c && setCards((m) => ({ ...m, [n]: c }))); });
+  }, [names.join('|'), companion]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Sheet onClose={onClose} title={names.length > 1 ? 'Commanders' : 'Commander'}>
+      <div className={'cmdr-sheet' + (all.length > 1 ? ' multi' : '')}>
+        {all.map(({ n, label }) => (
+          <figure key={n}>
+            {cards[n] ? <CardImage card={cards[n]!} className="cmdr-full" /> : <div className="cmdr-full card-img cmdr-loading">{n}</div>}
+            {label && <figcaption className="muted small">{label}</figcaption>}
+          </figure>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
