@@ -221,6 +221,8 @@ const THEMES = [
     weakOtags: ["synergy-planeswalker"],
     types: "\\bPlaneswalker\\b",
     text: ["loyalty (?:counters?|abilit)", "(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)", "(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)", "for each planeswalker", "planeswalkers? (?:get|have|gain)", "another planeswalker"],
+    not: ["loyalty counter on it if it's a planeswalker"],
+    // Spark Double copying a walker
     query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")'
   },
   {
@@ -270,7 +272,7 @@ const THEMES = [
     label: "Sacrifice",
     otags: ["free-sacrifice-outlet", "synergy-sacrifice"],
     weakOtags: ["sacrifice-outlet", "death-trigger"],
-    text: ["sacrifice (?:a|another|one or more|x|an?) (?:other )?(?:nontoken )?(?:creatures?|artifacts?|permanents?)[^.]*:", "whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)", "whenever you sacrifice", "you may sacrifice (?:a|another) (?:other )?(?:nontoken )?creature", "sacrifices? another creature", "as an additional cost to cast this spell, sacrifice an? (?:creature|artifact|permanent)", "whenever a creature dies", "whenever another creature dies", "creatures? (?:you control )?(?:dies|die) this turn", "\\bexploit\\b", "\\bcasualty\\b"],
+    text: ["sacrifice (?:a|another|one or more|x|an?) (?:other )?(?:nontoken )?(?:creatures?|artifacts?|permanents?)[^.]*:", "whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)", "whenever you sacrifice", "you may sacrifice (?:a|another) (?:other )?(?:nontoken )?creature", "sacrifices? another creature", "as an additional cost to cast this spell, sacrifice an? (?:creature|artifact|permanent)", "whenever a creature dies", "whenever [^.]*another creature (?:you control )?dies", "creatures? (?:you control )?(?:dies|die) this turn", "\\bexploit\\b", "\\bcasualty\\b"],
     query: '(otag:sacrifice-outlet or otag:death-trigger or o:"whenever you sacrifice")'
   },
   {
@@ -298,7 +300,7 @@ const THEMES = [
     weakOtags: ["counters-matter"],
     keywords: ["Proliferate", "Adapt", "Evolve", "Outlast", "Training", "Backup", "Bolster", "Support", "Modular", "Graft", "Riot"],
     repeat: ["\\+1/\\+1 counters?"],
-    text: ["\\+1/\\+1 counters? would be put", "enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?", "for each \\+1/\\+1 counter", "\\+1/\\+1 counters? on (?:each|all)", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on (?:each|target|another) creature you control", "with (?:one or more |a )?counters on (?:it|them)", "would put one or more counters on"],
+    text: ["\\+1/\\+1 counters? would be put", "enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?", "for each \\+1/\\+1 counter", "\\+1/\\+1 counters? on (?:each|all)", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on each (?:other )?creature you control", "with (?:one or more |a )?counters on (?:it|them)", "would put one or more counters on"],
     not: ["loyalty counter", "lore counter"],
     query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)'
   },

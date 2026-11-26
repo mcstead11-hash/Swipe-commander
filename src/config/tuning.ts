@@ -311,16 +311,13 @@ export const tuning = {
     maxOtagSearches: 5, // otag searches run per 🎯 card to find more like it
     // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.
     otags: [
-      'donate', 'gain-control', 'threaten', 'group-hug', 'symmetrical', 'punisher', 'goad', 'forced-attack', 'monarch', 'vote',
-      'gives-opponent-tokens', 'opponent-gains-life', 'gift',
-      'sacrifice-outlet', 'death-trigger', 'aristocrats', 'edict', 'token-generator', 'tokens-matter', 'anthem',
-      'blink', 'flicker', 'clone', 'copy-spell', 'copy-permanent', 'reanimation', 'recursion', 'self-mill', 'mill', 'graveyard-hate',
+      'donate', 'threaten', 'group-hug', 'symmetrical', 'punisher',       'opponent-gains-life',       'sacrifice-outlet', 'death-trigger', 'edict', 'anthem',
+      'blink', 'flicker', 'clone', 'copy-spell', 'copy-permanent', 'recursion', 'self-mill', 'mill', 'graveyard-hate',
       'wheel', 'loot', 'rummage', 'impulse-draw', 'cantrip', 'card-advantage', 'draw', 'tutor', 'discard', 'hand-disruption',
-      'ramp', 'mana-rock', 'mana-dork', 'cost-reducer', 'ritual', 'untapper', 'extra-land-drop', 'land-destruction',
-      'removal', 'board-wipe', 'counterspell', 'bounce', 'fight', 'pacifism', 'burn', 'pinger', 'life-drain', 'lifegain',
-      'evasion', 'extra-combat', 'extra-turn', 'pump', 'protection', 'pillowfort', 'stax', 'tax', 'lure', 'chaos', 'coin-flip',
-      'enchantress', 'spellslinger', 'storm', 'proliferate', 'counters-matter', 'equipment-matters', 'voltron', 'theft', 'steal',
-    ] as string[],
+      'ramp', 'mana-rock', 'mana-dork', 'cost-reducer', 'ritual', 'untapper', 'land-destruction',
+      'removal', 'board-wipe', 'counterspell', 'bounce', 'pacifism', 'burn', 'pinger', 'life-drain', 'lifegain',
+      'evasion', 'extra-combat', 'extra-turn', 'protection', 'pillowfort', 'tax', 'lure', 'coin-flip',
+      'enchantress', 'counters-matter', 'equipment-matters', 'theft',     ] as string[],
   },
 
   /* ---------- Steering: your last swipes change what comes next, right away ----------
