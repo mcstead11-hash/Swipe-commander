@@ -663,3 +663,12 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .theme-chips .chip.off:hover { opacity: 1; }
 .theme-chips .theme-star { margin-left: 6px; opacity: .55; font-size: 13px; }
 .theme-chips .chip.star .theme-star { opacity: 1; }
+
+/* Deck header opens the commander card */
+.title-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: inherit; cursor: pointer; min-width: 0; }
+@media (hover: hover) { .title-btn:hover .deck-name { color: var(--accent); } }
+.cmdr-sheet { display: flex; justify-content: center; gap: 12px; padding: 4px 0 12px; }
+.cmdr-sheet figure { margin: 0; flex: 0 1 300px; min-width: 0; text-align: center; }
+.cmdr-sheet .cmdr-full { width: 100%; max-width: 300px; display: block; margin: 0 auto 6px; border-radius: 4.75% / 3.5%; }
+.cmdr-sheet .cmdr-full img { width: 100%; display: block; border-radius: inherit; }
+.cmdr-loading { aspect-ratio: 488 / 680; display: grid; place-items: center; background: var(--panel-2); padding: 12px; font-weight: 600; }
