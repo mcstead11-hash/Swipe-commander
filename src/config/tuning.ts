@@ -267,6 +267,8 @@ export const tuning = {
   balance: {
     every: 5, // every Nth card fills your biggest role gap (0 = off)
     roles: ['removal', 'ramp', 'draw', 'wipe', 'counter'], // counterspells only count in blue decks
+    // In blue decks each counterspell past the counterspell target counts as this much removal, up to `cap`.
+    counterAsRemoval: { each: 0.5, cap: 4 },
     fullAt: 60, // spells at which the full role targets apply
     minGap: 0.25, // how far behind (share of the full target) before a gap slot kicks in
   },
