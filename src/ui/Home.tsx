@@ -51,6 +51,11 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
                   <span className="deck-count">{size}/100</span>
                   <span className="deck-pill">Bracket {d.bracket}</span>
                   {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
+                  {d.challenge && (
+                    <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, and a wheel was dragged' : 'Made from a Challenge spin'}>
+                      <Icon name="dice" size={12} />{d.challenge.cheated ? 'Cheater' : 'Challenge'}
+                    </span>
+                  )}
                 </span>
                 <span className="deck-progress"><span style={{ width: `${Math.min(100, size)}%` }} /></span>
               </div>

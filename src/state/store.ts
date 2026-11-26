@@ -159,7 +159,7 @@ export const useStore = create<Store>((set, get) => {
         companion: partial.companion, bracket: partial.bracket ?? 3, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
-        spice: partial.spice, comboMode: partial.comboMode, vision: partial.vision,
+        spice: partial.spice, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,
       };
       set({ decks: [d, ...get().decks], currentDeckId: d.id });
       persist();

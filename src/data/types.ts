@@ -94,6 +94,8 @@ export interface Deck {
   affinity: Record<string, number>;
   mode: 'build' | 'upgrade';
   upgradeGoal?: string;
+  /** Made from the Challenge wheels; cheated = a wheel was dragged onto a pick. Shown as a flair on the deck tile. */
+  challenge?: { cheated?: boolean };
   createdAt: number;
   updatedAt: number;
 }
