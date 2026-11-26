@@ -267,6 +267,9 @@ export const tuning = {
       roles: ['removal', 'wipe', 'draw', 'ramp', 'counter'], // in this order; counterspells only in blue control decks
       options: 3, // cards per round
       minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
+      // Which cards a round shows: widely played staples first, fit with the deck as a tiebreak.
+      // popularity = max(EDHREC inclusion for this commander / inclusionFull, overall EDHREC rank on a log scale to rankFloor).
+      staple: { popularity: 1, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.06, mvFrom: 4 },
     },
   },
   /* ---------- Balance: keep the basics on track while you swipe ----------

@@ -136,3 +136,15 @@ describe('land target', () => {
     expect(landTarget(sp(10, 1.2))).toBe(38); // too few spells to judge
   });
 });
+
+describe('pick rounds lead with staples', () => {
+  it('a widely played ramp card beats a niche on-theme one', () => {
+    const G2 = { identity: ['G'] as Card['identity'], manaCost: '{1}{G}', typeLine: 'Sorcery' };
+    const staple = card('Popular Ramp', { ...G2, oracle: 'Search your library for up to two basic land cards, put one onto the battlefield tapped.', edhrecRank: 15, mv: 3 });
+    const niche = card('Niche Elf Ramp', { ...G2, typeLine: 'Creature — Elf', oracle: 'Elves you control have "{T}: Add {G}."', edhrecRank: 15000, mv: 2 });
+    seedCards([staple, niche]);
+    const inp = { ...input(), poolCards: [niche, staple, ...spells.filter((c) => c.name.startsWith('Ramp'))] };
+    const opts = stapleOptions(inp, 'ramp').map((s) => s.card.name);
+    expect(opts[0]).toBe('Popular Ramp');
+  });
+});
