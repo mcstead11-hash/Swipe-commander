@@ -162,7 +162,7 @@ const THEMES = [
     label: "Goad",
     otags: ["synergy-goad"],
     keywords: ["Goad"],
-    text: ["\\bgoad", "attacks? each (?:combat|turn) if able", "must attack", "attacks? a player other than you"],
+    text: ["\\bgoad", "creatures (?:your opponents|target opponent|each opponent) controls? attack each combat if able", "attacks? a player other than you"],
     query: '(keyword:goad or o:goad or o:"attacks each combat if able")'
   },
   {
@@ -214,7 +214,7 @@ const THEMES = [
     label: "Superfriends",
     otags: ["synergy-planeswalker"],
     types: "\\bPlaneswalker\\b",
-    text: ["loyalty (?:counters?|abilit)", "\\bproliferate\\b", "planeswalkers? (?:you control|spells?|cards?)", "planeswalker (?:you control|spell|card)", "for each planeswalker", "planeswalkers? (?:get|have|gain)", "another planeswalker"],
+    text: ["loyalty (?:counters?|abilit)", "\\bproliferate\\b", "(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)", "(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)", "for each planeswalker", "planeswalkers? (?:get|have|gain)", "another planeswalker"],
     query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")'
   },
   {
@@ -228,17 +228,17 @@ const THEMES = [
   {
     key: "reanimator",
     label: "Reanimator",
-    otags: ["reanimate", "mass-reanimation"],
-    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "from your graveyard to the battlefield"],
+    otags: ["mass-reanimation"],
+    weakOtags: ["reanimate"],
+    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "from your graveyard to the battlefield", "returns? all creature cards", "creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield"],
     query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")'
   },
   {
     key: "graveyard",
     label: "Graveyard",
-    otags: ["self-mill"],
-    weakOtags: ["recursion"],
-    keywords: ["Escape", "Delve", "Dredge", "Threshold", "Delirium"],
-    // casting itself from the graveyard (Flashback) isn't caring about it
+    weakOtags: ["self-mill", "recursion"],
+    keywords: ["Dredge", "Threshold", "Delirium"],
+    // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
     text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? " + N + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
     not: ["exile (?:target|each) (?:player|opponent)'s graveyard"],
     query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")'
@@ -246,8 +246,7 @@ const THEMES = [
   {
     key: "mill",
     label: "Mill",
-    otags: ["synergy-mill"],
-    weakOtags: ["mill"],
+    weakOtags: ["synergy-mill", "mill"],
     text: ["(?:target|each) (?:player|opponent) mills", "each opponent mills", "target opponent mills", "puts? the top [^.]* cards? of (?:target|each) (?:player|opponent)'s library into", "into (?:their|his or her) graveyard", "whenever an opponent mills", "cards? in (?:each|an) opponent's graveyard"],
     query: '(otag:mill or o:"opponent mills" or o:"target player mills")'
   },
@@ -306,7 +305,7 @@ const THEMES = [
     key: "drain",
     label: "Drain",
     otags: ["life-drain"],
-    text: ["each opponent loses \\d+ life", "each opponent loses x life", "target opponent loses \\d+ life and you gain", "whenever an opponent loses life", "each opponent loses life equal"],
+    text: ["each opponent loses \\d+ life", "each opponent loses x life", "target opponent loses \\d+ life and you gain", "whenever an opponent loses life", "each opponent loses life equal", "(?:they|that player) loses? \\d+ life"],
     query: '(otag:life-drain or o:"each opponent loses")'
   },
   {
@@ -319,8 +318,8 @@ const THEMES = [
   {
     key: "spells",
     label: "Spellslinger",
-    otags: ["synergy-instant", "synergy-sorcery"],
-    keywords: ["Magecraft", "Prowess", "Storm", "Cascade", "Rebound", "Replicate"],
+    weakOtags: ["synergy-instant", "synergy-sorcery"],
+    keywords: ["Magecraft", "Prowess", "Storm"],
     text: ["whenever you cast (?:or copy )?an instant or sorcery", "whenever you cast an? (?:instant|sorcery)", "instant (?:or|and) sorcery spells? (?:you cast )?costs?", "instant (?:and|or) sorcery cards? (?:in|from) your", "whenever you cast a noncreature spell", "noncreature spells? you cast", "\\bmagecraft\\b", "\\bstorm\\b", "for each instant (?:and|or) sorcery"],
     query: '(otag:synergy-spellslinger or o:"whenever you cast an instant or sorcery" or keyword:magecraft)'
   },
@@ -343,7 +342,7 @@ const THEMES = [
     key: "blink",
     label: "Blink",
     otags: ["blink", "flicker", "flicker-creature"],
-    text: ["exile (?:up to (?:one|two|x) )?(?:another )?(?:target )?(?:creatures?|permanents?|nonland permanents?|artifacts?) you (?:control|own)[^.]*,? then return (?:it|them|that card|those cards)", "exile [^.]* you control[^.]*\\. return (?:it|that card|those cards|them) to the battlefield", "return (?:it|that card|them|those cards) to the battlefield under (?:its|their) owner's control"],
+    text: ["exile (?:up to (?:one|two|x) )?(?:another )?(?:target )?(?:creatures?|permanents?|nonland permanents?|artifacts?) you (?:control|own)[^.]*,? then return (?:it|them|that card|those cards)", "exile [^.]* you control[^.]*\\. return (?:it|that card|those cards|them) to the battlefield"],
     query: "(otag:blink or otag:flicker-creature)"
   },
   {
@@ -355,7 +354,7 @@ const THEMES = [
   {
     key: "creature-etb",
     label: "Creatures Entering",
-    text: ["whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b", "whenever (?:another|a) creature enters (?:the battlefield )?under your control", "creatures? entering (?:the battlefield )?(?:causes|cause) a triggered ability", "triggers? an additional time"],
+    text: ["whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b", "whenever (?:another|a) creature enters (?:the battlefield )?under your control", "creatures? entering (?:the battlefield )?(?:causes|cause) a triggered ability"],
     query: '(o:"another creature you control enters" or o:"creature you control enters" or o:"triggers an additional time")'
   },
   {
@@ -387,7 +386,7 @@ const THEMES = [
     label: "Auras",
     otags: ["synergy-aura"],
     types: "\\bAura\\b",
-    text: ["auras? (?:you control|spells?|cards?)", "whenever an aura", "enchanted by an aura", "for each aura", "aura spells?"],
+    text: ["auras? (?:you control|spells?|cards?)", "whenever an aura", "cast an aura", "enchanted by an aura", "for each aura", "aura spells?"],
     query: '(t:aura or o:"aura spell" or o:"auras you control")'
   },
   {
@@ -432,7 +431,8 @@ const THEMES = [
     key: "big",
     label: "Big X Spells",
     cost: "\\{X\\}",
-    text: ["spells? with \\{x\\} in (?:its|their) mana costs?", "x is (?:twice|equal to)"],
+    // X in the cost (1) plus X doing something big (2); an X tutor (Green Sun's Zenith) isn't a big spell.
+    text: ["spells? with \\{x\\} in (?:its|their) mana costs?", "deals? x damage", "draws? x cards", "half x", "creates? x ", "\\bx \\+1/\\+1 counters", "(?:gains?|loses?) x life", "\\bx target", "x/x", "put x ", "x is (?:twice|equal to)", "mills? x"],
     query: "(m:{X} -t:land)"
   },
   {
@@ -498,7 +498,7 @@ const THEMES = [
   {
     key: "tribal",
     label: "Tribal",
-    text: ["creature type of your choice", "the chosen (?:creature )?type", "chosen creature type", "share a creature type", "creatures? of the chosen type", "each creature type"],
+    text: ["creature type of your choice", "the chosen (?:creature )?type", "chosen creature type", "share a creature type", "every creature type", "creatures? of the chosen type", "each creature type"],
     query: '(o:"chosen type" or o:"creature type of your choice")'
   },
   {
@@ -559,8 +559,8 @@ const themeTuning = {
   // the card has the mechanic's keyword
   type: 2,
   // the card's own type (an Equipment is an Equipment card, a planeswalker a Superfriends card)
-  cost: 2,
-  // its mana cost (an {X} spell)
+  cost: 1,
+  // its mana cost (an {X} spell): needs text too
   min: 2,
   // score needed to have the theme
   shown: 3,
