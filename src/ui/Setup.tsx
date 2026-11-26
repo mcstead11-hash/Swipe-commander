@@ -63,6 +63,50 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
   );
 }
 
+/** Companion quick-pick: only companions that fit the commanders' colors and whose rule the commanders don't break. */
+function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; value?: Card; onPick: (c?: Card) => void }) {
+  const [options, setOptions] = useState<Card[] | null>(null);
+  const ids = [...new Set(commanders.flatMap((c) => c.identity))].join('').toLowerCase() || 'c';
+  const key = commanders.map((c) => c.name).join('|');
+  useEffect(() => {
+    if (!commanders.length) return setOptions([]);
+    let live = true;
+    setOptions(null);
+    search(`keyword:companion id<=${ids}`, 1, 'edhrec').then((res) => {
+      if (!live) return;
+      // Yorion needs 20 extra cards, which Commander doesn't allow.
+      setOptions(res.filter((co) => co.name !== 'Yorion, Sky Nomad' && commanders.every((c) => !companionBlock(c, co.name))));
+    });
+    return () => { live = false; };
+  }, [key, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (value) {
+    return (
+      <div className="picked">
+        <CardImage card={value} className="thumb" />
+        <div><div className="muted small">Companion</div><b>{value.name}</b></div>
+        <button className="link" onClick={() => onPick(undefined)}>Change</button>
+      </div>
+    );
+  }
+  return (
+    <div className="field">
+      <span>Companion (optional)</span>
+      {!commanders.length ? <div className="muted small">Pick a commander first.</div>
+        : options === null ? <div className="muted small">Finding companions that fit…</div>
+        : options.length === 0 ? <div className="muted small">No companion works with {commanders.map((c) => c.name).join(' and ')}.</div>
+        : (
+          <div className="pick-grid">
+            {options.map((c) => (
+              <button key={c.name} className="pick-card" onClick={() => onPick(c)} title={`${c.name}: ${companionRule(c.name)?.rule || ''}`}>
+                {c.images[0] ? <img src={c.images[0]} alt={c.name} loading="lazy" draggable={false} /> : <span className="pick-fallback">{c.name}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+    </div>
+  );
+}
+
 export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) {
   const proxy = useStore((s) => s.settings.corsProxy || tuning.network.corsProxy);
   const [link, setLink] = useState('');
@@ -188,7 +232,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <summary>Advanced options</summary>
             <div className="companion-slot">
               {showCompanion
-                ? <CardPicker label="Companion (optional)" value={companion} onPick={setCompanion} query={`keyword:companion id<=${[...new Set([...(cmdr?.identity || []), ...(second?.identity || [])])].join('').toLowerCase() || 'c'}`} />
+                ? <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} />
                 : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a Companion (optional)</button>}
               {companion && companionRule(companion.name) && (
                 <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
