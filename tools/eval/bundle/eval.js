@@ -1857,6 +1857,10 @@ function pickFeed(ranked, deck, m, rng2 = Math.random, explore, depth) {
     if (side) {
       const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);
       if (pick) return pick;
+    } else {
+      const off = ranked.filter((r) => !r.signals.goal);
+      const pick = pickNext(off, rng2, 0, 1, tuning.feed.sampleTopN * 2);
+      if (pick) return pick;
     }
   }
   return pickNext(ranked, rng2, explore, depth);

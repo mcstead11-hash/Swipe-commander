@@ -376,6 +376,11 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
     if (side) {
       const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);
       if (pick) return pick;
+    } else {
+      // No side theme yet: this slot shows one of the best off-goal cards, so you get a chance to start one.
+      const off = ranked.filter((r) => !r.signals.goal);
+      const pick = pickNext(off, rng, 0, 1, tuning.feed.sampleTopN * 2);
+      if (pick) return pick;
     }
   }
   return pickNext(ranked, rng, explore, depth);
