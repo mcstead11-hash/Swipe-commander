@@ -399,9 +399,16 @@ export function pickNext(
  * card comes from the strongest theme you're picking outside your deck goal,
  * so a side theme isn't drowned out by the goal boost.
  */
-export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number): Scored | undefined {
+export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string): Scored | undefined {
   const S = tuning.steering;
   const n = deck.swipeCount ?? 0;
+  // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
+  const B = tuning.balance;
+  const sideSlot = S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1;
+  if (gapRole && B.every > 0 && n % B.every === B.every - 1 && !sideSlot) {
+    const pick = ranked.find((r) => r.roles.includes(gapRole));
+    if (pick) return pick;
+  }
   if (S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
     const side = sideTheme(deck, m, S.sideMinAccepts);
     if (side) {

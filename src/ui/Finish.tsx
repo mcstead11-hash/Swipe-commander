@@ -20,6 +20,7 @@ export function FinishSheet({ onClose }: { onClose: () => void }) {
   );
   const [items, setItems] = useState<FinishAdd[] | null>(null);
   const [swapAt, setSwapAt] = useState<number | null>(null);
+  const [balanceOn, setBalanceOn] = useState<Set<number>>(new Set());
   if (!deck || !plan) return null;
   const list = items ?? plan.adds;
   const total = list.reduce((n, a) => n + a.qty, 0);
@@ -40,10 +41,40 @@ export function FinishSheet({ onClose }: { onClose: () => void }) {
     return [...same, ...free.filter((s) => !same.includes(s))].slice(0, tuning.finish.alternates);
   };
   const groups = GROUP_ORDER.filter((g) => list.some((a) => a.group === g));
+  const toggleSwap = (i: number) => setBalanceOn((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  /** The accepted list with the chosen balance swaps applied: a swap of one of Finish's own picks just replaces it. */
+  const accept = () => {
+    let adds = list.map(({ name, qty }) => ({ name, qty }));
+    const cuts: string[] = [];
+    for (const i of balanceOn) {
+      const sw = plan.swaps[i];
+      if (adds.some((a) => a.name === sw.cut)) adds = adds.map((a) => (a.name === sw.cut ? { name: sw.add, qty: 1 } : a));
+      else { cuts.push(sw.cut); adds.push({ name: sw.add, qty: 1 }); }
+    }
+    applyFinish(adds, cuts);
+    onClose();
+  };
+  const balance = plan.swaps.length > 0 && (
+    <section>
+      <h5>Balance <span className="muted">optional</span></h5>
+      <div className="muted small">Still short on {[...new Set(plan.swaps.map((s) => s.role.toLowerCase()))].join(', ')}. Tap a swap to take it.</div>
+      {plan.swaps.map((sw, i) => (
+        <div key={sw.cut + sw.add} className={'finish-row' + (balanceOn.has(i) ? '' : ' muted')}>
+          {cached(sw.add) && <CardImage card={cached(sw.add)!} className="thumb" />}
+          <div className="name">
+            <div>{sw.add}</div>
+            <div className="muted small">{sw.role} ({sw.reason}), in for {sw.cut}</div>
+          </div>
+          <button className={'btn small' + (balanceOn.has(i) ? '' : ' ghost')} onClick={() => toggleSwap(i)} aria-pressed={balanceOn.has(i)}>{balanceOn.has(i) ? 'Swapped' : 'Swap'}</button>
+        </div>
+      ))}
+    </section>
+  );
 
   return (
     <Sheet onClose={onClose} title="Finish My Deck">
-      {open === 0 ? <div className="muted">Your deck already has 100 cards.</div> : (
+      {open === 0 ? <><div className="muted">Your deck already has 100 cards.</div>{balance}
+        {balanceOn.size > 0 && <div className="sheet-actions"><button className="btn wide" onClick={accept}>Make {balanceOn.size} Swap{balanceOn.size > 1 ? 's' : ''}</button></div>}</> : (
         <>
           <div className="muted small">
             {total} of {open} open slots: {spells} spells, {total - spells} lands. Built from your vision, spice, bracket, combo setting and budget.
@@ -80,8 +111,9 @@ export function FinishSheet({ onClose }: { onClose: () => void }) {
               ))}
             </section>
           ))}
+          {balance}
           <div className="sheet-actions">
-            <button className="btn wide" disabled={!total} onClick={() => { applyFinish(list.map(({ name, qty }) => ({ name, qty }))); onClose(); }}>Add {total} Cards</button>
+            <button className="btn wide" disabled={!total && !balanceOn.size} onClick={accept}>Add {total} Cards{balanceOn.size ? `, ${balanceOn.size} Swap${balanceOn.size > 1 ? 's' : ''}` : ''}</button>
             <div className="muted small center">“Undo Finish” on the Deck tab (or ↺ while swiping) removes them all in one step.</div>
           </div>
         </>

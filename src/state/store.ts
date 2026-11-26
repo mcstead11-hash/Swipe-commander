@@ -67,7 +67,7 @@ interface Actions {
   savePackage(p: { id?: string; name: string; cards: string[] }): void;
   deletePackage(id: string): void;
   applyPackage(pkgName: string, names: string[]): Promise<void>;
-  applyFinish(adds: { name: string; qty: number }[]): void;
+  applyFinish(adds: { name: string; qty: number }[], cuts?: string[]): void;
   superLike(name: string, addToDeck: boolean): Promise<void>;
   /** Pull the deck goal's own cards (Scryfall searches per goal mechanic) into the pool now. */
   loadGoalCards(features: string[]): Promise<void>;
@@ -468,11 +468,11 @@ export const useStore = create<Store>((set, get) => {
       }).catch(() => undefined);
     },
 
-    applyFinish(adds) {
+    applyFinish(adds, cuts = []) {
       if (!adds.length) return;
       mutateDeck((d) => ({
         ...d,
-        cards: applyAdds(d.cards, adds),
+        cards: applyAdds(d.cards, adds, cuts),
         history: [...d.history, { kind: 'finish', before: d.cards, added: adds.reduce((n, a) => n + a.qty, 0) }],
       }));
     },

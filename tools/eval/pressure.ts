@@ -24,6 +24,7 @@ import { analyze } from '../../src/engine/analytics';
 import { companionBlock } from '../../src/engine/companion';
 import { edhrecSlug } from '../../src/sources/edhrec';
 import { tuning } from '../../src/config/tuning';
+import { biggestGap } from '../../src/engine/balance';
 import type { Baseline, Card, Color, Deck, Settings } from '../../src/data/types';
 import type { Candidate } from '../../src/sources/types';
 
@@ -153,7 +154,8 @@ function swipeUntil(w: World, r: () => number, maxSwipes: number, wantSpells: nu
     const m = momentum(deck, w.poolCards) ?? null;
     const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
     const sp = spiceOf(deck);
-    const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth);
+    const gapRole = (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, w.identity)?.role : undefined;
+    const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth, gapRole);
     const rankMs = now() - t;
     if (!next) break;
     const c = next.card;
