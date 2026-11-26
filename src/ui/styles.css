@@ -611,3 +611,5 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 /* Open-forge sparks behind Home (canvas) */
 .forge-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .home > *:not(.forge-embers) { position: relative; z-index: 1; }
+/* Sparks fly in front of the content (they never block taps) */
+.forge-embers { z-index: 2; mix-blend-mode: screen; }
