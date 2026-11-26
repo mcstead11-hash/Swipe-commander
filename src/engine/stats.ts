@@ -93,14 +93,16 @@ export function targets(baseline: Baseline) {
 
 /* ---------- Notes ("light on draw", "heavy on 3-drops") ---------- */
 
-export function deckNotes(stats: DeckStats, baseline: Baseline): string[] {
+export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: string[]): string[] {
   const t = targets(baseline);
   const notes: string[] = [];
   const progress = Math.min(1, stats.size / 100);
+  // Same rule as the Stats tab: few tutors is fine, and so is no counterspells outside blue.
+  const neverLight = (key: string) => tuning.analytics.neverLight.includes(key) || (key === 'counter' && !!identity && !identity.includes('U'));
   for (const r of tuning.roles) {
     const want = t.roles[r.key] * Math.max(progress, 0.25);
     const have = stats.roles[r.key];
-    if (want >= 1 && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${have} of ${t.roles[r.key]})`);
+    if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${have} of ${t.roles[r.key]})`);
     else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${have} vs ${t.roles[r.key]})`);
   }
   stats.curve.forEach((n, mv) => {

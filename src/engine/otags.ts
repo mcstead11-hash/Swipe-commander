@@ -2,6 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
 import { search } from '../data/cards';
 import { kvGet, kvSet } from '../data/cache';
+import { scryfallFailures } from '../data/http';
 import { addCardOtags, otagsOf } from './roles';
 import { themeOtags } from './themes';
 
@@ -53,6 +54,7 @@ export const membersOf = (tag: string) => tagMembers.get(tag) || [];
 export async function tagPool(identityQ: string): Promise<boolean> {
   if (taggedIdentities.has(identityQ)) return false;
   taggedIdentities.add(identityQ);
+  const failedBefore = scryfallFailures;
   const S = tuning.steering;
   for (const t of new Set([...S.otags, ...themeOtags()])) {
     try {
@@ -61,5 +63,7 @@ export async function tagPool(identityQ: string): Promise<boolean> {
       tagMembers.set(t, cards.map((c) => c.name));
     } catch { /* offline: skip */ }
   }
+  // Some searches failed (Scryfall busy or offline): try again next time a deck opens.
+  if (scryfallFailures > failedBefore) taggedIdentities.delete(identityQ);
   return true;
 }

@@ -25,7 +25,11 @@ function mergeById<T extends { id: string }>(a: T[], b: T[], newer: (x: T, y: T)
 
 export function mergeSnapshot(remote: Snap) {
   const s = useStore.getState();
+  // Deletes on either device win over older copies of that deck.
+  const deletedDecks: Record<string, number> = { ...(remote.settings?.deletedDecks || {}) };
+  for (const [id, at] of Object.entries(s.settings.deletedDecks || {})) deletedDecks[id] = Math.max(at, deletedDecks[id] || 0);
   const decks = mergeById<Deck>(s.decks, remote.decks || [], (x, y) => (y.updatedAt > x.updatedAt ? y : x))
+    .filter((d) => !(deletedDecks[d.id] && d.updatedAt <= deletedDecks[d.id]))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const favorites = mergeById<FavoriteDeck>(s.favorites, remote.favorites || [], (x) => x);
   const packages = mergeById<CardPackage>(s.packages, remote.packages || [], (x, y) => (y.updatedAt > x.updatedAt ? y : x));
@@ -38,6 +42,7 @@ export function mergeSnapshot(remote: Snap) {
     settings: {
       ...s.settings,
       ...(newerRemote ? remote.settings : {}),
+      deletedDecks,
       gistId: s.settings.gistId,
       gistToken: s.settings.gistToken,
       lastSync: Date.now(),

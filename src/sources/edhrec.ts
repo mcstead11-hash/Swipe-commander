@@ -19,8 +19,11 @@ interface Page { cards: { name: string; synergy: number; inclusion: number }[]; 
 async function loadPage(path: string): Promise<Page | null> {
   const key = 'edhrec:' + path;
   const hit = await kvGet<{ at: number; page: Page }>('meta', key);
-  if (hit && Date.now() - hit.at < 3 * 86400e3) return hit.page;
-  const json = await getJson<any>(BASE + path + '.json');
+  if (hit && hit.page.cards.length && Date.now() - hit.at < 3 * 86400e3) return hit.page; // an empty page (old wrong partner order) is fetched again
+  let json = await getJson<any>(BASE + path + '.json');
+  // Partner and background pages live under one name order; the other order answers with an empty page and a redirect.
+  const redirect = typeof json?.redirect === 'string' ? json.redirect.replace(/^\/?commanders\//, '').replace(/^\//, '') : '';
+  if (redirect && redirect !== path) json = await getJson<any>(BASE + redirect + '.json');
   if (!json) return null;
   const lists: any[] = json.container?.json_dict?.cardlists || [];
   const seen = new Set<string>();

@@ -515,8 +515,10 @@ export const tuning = {
   /* ---------- Network ---------- */
   network: {
     scryfallDelayMs: 100, // Scryfall asks for 50-100ms between requests
+    retries: 3, // retries for a Scryfall request that comes back busy (429) or broken (5xx)
+    retryBaseMs: 800, // first retry waits this long, then doubles (or Scryfall's Retry-After)
     // Moxfield blocks browser requests. Put a CORS proxy prefix here to
-    // enable Moxfield link import (see worker/cors-proxy.js), e.g.
+    // enable Moxfield link import (see proxy/worker.js), e.g.
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.
     corsProxy: 'https://jolly-wave-86e5.mcstead11.workers.dev/?url=', // your Cloudflare worker (proxy/worker.js); overridable in Home > Collection & sync
   },

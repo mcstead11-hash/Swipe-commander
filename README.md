@@ -47,7 +47,7 @@ Every swipe re-ranks everything after the card on screen (the card you're lookin
 
 ## Infinite combos (2-3 cards)
 
-Per deck (set at setup or in Overview → Deck settings), using Commander Spellbook. Only combos of 2 or 3 cards that produce something infinite count. **Off** pushes cards that would complete one way down. **Flag** (default) shows an ∞ badge naming the partner cards. **Seek** boosts them. The bracket guard uses the same 2-card infinite list, and when both apply the card shows one "⚠ ∞" badge. Settings under `combos` and the `comboOff` / `comboSeek` weights.
+Per deck (set at setup or in Overview → Deck settings), using Commander Spellbook. Spellbook doesn't accept requests from other websites, so combo checks go through the same link proxy as Moxfield links (`proxy/worker.js`, which allows Spellbook's combo finder). If it can't be reached, Overview says combos aren't being checked. Only combos of 2 or 3 cards that produce something infinite count. **Off** pushes cards that would complete one way down. **Flag** (default) shows an ∞ badge naming the partner cards. **Seek** boosts them. The bracket guard uses the same 2-card infinite list, and when both apply the card shows one "⚠ ∞" badge. Settings under `combos` and the `comboOff` / `comboSeek` weights.
 
 ## Spice (1-5)
 
@@ -101,7 +101,7 @@ Never hides cards. While the deck is within its bracket, cards that would break 
 ## Import and export
 
 - Paste any text list (Moxfield, Archidekt, MTGO/Arena style) or an Archidekt link.
-- Moxfield links need a small CORS proxy because Moxfield blocks browser requests. See `worker/cors-proxy.js`. Pasting the text export always works.
+- Moxfield links need a small CORS proxy because Moxfield blocks browser requests. See `proxy/worker.js`. Pasting the text export always works.
 - Export copies the list in Moxfield, Archidekt or plain format and opens the site's import page.
 
 ## Sync
