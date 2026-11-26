@@ -321,3 +321,57 @@ export async function runAll(cfgs: Config[] = CONFIGS, from = 0) {
   return g.__pressure;
 }
 export { tuning };
+
+/** Upgrade mode on the EDHREC average deck (as if imported): pairs per goal, legality, role match, savings. */
+import { upgradePairs } from '../../src/engine/upgrade';
+export async function upgradeCheck(cfg: Config) {
+  const w = await openWorld(cfg);
+  if (!w.avg.length) return { cfg, error: 'no average deck' };
+  const counts = new Map<string, number>();
+  for (const n of w.avg) if (!w.deck.commanders.includes(n)) counts.set(n, (counts.get(n) || 0) + 1);
+  const deck: Deck = { ...w.deck, mode: 'upgrade', cards: [...counts].map(([name, qty]) => ({ name, qty, board: 'main', addedBy: 'import' })) };
+  const out: Record<string, unknown> = { cfg: cfg.commanders.join(' + '), deckSize: deckStats(deck).size };
+  for (const goal of ['powerUp', 'powerDown', 'budget', 'custom']) {
+    const d = goal === 'custom' ? { ...deck, vision: { ...deck.vision!, ...goalVision(cfg.goal || 'more removal', w.poolCards) } } : deck;
+    const stats = deckStats(d);
+    const ctx = { deck: d, stats, baseline, settings: settings0, deckFeatures: deckFeatureCounts(d, cached) };
+    const t = now();
+    const pairs = upgradePairs(goal, w.pool, w.poolCards, ctx, w.identity, new Set());
+    const ms = now() - t;
+    const bad = pairs.filter((p) => !fitsIdentity(p.add.card, w.identity) || d.cards.some((c) => c.name === p.add.card.name));
+    const roleMatch = pairs.filter((p) => { const r = rolesOf(p.cut.card); return !r.length || p.add.roles.some((x) => r.includes(x)); }).length;
+    const saved = pairs.reduce((s, p) => s + ((p.cut.card.priceUsd ?? 0) - (p.add.card.priceUsd ?? 0)), 0);
+    const gcIn = pairs.filter((p) => p.add.card.gameChanger).length, gcOut = pairs.filter((p) => p.cut.card.gameChanger).length;
+    out[goal] = { pairs: pairs.length, ms: Math.round(ms), bad: bad.length, roleMatch, saved: Math.round(saved), gcIn, gcOut, sample: pairs.slice(0, 4).map((p) => `${p.cut.card.name} -> ${p.add.card.name}`) };
+  }
+  return out;
+}
+
+/** Speed and storage: a long session (every card taken until 99, then keep skipping) on one commander. */
+export async function perfProbe(cfg: Config, swipes = 300) {
+  const w = await openWorld(cfg);
+  const r = rng(7);
+  const samples: { i: number; pool: number; ms: number }[] = [];
+  let settings = settings0;
+  const pulled = new Set<string>();
+  for (let i = 0; i < swipes; i++) {
+    const deck = w.deck;
+    const t = now();
+    const stats = deckStats(deck);
+    const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, w.pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
+    const m = momentum(deck, w.poolCards) ?? null;
+    const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
+    const next = pickFeed(ranked, deck, m, r);
+    const ms = now() - t;
+    if (i % 20 === 0) samples.push({ i, pool: w.poolCards.length, ms: Math.round(ms) });
+    if (!next) break;
+    const like = stats.size < 64 && r() < 0.7;
+    ({ deck: w.deck, settings } = swipeDeck(deck, settings, next.card.name, like ? 'right' : 'left'));
+    if (like) for (const n of otagsOf(next.card).filter((t2) => !pulled.has(t2) && (pulled.add(t2), true)).flatMap(membersOf)) {
+      const cc = cached(n); if (cc && !cc.isLand && cc.identity.every((x) => w.identity.includes(x)) && !w.pool.has(n)) { w.pool.set(n, { name: n, signals: {}, reasons: [] }); w.poolCards.push(cc); }
+    }
+  }
+  const json = JSON.stringify(w.deck);
+  const t = now(); for (let k = 0; k < 20; k++) JSON.stringify(Array(1).fill(w.deck)); const ser = (now() - t) / 20;
+  return { cfg: cfg.commanders.join(' + '), samples, deckBytes: json.length, historyLen: w.deck.history.length, skipped: w.deck.skipped.length, serializeMs: +ser.toFixed(2) };
+}

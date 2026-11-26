@@ -3674,6 +3674,71 @@ function deckThemes(deck) {
   for (const c of new Map(spells(deck).map((c2) => [c2.name, c2])).values()) add(c, 1);
   return [...groups.entries()].map(([key, g]) => ({ key, label: g.label, count: [...g.cards.values()].filter((c) => !deck.commanders.includes(c.name)).length, cards: [...g.cards.values()].sort(byMv), weight: g.weight })).filter((g) => g.count >= tuning.analytics.themeMinCards).sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label)).slice(0, tuning.analytics.themes).map(({ weight: _w, ...g }) => g);
 }
+const goalFit = (s) => (s.signals.vision || 0) + (s.signals.visionPerfect || 0) * 1.5 + (s.signals.theme || 0) + (s.signals.lookingFor || 0) + (s.signals.mechanicOverlap || 0) * 0.3;
+function rankCuts(goal, pool, ctx) {
+  const g = tuning.upgradeGoals[goal] || tuning.upgradeGoals.powerUp;
+  const weights = { ...tuning.weights, ...g.weights, roleGap: 0, curveFit: 0, curveOver: 0 };
+  const sctx = { ...ctx, weights };
+  const deckCards = ctx.deck.cards.filter((c) => c.board === "main").map((c) => cached(c.name)).filter((c) => !!c && !c.isLand && !ctx.deck.commanders.includes(c.name));
+  const cutScore = (s) => {
+    switch (g.cutBias) {
+      case "strongest":
+        return -((s.signals["edhrec.inclusion"] || 0) + (s.signals["scryfall.popularity"] || 0) + (s.card.gameChanger ? 2 : 0));
+      case "priciest":
+        return -(s.card.priceUsd || 0);
+      case "offTheme":
+        return (s.signals.theme || 0) + (s.signals["edhrec.theme"] || 0) + (s.signals.affinity || 0);
+      case "offGoal":
+        return goalFit(s);
+      default:
+        return s.score;
+    }
+  };
+  const cuts = deckCards.map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => cutScore(a) - cutScore(b));
+  return { cuts, sctx };
+}
+function upgradePairs(goal, pool, candidates, ctx, identity, dismissed, limit = 30) {
+  var _a;
+  const g = tuning.upgradeGoals[goal];
+  if (!g) return [];
+  const { cuts, sctx } = rankCuts(goal, pool, ctx);
+  const adds = candidates.filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, identity)).map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => b.score - a.score);
+  const used = /* @__PURE__ */ new Set();
+  const pairs = [];
+  for (const cut of cuts) {
+    if (pairs.length >= limit) break;
+    const cutRoles = rolesOf(cut.card);
+    const add = adds.find((a) => {
+      if (used.has(a.card.name) || dismissed.has(cut.card.name + ">" + a.card.name)) return false;
+      if (cutRoles.length && !a.roles.some((r) => cutRoles.includes(r))) return false;
+      if (goal === "budget" && (a.card.priceUsd ?? 0) >= (cut.card.priceUsd ?? 0) * 0.8) return false;
+      if (goal === "powerUp" && a.score <= cut.score) return false;
+      if (goal === "powerDown" && (a.signals["scryfall.popularity"] || 0) >= (cut.signals["scryfall.popularity"] || 0)) return false;
+      if (goal === "custom" && goalFit(a) <= goalFit(cut)) return false;
+      if (goal === "theme" && (a.signals.theme || 0) + (a.signals["edhrec.theme"] || 0) <= (cut.signals.theme || 0) + (cut.signals["edhrec.theme"] || 0)) return false;
+      return true;
+    });
+    if (!add) continue;
+    used.add(add.card.name);
+    const role = cutRoles[0] ? (_a = tuning.roles.find((r) => r.key === cutRoles[0])) == null ? void 0 : _a.label.toLowerCase() : "";
+    const why = {
+      strongest: "One of the strongest cards in the deck",
+      weakest: "Weakest fit in the deck",
+      offTheme: "Least on-theme card",
+      offGoal: "Least in line with your goal",
+      priciest: "One of the priciest cards"
+    };
+    let note = role ? `Same role: ${role}` : why[g.cutBias] || "Weakest fit in the deck";
+    if (goal === "custom") note = add.reasons.find((r) => /vision|theme|🎯/.test(r)) || note;
+    if (goal === "budget" && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
+    const addRoles = add.roles;
+    const others = cuts.filter((c) => c !== cut);
+    const sameRole = others.filter((c) => addRoles.length && c.roles.some((r) => addRoles.includes(r)));
+    const alts = [...sameRole, ...others.filter((c) => !sameRole.includes(c))].slice(0, tuning.upgrade.cutOptions);
+    pairs.push({ cut, add, note, alts });
+  }
+  return pairs;
+}
 const baseline = { deckCount: 0, roles: {}, curve: [...tuning.defaults.curve], lands: tuning.defaults.lands, cardFrequency: {} };
 const settings0 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
 function rng(seed) {
@@ -4038,13 +4103,73 @@ async function runAll(cfgs = CONFIGS, from = 0) {
   g.__pressure.current = void 0;
   return g.__pressure;
 }
+async function upgradeCheck(cfg) {
+  const w = await openWorld(cfg);
+  if (!w.avg.length) return { cfg, error: "no average deck" };
+  const counts = /* @__PURE__ */ new Map();
+  for (const n of w.avg) if (!w.deck.commanders.includes(n)) counts.set(n, (counts.get(n) || 0) + 1);
+  const deck = { ...w.deck, mode: "upgrade", cards: [...counts].map(([name, qty]) => ({ name, qty, board: "main", addedBy: "import" })) };
+  const out = { cfg: cfg.commanders.join(" + "), deckSize: deckStats(deck).size };
+  for (const goal of ["powerUp", "powerDown", "budget", "custom"]) {
+    const d = goal === "custom" ? { ...deck, vision: { ...deck.vision, ...goalVision(cfg.goal || "more removal", w.poolCards) } } : deck;
+    const stats = deckStats(d);
+    const ctx = { deck: d, stats, baseline, settings: settings0, deckFeatures: deckFeatureCounts(d, cached) };
+    const t = now();
+    const pairs = upgradePairs(goal, w.pool, w.poolCards, ctx, w.identity, /* @__PURE__ */ new Set());
+    const ms = now() - t;
+    const bad = pairs.filter((p) => !fitsIdentity(p.add.card, w.identity) || d.cards.some((c) => c.name === p.add.card.name));
+    const roleMatch = pairs.filter((p) => {
+      const r = rolesOf(p.cut.card);
+      return !r.length || p.add.roles.some((x) => r.includes(x));
+    }).length;
+    const saved = pairs.reduce((s, p) => s + ((p.cut.card.priceUsd ?? 0) - (p.add.card.priceUsd ?? 0)), 0);
+    const gcIn = pairs.filter((p) => p.add.card.gameChanger).length, gcOut = pairs.filter((p) => p.cut.card.gameChanger).length;
+    out[goal] = { pairs: pairs.length, ms: Math.round(ms), bad: bad.length, roleMatch, saved: Math.round(saved), gcIn, gcOut, sample: pairs.slice(0, 4).map((p) => `${p.cut.card.name} -> ${p.add.card.name}`) };
+  }
+  return out;
+}
+async function perfProbe(cfg, swipes = 300) {
+  const w = await openWorld(cfg);
+  const r = rng(7);
+  const samples = [];
+  let settings = settings0;
+  const pulled = /* @__PURE__ */ new Set();
+  for (let i = 0; i < swipes; i++) {
+    const deck = w.deck;
+    const t2 = now();
+    const stats = deckStats(deck);
+    const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, w.pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
+    const m = momentum(deck, w.poolCards) ?? null;
+    const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
+    const next = pickFeed(ranked, deck, m, r);
+    const ms = now() - t2;
+    if (i % 20 === 0) samples.push({ i, pool: w.poolCards.length, ms: Math.round(ms) });
+    if (!next) break;
+    const like = stats.size < 64 && r() < 0.7;
+    ({ deck: w.deck, settings } = swipeDeck(deck, settings, next.card.name, like ? "right" : "left"));
+    if (like) for (const n of otagsOf(next.card).filter((t22) => !pulled.has(t22) && (pulled.add(t22), true)).flatMap(membersOf)) {
+      const cc = cached(n);
+      if (cc && !cc.isLand && cc.identity.every((x) => w.identity.includes(x)) && !w.pool.has(n)) {
+        w.pool.set(n, { name: n, signals: {}, reasons: [] });
+        w.poolCards.push(cc);
+      }
+    }
+  }
+  const json = JSON.stringify(w.deck);
+  const t = now();
+  for (let k = 0; k < 20; k++) JSON.stringify(Array(1).fill(w.deck));
+  const ser = (now() - t) / 20;
+  return { cfg: cfg.commanders.join(" + "), samples, deckBytes: json.length, historyLen: w.deck.history.length, skipped: w.deck.skipped.length, serializeMs: +ser.toFixed(2) };
+}
 const pressure$1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
   CONFIGS,
   openWorld,
+  perfProbe,
   pressure,
   runAll,
-  tuning
+  tuning,
+  upgradeCheck
 }, Symbol.toStringTag, { value: "Module" }));
 async function unpack(b64) {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
