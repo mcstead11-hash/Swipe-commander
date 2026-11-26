@@ -14,16 +14,26 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    let w = 0, h = 0, raf = 0, last = performance.now(), running = true;
+    // Phones get a lighter canvas: lower resolution, fewer frames. The sparks are
+    // thin streaks, so 1.5x still looks crisp, and it is under a quarter of the
+    // pixels of a 3x backing store. Mobile Safari kills tabs that hold too much
+    // GPU memory, so the canvas is also emptied whenever it isn't on screen.
+    const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+    const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+    const minFrame = mobile ? 1000 / 31 : 0;
+    let w = 0, h = 0, raf = 0, last = performance.now(), running = false, alive = true, drawn = 0;
     const ps: P[] = [];
-    const resize = () => {
-      w = innerWidth; h = innerHeight;
-      canvas.width = w * dpr; canvas.height = h * dpr;
+    const size = (force = false) => {
+      const nw = innerWidth, nh = innerHeight;
+      // The phone toolbar sliding in and out only nudges the height: keep the taller canvas instead of reallocating.
+      if (!force && nw === w && nh <= h && h - nh < 160) return;
+      w = nw; h = nh;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); glow = null;
     };
-    resize();
+    let resizeTimer = 0;
+    const resize = () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { if (running) size(); }, 150); };
     addEventListener('resize', resize);
     const target = () => Math.round(Math.min(50, (w * h) / 13000) * density);
     let burstX = -1, burstLeft = 0;
@@ -42,26 +52,41 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
         seed: Math.random() * 1000, streak: true,
       };
     };
-    for (let i = 0; i < target(); i++) { const p = spawn(true); p.y = h - Math.random() * h * .9; ps.push(p); }
+    const seed = () => { ps.length = 0; for (let i = 0; i < target(); i++) { const p = spawn(true); p.y = h - Math.random() * h * .9; ps.push(p); } };
     // Color by temperature: white-yellow when fresh, orange, then dull red.
-    const color = (t: number, a: number) => {
-      const r = 255, g = Math.round(235 - 175 * Math.min(1, t * 1.4)), b = Math.round(170 * Math.max(0, 1 - t * 3));
-      return `rgba(${r},${g},${b},${a})`;
+    // Built once as a lookup table: the frame loop allocates nothing (no gradients, no color strings),
+    // because thousands of short-lived gradient objects a second pile up native memory on phones.
+    const STEPS = 48;
+    const temp = Array.from({ length: STEPS + 1 }, (_, i) => {
+      const t = i / STEPS;
+      return `rgb(255,${Math.round(235 - 175 * Math.min(1, t * 1.4))},${Math.round(170 * Math.max(0, 1 - t * 3))})`;
+    });
+    const color = (t: number) => temp[Math.round(Math.min(1, t) * STEPS)];
+    // The forge-mouth glow is one gradient, rebuilt only when the canvas resizes; it breathes through globalAlpha.
+    let glow: CanvasGradient | null = null, glowW = 0, glowH = 0;
+    const glowFor = () => {
+      if (!glow || glowW !== w || glowH !== h) {
+        glow = ctx.createRadialGradient(w / 2, h + h * .1, 0, w / 2, h + h * .1, Math.max(w * .7, h * .45));
+        glow.addColorStop(0, 'rgba(255,120,40,.30)');
+        glow.addColorStop(.4, 'rgba(220,70,25,.08)');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        glowW = w; glowH = h;
+      }
+      return glow;
     };
     const frame = (now: number) => {
       if (!running) return;
-      // Quiet screens (the swipe stack) get no sparks; skip drawing until we leave.
-      if (document.body.dataset.embers === 'off') { if (ps.length) { ctx.clearRect(0, 0, w, h); ps.length = 0; } last = now; raf = requestAnimationFrame(frame); return; }
+      raf = requestAnimationFrame(frame);
+      if (now - drawn < minFrame) return;
+      drawn = now;
       const dt = Math.min(.05, (now - last) / 1000); last = now;
       ctx.clearRect(0, 0, w, h);
       // Forge mouth glow along the bottom, breathing slowly.
       const breathe = .75 + .25 * Math.sin(now / 900) + .08 * Math.sin(now / 170);
-      const g = ctx.createRadialGradient(w / 2, h + h * .1, 0, w / 2, h + h * .1, Math.max(w * .7, h * .45));
-      g.addColorStop(0, `rgba(255,120,40,${.30 * breathe})`);
-      g.addColorStop(.4, `rgba(220,70,25,${.08 * breathe})`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = Math.min(1, breathe);
+      ctx.fillStyle = glowFor();
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'lighter';
       while (ps.length < target()) ps.push(spawn());
       for (let i = ps.length - 1; i >= 0; i--) {
@@ -82,21 +107,51 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
         // A hot streak along the direction of travel (motion blur), brightest at the head.
         const len = .05;
         const tx = p.x - p.vx * len, ty = p.y - p.vy * len;
-        const grad = ctx.createLinearGradient(p.x, p.y, tx, ty);
-        grad.addColorStop(0, color(t, a));
-        grad.addColorStop(1, color(Math.min(1, t + .3), 0));
-        ctx.strokeStyle = grad; ctx.lineWidth = s; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tx, ty); ctx.stroke();
+        // Drawn as a few segments that cool and fade toward the tail, the look of a gradient without making one.
+        ctx.lineWidth = s; ctx.lineCap = 'butt';
+        for (let k = 0; k < 3; k++) {
+          const f0 = k / 3, f1 = (k + 1) / 3;
+          ctx.globalAlpha = a * (1 - f0 * .9);
+          ctx.strokeStyle = color(t + f0 * .3);
+          ctx.beginPath();
+          ctx.moveTo(p.x + (tx - p.x) * f0, p.y + (ty - p.y) * f0);
+          ctx.lineTo(p.x + (tx - p.x) * f1, p.y + (ty - p.y) * f1);
+          ctx.stroke();
+        }
       }
+    };
+    // Run only while the tab is visible and the screen wants sparks (not the swipe stack).
+    // When stopped, the loop is cancelled and the canvas shrinks to nothing so its memory is freed.
+    const start = () => {
+      if (running || !alive) return;
+      running = true; size(true); seed();
+      last = drawn = performance.now();
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    const vis = () => {
-      running = document.visibilityState === 'visible';
-      if (running) { last = performance.now(); raf = requestAnimationFrame(frame); } else cancelAnimationFrame(raf);
+    const stop = () => {
+      if (!running) return;
+      running = false; cancelAnimationFrame(raf); ps.length = 0;
+      canvas.width = 0; canvas.height = 0; w = h = 0;
     };
-    document.addEventListener('visibilitychange', vis);
-    return () => { running = false; cancelAnimationFrame(raf); removeEventListener('resize', resize); document.removeEventListener('visibilitychange', vis); };
+    // Leaving for the swipe stack, let the CSS fade finish before freeing the canvas.
+    let stopTimer = 0;
+    const sync = () => {
+      clearTimeout(stopTimer);
+      if (document.visibilityState !== 'visible') stop();
+      else if (document.body.dataset.embers === 'off') stopTimer = window.setTimeout(stop, 450);
+      else start();
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    addEventListener('pagehide', stop);
+    addEventListener('pageshow', sync);
+    const watch = new MutationObserver(sync);
+    watch.observe(document.body, { attributes: true, attributeFilter: ['data-embers'] });
+    return () => {
+      alive = false; stop(); clearTimeout(resizeTimer); clearTimeout(stopTimer); watch.disconnect();
+      removeEventListener('resize', resize); removeEventListener('pagehide', stop); removeEventListener('pageshow', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, [density]);
   return <canvas ref={ref} className="forge-embers" aria-hidden />;
 }

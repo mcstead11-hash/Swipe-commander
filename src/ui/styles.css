@@ -552,7 +552,9 @@ h5 { text-transform: none; letter-spacing: -.005em; font-size: 15px; font-weight
 
 /* ───────── Character pass: display type, texture, embers, icons ───────── */
 :root { --display: 'Bricolage Grotesque', var(--font); }
-body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .05; mix-blend-mode: overlay;
+/* Grain: plain low-opacity noise. No blend mode: a full-screen blended layer on top of the animated sparks makes the
+   browser re-composite the whole screen every frame, which is what was crashing phones. */
+body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .logo, .hero-title, .deck-name, .sheet-title, .goal-q, .action-card b, .challenge-tile b, .deck-card-body b, .btn { font-family: var(--display); }
 h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(--text); opacity: .85; }
@@ -663,3 +665,14 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .theme-chips .chip.off:hover { opacity: 1; }
 .theme-chips .theme-star { margin-left: 6px; opacity: .55; font-size: 13px; }
 .theme-chips .chip.star .theme-star { opacity: 1; }
+
+/* Phones: keep GPU memory low. Mobile Safari closes the tab ("can't open page") when a page holds too many
+   blurred or blended layers, and every one of these re-renders while the sparks animate behind it.
+   Solid, slightly more opaque surfaces look the same at a glance. */
+@media (pointer: coarse), (max-width: 699px) {
+  .topbar, .tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--bg) 94%, transparent); }
+  .sheet-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.62); }
+  .deck-pill, .deck-cards .x { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(12,8,6,.55); }
+  .flip-btn { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(17,12,10,.78); }
+  .reel-strip.looping { filter: none; }
+}
