@@ -11,28 +11,13 @@ import { CopyExport } from './CopyExport';
 import { LookingForSheet } from './LookingFor';
 import { companionRule, companionBlock } from '../engine/companion';
 import { FinishSheet } from './Finish';
+import { ManaCost } from './Mana';
 
 const GROUPS = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
 function groupOf(c?: Card) {
   if (!c) return 'Other';
   const front = c.typeLine.split(' // ')[0];
   return GROUPS.find((g) => front.includes(g)) || 'Other';
-}
-
-/** Mana cost as small colored pips (plain circles with letters, no official symbols). */
-export function ManaCost({ cost }: { cost: string }) {
-  const syms = cost.split(' // ')[0].match(/\{[^}]+\}/g) || [];
-  if (!syms.length) return null;
-  return (
-    <span className="mana" aria-label={cost}>
-      {syms.map((raw, i) => {
-        const s = raw.slice(1, -1);
-        const colors = s.split('/').filter((x) => 'WUBRG'.includes(x));
-        const cls = colors.length === 2 ? `mp hy ${colors[0]}${colors[1]}` : colors.length ? `mp ${colors[0]}` : 'mp n';
-        return <i key={i} className={cls}>{colors.length ? (s.includes('/P') ? 'ϕ' : '') : s}</i>;
-      })}
-    </span>
-  );
 }
 
 /** Small art from Scryfall's tiny card image (a few KB), cropped to the art box. */

@@ -255,6 +255,8 @@ select.input { appearance: none; }
 .challenge-prompt { text-align: center; font-size: 17px; line-height: 1.35; margin: 4px 0; }
 .accent { color: var(--accent); }
 .pip { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; }
+.chip.pip .ms { width: 18px; height: 18px; opacity: .55; transition: opacity .15s; }
+.chip.pip.on .ms { opacity: 1; }
 
 /* Playtest */
 .hand { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 12px; }
@@ -727,14 +729,13 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .deck-group .deck-row .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .deck-group .deck-row .qty { color: var(--muted); font-size: 12px; margin-right: 4px; width: auto; }
 .deck-list.maybe .row-art { opacity: .6; }
-/* Mana pips: plain colored circles */
-.mana { flex: none; display: inline-flex; gap: 2px; }
-.mp { width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 9.5px/1 var(--font); font-style: normal; color: #1a120e; box-shadow: inset 0 -1px 0 rgba(0,0,0,.25); }
-.mp.n { background: #cbc2b8; } .mp.W { background: #f4ecd2; } .mp.U { background: #7fb3dc; } .mp.B { background: #a89a94; } .mp.R { background: #ee8a6a; } .mp.G { background: #86c08f; }
-.mp.hy { background: #cbc2b8; }
-.mp.WU { background: linear-gradient(135deg, #f4ecd2 50%, #7fb3dc 50%); } .mp.UB { background: linear-gradient(135deg, #7fb3dc 50%, #a89a94 50%); } .mp.BR { background: linear-gradient(135deg, #a89a94 50%, #ee8a6a 50%); }
-.mp.RG { background: linear-gradient(135deg, #ee8a6a 50%, #86c08f 50%); } .mp.GW { background: linear-gradient(135deg, #86c08f 50%, #f4ecd2 50%); } .mp.WB { background: linear-gradient(135deg, #f4ecd2 50%, #a89a94 50%); }
-.mp.UR { background: linear-gradient(135deg, #7fb3dc 50%, #ee8a6a 50%); } .mp.BG { background: linear-gradient(135deg, #a89a94 50%, #86c08f 50%); } .mp.RW { background: linear-gradient(135deg, #ee8a6a 50%, #f4ecd2 50%); } .mp.GU { background: linear-gradient(135deg, #86c08f 50%, #7fb3dc 50%); }
+/* Mana symbols (inline SVG, see Mana.tsx) */
+.mana { flex: none; display: inline-flex; align-items: center; gap: 1px; }
+.ms { width: 15px; height: 15px; flex: none; display: inline-block; }
+.ms.inline { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin: 0 .04em; }
+.details-cost { margin-top: 4px; }
+.details-cost .ms { width: 17px; height: 17px; }
+.src-color { white-space: nowrap; }
 .hover-preview { position: fixed; z-index: 50; width: 250px; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.6); pointer-events: none; animation: enter .12s var(--ease); }
 
 /* Deck tab: List / Stacks toggle */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
+import { ManaCost, ManaText } from './Mana';
 
 /**
  * The swipe card. Shows only the card image (plus a tiny bracket flag
@@ -17,9 +18,9 @@ export function CardImage({ card, face = 0, className = '' }: { card: Card; face
   if (!src) return (
     <div className={'card-img card-fallback ' + className}>
       <b>{card.name}</b>
-      <span>{card.manaCost}</span>
+      <ManaCost cost={card.manaCost} />
       <i>{card.typeLine}</i>
-      <p>{card.oracle}</p>
+      <p><ManaText text={card.oracle} /></p>
     </div>
   );
   const img = <img className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={src} alt={card.name} draggable={false} />;
