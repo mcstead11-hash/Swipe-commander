@@ -127,8 +127,10 @@ const tuning = {
     // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5,
     // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
-    poolSize: 150,
+    poolSize: 300,
     // how many top candidates the rounds draw from
+    minClusterSize: 3,
+    // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8
     // randomness in each round so the same commander doesn't always get the same options
   },
@@ -2008,6 +2010,24 @@ function directionScore(c, cand) {
   if (isGenericStaple(c, cand)) v -= 3;
   return v;
 }
+const EVERGREEN = /* @__PURE__ */ new Set(["kw:flying", "kw:haste", "kw:vigilance", "kw:trample", "kw:reach", "kw:defender", "kw:deathtouch", "kw:lifelink", "kw:menace", "kw:first strike", "kw:double strike", "kw:hexproof", "kw:indestructible", "kw:flash", "kw:ward", "kw:enchant", "kw:equip", "theme:etb", "theme:draw", "theme:transform"]);
+const directionFeatures = (c) => steerFeatures(c).filter((f) => !EVERGREEN.has(f));
+function clusterer(pool) {
+  const df = /* @__PURE__ */ new Map();
+  for (const c of pool) for (const f of new Set(directionFeatures(c))) df.set(f, (df.get(f) || 0) + 1);
+  const min = tuning.direction.minClusterSize;
+  return (c) => {
+    let best, bn = Infinity;
+    for (const f of directionFeatures(c)) {
+      const n = df.get(f) || 0;
+      if (n >= min && (n < bn || n === bn && f.startsWith("otag:"))) {
+        bn = n;
+        best = f;
+      }
+    }
+    return best;
+  };
+}
 function rejectedFeatures(log) {
   const D = tuning.direction;
   const out = /* @__PURE__ */ new Map();
@@ -2048,8 +2068,22 @@ function nextRound(pool, cands, picks, shown, deck, perfect = /* @__PURE__ */ ne
       if (best > -Infinity) out.push(from[bi]);
     }
   };
+  const cluster = clusterer(eligible.map((x) => x.c));
+  const seen = new Set([...shown].map((n) => pool.find((c) => c.name === n)).filter((c) => !!c).map(cluster).filter(Boolean));
+  const spread = (n) => {
+    const champs = /* @__PURE__ */ new Map();
+    for (const x of eligible) {
+      if (out.includes(x)) continue;
+      const k = cluster(x.c);
+      if (!k || seen.has(k) || out.some((o) => cluster(o.c) === k)) continue;
+      if (!champs.has(k)) champs.set(k, x);
+    }
+    const ranked = [...champs.values()];
+    diversePick(ranked, n, D.diversity);
+  };
   if (!picks.length) {
-    diversePick(eligible, D.cardsPerRound);
+    spread(D.cardsPerRound);
+    if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
     const picked = new Set(picks.flatMap((p) => [...mech(p)]));
     const star = new Set(picks.filter((p) => perfect.has(p.name)).flatMap((p) => [...mech(p)]));
@@ -2060,8 +2094,12 @@ function nextRound(pool, cands, picks, shown, deck, perfect = /* @__PURE__ */ ne
     const building = [...withFit].sort((a, b) => b.fit * 2 + b.base - (a.fit * 2 + a.base));
     const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound);
     diversePick(building.slice(0, 40).map((x) => ({ ...x, base: x.base + x.fit * 2 })), nBuild, D.buildDiversity);
-    const contrast = withFit.filter((x) => x.fit < 0.1 && !out.some((o) => o.c === x.c)).sort((a, b) => b.base - a.base);
-    out.push(...contrast.slice(0, D.cardsPerRound - out.length));
+    const before = out.length;
+    spread(D.cardsPerRound - out.length);
+    if (out.length === before) {
+      const contrast = withFit.filter((x) => x.fit < 0.1 && !out.some((o) => o.c === x.c)).sort((a, b) => b.base - a.base);
+      out.push(...contrast.slice(0, D.cardsPerRound - out.length));
+    }
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   }
   return out.map((x) => x.c);

@@ -87,7 +87,8 @@ export const tuning = {
     seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
     superLikeFeatures: 4, // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
-    poolSize: 150, // how many top candidates the rounds draw from
+    poolSize: 300, // how many top candidates the rounds draw from
+    minClusterSize: 3, // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
   },
 
