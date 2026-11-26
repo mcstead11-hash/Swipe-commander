@@ -684,3 +684,27 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .cmdr-sheet .cmdr-full { width: 100%; max-width: 300px; display: block; margin: 0 auto 6px; border-radius: 4.75% / 3.5%; }
 .cmdr-sheet .cmdr-full img { width: 100%; display: block; border-radius: inherit; }
 .cmdr-loading { aspect-ratio: 488 / 680; display: grid; place-items: center; background: var(--panel-2); padding: 12px; font-weight: 600; }
+
+/* ───────── Deck tab list ───────── */
+/* Each type is a solid card (sparks stay behind it); wide screens flow the groups into columns. */
+.deck-groups { columns: 340px; column-gap: 14px; }
+.deck-group { break-inside: avoid; margin: 0 0 14px; padding: 4px 6px 6px; background: var(--panel); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.deck-group h5 { margin: 8px 8px 4px; }
+.deck-group .deck-row { align-items: center; gap: 10px; padding: 6px 6px; border-bottom: 0; border-radius: 9px; cursor: pointer; }
+.deck-group .deck-row + .deck-row { box-shadow: 0 -1px 0 var(--hairline); }
+.deck-group .deck-row:active, .deck-group .deck-row:hover { background: var(--panel-2); box-shadow: none; }
+.deck-group .deck-row:hover + .deck-row { box-shadow: none; }
+.row-art { flex: none; width: 38px; height: 28px; border-radius: 6px; overflow: hidden; background: var(--panel-2); }
+.row-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; transform: scale(1.55); transform-origin: 50% 24%; display: block; }
+.deck-group .deck-row .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.deck-group .deck-row .qty { color: var(--muted); font-size: 12px; margin-right: 4px; width: auto; }
+.deck-list.maybe .row-art { opacity: .6; }
+/* Mana pips: plain colored circles */
+.mana { flex: none; display: inline-flex; gap: 2px; }
+.mp { width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 9.5px/1 var(--font); font-style: normal; color: #1a120e; box-shadow: inset 0 -1px 0 rgba(0,0,0,.25); }
+.mp.n { background: #cbc2b8; } .mp.W { background: #f4ecd2; } .mp.U { background: #7fb3dc; } .mp.B { background: #a89a94; } .mp.R { background: #ee8a6a; } .mp.G { background: #86c08f; }
+.mp.hy { background: #cbc2b8; }
+.mp.WU { background: linear-gradient(135deg, #f4ecd2 50%, #7fb3dc 50%); } .mp.UB { background: linear-gradient(135deg, #7fb3dc 50%, #a89a94 50%); } .mp.BR { background: linear-gradient(135deg, #a89a94 50%, #ee8a6a 50%); }
+.mp.RG { background: linear-gradient(135deg, #ee8a6a 50%, #86c08f 50%); } .mp.GW { background: linear-gradient(135deg, #86c08f 50%, #f4ecd2 50%); } .mp.WB { background: linear-gradient(135deg, #f4ecd2 50%, #a89a94 50%); }
+.mp.UR { background: linear-gradient(135deg, #7fb3dc 50%, #ee8a6a 50%); } .mp.BG { background: linear-gradient(135deg, #a89a94 50%, #86c08f 50%); } .mp.RW { background: linear-gradient(135deg, #ee8a6a 50%, #f4ecd2 50%); } .mp.GU { background: linear-gradient(135deg, #86c08f 50%, #7fb3dc 50%); }
+.hover-preview { position: fixed; z-index: 50; width: 250px; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.6); pointer-events: none; animation: enter .12s var(--ease); }

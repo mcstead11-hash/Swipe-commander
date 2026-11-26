@@ -19,15 +19,44 @@ function groupOf(c?: Card) {
   return GROUPS.find((g) => front.includes(g)) || 'Other';
 }
 
-function Row({ dc, onTap, onLong }: { dc: DeckCard; onTap: () => void; onLong: () => void }) {
-  const card = cached(dc.name);
+/** Mana cost as small colored pips (plain circles with letters, no official symbols). */
+export function ManaCost({ cost }: { cost: string }) {
+  const syms = cost.split(' // ')[0].match(/\{[^}]+\}/g) || [];
+  if (!syms.length) return null;
   return (
-    <li className="deck-row" {...longPress(onLong, onTap)}>
-      <span className="qty">{dc.qty > 1 ? dc.qty : ''}</span>
-      <span className="name">{dc.name}{card?.gameChanger && <> <GcStamp small /></>}</span>
-      <span className="muted small">{card?.manaCost.replace(/[{}]/g, '') || ''}</span>
+    <span className="mana" aria-label={cost}>
+      {syms.map((raw, i) => {
+        const s = raw.slice(1, -1);
+        const colors = s.split('/').filter((x) => 'WUBRG'.includes(x));
+        const cls = colors.length === 2 ? `mp hy ${colors[0]}${colors[1]}` : colors.length ? `mp ${colors[0]}` : 'mp n';
+        return <i key={i} className={cls}>{colors.length ? (s.includes('/P') ? 'ϕ' : '') : s}</i>;
+      })}
+    </span>
+  );
+}
+
+/** Small art from Scryfall's tiny card image (a few KB), cropped to the art box. */
+const thumbOf = (c?: Card) => c?.images[0]?.replace('/normal/', '/small/');
+
+function Row({ dc, onTap, onLong, onHover }: { dc: DeckCard; onTap: () => void; onLong: () => void; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
+  const card = cached(dc.name);
+  const thumb = thumbOf(card);
+  return (
+    <li className="deck-row" {...longPress(onLong, onTap)} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
+      <span className="row-art">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} />}</span>
+      <span className="name">{dc.qty > 1 && <span className="qty">{dc.qty}×</span>}{dc.name}{card?.gameChanger && <> <GcStamp small /></>}</span>
+      {card && <ManaCost cost={card.manaCost} />}
     </li>
   );
+}
+
+/** Desktop only: hovering a row shows the card next to the cursor. */
+function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
+  const card = cached(name);
+  if (!card?.images[0]) return null;
+  const left = x + 24 + 250 > innerWidth ? x - 24 - 250 : x + 24;
+  const top = Math.max(8, Math.min(y - 170, innerHeight - 358));
+  return <img className="hover-preview" src={card.images[0]} alt="" style={{ left, top }} />;
 }
 
 export function DeckView() {
@@ -40,6 +69,9 @@ export function DeckView() {
   const [playtest, setPlaytest] = useState(false);
   const [lookingFor, setLookingFor] = useState(false);
   const [finish, setFinish] = useState(false);
+  const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
+  const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
   if (!deck || !stats) return null;
   const main = deck.cards.filter((c) => c.board === 'main');
   const maybe = deck.cards.filter((c) => c.board === 'maybe');
@@ -83,24 +115,27 @@ export function DeckView() {
         <button className="link small" onClick={undo}>Undo Finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
       )}
       <p className="muted small">Tap a card for details. Long-press to swap it.</p>
+      <div className="deck-groups">
       {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
-        <section key={g}>
+        <section key={g} className="deck-group">
           <h5>{g} <span className="muted">{grouped.get(g)!.reduce((s, c) => s + c.qty, 0)}</span></h5>
           <ul className="deck-list">
             {grouped.get(g)!.sort((a, b) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0)).map((dc) => (
-              <Row key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />
+              <Row key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} />
             ))}
           </ul>
         </section>
       ))}
       {maybe.length > 0 && (
-        <section>
+        <section className="deck-group">
           <h5>Maybe pile <span className="muted">{maybe.length}</span></h5>
           <ul className="deck-list maybe">
-            {maybe.map((dc) => <Row key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />)}
+            {maybe.map((dc) => <Row key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} />)}
           </ul>
         </section>
       )}
+      </div>
+      {hover && !open && <HoverPreview {...hover} />}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
           <CardDetails card={openCard} actions={openDc && (
