@@ -46,3 +46,18 @@ describe('signpost card themes', () => {
     expect(t).toContain('Superfriends');
   });
 });
+
+describe('keyword themes', () => {
+  it('Compleated is not a theme; Proliferate and Superfriends are', async () => {
+    const { cardThemes } = await import('../src/engine/direction');
+    const vraska = card("Vraska, Betrayal's Sting", { typeLine: 'Legendary Planeswalker — Vraska', keywords: ['Compleated', 'Proliferate'],
+      oracle: 'Compleated\n0: You draw a card and you lose 1 life. Proliferate.\n−9: If target player has fewer than nine poison counters, they get poison counters.' });
+    const pool = [vraska, ...Array.from({ length: 4 }, (_, i) => card('p' + i, { keywords: ['Proliferate'], oracle: 'Proliferate.' })),
+      ...Array.from({ length: 4 }, (_, i) => card('c' + i, { keywords: ['Compleated'], oracle: 'Compleated' })),
+      ...Array.from({ length: 4 }, (_, i) => card('w' + i, { typeLine: 'Planeswalker — X', oracle: '+1: Draw a card.' }))];
+    const t = cardThemes(vraska, pool).map(chipLabel);
+    expect(t.some((l) => /compleated/i.test(l))).toBe(false);
+    expect(t).toContain('Proliferate');
+    expect(visionFeatures([vraska], []).features).not.toContain('kw:compleated');
+  });
+});

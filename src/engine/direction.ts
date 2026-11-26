@@ -42,7 +42,7 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
     const seen = new Set<string>();
     for (const f of mech(c)) {
-      if (f === 'theme:etb' || f === 'theme:draw' || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
+      if (f === 'theme:etb' || f === 'theme:draw' || !themeWorthy(f) || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
       const k = chipKey(f);
       const r = rep.get(k);
       if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) rep.set(k, f);
@@ -82,7 +82,10 @@ export function cardThemes(c: Card, pool: Card[], n = 2): string[] {
 
 const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);
 /** Mechanics that can stand for a deck direction (otags, themes, cared-about tribes, non-evergreen keywords). */
-const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f));
+const KW_THEMES = new Set(tuning.direction.keywordThemes.map((k) => 'kw:' + k));
+/** A keyword is a theme only if it's a known deck direction (Proliferate yes, Compleated no). */
+const themeWorthy = (f: string) => !f.startsWith('kw:') || KW_THEMES.has(f);
+const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f) && themeWorthy(f));
 
 /**
  * Each card's "direction": its most specific mechanic that at least
