@@ -62,8 +62,10 @@ const tuning = {
     // shares a Scryfall otag with a 🎯 card (found by an otag search)
     "spice.deepcut": 0,
     // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
-    jitter: 0.25
+    jitter: 0.25,
     // random exploration so the feed doesn't get stale
+    unbacked: -2
+    // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   },
   /* ---------- Feed phasing: unique cards first, "vegetables" later ----------
    * The main feed opens with cards that make the deck unique (synergy,
@@ -1082,8 +1084,11 @@ const tuning = {
     // compare each candidate with the last N cards you were shown
     recentSimilarity: 0.45,
     // overlap (0-1) with a recent card above which it's "too similar"
-    jitterReshuffleEvery: 8
+    jitterReshuffleEvery: 8,
     // re-roll the random tiebreak every N swipes
+    // With no deck goal there's nothing to steer by early on, so lean on what
+    // the sources know about this commander instead of random pulled-in cards.
+    noGoal: { synergyBoost: 1.5, unbackedUpToSpice: 3 }
   },
   /* ---------- Commander Brackets (1-5) ----------
    * A card is flagged if adding it would push the deck past these limits.
@@ -2971,6 +2976,13 @@ function scoreCard(card, cand, ctx, full = true) {
     const mine = featuresOf(card);
     const sim = Math.max(...ctx.recent.map((r) => featureSimilarity(mine, r)));
     if (sim > tuning.feed.recentSimilarity) signals.recentSimilar = sim;
+  }
+  if (!card.isLand && !gf.length) {
+    const N2 = tuning.feed.noGoal;
+    w["edhrec.synergy"] = (w["edhrec.synergy"] ?? 0) * N2.synergyBoost;
+    const vouched = Object.entries((cand == null ? void 0 : cand.signals) || {}).some(([k, v]) => k.includes(".") && !k.startsWith("spice.") && v > 0);
+    const fits = signals.vision || signals.visionPerfect || signals.lookingFor || (signals.steer ?? 0) > 0 || signals.theme || signals.owned;
+    if (!vouched && !fits && spiceLevel(ctx.deck) <= N2.unbackedUpToSpice) signals.unbacked = 1;
   }
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
   let score = 0;
