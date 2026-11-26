@@ -5,12 +5,12 @@ import { useFeed, type FeedFilter } from './hooks';
 import { SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
-import { LookingForSheet } from './LookingFor';
+import { useStats } from './hooks';
 
-export function SwipeView({ filter, header }: { filter: FeedFilter; header?: React.ReactNode }) {
+export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void }) {
   const feed = useFeed(filter);
   const { swipe, undo, loading, loadMore, superLike } = useStore();
-  const [lookingFor, setLookingFor] = useState(false);
+  const { stats } = useStats();
   const [details, setDetails] = useState(false);
   const cur = feed.current;
   const flags = cur ? feed.flagsFor(cur.card) : [];
@@ -22,6 +22,11 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
   return (
     <div className="swipe-view">
       {header}
+      {onOpenDeck && (
+        <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
+          <span>📚 Deck</span><b>{stats?.size ?? 0}/100</b><span className="muted">›</span>
+        </button>
+      )}
       <SwipeStack
         card={cur?.card}
         upcoming={feed.next.map((n) => n.card)}
@@ -41,10 +46,8 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
         <Cap label="Skip"><button className="round" onClick={() => swipeVia('left')} aria-label="Skip" title="Skip this card (swipe left)" disabled={!cur}>✕</button></Cap>
         <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile (swipe up)" disabled={!cur}>?</button></Cap>
         <Cap label="Add"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" title="Add to deck (swipe right)" disabled={!cur}>✓</button></Cap>
-        <Cap label="Find"><button className="round small" onClick={() => setLookingFor(true)} aria-label="What I'm looking for" title="Search a card and get more like it">🎯</button></Cap>
         <Cap label="Spice"><SpiceControl /></Cap>
       </div>
-      {lookingFor && <LookingForSheet onClose={() => setLookingFor(false)} />}
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={cur} flags={flags} actions={
