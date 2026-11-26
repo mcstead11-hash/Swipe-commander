@@ -14,15 +14,30 @@ import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
 import { Icon } from './Icons';
+import { ErrorBoundary } from './ErrorBoundary';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 export function App() {
+  const [screen, setScreen] = useState<Screen>('home');
+  const updateDeck = useStore((s) => s.updateDeck);
+  const goHome = () => setScreen('home');
+  // A crash on one screen shows a way back instead of a blank page. On the signpost
+  // screen, "start again" clears its saved draft so it reopens at the goal box.
+  return (
+    <ErrorBoundary resetKey={screen} onHome={goHome}
+      onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
+      resetLabel="Restart Deck Direction">
+      <Screens screen={screen} setScreen={setScreen} />
+    </ErrorBoundary>
+  );
+}
+
+function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) => void }) {
   const { hydrate, openDeck, loading } = useStore();
   const deck = useDeck();
   const [ready, setReady] = useState(false);
-  const [screen, setScreen] = useState<Screen>('home');
   const [tab, setTab] = useState<Tab>('swipe');
   const [search, setSearch] = useState(false);
   const { stats } = useStats();
@@ -44,7 +59,7 @@ export function App() {
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); setScreen(useStore.getState().decks.find((d) => d.id === id)?.directionDraft ? 'direction' : 'deck'); openDeck(id); }} />;
+    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (

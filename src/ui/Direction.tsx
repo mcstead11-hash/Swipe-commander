@@ -109,6 +109,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [optKey]);
 
+  const [extra, setExtra] = useState<Card[]>([]); // your own signpost cards added this round
+
   if (!deck) return null;
   if (!restored) return <div className="direction-screen"><Loader full text="Picking up where you left off" /></div>;
 
@@ -122,7 +124,6 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     } else if (on) { s.delete(c.name); setPerfect((p) => { const n = new Set(p); n.delete(c.name); return n; }); } else s.add(c.name);
     setSelected(s);
   };
-  const [extra, setExtra] = useState<Card[]>([]); // your own signpost cards added this round
   const addOwn = (c: Card) => { setExtra((x) => (x.some((y) => y.name === c.name) ? x : [...x, c])); setSelected((s) => new Set([...s, c.name])); setQ(''); setHits([]); };
   const next = () => {
     const chosen = [...options, ...extra].filter((c) => selected.has(c.name));
