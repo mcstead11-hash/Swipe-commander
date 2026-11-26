@@ -364,6 +364,8 @@ export const tuning = {
     add: 1, // manual add from search
     superLike: 2, // 🎯
     skip: -0.6, // left swipe: pushes away from that card's mechanics
+    strongYes: 2, // swipe up / long-press Add ("definitely yes"): pulls like a 🎯
+    strongNo: -1.8, // long-press Skip ("definitely not"): pushes away three times as hard as a skip
     rareShare: 0.02, // a mechanic on this share of the pool (or less) steers at full strength...
     commonFloor: 0.1, // ...fading as it gets common, down to this (e.g. "mentions artifacts")
     scale: 1.2, // how much pull it takes to reach full strength (smaller = sharper)
@@ -396,6 +398,8 @@ export const tuning = {
     maybe: 0.4,
     manualAdd: 1.2,
     superLike: 3.0, // "this is what I'm looking for"
+    strongYes: 3.0, // swipe up / long-press Add: adds the card and stars its mechanics like a 🎯 perfect fit
+    strongNo: -1.2, // long-press Skip: blacklists the card for this deck right away and pushes its mechanics down
     swapIn: 0.8,
     swapOut: -0.5,
     deckRate: 0.15, // how fast this deck's affinity moves
@@ -491,6 +495,7 @@ export const tuning = {
 
   /* ---------- Feed ---------- */
   feed: {
+    longPressMs: 450, // hold Add or Skip this long for "definitely yes" / "definitely not" (swipe up is also definitely yes)
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     lookahead: 3, // images to preload
     reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)

@@ -95,8 +95,15 @@ textarea.input { resize: vertical; }
 .swipe-label.right { color: var(--yes); left: 18px; transform: rotate(-12deg); }
 .swipe-label.left { color: var(--no); right: 18px; transform: rotate(12deg); }
 .swipe-label.up { color: var(--maybe); top: auto; bottom: 18%; }
+.swipe-label.up.strong { color: var(--yes); font-size: 34px; padding: 2px 16px; }
+/* Definitely yes / definitely not: a quick stamp on the card before it flies */
+.strong-mark { position: absolute; inset: 0; display: grid; place-items: center; font-size: 132px; font-weight: 800; line-height: 1; pointer-events: none; animation: strong-pop .32s cubic-bezier(.2,1.5,.5,1) both; }
+.strong-mark.yes { color: var(--yes); text-shadow: 0 0 28px color-mix(in srgb, var(--yes) 70%, transparent), 0 2px 6px rgba(0,0,0,.6); }
+.strong-mark.no { color: var(--no); text-shadow: 0 0 28px color-mix(in srgb, var(--no) 70%, transparent), 0 2px 6px rgba(0,0,0,.6); }
+@keyframes strong-pop { 0% { transform: scale(.3); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); opacity: .95; } }
+@media (prefers-reduced-motion: reduce) { .strong-mark { animation: none; } }
 .swipe-buttons { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 12px 0 14px; }
-.round { width: 58px; height: 58px; border-radius: 50%; background: var(--panel-2); font-size: 24px; color: var(--no); display: grid; place-items: center; }
+.round { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; width: 58px; height: 58px; border-radius: 50%; background: var(--panel-2); font-size: 24px; color: var(--no); display: grid; place-items: center; }
 .round.small { width: 44px; height: 44px; font-size: 19px; color: var(--muted); }
 .round.yes { color: var(--yes); }
 .empty-note { color: var(--muted); text-align: center; padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: center; }

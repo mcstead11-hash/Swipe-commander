@@ -61,9 +61,12 @@ interface Props {
   upcoming?: Card[];
   flags?: string[];
   combo?: string;
-  onSwipe: (dir: SwipeDir) => void;
+  /** `strong`: definitely yes (right) / definitely not (left). */
+  onSwipe: (dir: SwipeDir, strong?: boolean) => void;
   onTap: () => void;
   allowUp?: boolean;
+  /** Swiping up means "definitely yes" (a strong right) instead of its own direction. */
+  upStrong?: boolean;
   labels?: Partial<Record<SwipeDir, string>>;
   overlay?: React.ReactNode;
 }
@@ -74,9 +77,11 @@ const RAISED = 40;
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
+  /** Brief ★ / ✕ stamp confirming a definitely yes / definitely not. */
+  const [mark, setMark] = useState<'yes' | 'no' | null>(null);
   /** Impact counter: each strike remounts the flash + sparks. */
   const [hit, setHit] = useState(0);
   /** 'drag': hammer follows the finger; 'swing': Add button, hammer swings on its own; 'lift': strike done, hammer rises away. */
@@ -87,7 +92,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
   const stackRef = useRef<HTMLDivElement>(null);
   const struck = useRef(false);
 
-  useEffect(() => { setFly(null); setDrag({ x: 0, y: 0, active: false }); struck.current = false; }, [card?.name]);
+  useEffect(() => { setFly(null); setMark(null); setDrag({ x: 0, y: 0, active: false }); struck.current = false; }, [card?.name]);
 
   // Preload the next few images
   useEffect(() => {
@@ -112,8 +117,19 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
   const pending = useRef(false);
   useEffect(() => { pending.current = false; }, [card?.name]);
   const go = (dir: SwipeDir, delay = 0) => setTimeout(() => { setFly(dir); setTimeout(() => onSwipe(dir), 180); }, delay);
+  /** Definitely yes / not: stamp ★ or ✕ on the card, then send it off (yes flies up, no flies left). */
+  const commitStrong = (dir: 'right' | 'left') => {
+    if (pending.current) return;
+    pending.current = true;
+    setMode('idle');
+    struck.current = false;
+    setMark(dir === 'right' ? 'yes' : 'no');
+    if (navigator.vibrate) navigator.vibrate(dir === 'right' ? [12, 40, 22] : 25);
+    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => onSwipe(dir, true), 180); }, reduced() ? 150 : 320);
+  };
   const commit = (dir: SwipeDir, fromDrag = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
+    if (dir === 'up' && upStrong) return commitStrong('right');
     pending.current = true;
     if (dir !== 'right' || reduced()) {
       if (navigator.vibrate) navigator.vibrate(8);
@@ -137,7 +153,12 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
 
   // Expose button-triggered swipes
   useEffect(() => {
-    const h = (e: Event) => commit((e as CustomEvent).detail as SwipeDir);
+    const h = (e: Event) => {
+      const d = (e as CustomEvent).detail as SwipeDir | { dir: SwipeDir; strong?: boolean };
+      if (typeof d === 'string') commit(d);
+      else if (d.strong && d.dir !== 'up') commitStrong(d.dir);
+      else commit(d.dir);
+    };
     window.addEventListener('sc-swipe', h);
     return () => window.removeEventListener('sc-swipe', h);
   });
@@ -172,7 +193,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
 
   const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : null;
   const transform = flyTransform || `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 18}deg)`;
-  const L = { right: 'Add', left: 'Skip', up: 'Maybe', ...labels };
+  const L = { right: 'Add', left: 'Skip', up: upStrong ? '★' : 'Maybe', ...labels };
 
   const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : drag.x)) / THRESH));
   return (
@@ -226,12 +247,36 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
             {combo && <div className="flag-pill combo-pill">{combo}</div>}
           </div>
         )}
-        {dir && <div className={'swipe-label ' + dir}>{L[dir]}</div>}
+        {dir && !mark && <div className={'swipe-label ' + dir + (dir === 'up' && upStrong ? ' strong' : '')}>{L[dir]}</div>}
+        {mark && <div className={'strong-mark ' + mark} aria-hidden>{mark === 'yes' ? '★' : '✕'}</div>}
       </div>
     </div>
   );
 }
 
-export function swipeVia(dir: SwipeDir) {
-  window.dispatchEvent(new CustomEvent('sc-swipe', { detail: dir }));
+export function swipeVia(dir: SwipeDir, strong = false) {
+  window.dispatchEvent(new CustomEvent('sc-swipe', { detail: strong ? { dir, strong } : dir }));
+}
+
+/**
+ * Tap does `onTap`; holding for tuning.feed.longPressMs does `onHold` instead
+ * (definitely yes / definitely not on the Add and Skip buttons). Hidden: nothing shows until it fires.
+ */
+export function useLongPress(onTap: () => void, onHold: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const held = useRef(false);
+  const clear = () => { clearTimeout(timer.current); timer.current = undefined; };
+  useEffect(() => clear, []);
+  return {
+    onPointerDown: () => {
+      held.current = false;
+      clear();
+      timer.current = setTimeout(() => { held.current = true; timer.current = undefined; onHold(); }, tuning.feed.longPressMs);
+    },
+    onPointerUp: clear,
+    onPointerLeave: clear,
+    onPointerCancel: clear,
+    onContextMenu: (e: React.SyntheticEvent) => e.preventDefault(), // no long-press menu on phones
+    onClick: () => { if (held.current) { held.current = false; return; } clear(); onTap(); },
+  };
 }
