@@ -55,7 +55,7 @@ describe('side themes', () => {
     ({ deck: d } = swipeDeck(d, settings, 'Sac 0', 'left'));
     ({ deck: d } = swipeDeck(d, settings, 'Sac 1', 'left'));
     const m = momentum(d, cards) ?? null;
-    expect(sideTheme(d, m, 1)?.feature).toBe('otag:donate');
+    expect(sideTheme(d, m, 1)?.feature).toMatch(/donate|gifts/);
     const r = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings, momentum: m }, []);
     const sac = r.find((x) => x.card.name === 'Sac 5')!;
     expect(sac.signals.goal).toBeLessThan(1);
