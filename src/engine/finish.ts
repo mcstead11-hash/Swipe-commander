@@ -270,7 +270,12 @@ export function stapleRoles(input: FinishInput, picked: string[] = []): StapleRo
     .filter((r) => r.want > 0 && r.want - r.have >= R.minShort);
 }
 
-/** The cards for one pick round: the best-scoring cards for `role` that Finish could add. */
+/**
+ * The cards for one pick round. Staples lead: how widely played a card is (EDHREC inclusion
+ * for this commander, or its overall EDHREC rank) weighs most, then fit with this deck (the
+ * usual score, as a rank) and EDHREC synergy as tiebreaks, with a small nudge against very
+ * expensive cards. So Sol Ring and Cultivate beat a niche on-theme ramp card.
+ */
 export function stapleOptions(input: FinishInput, role: string, picked: string[] = [], seen: Iterable<string> = []): Scored[] {
   const deck = withPicked(input.deck, picked);
   const stats = deckStats(deck);
@@ -278,7 +283,17 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
   const isBlocked = blocker(deck, input, stats);
   const ctx = { deck, stats, baseline: input.baseline, settings: input.settings, deckFeatures: deckFeatureCounts(deck, cached) };
   const fits = input.poolCards.filter((c) => !c.isLand && !skip.has(c.name) && rolesOf(c).includes(role));
-  return rank(fits, input.pool, ctx, input.identity).filter((s) => !isBlocked(s.card)).slice(0, tuning.finish.rounds.options);
+  const S = tuning.finish.rounds.staple;
+  const ranked = rank(fits, input.pool, ctx, input.identity).filter((s) => !isBlocked(s.card));
+  const clamp = (x: number) => Math.max(0, Math.min(1, x));
+  const value = (s: Scored, i: number) => {
+    const inc = clamp((s.signals['edhrec.inclusion'] ?? 0) / S.inclusionFull);
+    const r = s.card.edhrecRank;
+    const global = r ? clamp(1 - Math.log10(r) / Math.log10(S.rankFloor)) : 0;
+    return S.popularity * Math.max(inc, global) + S.fit * (1 - i / Math.max(1, ranked.length))
+      + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - S.mvFrom);
+  };
+  return ranked.map((s, i) => ({ s, v: value(s, i) })).sort((a, b) => b.v - a.v).slice(0, tuning.finish.rounds.options).map((x) => x.s);
 }
 
 /** Merge the accepted adds into the deck's card list (basics stack onto existing copies). */
