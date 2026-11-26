@@ -118,12 +118,15 @@ export interface Baseline {
   version?: number; // BASELINE_VERSION it was computed with; older ones are recomputed on load
 }
 
+export type DeckSite = 'moxfield' | 'archidekt';
+
 export interface Settings {
   collectionOn: boolean;
   collection: string[]; // owned card names
   globalAffinity: Record<string, number>;
   pickCounts: Record<string, number>; // name -> times picked across decks
   gistId?: string;
+  deckSite?: DeckSite; // where decks get exported to (default moxfield)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;
