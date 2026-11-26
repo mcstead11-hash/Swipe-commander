@@ -469,6 +469,7 @@ export const tuning = {
   feed: {
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     lookahead: 3, // images to preload
+    reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,
