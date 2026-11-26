@@ -68,3 +68,17 @@ describe('"You keep picking X" only offers real themes', () => {
     expect(chipLabel('otag:sacrifice-outlet')).toBe('Sacrifice Outlet');
   });
 });
+
+describe('evergreen keywords are not themes unless the card cares', () => {
+  it('a flyer is not a Flying card; a flyers lord is', () => {
+    const bird = card('Bird', { typeLine: 'Creature — Bird', keywords: ['Flying'], oracle: 'Flying, vigilance\nWhen this enters, draw a card.' });
+    expect(themes(bird)).not.toContain('theme:flying');
+    expect(themeFeaturesOf(bird).some((f) => f.includes('flying') || f.includes('vigilance'))).toBe(false);
+    expect(themes(card('Lord', { typeLine: 'Creature', oracle: 'Flying\nOther creatures you control with flying get +1/+1.' }))).toContain('theme:flying');
+    expect(themes(card('Wall', { typeLine: 'Creature', oracle: "This can't be blocked except by creatures with flying." }))).not.toContain('theme:flying');
+  });
+  it('lifelink on the card itself is not lifegain; granting it is', () => {
+    expect(themes(card('Vamp', { typeLine: 'Creature', keywords: ['Lifelink'], oracle: 'Lifelink' }))).not.toContain('theme:lifegain');
+    expect(themes(card('Banner', { typeLine: 'Enchantment', oracle: 'Creatures you control have lifelink.' }))).toContain('theme:lifegain');
+  });
+});
