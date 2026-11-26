@@ -74,20 +74,21 @@ export const tuning = {
    * Picks aren't added to the deck; their mechanics steer the feed.
    */
   direction: {
-    targetPicks: 5, // rounds keep coming until you've picked this many cards
-    maxRounds: 12, // ...or this many rounds have gone by (you can also tap Done any time)
+    rounds: 3, // signpost rounds; pick as many of each round's cards as fit (or none)
     skipWeight: 1, // a skipped round counts against each shown card's mechanics this much
     passedWeight: 0.3, // the cards you didn't pick in a round you did pick from count a little against too
     rejectPenalty: 1.5, // how hard later rounds steer away from rejected mechanics
     cardsPerRound: 3,
-    contrastPerRound: 1, // from round 2 on
+    openRounds: 2, // the first rounds show 3 different, not-yet-seen directions even after a pick...
+    contrastPerRound: 1, // ...then each round builds on your picks plus this many new direction(s)
     diversity: 2.5, // how hard round 1 pushes the options apart
     buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
     visionFeatures: 6, // mechanic chips inferred from your picks
     seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
     superLikeFeatures: 4, // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
-    poolSize: 150, // how many top candidates the rounds draw from
+    poolSize: 300, // how many top candidates the rounds draw from
+    minClusterSize: 3, // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
   },
 
@@ -125,6 +126,23 @@ export const tuning = {
       attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
     } as Record<string, string[]>,
     roundBoost: 1.5, // how much the direction rounds favor cards matching your goal
+    // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
+    // Any word that is itself an otag in steering.otags ("bounce", "wheel", "clone") also matches.
+    otags: {
+      'give': ['donate'], 'giving': ['donate'], 'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
+      'steal': ['theft', 'threaten'], 'theft': ['theft'], 'borrow': ['threaten'], 'take their': ['theft', 'threaten'],
+      'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death': ['death-trigger'],
+      'landfall': ['landfall', 'lands-matter'], 'lands': ['lands-matter', 'extra-land'], 'extra land': ['extra-land'],
+      'bounce': ['bounce'], 'return to hand': ['bounce'], 'blink': ['blink', 'flicker-creature'], 'flicker': ['blink', 'flicker-creature'],
+      'clone': ['clone'], 'copy': ['copy', 'copy-spell'], 'reanimat': ['reanimate'], 'graveyard': ['self-mill', 'reanimate'], 'self-mill': ['self-mill'],
+      'mill': ['mill'], 'wheel': ['wheel'], 'discard': ['discard', 'discard-matters'], 'madness': ['madness'],
+      'group hug': ['group-hug'], 'help everyone': ['group-hug'], 'punish': ['punisher'], 'pillow': ['pillowfort'], 'leave me alone': ['pillowfort'],
+      'tax': ['tax'], 'extra combat': ['extra-combat'], 'counters': ['counters-matter'], '+1/+1': ['counters-matter'],
+      'token': ['synergy-token'], 'go wide': ['synergy-token', 'anthem'], 'anthem': ['anthem'], 'lifegain': ['synergy-lifegain', 'lifegain-matters'], 'gain life': ['synergy-lifegain', 'lifegain-matters'],
+      'drain': ['life-drain'], 'enchant': ['enchantress', 'synergy-enchantment'], 'artifact': ['synergy-artifact'], 'equipment': ['synergy-equipment'], 'voltron': ['synergy-equipment'],
+      'everyone draw': ['group-hug'], 'each player draw': ['group-hug'], 'instant': ['cast-trigger'], 'sorcer': ['cast-trigger'], 'spellsling': ['cast-trigger'], 'extra turn': ['extra-turn'],
+      'chaos': ['coin-flip'], 'coin': ['coin-flip'], 'random': ['coin-flip'], 'vote': ['voting'], 'ping': ['pinger'], 'untap': ['untapper'], 'lure': ['lure'],
+    } as Record<string, string[]>,
   },
 
   /* ---------- Combos (2-3 card infinites, via Commander Spellbook) ----------
@@ -241,6 +259,13 @@ export const tuning = {
     commonFloor: 0.1, // ...fading as it gets common, down to this (e.g. "mentions artifacts")
     scale: 1.2, // how much pull it takes to reach full strength (smaller = sharper)
     reasonMin: 0.4, // pull from one card needed to say "Because you added X"
+    // Side themes: something you keep picking that isn't in your deck goal.
+    goalRelaxAt: 2.5, // net skip pull on a goal mechanic that halves its goal boost (keep skipping goal cards and the goal backs off)...
+    goalRelaxFloor: 0.25, // ...down to this share of the boost
+    sideEvery: 4, // every Nth card comes from your strongest off-goal theme (0 = off)...
+    sideMinAccepts: 1, // ...once you've picked this many of its cards recently
+    sideMinIdf: 0.3, // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")
+    suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',

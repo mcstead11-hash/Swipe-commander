@@ -89,3 +89,25 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
   }
   return best >= S.reasonMin && value > 0 ? { value, because, via } : { value };
 }
+
+/**
+ * The strongest theme you're picking that isn't part of your deck goal or vision:
+ * the mechanic shared by the most recent accepts (Scryfall otags and text themes only).
+ */
+export function sideTheme(deck: Deck, m: Momentum | undefined | null, minAccepts: number): { feature: string; count: number } | undefined {
+  if (!m) return undefined;
+  const S = tuning.steering;
+  const own = new Set([...(deck.vision?.goalFeatures || []), ...(deck.vision?.features || []), ...(deck.dismissedThemes || [])]);
+  const count = new Map<string, number>();
+  for (const a of m.accepts) for (const f of a.feats) {
+    if (own.has(f) || !(f.startsWith('otag:') || f.startsWith('theme:')) || m.idf(f) < S.sideMinIdf) continue;
+    count.set(f, (count.get(f) || 0) + 1);
+  }
+  let best: { feature: string; count: number } | undefined, bestV = 0;
+  for (const [f, n] of count) {
+    if (n < minAccepts) continue;
+    const v = (m.pull.get(f) || 0) * m.idf(f);
+    if (v > bestV) { bestV = v; best = { feature: f, count: n }; }
+  }
+  return best;
+}

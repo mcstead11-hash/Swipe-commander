@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
-import { rank, pickNext, spiceOf, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
+import { rank, pickFeed, spiceOf, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
 import { cached, isBasic } from '../data/cards';
 import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
 import { comboPieces, comboBadge } from '../engine/combos';
+import { momentum, sideTheme } from '../engine/steer';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -56,16 +57,17 @@ function useFeedInner(filter: FeedFilter) {
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
   return useMemo(() => {
-    if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '' };
+    if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined };
     const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
     const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
-    let ranked = rank(cards, pool, ctx, identity);
+    const ctxM = { ...ctx, momentum: momentum(deck, cards) ?? null };
+    let ranked = rank(cards, pool, ctxM, identity);
     // Resume on the saved undecided card even if this batch of candidates doesn't include it yet.
     const savedName = deck.pinned?.[filter.kind + ':' + ((filter as { role?: string }).role || '')];
     const savedCard = savedName ? cached(savedName) : undefined;
-    if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctx), ...ranked];
+    if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctxM), ...ranked];
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
     const feedKey = filter.kind + ':' + ((filter as { role?: string }).role || '');
@@ -73,11 +75,12 @@ function useFeedInner(filter: FeedFilter) {
     const saved = deck.pinned?.[feedKey];
     const current = filter.kind === 'lands'
       ? pinCurrent(pin.current, pinKey, deck.history.length, ranked.filter((r) => !isBasic(r.card.name)), () => ranked.find((r) => !isBasic(r.card.name)), saved)
-      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickNext(ranked, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth), saved);
+      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickFeed(ranked, deck, ctxM.momentum, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth), saved);
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));
-    return { ranked, current, next: rest, status, flagsFor, comboFor, feedKey };
+    const side = filter.kind === 'main' ? sideTheme(deck, ctxM.momentum, tuning.steering.suggestAt) : undefined;
+    return { ranked, current, next: rest, status, flagsFor, comboFor, feedKey, side };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, (filter as { role?: string }).role]);
 }

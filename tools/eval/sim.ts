@@ -6,7 +6,8 @@
  */
 import { seedCards, cached } from '../../src/data/cards';
 import { loadIndexes, addCardOtags, otagsOf } from '../../src/engine/roles';
-import { rank, pickNext, deckFeatureCounts, spiceOf } from '../../src/engine/score';
+import { rank, pickFeed, deckFeatureCounts, spiceOf } from '../../src/engine/score';
+import { momentum } from '../../src/engine/steer';
 import { deckStats } from '../../src/engine/stats';
 import { staplePhase } from '../../src/engine/phase';
 import { swipeDeck } from '../../src/engine/swipe';
@@ -56,9 +57,10 @@ export function run(s: Snapshot, persona: Persona, n: number, seed: number, onSh
   for (let i = 0; i < n; i++) {
     const stats = deckStats(deck);
     const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
-    const ranked = rank(cards, pool, ctx, s.identity);
+    const m = momentum(deck, cards) ?? null;
+    const ranked = rank(cards, pool, { ...ctx, momentum: m }, s.identity);
     const sp = spiceOf(deck);
-    const next = pickNext(ranked, r, sp.explore, sp.exploreDepth);
+    const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth);
     if (!next) break;
     const liked = persona.likes(next.card.name, i);
     shown.push({ name: next.card.name, liked });
@@ -118,11 +120,13 @@ export function windows(s: Snapshot, persona: Persona, wins: [number, number][],
 const pct = (x: number) => `${Math.round(x * 100)}%`.padStart(4);
 
 /** Scenarios: which snapshot, what the player is after. */
-export const SCENARIOS = [
+export const SCENARIOS: { snap: string; label: string; like: string[]; hit?: string[] }[] = [
   { snap: 'tatyova', label: 'Tatyova, no goal: player wants landfall', like: ['landfall', 'lands-matter'] },
   { snap: 'teysa', label: 'Teysa Karlov, no goal: player wants sacrifice/death triggers', like: ['sacrifice-outlet', 'death-trigger'] },
   { snap: 'zedruu', label: 'Zedruu, no goal: player wants donate/give-away', like: ['donate', 'threaten', 'group-hug', 'punisher'] },
-  { snap: 'tatyova-goal', label: 'Tatyova, goal "landfall": player wants bounce within it', like: ['bounce'] },
+  { snap: 'tatyova-goal', label: 'Tatyova, goal "landfall": player wants only bounce', like: ['bounce'] },
+  { snap: 'tatyova-goal', label: 'Tatyova, goal "landfall": player takes landfall and bounce (bounce share)', like: ['landfall', 'lands-matter', 'bounce'], hit: ['bounce'] },
+  { snap: 'teysa-goal', label: 'Teysa, goal "tokens": player takes tokens and lifegain (lifegain share)', like: ['synergy-token', 'lifegain', 'life-drain'], hit: ['lifegain', 'life-drain'] },
 ];
 export const PIVOTS = [
   { snap: 'teysa', label: 'Teysa: sacrifice for 15 swipes, then switches to lifegain', a: ['sacrifice-outlet', 'death-trigger'], b: ['lifegain', 'life-drain'] },
@@ -140,8 +144,9 @@ export function report(poolOtags: boolean, only?: string[]) {
     if (only && !only.includes(sc.snap)) continue;
     const s = loadSnapshot(sc.snap); install(s, poolOtags);
     const like = memberSet(s, sc.like);
-    const base = baseRate(s, (n) => like.has(n));
-    const w = windows(s, { label: sc.label, likes: (n) => like.has(n) }, W);
+    const hitSet = sc.hit ? memberSet(s, sc.hit) : like;
+    const base = baseRate(s, (n) => hitSet.has(n));
+    const w = windows(s, { label: sc.label, likes: (n) => like.has(n) }, W, simOpts.seeds, (n) => hitSet.has(n));
     lines.push(`${sc.label}\n  unsteered top-40: ${pct(base)} | swipes 1-10: ${pct(w[0])} | 11-20: ${pct(w[1])} | 21-40: ${pct(w[2])}`);
   }
   for (const p of PIVOTS) {

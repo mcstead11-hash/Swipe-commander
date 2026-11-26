@@ -44,3 +44,32 @@ describe('steering', () => {
     expect(firstSac).toBeGreaterThan(firstGeneric);
   });
 });
+
+describe('side themes', () => {
+  it('every 4th card comes from an off-goal theme you picked, and skipping goal cards relaxes the goal', async () => {
+    const { pickFeed } = await import('../src/engine/score');
+    const { momentum, sideTheme } = await import('../src/engine/steer');
+    const { cards, cands } = pool();
+    let d = deck({ spice: 2, vision: { picks: [], features: [], goal: 'sac', goalFeatures: ['otag:sacrifice-outlet'] } });
+    ({ deck: d } = swipeDeck(d, settings, 'Donate 0', 'right'));
+    ({ deck: d } = swipeDeck(d, settings, 'Sac 0', 'left'));
+    ({ deck: d } = swipeDeck(d, settings, 'Sac 1', 'left'));
+    const m = momentum(d, cards) ?? null;
+    expect(sideTheme(d, m, 1)?.feature).toMatch(/donate|gifts/);
+    const r = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings, momentum: m }, []);
+    const sac = r.find((x) => x.card.name === 'Sac 5')!;
+    expect(sac.signals.goal).toBeLessThan(1);
+    expect(pickFeed(r, d, m, () => 0.99)!.card.name.startsWith('Donate')).toBe(true); // swipeCount 3 -> side slot
+  });
+});
+
+describe('goal text to otags', () => {
+  it('maps free text to Scryfall mechanics', async () => {
+    const { goalFeatures } = await import('../src/engine/goal');
+    expect(goalFeatures('give my opponents stuff')).toContain('otag:donate');
+    expect(goalFeatures('bounce my lands for value')).toEqual(expect.arrayContaining(['otag:bounce', 'otag:lands-matter']));
+    expect(goalFeatures('keeping islands')).not.toContain('otag:pinger');
+    expect(goalFeatures('keeping islands')).not.toContain('otag:lands-matter');
+    expect(goalFeatures('+1/+1 counters everywhere')).toContain('otag:counters-matter');
+  });
+});

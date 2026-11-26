@@ -4,10 +4,13 @@ import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
 import { isMechanic } from './score';
 import { isGenericStaple } from './phase';
+import { steerFeatures } from './steer';
 
 /** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
 
 const mech = (c: Card) => new Set(featuresOf(c).filter(isMechanic));
+/** Did a pick match the goal? */
+export const hitsGoal = (c: Card, goal: string[]) => goal.some((g) => mech(c).has(g));
 
 function similarity(a: Set<string>, b: Set<string>) {
   if (!a.size || !b.size) return 0;
@@ -44,7 +47,31 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
   return { features, starred: features.filter((f) => starred.has(f)) };
 }
 
-export interface DirectionRound { shown: Card[]; pick: Card | null }
+const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);
+/** Mechanics that can stand for a deck direction (otags, themes, cared-about tribes, non-evergreen keywords). */
+const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f));
+
+/**
+ * Each card's "direction": its most specific mechanic that at least
+ * tuning.direction.minClusterSize cards in the pool share (so it's a real
+ * direction, not a one-off). Rarer beats more common.
+ */
+function clusterer(pool: Card[]) {
+  const df = new Map<string, number>();
+  for (const c of pool) for (const f of new Set(directionFeatures(c))) df.set(f, (df.get(f) || 0) + 1);
+  const min = tuning.direction.minClusterSize;
+  return (c: Card): string | undefined => {
+    let best: string | undefined, bn = Infinity;
+    for (const f of directionFeatures(c)) {
+      const n = df.get(f) || 0;
+      if (n >= min && (n < bn || (n === bn && f.startsWith('otag:')))) { bn = n; best = f; }
+    }
+    return best;
+  };
+}
+
+/** One signpost round: the options shown and the ones you picked (none = "None of these"). */
+export interface DirectionRound { shown: Card[]; picks: Card[] }
 
 /**
  * Mechanics you've said "not this" to: every card in a skipped round, and
@@ -54,11 +81,11 @@ export interface DirectionRound { shown: Card[]; pick: Card | null }
 export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
   const D = tuning.direction;
   const out = new Map<string, number>();
-  const liked = new Set(log.flatMap((r) => (r.pick ? [...mech(r.pick)] : [])));
+  const liked = new Set(log.flatMap((r) => r.picks.flatMap((p) => [...mech(p)])));
   for (const r of log) {
-    const w = r.pick ? D.passedWeight : D.skipWeight;
+    const w = r.picks.length ? D.passedWeight : D.skipWeight;
     for (const c of r.shown) {
-      if (r.pick && c.name === r.pick.name) continue;
+      if (r.picks.some((p) => p.name === c.name)) continue;
       for (const f of mech(c)) if (!liked.has(f)) out.set(f, (out.get(f) || 0) + w);
     }
   }
@@ -98,8 +125,34 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
       if (best > -Infinity) out.push(from[bi]);
     }
   };
-  if (!picks.length) {
-    diversePick(eligible, D.cardsPerRound);
+  // Directions you've already been shown (or said no to) don't come back as round-1-style options.
+  const cluster = clusterer(eligible.map((x) => x.c));
+  const seen = new Set([...shown].map((n) => pool.find((c) => c.name === n)).filter((c): c is Card => !!c).map(cluster).filter(Boolean));
+  /** n cards from n different, not-yet-shown directions: the best card of each, weighted to the strongest directions. */
+  const spread = (n: number) => {
+    const champs = new Map<string, (typeof eligible)[number]>();
+    for (const x of eligible) {
+      if (out.includes(x)) continue;
+      const k = cluster(x.c);
+      if (!k || seen.has(k) || out.some((o) => cluster(o.c) === k)) continue;
+      if (!champs.has(k)) champs.set(k, x); // eligible is sorted best first
+    }
+    const ranked = [...champs.values()];
+    diversePick(ranked, n, D.diversity);
+  };
+  const round = Math.floor(shown.size / D.cardsPerRound); // 0-based
+  if (!picks.length || round < D.openRounds) {
+    // Round 1 always shows your goal: the best card for each goal mechanic (up to all but one slot), then fresh directions.
+    if (round === 0 && seed.length) {
+      for (const g of seed) {
+        if (out.length >= D.cardsPerRound - 1) break;
+        const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
+        if (x) out.push(x);
+      }
+      out.forEach((o) => { const k = cluster(o.c); if (k) seen.add(k); });
+    }
+    spread(D.cardsPerRound - out.length);
+    if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
     const picked = new Set(picks.flatMap((p) => [...mech(p)]));
     const star = new Set(picks.filter((p) => perfect.has(p.name)).flatMap((p) => [...mech(p)]));
@@ -112,8 +165,13 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
     const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound);
     // build-on options: strong fit, but different from each other
     diversePick(building.slice(0, 40).map((x) => ({ ...x, base: x.base + x.fit * 2 })), nBuild, D.buildDiversity);
-    const contrast = withFit.filter((x) => x.fit < 0.1 && !out.some((o) => o.c === x.c)).sort((a, b) => b.base - a.base);
-    out.push(...contrast.slice(0, D.cardsPerRound - out.length));
+    // contrast: a direction you haven't been shown yet
+    const before = out.length;
+    spread(D.cardsPerRound - out.length);
+    if (out.length === before) {
+      const contrast = withFit.filter((x) => x.fit < 0.1 && !out.some((o) => o.c === x.c)).sort((a, b) => b.base - a.base);
+      out.push(...contrast.slice(0, D.cardsPerRound - out.length));
+    }
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   }
   return out.map((x) => x.c);

@@ -223,20 +223,25 @@ describe('deck direction', () => {
     expect(subs.size).toBe(3);
   });
   it('later rounds build on picks with one contrast card', () => {
-    const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name]), deck(), new Set(), () => 0);
+    // round 3 (the first rounds are all fresh directions; tuning.direction.openRounds)
+    const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name, 'x1', 'x2', 'x3', 'x4', 'x5']), deck(), new Set(), () => 0);
     expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBe(2);
     expect(r.filter((c) => !c.typeLine.includes('Elf')).length).toBe(1);
   });
+  it('the first two rounds show three different directions, even after a pick', () => {
+    const r = nextRound(all, cands, [elves[0]], new Set([elves[0].name, counters[0].name, lands[0].name]), deck(), new Set(), () => 0);
+    expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBeLessThanOrEqual(1);
+  });
   it('a skipped round steers the next round away from those mechanics', () => {
     const shownR1 = [elves[0], counters[0], lands[0]];
-    const rej = rejectedFeatures([{ shown: [elves[0], counters[0]], pick: null }]);
+    const rej = rejectedFeatures([{ shown: [elves[0], counters[0]], picks: [] }]);
     expect(rej.get('sub:elf')).toBe(1);
     const r = nextRound(all, cands, [], new Set(shownR1.map((c) => c.name)), deck(), new Set(), () => 0, [], rej);
     expect(r[0].typeLine).toContain('Wurm');
     expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBeLessThanOrEqual(1);
   });
   it('passed-over cards count lightly, and anything you picked is forgiven', () => {
-    const rej = rejectedFeatures([{ shown: [elves[0], counters[0], lands[0]], pick: elves[0] }, { shown: [elves[1], counters[1]], pick: null }]);
+    const rej = rejectedFeatures([{ shown: [elves[0], counters[0], lands[0]], picks: [elves[0]] }, { shown: [elves[1], counters[1]], picks: [] }]);
     expect(rej.has('sub:elf')).toBe(false);
     expect(rej.get('sub:hydra')).toBeCloseTo(1.3);
     expect(rej.get('sub:wurm')).toBeCloseTo(0.3);
