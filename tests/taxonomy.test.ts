@@ -36,6 +36,7 @@ const cases: [Card, string[], string[]][] = [
   [real('Mutilate', 'Sorcery', '{2}{B}{B}', 'All creatures get -1/-1 until end of turn for each Swamp you control.', ['lands-matter']), [], ['landfall']],
   [real('Imprisoned in the Moon', 'Enchantment — Aura', '{2}{U}', 'Enchant creature, land, or planeswalker\nEnchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.', [], ['Enchant']), [], ['auras', 'superfriends']],
   [real('Blood Artist', 'Creature — Vampire', '{1}{B}', 'Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.', ['death-trigger', 'life-drain']), ['drain', 'sacrifice'], []],
+  [real('Teysa Karlov', 'Legendary Creature — Human Advisor', '{2}{W}{B}', 'If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\nCreature tokens you control have vigilance and lifelink.'), ['sacrifice', 'tokens'], []],
 ];
 
 describe('theme taxonomy on real cards (live audit)', () => {
