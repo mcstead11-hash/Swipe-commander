@@ -226,7 +226,8 @@ const THEMES = [
   {
     key: "landfall",
     label: "Landfall",
-    otags: ["landfall", "lands-matter", "extra-land"],
+    otags: ["landfall", "extra-land"],
+    weakOtags: ["lands-matter"],
     keywords: ["Landfall"],
     text: ["\\blandfall\\b", "whenever (?:a|one or more) lands? (?:you control )?enters?", "lands? enters? (?:the battlefield )?under your control", "play an additional land", "play (?:lands|land cards|any number of lands) from", "land cards? from your graveyard", "for each land you control", "number of lands you control", "sacrifice a land:"],
     query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")'
@@ -456,7 +457,8 @@ const THEMES = [
   {
     key: "toughness",
     label: "Toughness Matters",
-    otags: ["toughness-matters", "synergy-defender"],
+    otags: ["synergy-defender"],
+    weakOtags: ["toughness-matters"],
     text: ["damage equal to its toughness", "combat damage equal to (?:its|their) toughness", "assigns combat damage equal to its toughness", "creatures? (?:you control )?with defender", "greatest toughness", "toughness greater than its power"],
     query: '(o:"equal to its toughness" or o:"with defender")'
   },
