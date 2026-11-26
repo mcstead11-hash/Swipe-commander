@@ -37,6 +37,7 @@ export const tuning = {
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
+    steer: 6, // pull from your last few swipes toward their mechanics, away from skipped ones (see steering below)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
     'lookingFor.found': 0.5, // found by a text search built from a 🎯 card
@@ -221,6 +222,34 @@ export const tuning = {
       'evasion', 'extra-combat', 'extra-turn', 'pump', 'protection', 'pillowfort', 'stax', 'tax', 'lure', 'chaos', 'coin-flip',
       'enchantress', 'spellslinger', 'storm', 'proliferate', 'counters-matter', 'equipment-matters', 'voltron', 'theft', 'steal',
     ] as string[],
+  },
+
+  /* ---------- Steering: your last swipes change what comes next, right away ----------
+   * Every swipe re-ranks everything after the card on screen. Recent accepts pull
+   * toward their mechanics (Scryfall otags, text themes, keywords), skips push away,
+   * newer swipes count more. Weight: weights.steer. Tested with tools/eval (live data).
+   */
+  steering: {
+    halfLife: 3, // a swipe this many swipes ago counts half as much as the newest one
+    window: 20, // swipes looked back at
+    accept: 1, // right swipe
+    maybe: 0.5, // up (maybe pile)
+    add: 1, // manual add from search
+    superLike: 2, // 🎯
+    skip: -0.6, // left swipe: pushes away from that card's mechanics
+    rareShare: 0.02, // a mechanic on this share of the pool (or less) steers at full strength...
+    commonFloor: 0.1, // ...fading as it gets common, down to this (e.g. "mentions artifacts")
+    scale: 1.2, // how much pull it takes to reach full strength (smaller = sharper)
+    reasonMin: 0.4, // pull from one card needed to say "Because you added X"
+    tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
+    // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
+    otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',
+      'synergy-sacrifice', 'synergy-token', 'anthem', 'blink', 'flicker-creature', 'clone', 'copy-spell', 'copy', 'reanimate', 'recursion',
+      'self-mill', 'mill', 'wheel', 'loot', 'rummage', 'impulse-draw', 'cantrip', 'discard', 'hand-disruption', 'discard-matters', 'madness',
+      'mana-rock', 'mana-dork', 'cost-reducer', 'ritual', 'untapper', 'bounce', 'pacifism', 'pinger', 'life-drain', 'lifegain', 'synergy-lifegain',
+      'lifegain-matters', 'extra-combat', 'pillowfort', 'tax', 'lure', 'coin-flip', 'enchantress', 'synergy-enchantment', 'synergy-artifact',
+      'synergy-equipment', 'counters-matter', 'theft', 'donate', 'threaten', 'group-hug', 'symmetrical', 'punisher', 'voting', 'cast-trigger',
+      'attack-trigger', 'graveyard-hate', 'tutor', 'fog', 'board-wipe', 'counterspell', 'spot-removal'] as string[],
   },
 
   /* ---------- Learning from swipes ---------- */

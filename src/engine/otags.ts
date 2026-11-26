@@ -38,3 +38,27 @@ async function run(card: Card, key: string): Promise<string[]> {
   if (ok && (found.length || (typeof navigator !== 'undefined' && navigator.onLine))) await kvSet('meta', key, { at: Date.now(), tags: found });
   return found.length ? found : otagsOf(card);
 }
+
+/**
+ * Tags the whole pool with mechanic otags (tuning.steering.otags): one search
+ * per tag in your colors, most-played first. Steering and mechanic overlap
+ * then see "donate" or "sacrifice outlet" instead of just "creature, 3 MV".
+ * Searches are cached for a day.
+ */
+const taggedIdentities = new Set<string>();
+const tagMembers = new Map<string, string[]>(); // otag -> cards found for it (most-played first)
+/** Cards tagged with an otag by tagPool (empty until it ran). */
+export const membersOf = (tag: string) => tagMembers.get(tag) || [];
+export async function tagPool(identityQ: string): Promise<boolean> {
+  if (taggedIdentities.has(identityQ)) return false;
+  taggedIdentities.add(identityQ);
+  const S = tuning.steering;
+  for (const t of S.otags) {
+    try {
+      const cards = await search(`otag:${t} id<=${identityQ} f:commander -t:land`, S.tagPages);
+      for (const c of cards) addCardOtags(c.name, [t]);
+      tagMembers.set(t, cards.map((c) => c.name));
+    } catch { /* offline: skip */ }
+  }
+  return true;
+}

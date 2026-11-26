@@ -8,11 +8,13 @@ import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type Combo } from '../sources/spellbook';
 import { computeBaseline } from '../engine/baseline';
-import { featuresOf, steeringFeatures } from '../engine/roles';
+import { featuresOf, steeringFeatures, otagsOf } from '../engine/roles';
 import { isMechanic } from '../engine/score';
 import { learn } from '../engine/score';
+import { swipeDeck } from '../engine/swipe';
 import { applyAdds } from '../engine/finish';
-import { lookupOtags } from '../engine/otags';
+import { lookupOtags, tagPool, membersOf } from '../engine/otags';
+import { bumpOtagVersion } from '../engine/steer';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw']; // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -73,6 +75,7 @@ const defaultSettings: Settings = { collectionOn: false, collection: [], globalA
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let comboTimer: ReturnType<typeof setTimeout> | undefined;
+const pulledTags = new Set<string>(); // otags whose cards were pulled into this deck's pool
 
 export const useStore = create<Store>((set, get) => {
   const deck = () => get().decks.find((d) => d.id === get().currentDeckId);
@@ -165,6 +168,7 @@ export const useStore = create<Store>((set, get) => {
       if (id) set({ currentDeckId: id });
       const d = deck();
       if (!d) return;
+      pulledTags.clear();
       set({ pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
@@ -186,6 +190,8 @@ export const useStore = create<Store>((set, get) => {
       await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
       set({ loading: '' });
       get().refreshCombos();
+      // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
+      tagPool(identityQuery(identity)).then((did) => { if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); } });
     },
 
     updateDeck(patch) {
@@ -193,28 +199,15 @@ export const useStore = create<Store>((set, get) => {
     },
 
     swipe(name, dir) {
-      const card = cached(name);
-      const features = card ? featuresOf(card) : [];
-      const sig = { right: tuning.learning.right, left: tuning.learning.left, up: tuning.learning.maybe }[dir];
-      const { affinity, global } = applyLearning(features, sig);
-      const cur = deck()!;
-      const prevSkip = cur.skips?.[name] ?? (cur.skipped.includes(name) ? { n: 1, at: 0 } : undefined);
-      const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip };
-      const settings = { ...get().settings, globalAffinity: global };
-      if (dir === 'right') settings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
-      set({ settings });
-      mutateDeck((d) => {
-        const cards = [...d.cards];
-        const swipeCount = (d.swipeCount ?? 0) + 1;
-        const skips = dir === 'left' ? { ...(d.skips || {}), [name]: { n: (prevSkip?.n ?? 0) + 1, at: swipeCount } } : d.skips;
-        if (dir !== 'left') {
-          const existing = cards.findIndex((c) => c.name === name);
-          if (existing >= 0) cards.splice(existing, 1);
-          cards.push({ name, qty: 1, board: dir === 'right' ? 'main' : 'maybe', addedBy: 'swipe' });
-        }
-        const skipped = dir === 'left' && !d.skipped.includes(name) ? [...d.skipped, name] : d.skipped;
-        return { ...d, cards, affinity, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) };
-      });
+      const r = swipeDeck(deck()!, get().settings, name, dir);
+      set({ settings: r.settings });
+      mutateDeck(() => r.deck);
+      // Steering pulls in more cards: accepting a card brings its mechanics' other cards into the pool.
+      if (dir !== 'left') {
+        const c = cached(name);
+        const extra = c ? otagsOf(c).filter((t) => !pulledTags.has(t) && (pulledTags.add(t), true)).flatMap(membersOf) : [];
+        if (extra.length) void mergeCandidates(extra.map((n) => ({ name: n, signals: {}, reasons: [] })));
+      }
       const unseen = get().poolCards.length - (deck()?.cards.length || 0) - (deck()?.skipped.length || 0);
       if (unseen < tuning.feed.refillBelow) get().loadMore();
     },

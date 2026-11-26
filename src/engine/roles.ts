@@ -14,6 +14,7 @@ const cardOtags = new Map<string, Set<string>>(); // normalized name -> Scryfall
 
 /** Record Scryfall otags for a card (from a tag lookup or from an otag search that found it). */
 export function addCardOtags(name: string, tags: string[]) {
+  indexVersion++;
   const n = norm(name);
   if (!cardOtags.has(n)) cardOtags.set(n, new Set());
   for (const t of tags) cardOtags.get(n)!.add(t);
@@ -62,6 +63,7 @@ export function bracketFlagsOf(card: Card): string[] {
 }
 
 function tag(index: Map<string, Set<string>>, name: string, key: string) {
+  indexVersion++;
   const n = norm(name);
   if (!index.has(n)) index.set(n, new Set());
   index.get(n)!.add(key);
@@ -94,6 +96,7 @@ export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
 
 /** For tests: register otag roles directly. */
 export function setOtagRoles(name: string, roles: string[]) {
+  indexVersion++;
   otagIndex.set(norm(name), new Set(roles));
 }
 
@@ -110,12 +113,25 @@ export function caresAboutType(card: Card, sub: string): boolean {
  * cares about that tribe, no mana value, no generic ETB/draw tags.
  */
 export function steeringFeatures(card: Card): string[] {
-  return featuresOf(card).filter((f) =>
+  const all = featuresOf(card);
+  const hit = featureCache.get(card)!;
+  if (hit.s) return hit.s;
+  hit.s = all.filter((f) =>
     !f.startsWith('mv:') && f !== 'theme:etb' && f !== 'theme:draw' && (!f.startsWith('sub:') || caresAboutType(card, f)));
+  return hit.s;
 }
 
-/** Coarse features used to learn your taste from swipes. */
+/** Coarse features used to learn your taste from swipes (cached per card until the otag indexes change). */
+let indexVersion = 0;
+const featureCache = new WeakMap<Card, { v: number; f: string[]; s?: string[] }>();
 export function featuresOf(card: Card): string[] {
+  const hit = featureCache.get(card);
+  if (hit && hit.v === indexVersion) return hit.f;
+  const f = computeFeatures(card);
+  featureCache.set(card, { v: indexVersion, f });
+  return f;
+}
+function computeFeatures(card: Card): string[] {
   const f: string[] = [];
   for (const r of rolesOf(card)) f.push('role:' + r);
   const faces = card.typeLine.split(' // ');
@@ -162,3 +178,15 @@ const THEME_HINTS: [string, RegExp][] = [
   ['ninjutsu', /ninjutsu|unblocked/i],
   ['sagas', /\bsagas?\b|lore counter|chapter/i],
 ];
+
+/** Snapshot / restore of the otag-derived indexes (used by the steering evaluation harness). */
+export function dumpIndexes() {
+  const ser = (m: Map<string, Set<string>>) => Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
+  return { roles: ser(otagIndex), flags: ser(flagIndex), otags: ser(cardOtags) };
+}
+export function loadIndexes(d: { roles: Record<string, string[]>; flags: Record<string, string[]>; otags: Record<string, string[]> }) {
+  indexVersion++;
+  for (const [k, v] of Object.entries(d.roles)) otagIndex.set(k, new Set(v));
+  for (const [k, v] of Object.entries(d.flags)) flagIndex.set(k, new Set(v));
+  for (const [k, v] of Object.entries(d.otags)) cardOtags.set(k, new Set(v));
+}

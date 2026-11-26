@@ -1,0 +1,91 @@
+import { tuning } from '../config/tuning';
+import type { Card, Deck } from '../data/types';
+import { cached } from '../data/cards';
+import { steeringFeatures } from './roles';
+
+/**
+ * Steering: your last few swipes push the feed right away.
+ * Each recent accept pulls toward its mechanics (Scryfall otags first, then
+ * text themes and keywords), each skip pushes away from its mechanics, and
+ * newer swipes count more. Mechanics that half the pool shares (e.g. "cares
+ * about artifacts" text) count for less than rare, specific ones (donate).
+ */
+
+/** Mechanic features a card is "about" for steering: otags, themes, keywords, cared-about tribes. */
+export function steerFeatures(card: Card): string[] {
+  return steeringFeatures(card).filter((f) => !f.startsWith('role:') && !f.startsWith('type:'));
+}
+
+const dfCache = new WeakMap<Card[], { n: number; df: Map<string, number>; otagKey: number }>();
+let otagVersion = 0;
+/** Call when cards learn new otags so pool statistics are rebuilt. */
+export function bumpOtagVersion() { otagVersion++; }
+
+function poolStats(cards: Card[]) {
+  const hit = dfCache.get(cards);
+  if (hit && hit.otagKey === otagVersion) return hit;
+  const df = new Map<string, number>();
+  for (const c of cards) for (const f of new Set(steerFeatures(c))) df.set(f, (df.get(f) || 0) + 1);
+  const out = { n: cards.length, df, otagKey: otagVersion };
+  dfCache.set(cards, out);
+  return out;
+}
+
+export interface Momentum {
+  /** Net pull per mechanic, newest swipes weighted most (positive = toward). */
+  pull: Map<string, number>;
+  /** Recent accepted cards with their weight and mechanics, for "because you added X". */
+  accepts: { name: string; w: number; feats: Set<string> }[];
+  idf: (f: string) => number;
+}
+
+export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
+  const S = tuning.steering;
+  const { n, df } = poolStats(pool);
+  // Rare, specific mechanics steer hardest: full strength at rareShare of the pool, fading (log scale) as they get common.
+  const idf = (f: string) => {
+    const share = Math.max(1, df.get(f) || 0) / Math.max(1, n);
+    return Math.max(S.commonFloor, Math.min(1, Math.log(1 / share) / Math.log(1 / S.rareShare)));
+  };
+  const pull = new Map<string, number>();
+  const accepts: Momentum['accepts'] = [];
+  let age = 0;
+  for (let i = deck.history.length - 1; i >= 0 && age < S.window; i--) {
+    const a = deck.history[i];
+    let sign = 0;
+    if (a.kind === 'swipe') sign = a.dir === 'right' ? S.accept : a.dir === 'up' ? S.maybe : S.skip;
+    else if (a.kind === 'add') sign = S.add;
+    else if (a.kind === 'superLike') sign = S.superLike;
+    else continue;
+    const name = a.kind === 'swipe' || a.kind === 'add' || a.kind === 'superLike' ? a.name : '';
+    const card = cached(name);
+    if (!card) { age++; continue; }
+    const w = sign * Math.pow(0.5, age / S.halfLife);
+    const feats = new Set(steerFeatures(card));
+    for (const f of feats) pull.set(f, (pull.get(f) || 0) + w);
+    if (sign > 0) accepts.push({ name: card.name, w, feats });
+    age++;
+  }
+  if (!pull.size) return undefined;
+  return { pull, accepts, idf };
+}
+
+/** Steering value for a card (-1..1) and the recent accept that pulled it most. */
+export function steerScore(card: Card, m: Momentum): { value: number; because?: string; via?: string } {
+  const S = tuning.steering;
+  const feats = steerFeatures(card);
+  if (!feats.length) return { value: 0 };
+  let s = 0;
+  for (const f of feats) {
+    const p = m.pull.get(f);
+    if (p) s += p * m.idf(f);
+  }
+  const value = Math.tanh(s / S.scale);
+  let because: string | undefined, via: string | undefined, best = 0;
+  for (const a of m.accepts) {
+    let c = 0, top = 0, topF = '';
+    for (const f of feats) if (a.feats.has(f)) { const v = a.w * m.idf(f); c += v; if (v > top || (v === top && f.startsWith('otag:'))) { top = v; topF = f; } }
+    if (c > best) { best = c; because = a.name; via = topF; }
+  }
+  return best >= S.reasonMin && value > 0 ? { value, because, via } : { value };
+}
