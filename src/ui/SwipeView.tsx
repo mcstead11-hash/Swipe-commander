@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
-import { featureLabel, chipKey } from '../engine/score';
+import { chipLabel, chipKey } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
 import { declinePrompt } from '../engine/steer';
 import { SwipeStack, swipeVia } from './SwipeStack';
@@ -60,7 +60,7 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
       />
       {side && (
         <div className="side-theme">
-          <span>You keep picking {featureLabel(side.feature)}.</span>
+          <span>You keep picking {chipLabel(side.feature)}.</span>
           <button className="link" onClick={() => addSide(true)}>Add to Goal</button>
           <button className="link muted" onClick={() => addSide(false)} aria-label="No thanks">✕</button>
           <div key={side.feature} className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }}

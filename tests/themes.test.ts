@@ -49,3 +49,22 @@ describe('themes ignore passing mentions', () => {
     expect(themes(card('Flicker', { typeLine: 'Instant', oracle: "Exile target creature you control, then return that card to the battlefield under its owner's control." }))).toContain('theme:blink');
   });
 });
+
+import { isSideTheme } from '../src/engine/steer';
+import { chipLabel } from '../src/engine/score';
+describe('"You keep picking X" only offers real themes', () => {
+  it('blocks roles and broad tags', () => {
+    for (const f of ['otag:card-advantage', 'otag:draw', 'otag:ramp', 'otag:mana-rock', 'otag:spot-removal', 'otag:creature-removal', 'otag:board-wipe',
+      'otag:tutor', 'otag:counterspell', 'otag:protects-permanent', 'theme:draw', 'theme:etb', 'theme:artifacts', 'role:draw', 'kw:flying', 'type:creature'])
+      expect(isSideTheme(f), f).toBe(false);
+  });
+  it('allows deck directions', () => {
+    for (const f of ['otag:landfall', 'otag:synergy-token', 'otag:counters-matter', 'otag:sacrifice-outlet', 'otag:reanimate', 'otag:recursion',
+      'theme:tokens', 'theme:counters', 'theme:landfall', 'theme:superfriends', 'otag:blink'])
+      expect(isSideTheme(f), f).toBe(true);
+  });
+  it('names themes in Title Case', () => {
+    expect(chipLabel('otag:synergy-token')).toBe('Tokens Matter');
+    expect(chipLabel('otag:sacrifice-outlet')).toBe('Sacrifice Outlet');
+  });
+});

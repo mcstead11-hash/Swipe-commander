@@ -361,6 +361,13 @@ export const tuning = {
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
+    // Never offered as a side theme ("You keep picking X") or given side slots: roles every deck runs
+    // (draw, ramp, removal, tutors...) and tags too broad to be a deck direction. Role otags in `roles` are blocked too.
+    notThemes: ['card-advantage', 'card-selection', 'draw', 'impulse-draw', 'cantrip', 'loot', 'rummage', 'ramp', 'land-ramp', 'mana-rock', 'mana-dork',
+      'mana-source', 'fixing', 'cost-reducer', 'ritual', 'untapper', 'removal', 'spot-removal', 'creature-removal', 'artifact-removal', 'enchantment-removal',
+      'bounce', 'pacifism', 'edict', 'board-wipe', 'sweeper', 'counterspell', 'tutor', 'tutor-land', 'protects-permanent', 'hexproof-granter',
+      'indestructible-granter', 'protection', 'interaction', 'fog', 'graveyard-hate', 'hand-disruption', 'symmetrical', 'cast-trigger',
+      'etb', 'transform', 'artifacts', 'enchantments', 'flying', 'attack', 'discard'] as string[],
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',
