@@ -68,49 +68,70 @@ interface Props {
 }
 
 const THRESH = 90;
-/** When the hammer lands, in ms (matches the .strike CSS timing). */
-const STRIKE_MS = 150;
+/** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
+const RAISED = 70;
+
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
+  /** Impact counter: each strike remounts the flash + sparks. */
   const [hit, setHit] = useState(0);
+  /** 'drag': hammer follows the finger; 'swing': Add button, hammer swings on its own; 'lift': strike done, hammer rises away. */
+  const [mode, setMode] = useState<'idle' | 'drag' | 'swing' | 'lift'>('idle');
+  /** Where the hammer lands, relative to the stack center (the card's spot at the Add point for drags). */
+  const [hx, setHx] = useState(THRESH);
   const start = useRef({ x: 0, y: 0, t: 0 });
   const stackRef = useRef<HTMLDivElement>(null);
+  const struck = useRef(false);
 
-  useEffect(() => { setFly(null); setDrag({ x: 0, y: 0, active: false }); }, [card?.name]);
+  useEffect(() => { setFly(null); setDrag({ x: 0, y: 0, active: false }); struck.current = false; }, [card?.name]);
 
   // Preload the next few images
   useEffect(() => {
     for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of c.images.slice(0, 1)) new Image().src = src;
   }, [upcoming]);
 
+  /** The hammer lands: flash, sparks, buzz, shake, and the card squashes. */
+  const impact = () => {
+    struck.current = true;
+    setHit((h) => h + 1);
+    if (navigator.vibrate) navigator.vibrate(18);
+    stackRef.current?.animate?.(
+      [{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,4px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-1px,1px)' }, { transform: 'translate(0,0)' }],
+      { duration: 200, easing: 'ease-out' },
+    );
+    stackRef.current?.querySelector('.stack-card.top .card-frame')?.animate?.(
+      [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(.95,.93)', filter: 'brightness(1.6) sepia(.4)' }, { transform: 'scale(1)', filter: 'brightness(1)' }],
+      { duration: 160, easing: 'ease-out' },
+    );
+  };
+
   const pending = useRef(false);
   useEffect(() => { pending.current = false; }, [card?.name]);
-  const commit = (dir: SwipeDir) => {
+  const go = (dir: SwipeDir, delay = 0) => setTimeout(() => { setFly(dir); setTimeout(() => onSwipe(dir), 180); }, delay);
+  const commit = (dir: SwipeDir, fromDrag = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
     pending.current = true;
-    // Adding a card: a hammer strikes it on the anvil, sparks fly, then it flies into the deck.
-    const strike = dir === 'right' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!strike) {
+    if (dir !== 'right' || reduced()) {
       if (navigator.vibrate) navigator.vibrate(8);
-      setFly(dir);
-      setTimeout(() => onSwipe(dir), 180);
+      setMode('idle');
+      go(dir);
       return;
     }
-    setHit((h) => h + 1);
-    setTimeout(() => {
-      if (navigator.vibrate) navigator.vibrate(18);
-      stackRef.current?.animate?.(
-        [{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,4px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-1px,1px)' }, { transform: 'translate(0,0)' }],
-        { duration: 200, easing: 'ease-out' },
-      );
-      stackRef.current?.querySelector('.stack-card.top .card-frame')?.animate?.(
-        [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(.95,.93)', filter: 'brightness(1.6) sepia(.4)' }, { transform: 'scale(1)', filter: 'brightness(1)' }],
-        { duration: 160, easing: 'ease-out' },
-      );
-      setTimeout(() => { setFly(dir); setTimeout(() => onSwipe(dir), 180); }, 110);
-    }, STRIKE_MS);
+    if (fromDrag) {
+      // The hammer already came down with the finger; a fast flick may have skipped the hit, so land it now.
+      const late = !struck.current;
+      if (late) impact();
+      setMode('lift');
+      go(dir, late ? 90 : 0);
+      return;
+    }
+    // Add button: the hammer swings down on its own, onto the card where it sits.
+    setHx(0);
+    setMode('swing');
+    setTimeout(() => { impact(); setMode('lift'); go(dir, 110); }, 150);
   };
 
   // Expose button-triggered swipes
@@ -120,19 +141,26 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
     return () => window.removeEventListener('sc-swipe', h);
   });
 
-  const strikeFx = hit > 0 && (
-    <div key={hit} className="strike" aria-hidden>
-      <svg className="hammer" viewBox="0 0 120 120">
-        <defs>
-          <linearGradient id="hm-head" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9aa1aa" /><stop offset="1" stop-color="#363a41" /></linearGradient>
-          <linearGradient id="hm-handle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a0673f" /><stop offset="1" stop-color="#5a3520" /></linearGradient>
-        </defs>
-        <rect x="42" y="29" width="72" height="12" rx="6" fill="url(#hm-handle)" />
-        <path d="M10 14 Q10 8 16 8 L36 8 Q42 8 42 14 L44 56 Q44 62 38 62 L14 62 Q8 62 8 56 Z" fill="url(#hm-head)" /><path d="M14 8 L38 8 L35 2 L17 2 Z" fill="#6c727b" />
-        <rect x="9" y="56" width="35" height="6" rx="3" fill="#ffb070" opacity=".55" />
+  // Hammer pose. While dragging right it lowers with the card, slowly at first, and touches down at the Add point.
+  const p = Math.max(0, Math.min(1, drag.x / THRESH));
+  const hammerStyle: React.CSSProperties =
+    mode === 'drag' ? { transform: `rotate(${struck.current ? 0 : RAISED * (1 - p * p)}deg)`, opacity: Math.min(1, p * 2.2), transition: 'none' }
+    : mode === 'lift' ? { transform: 'rotate(28deg)', opacity: 0, transition: 'transform .3s ease-out .06s, opacity .25s ease-out .1s' }
+    : mode === 'swing' ? { transform: 'rotate(0deg)', opacity: 1, transition: 'transform .15s cubic-bezier(.55,0,.9,.5), opacity .06s' }
+    : { transform: `rotate(${RAISED}deg)`, opacity: 0 };
+  const strikeFx = (
+    <div className="strike" aria-hidden style={{ ['--hx' as string]: `${hx}px` }}>
+      <svg className="hammer" style={hammerStyle} viewBox="0 0 120 120">
+        {/* Blacksmith's cross-peen hammer, flat silhouette like the anvil. */}
+        <path d="M40 29.5 L111 31.5 Q117 35 111 38.5 L40 40.5 Z" />
+        <path d="M5 62 L47 62 L47 56 L41 51 L41 22 L31 5 L21 5 L11 22 L11 51 L5 56 Z" />
       </svg>
-      <span className="strike-flash" />
-      {Array.from({ length: 14 }, (_, i) => <span key={i} className="strike-spark" style={{ ['--a' as string]: `${-160 + i * (140 / 13) + (i % 3) * 4}deg`, ['--d' as string]: `${90 + (i * 37) % 90}px` }} />)}
+      {hit > 0 && (
+        <div key={hit} className="strike-burst">
+          <span className="strike-flash" />
+          {Array.from({ length: 14 }, (_, i) => <span key={i} className="strike-spark" style={{ ['--a' as string]: `${-160 + i * (140 / 13) + (i % 3) * 4}deg`, ['--d' as string]: `${90 + (i * 37) % 90}px` }} />)}
+        </div>
+      )}
     </div>
   );
 
@@ -158,22 +186,34 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
         onPointerDown={(e) => {
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
           start.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+          struck.current = false;
+          setHx(THRESH);
+          if (!reduced()) setMode('drag');
           setDrag({ x: 0, y: 0, active: true });
         }}
         onPointerMove={(e) => {
           if (!drag.active) return;
-          setDrag({ x: e.clientX - start.current.x, y: Math.min(0, e.clientY - start.current.y) * (allowUp ? 1 : 0.2), active: true });
+          const dx = e.clientX - start.current.x;
+          if (mode === 'drag') {
+            if (dx >= THRESH && !struck.current) impact();
+            else if (dx < THRESH * 0.6) struck.current = false; // pulled back: the hammer lifts and can strike again
+          }
+          setDrag({ x: dx, y: Math.min(0, e.clientY - start.current.y) * (allowUp ? 1 : 0.2), active: true });
         }}
         onPointerUp={(e) => {
           const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y;
           const moved = Math.abs(dx) + Math.abs(dy);
           setDrag({ x: 0, y: 0, active: false });
-          if (moved < 8 && Date.now() - start.current.t < 400) return onTap();
-          if (dx > THRESH) commit('right');
-          else if (dx < -THRESH) commit('left');
-          else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up');
+          if (moved < 8 && Date.now() - start.current.t < 400) { setMode('idle'); return onTap(); }
+          if (dx > THRESH) commit('right', true);
+          else {
+            setMode('idle');
+            struck.current = false;
+            if (dx < -THRESH) commit('left');
+            else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up');
+          }
         }}
-        onPointerCancel={() => setDrag({ x: 0, y: 0, active: false })}
+        onPointerCancel={() => { setMode('idle'); struck.current = false; setDrag({ x: 0, y: 0, active: false }); }}
       >
         <div className="card-frame">
           <CardImage card={card} />
