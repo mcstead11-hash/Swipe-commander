@@ -36,10 +36,25 @@ export function spellText(card: Card): string {
   return faces.filter((_, i) => !/\bLand\b/.test(types[i] || '')).join('\n') || faces[0];
 }
 
+/**
+ * A one-shot "draw a card" (Pentarch Ward, Opt, an Aura that cantrips when
+ * its creature dies) only replaces itself, so it isn't card draw. It counts
+ * when it repeats (whenever / at the beginning of / an activated ability).
+ */
+const REPEATS = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
+function drawsCards(text: string, res: RegExp[]): boolean {
+  return text.split('\n').some((line) => res.some((re) => {
+    const m = re.exec(line);
+    if (!m) return false;
+    const once = /^draws? a card/i.test(m[0]) && !/draws? a card for each/i.test(line.slice(m.index));
+    return !once || REPEATS.test(line);
+  }));
+}
+
 export function heuristicRoles(card: Card): string[] {
   if (card.isLand) return [];
   const text = spellText(card).replace(/\([^)]*\)/g, ''); // drop reminder text
-  return compiled.filter((r) => r.res.some((re) => re.test(text))).map((r) => r.key);
+  return compiled.filter((r) => (r.key === 'draw' ? drawsCards(text, r.res) : r.res.some((re) => re.test(text)))).map((r) => r.key);
 }
 
 export function rolesOf(card: Card): string[] {
@@ -103,7 +118,8 @@ export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
   if (loadedIdentities.has(key)) return found;
   loadedIdentities.add(key);
   for (const role of tuning.roles) {
-    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${idq} f:commander -t:land`;
+    const not = ((role as { excludeOtags?: string[] }).excludeOtags || []).map((t) => ` -otag:${t}`).join('');
+    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} f:commander -t:land`;
     const cards = await search(q, tuning.roleIndexPages);
     for (const c of cards) tag(otagIndex, c.name, role.key);
     found.push(...cards);
@@ -188,6 +204,9 @@ const SELF_MILL = /(^|\n|[.:,] )(you )?mills? (a|an|one|two|three|four|five|six|
 const RECIPIENT = '(?:player|opponent|creature|battle|permanent)s?';
 const INCIDENTAL: [RegExp, string][] = [
   [/\([^)]*\)/g, ''],
+  // The card's own evergreen keywords ("Flying, vigilance") say nothing about what the deck does.
+  [/^(?:(?:flying|haste|vigilance|trample|reach|defender|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|flash|ward(?: ?\{[^}]*\})*|protection from [a-z ]+)(?:, |$))+$/gim, ''],
+  [/\bexcept by creatures with flying( (and|or) reach)?/gi, ''],
   // "you or a planeswalker you control" (attack restrictions, pillowfort)
   [/\byou(?:,| or|, or) (?:an? |one or more )?planeswalkers? you control\b/gi, 'you'],
   // "player or planeswalker", "creature, player, or planeswalker", "planeswalker or player"
@@ -208,7 +227,7 @@ const THEME_HINTS: [string, RegExp][] = [
   ['sacrifice', /sacrifice (a|another)/i],
   // Your own graveyard as a resource (not "exile each opponent's graveyard").
   ['graveyard', /your graveyard|cards? in graveyards|from (a|any) graveyard|graveyards? (to|onto) the battlefield/i],
-  ['lifegain', /gain .* life|lifelink/i],
+  ['lifegain', /gain .* life|(have|has|gains?) lifelink|with lifelink/i],
   ['spells', /instant or sorcery/i],
   ['artifacts', /artifact/i],
   ['enchantments', /enchantment/i],
@@ -216,7 +235,8 @@ const THEME_HINTS: [string, RegExp][] = [
   ['attack', /whenever .* attacks/i],
   ['draw', /draw/i],
   ['discard', /discard/i],
-  ['flying', /flying/i],
+  // Cares about flyers (a flyers lord, "for each creature with flying"), not just has flying.
+  ['flying', /(creatures?|permanents?|spells?|cards?) (you control )?with flying|flying creatures|(you control|creatures) (have|gain)[^.]*\bflying|\bflyers?\b/i],
   ['blink', /exile .* return .* to the battlefield/i],
   // Oracle text now reads "Whenever a land you control enters", so match that too.
   ['landfall', /landfall|lands? (you control )?enters?\b|lands? enter (the battlefield )?under your control|play an additional land|play (lands|land cards) from|land cards? from your graveyard|sacrifice a land|lands you control (have|are)|for each land you control/i],

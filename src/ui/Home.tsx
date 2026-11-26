@@ -95,6 +95,7 @@ function Baseline() {
         <button className="btn ghost" onClick={() => setAdding(true)}>+ Add a Favorite Deck</button>
       )}
       {loading && <div className="muted small">{loading}</div>}
+      {baseline.deckCount > 0 && <p className="muted small">Average per deck across your {baseline.deckCount} favorite{baseline.deckCount > 1 ? 's' : ''}:</p>}
       {baseline.deckCount > 0 && (
         <div className="baseline-grid">
           {tuning.roles.map((r) => <div key={r.key}><span className="muted small">{r.label}</span><b>{baseline.roles[r.key]}</b></div>)}

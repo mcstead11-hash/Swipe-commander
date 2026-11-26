@@ -91,6 +91,19 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
 }
 
 /**
+ * Can a mechanic be a side theme? Only otags and text themes that are a real deck
+ * direction: not a role every deck runs (draw, ramp, removal, lands) or a broad tag.
+ */
+let notThemes: Set<string> | undefined;
+export function isSideTheme(f: string): boolean {
+  if (!(f.startsWith('otag:') || f.startsWith('theme:'))) return false;
+  if (!notThemes) notThemes = new Set([...tuning.steering.notThemes, ...tuning.roles.flatMap((r) => [r.key, ...r.otags, ...(r.excludeOtags || [])])]
+    .filter((x) => x !== 'recursion' && x !== 'reanimate')); // recursion/reanimator decks are real directions
+  const v = f.slice(f.indexOf(':') + 1);
+  return !notThemes.has(v) && !/removal|(^|-)draw$|^mana-|^tutor|^land(s)?$|-granter$/.test(v);
+}
+
+/**
  * The strongest theme you're picking that isn't part of your deck goal or vision:
  * the mechanic shared by the most recent accepts (Scryfall otags and text themes only).
  */
@@ -100,7 +113,7 @@ export function sideTheme(deck: Deck, m: Momentum | undefined | null, minAccepts
   const own = new Set([...(deck.vision?.goalFeatures || []), ...(deck.vision?.features || []), ...(includeDismissed ? [] : deck.dismissedThemes || [])]);
   const count = new Map<string, number>();
   for (const a of m.accepts) for (const f of a.feats) {
-    if (own.has(f) || !(f.startsWith('otag:') || f.startsWith('theme:')) || m.idf(f) < S.sideMinIdf) continue;
+    if (own.has(f) || !isSideTheme(f) || m.idf(f) < S.sideMinIdf) continue;
     count.set(f, (count.get(f) || 0) + 1);
   }
   let best: { feature: string; count: number } | undefined, bestV = 0;
