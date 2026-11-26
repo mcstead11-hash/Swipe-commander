@@ -8,6 +8,7 @@ import { CardImage, GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
 import { CopyExport } from './CopyExport';
+import { LookingForSheet } from './LookingFor';
 import { companionRule, companionBlock } from '../engine/companion';
 import { FinishSheet } from './Finish';
 
@@ -37,6 +38,7 @@ export function DeckView() {
   const [search, setSearch] = useState(false);
   const [pkgs, setPkgs] = useState(false);
   const [playtest, setPlaytest] = useState(false);
+  const [lookingFor, setLookingFor] = useState(false);
   const [finish, setFinish] = useState(false);
   if (!deck || !stats) return null;
   const main = deck.cards.filter((c) => c.board === 'main');
@@ -67,6 +69,7 @@ export function DeckView() {
           </div>
         ) : null;
       })()}
+      <button className="btn find-btn wide" onClick={() => setLookingFor(true)}>🎯 Find what I'm looking for<span className="muted small">Search a card, get more like it</span></button>
       <div className="row">
         <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search a card</button>
         <button className="btn ghost wide" onClick={() => setPkgs(true)}>+ Add a package</button>
@@ -116,6 +119,7 @@ export function DeckView() {
       {pkgs && <ApplyPackageSheet onClose={() => setPkgs(false)} />}
       {finish && <FinishSheet onClose={() => setFinish(false)} />}
       {playtest && <PlaytestSheet onClose={() => setPlaytest(false)} />}
+      {lookingFor && <LookingForSheet onClose={() => setLookingFor(false)} />}
     </div>
   );
 }

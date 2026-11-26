@@ -54,7 +54,7 @@ export function App() {
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards">＋</button>
       </header>
       <main className="content">
-        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} />)}
+        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} />)}
         {tab === 'roles' && <RolesView />}
         {tab === 'lands' && <LandsView />}
         {tab === 'deck' && <DeckView />}
