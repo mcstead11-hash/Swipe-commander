@@ -101,7 +101,7 @@ export const tuning = {
     // The goal pulls its own candidates: Scryfall searches for each goal mechanic in your colors.
     feed: {
       searchPages: 2, // pages (175 cards each, most-played first) per goal mechanic
-      maxMechanics: 4, // goal mechanics searched
+      maxMechanics: 6, // goal mechanics searched (a plan with several steps gets one or two per step)
       fadeFrom: 20, // goal cards in the deck before the goal boost starts fading...
       fadeTo: 45, // ...down to fadeFloor by this many
       fadeFloor: 0.35,
@@ -120,7 +120,14 @@ export const tuning = {
       drain: ['theme:lifegain', 'theme:burn'], lifegain: ['theme:lifegain'], life: ['theme:lifegain'], burn: ['theme:burn'], damage: ['theme:burn'],
       lock: ['theme:stax'], stax: ['theme:stax'], tax: ['theme:stax'],
       mill: ['theme:mill'], blink: ['theme:blink', 'theme:etb'], flicker: ['theme:blink'], etb: ['theme:etb'],
-      counter: ['theme:counters'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
+      animate: ['theme:animate'], 'into creatures': ['theme:animate'], 'become creatures': ['theme:animate'], 'turn them into': ['theme:animate'],
+      'swing out': ['theme:overrun', 'theme:attack'], swing: ['theme:attack'], 'alpha strike': ['theme:overrun'], 'attack with everything': ['theme:overrun'], overrun: ['theme:overrun'], pump: ['theme:overrun'],
+      'artifact token': ['theme:artifact-tokens'], treasure: ['theme:artifact-tokens'], clue: ['theme:artifact-tokens'], food: ['theme:artifact-tokens'],
+      'x spell': ['theme:big'], stomp: ['theme:big'], 'huge creature': ['theme:big'], 'big creature': ['theme:big'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
+      '+1/+1 counter': ['theme:counters'], 'counters on': ['theme:counters'],
+      'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'], 'make them huge': ['theme:overrun'], 'make them bigger': ['theme:overrun'],
+      'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
+      'attack each other': ['kw:goad', 'theme:politics'], 'fight each other': ['kw:goad', 'theme:politics'], goad: ['kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
       sacrifice: ['theme:sacrifice'], aristocrat: ['theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
       discard: ['theme:discard'], wheel: ['theme:discard', 'theme:draw'], flying: ['theme:flying'], fliers: ['theme:flying'],
       attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
@@ -140,6 +147,10 @@ export const tuning = {
       'tax': ['tax'], 'extra combat': ['extra-combat'], 'counters': ['counters-matter'], '+1/+1': ['counters-matter'],
       'token': ['synergy-token'], 'go wide': ['synergy-token', 'anthem'], 'anthem': ['anthem'], 'lifegain': ['synergy-lifegain', 'lifegain-matters'], 'gain life': ['synergy-lifegain', 'lifegain-matters'],
       'drain': ['life-drain'], 'enchant': ['enchantress', 'synergy-enchantment'], 'artifact': ['synergy-artifact'], 'equipment': ['synergy-equipment'], 'voltron': ['synergy-equipment'],
+      'for value': ['sacrifice-outlet'], 'cash in': ['sacrifice-outlet'], 'cash it': ['sacrifice-outlet'], 'cash them': ['sacrifice-outlet'], 'lots of life': ['synergy-lifegain', 'lifegain-matters'], 'into damage': ['life-drain'], 'graveyard hate': ['graveyard-hate'], 'exile my opponents': ['graveyard-hate'], 'stop their recursion': ['graveyard-hate'], 'hate their graveyard': ['graveyard-hate'], 'when they die': ['death-trigger'], 'die': ['death-trigger'],
+      'counter everything': ['counterspell'], 'counter spells': ['counterspell'], 'counter their': ['counterspell'], counterspell: ['counterspell'], 'protect my commander': ['protects-permanent'],
+      'new hand': ['wheel'], unblockable: ['gives-evasion'], evasion: ['gives-evasion'], "can't be blocked": ['gives-evasion'], recur: ['recursion'], 'over and over': ['recursion'], fodder: ['sacrifice-outlet'], 'sac ': ['sacrifice-outlet'], 'bring back': ['reanimate'], 'bring it all back': ['reanimate'], 'fill my graveyard': ['self-mill'],
+      'swing out': ['anthem', 'extra-combat'], 'alpha strike': ['anthem', 'extra-combat'], 'attack with everything': ['anthem', 'extra-combat'], pump: ['anthem'], 'ramp into': ['land-ramp'], ramp: ['land-ramp', 'mana-rock'],
       'everyone draw': ['group-hug'], 'each player draw': ['group-hug'], 'instant': ['cast-trigger'], 'sorcer': ['cast-trigger'], 'spellsling': ['cast-trigger'], 'extra turn': ['extra-turn'],
       'chaos': ['coin-flip'], 'coin': ['coin-flip'], 'random': ['coin-flip'], 'vote': ['voting'], 'ping': ['pinger'], 'untap': ['untapper'], 'lure': ['lure'],
     } as Record<string, string[]>,
@@ -214,7 +225,11 @@ export const tuning = {
       'theme:gifts': '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
       'theme:theft': '(o:"gain control of" or o:"you don\'t own")', 'theme:sacrifice': 'o:"sacrifice another"',
       'theme:transform': '(is:transform or is:mdfc o:transform)', 'theme:sagas': 't:saga', 'theme:ninjutsu': '(keyword:ninjutsu or o:unblocked)',
-      'theme:mill': 'o:mill', 'theme:copy': 'o:copy', 'theme:stax': '(o:"can\'t" o:"each opponent")',
+      'theme:mill': 'o:mill',
+      'theme:cheat': '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")',
+      'theme:animate': '(o:"becomes an artifact creature" or o:"become artifact creatures" or o:"are artifact creatures" or o:"becomes a creature" or o:"is an artifact creature in addition")',
+      'theme:overrun': '(o:"creatures you control get +" o:"until end of turn")',
+      'theme:artifact-tokens': '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone or o:"artifact token"))', 'theme:copy': 'o:copy', 'theme:stax': '(o:"can\'t" o:"each opponent")',
     } as Record<string, string>,
   },
 

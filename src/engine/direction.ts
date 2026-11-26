@@ -141,16 +141,20 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
     diversePick(ranked, n, D.diversity);
   };
   const round = Math.floor(shown.size / D.cardsPerRound); // 0-based
-  if (!picks.length || round < D.openRounds) {
-    // Round 1 always shows your goal: the best card for each goal mechanic (up to all but one slot), then fresh directions.
-    if (round === 0 && seed.length) {
-      for (const g of seed) {
-        if (out.length >= D.cardsPerRound - 1) break;
-        const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
-        if (x) out.push(x);
-      }
-      out.forEach((o) => { const k = cluster(o.c); if (k) seen.add(k); });
+  // Your goal leads: every round shows a card for a goal step it hasn't shown yet (round 1: up to two), so a multi-step plan is fully seeded.
+  if (seed.length) {
+    const shownCards = [...shown].map((n) => pool.find((c) => c.name === n)).filter((c): c is Card => !!c);
+    const covered = new Set(shownCards.flatMap((c) => [...mech(c)]));
+    const want = round === 0 ? D.cardsPerRound - 1 : 1;
+    for (const g of seed) {
+      if (out.length >= want) break;
+      if (covered.has(g)) continue;
+      const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
+      if (x) { out.push(x); x.f.forEach((f) => covered.add(f)); }
     }
+    out.forEach((o) => { const k = cluster(o.c); if (k) seen.add(k); });
+  }
+  if (!picks.length || round < D.openRounds) {
     spread(D.cardsPerRound - out.length);
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
@@ -162,7 +166,7 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
         + [...x.f].filter((f) => star.has(f)).length * 0.15 * (D.perfectMultiplier - 1),
     }));
     const building = [...withFit].sort((a, b) => b.fit * 2 + b.base - (a.fit * 2 + a.base));
-    const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound);
+    const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound - out.length);
     // build-on options: strong fit, but different from each other
     diversePick(building.slice(0, 40).map((x) => ({ ...x, base: x.base + x.fit * 2 })), nBuild, D.buildDiversity);
     // contrast: a direction you haven't been shown yet

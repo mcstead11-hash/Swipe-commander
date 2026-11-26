@@ -4,7 +4,7 @@ import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from '../engine/direction';
-import { goalFeatures } from '../engine/goal';
+import { goalFeatures, goalPlan } from '../engine/goal';
 import { featureLabel } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
@@ -158,7 +158,14 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
             <button key={c} className={'chip' + (goal.toLowerCase().includes(c.toLowerCase()) ? ' on' : '')} onClick={() => toggleChip(c)}>{c}</button>
           ))}
         </div>
-        {goalFeats.length > 0 && <div className="muted small">Looking for: {goalFeats.map(featureLabel).join(', ')}</div>}
+        {goalFeats.length > 0 && (() => {
+          const plan = goalPlan(goal);
+          const eng = [...new Set(plan.filter((x) => x.role === 'engine').map((x) => featureLabel(x.features[0])))];
+          const fin = [...new Set(plan.filter((x) => x.role === 'finisher').map((x) => featureLabel(x.features[0])))];
+          return plan.length > 1 && fin.length
+            ? <div className="muted small">Engine: {eng.join(', ') || '—'} · Finish: {fin.join(', ')}</div>
+            : <div className="muted small">Looking for: {goalFeats.slice(0, 6).map(featureLabel).join(', ')}</div>;
+        })()}
         <button className="btn wide" disabled={goalLoading} onClick={async () => {
           if (goalFeats.length) { setGoalLoading(true); await loadGoalCards(goalFeats).catch(() => {}); setGoalLoading(false); }
           setGoalDone(true);
