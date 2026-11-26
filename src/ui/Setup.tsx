@@ -4,7 +4,6 @@ import { useStore } from '../state/store';
 import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
-import { readGoalAIWithin } from '../engine/goalAI';
 import { featureLabel } from '../engine/score';
 import { parseText, importUrl, isDeckLink, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
@@ -120,7 +119,6 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     if (!canBeCommander(cmdr)) return setErr(`${cmdr.name} can't be a commander.`);
     const commanders = [cmdr.name, ...(second ? [second.name] : [])];
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
-    if (mode === 'upgrade' && goal === 'custom' && goalText.trim()) await readGoalAIWithin(goalText, commanders, tuning.goal.ai.waitOnNextMs);
     createDeck({
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
       commanders, companion: companion?.name, bracket, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
@@ -220,7 +218,7 @@ export function UpgradeGoalText() {
   if (!deck) return null;
   const save = () => {
     const v = deck.vision || { picks: [], features: [] };
-    readGoalAIWithin(text, deck.commanders, tuning.goal.ai.timeoutMs).finally(() => updateDeck({ vision: { ...v, ...goalVision(text, poolCards) } }));
+    updateDeck({ vision: { ...v, ...goalVision(text, poolCards) } });
   };
   return (
     <div className="pad tight">

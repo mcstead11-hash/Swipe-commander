@@ -5,38 +5,107 @@ export interface PlanStep { text: string; features: string[]; role: 'engine' | '
 
 const FINISH = /\b(swing|win|kill|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/;
 
-/** Mechanics one phrase asks for: Scryfall otags first, then text themes. */
+const strip = (p: string) => p.replace(/['\u2018\u2019]/g, '');
+const esc = (p: string) => p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+/** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. */
 function phraseFeatures(t: string): string[] {
-  const starts = (p: string) => new RegExp('(^|[^a-z])' + p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).test(t); // phrase at the start of a word
+  const starts = (p: string) => new RegExp('(^|[^a-z])' + esc(strip(p))).test(t); // phrase at the start of a word
   const found = new Map<string, number>(); // feature -> longest phrase that matched it (longer = more specific)
   const hit = (f: string, len: number) => found.set(f, Math.max(found.get(f) || 0, len));
   for (const [phrase, ts] of Object.entries(tuning.goal.otags)) if (starts(phrase)) ts.forEach((x) => hit('otag:' + x, phrase.length));
   for (const tag of tuning.steering.otags) if (starts(tag.replace(/-/g, ' ')) || starts(tag)) hit('otag:' + tag, tag.length);
   for (const [phrase, feats] of Object.entries(tuning.goal.keywords)) if (starts(phrase)) feats.forEach((f) => hit(f, phrase.length));
+  // Opponents' graveyards are something to hate, not to use.
+  if (found.has('otag:graveyard-hate') && !/\b(my|mine|own)\b/.test(t)) for (const f of ['otag:self-mill', 'otag:reanimate', 'otag:recursion', 'theme:graveyard', 'otag:mill', 'theme:mill']) found.delete(f);
   // Most specific first; otags before text themes on ties.
   return [...found].sort((a, b) => b[1] - a[1] || Number(b[0].startsWith('otag:')) - Number(a[0].startsWith('otag:'))).map(([f]) => f);
 }
 
+/* ---------- Text clean-up before matching: typos, then synonyms ---------- */
+let lexicon: { words: Set<string>; stems: string[]; long: string[]; syn: RegExp; synMap: Map<string, string> } | null = null;
+function lex() {
+  if (lexicon) return lexicon;
+  const G = tuning.goal;
+  const phrases = [...Object.keys(G.otags), ...Object.keys(G.keywords), ...Object.keys(G.synonyms), ...Object.values(G.synonyms).flat(),
+    ...tuning.steering.otags.map((x) => x.replace(/-/g, ' ')), ...G.chips.map((c) => c.toLowerCase())];
+  const words = new Set(phrases.flatMap((p) => strip(p).split(/[^a-z]+/)).filter((w) => w.length >= 3));
+  for (const w of COMMON) words.add(w);
+  const synMap = new Map<string, string>();
+  for (const [canon, vs] of Object.entries(G.synonyms)) for (const v of vs) synMap.set(strip(v), canon);
+  const alts = [...synMap.keys()].sort((a, b) => b.length - a.length).map(esc);
+  lexicon = {
+    words, synMap,
+    stems: [...words].filter((w) => w.length >= 4),
+    long: [...words].filter((w) => w.length >= 5),
+    syn: new RegExp(`(^|[^a-z0-9+/])(${alts.join('|')})(?![a-z])`, 'g'),
+  };
+  return lexicon;
+}
+// Everyday words that are one letter from a deck word ("drawn"/"drain", "these"/"theft"): never "fixed".
+const COMMON = ['drawn', 'these', 'those', 'their', 'there', 'where', 'every', 'would', 'could', 'should', 'which', 'other', 'about', 'after', 'again',
+  'while', 'until', 'until', 'start', 'games', 'great', 'cards', 'card', 'spells', 'plays', 'stuff', 'thing', 'things', 'turns', 'times', 'board', 'build',
+  'built', 'large', 'small', 'still', 'stack', 'match', 'makes', 'lives', 'leave', 'loves', 'force', 'trade', 'early', 'later', 'mostly', 'never', 'maybe',
+  'lethal', 'opponent', 'opponents', 'people', 'player', 'players', 'everyone', 'everybody', 'value', 'grind', 'having', 'giving', 'using', 'being'];
+
+/** Damerau-Levenshtein distance, stopping early past `max`. */
+function dist(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    let row = Infinity;
+    for (let j = 1; j <= b.length; j++) {
+      const c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      row = Math.min(row, d[i][j]);
+    }
+    if (row > max) return max + 1;
+  }
+  return d[a.length][b.length];
+}
+
+/** "sacrafice" -> "sacrifice", "vehicals" -> "vehicles": a word within one letter (two for long words) of exactly one deck word. */
+function fixWord(w: string): string {
+  const L = lex();
+  if (w.length < 5 || L.words.has(w) || L.stems.some((s) => w.startsWith(s))) return w;
+  const max = w.length >= 8 ? 2 : 1;
+  let best = '', bestD = max + 1, tie = false;
+  for (const k of L.long) {
+    // compare against the start of the word too, so "sacraficing" finds "sacrifice"
+    const d = Math.min(dist(w, k, max), w.length > k.length ? dist(w.slice(0, k.length), k, max) : max + 1);
+    if (d < bestD) { best = k; bestD = d; tie = false; } else if (d === bestD && k !== best) tie = true;
+  }
+  return bestD <= max && !tie ? best : w;
+}
+
+/** Lower case, no apostrophes, typos fixed, slang rewritten to the words the phrase lists know. */
+export function normalizeGoal(text: string): string {
+  let t = strip(text.toLowerCase()).replace(/&/g, ' and ').replace(/\s+/g, ' ');
+  t = t.replace(/[a-z]+/g, fixWord);
+  const L = lex();
+  return t.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v));
+}
+
 // "no sacrifice", "without combos", "I don't want to attack", "not by milling myself": what follows is unwanted.
-const NEGATE = /\b(?:no|not|without|don'?t|do not|never|avoid|less|stop|hate|hating|anti|against)\b/;
+const NEGATE = /\b(?:no|not|without|dont|do not|doesnt|does not|never|avoid|stop|hate|hating|anti|against|shut down|instead of)\b/;
 // Negations aimed at opponents ("stop their recursion", "hate on graveyard decks") ask for hate, not avoidance.
-const AGAINST = /\b(?:stop|hate|hating|anti|against|shut down|punish)\b/;
+const AGAINST = /\b(?:stop|hate|hating|anti|against|shut down)\b/;
+// Asked for even inside "stop them ...": these ARE the stopping.
+const DENIAL = new Set(['otag:graveyard-hate', 'otag:counterspell', 'role:counter', 'otag:tax', 'theme:stax', 'otag:symmetrical', 'role:removal', 'otag:spot-removal', 'role:wipe', 'otag:board-wipe', 'otag:pillowfort', 'otag:hand-disruption', 'otag:fog']);
 const HATE: [RegExp, string][] = [[/^(?:otag:(?:self-mill|reanimate|recursion)|theme:graveyard)$/, 'otag:graveyard-hate'], [/^(?:theme:spells|otag:cast-trigger)$/, 'otag:counterspell']];
-const LEAD = /\b(i want to|i'd like to|i wanna|my deck should|the deck should|want to)\b/g;
+const LEAD = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g;
 const SPLIT = /[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b/;
 
-export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; by: 'ai' | 'phrases' }
-
-/** Set by goalAI: a model's reading of the goal text, when one is cached (null = use the phrase list). */
-let aiRead: (text: string) => GoalRead | null = () => null;
-export function useGoalReader(fn: (text: string) => GoalRead | null) { aiRead = fn; }
+export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[] }
 
 /** The phrase-list reading: steps, plus mechanics the text says no to. */
 export function phraseRead(text: string): GoalRead {
   const avoid = new Set<string>();
   const steps: PlanStep[] = [];
-  const t = text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
-  for (const clause of t.split(/[,;.!]|\bbut\b/)) {
+  const t = normalizeGoal(text);
+  for (const clause of t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/)) {
     const neg = NEGATE.exec(clause);
     // A negation reaches to the next "and" ("stop their recursion and grind them out": only recursion is negated).
     const end = neg ? clause.slice(neg.index).search(/\band\b/) : -1;
@@ -46,10 +115,11 @@ export function phraseRead(text: string): GoalRead {
       const rest = clause.slice(neg.index, negEnd);
       const hate = AGAINST.test(neg[0]);
       const fs = phraseFeatures(rest);
-      const wanted: string[] = fs.filter((f) => f === 'otag:graveyard-hate' || f === 'otag:counterspell');
+      const wanted: string[] = hate ? fs.filter((f) => DENIAL.has(f)) : [];
       for (const f of fs) {
         const h = hate && HATE.find(([re]) => re.test(f));
         if (h) { if (!wanted.includes(h[1])) wanted.push(h[1]); avoid.add(f); } else if (!wanted.includes(f)) avoid.add(f);
+        if (hate && f === 'otag:graveyard-hate') ['otag:self-mill', 'otag:reanimate', 'otag:recursion', 'theme:graveyard'].forEach((x) => avoid.add(x));
       }
       if (wanted.length) steps.push({ text: rest.trim(), features: wanted, role: 'engine' });
     }
@@ -59,12 +129,12 @@ export function phraseRead(text: string): GoalRead {
     }
   }
   steps.forEach((x, i) => { if (FINISH.test(x.text) || (i === steps.length - 1 && steps.length > 1)) x.role = 'finisher'; });
-  return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [], by: 'phrases' };
+  return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [] };
 }
 
-/** The goal as read: the model's reading when there is one, else the phrase list. */
+/** The goal as read by the phrase lists. */
 export function readGoal(text: string): GoalRead {
-  return (text.trim() && aiRead(text)) || phraseRead(text);
+  return phraseRead(text);
 }
 
 /**
@@ -92,8 +162,8 @@ export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead):
   // Round-robin over the plan's steps so each step gets a mechanic near the front (goal searches and round 1 use the first few).
   const steps = read.steps.map((x) => x.features);
   for (let i = 0; steps.some((f) => f[i]); i++) for (const f of steps) if (f[i]) add(f[i]);
-  // Phrases that span the clause split ("opponents stuff", "extra combat"). The model's reading already covers those.
-  if (read.by === 'phrases') phraseFeatures(t).filter((f) => !avoid.has(f)).forEach(add);
+  // Phrases that span the clause split ("opponents stuff", "extra combat").
+  phraseFeatures(normalizeGoal(text)).filter((f) => !avoid.has(f)).forEach(add);
   // Creature types: "elves" -> sub:elf, "zombies" -> sub:zombie, when cards with that type exist
   const subs = new Set(pool.flatMap((c) => (c.typeLine.split(' — ')[1] || '').toLowerCase().split(/\s+/).filter(Boolean)));
   for (const w of read.tribes) if (!pool.length || subs.has(w)) add('sub:' + w);
