@@ -30,7 +30,7 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
         <p className="hero-sub">Swipe right on the cards you love.</p>
         <div className="home-actions">
           <button className="action-card primary" onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
-          <button className="action-card" onClick={onUpgrade}><Icon name="hammer" /><b>Upgrade / Finish</b></button>
+          <button className="action-card" onClick={onUpgrade}><Icon name="upgrade" /><b>Upgrade / Finish</b></button>
         </div>
       </section>
       {decks.length > 0 && <h5>Your Decks</h5>}
