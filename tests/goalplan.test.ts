@@ -77,3 +77,22 @@ describe('signposts seed every step of the plan', async () => {
     for (const p of ['Treasure', 'Outlet', 'Animate', 'Hoof']) expect(names.some((n) => n.startsWith(p))).toBe(true);
   });
 });
+
+
+describe('goal chips', () => {
+  it('every chip maps to at least one Scryfall otag or keyword mechanic', async () => {
+    const { goalFeatures } = await import('../src/engine/goal');
+    const { tuning } = await import('../src/config/tuning');
+    for (const c of tuning.goal.chips) {
+      const fs = goalFeatures(c);
+      expect(fs.some((f) => f.startsWith('otag:') || f.startsWith('kw:')), c + ' -> ' + fs.join(' ')).toBe(true);
+    }
+  });
+  it('ranks chips the commander fits first', async () => {
+    const { rankChips } = await import('../src/engine/goal');
+    const cmd = { name: 'X' } as any, pool = [{ name: 'a' }, { name: 'b' }] as any[];
+    const feats = (c: any) => (c.name === 'X' ? ['otag:donate'] : ['otag:synergy-token']);
+    const r = rankChips(['Tokens', 'Mill', 'Donate'], [cmd], pool, feats);
+    expect(r).toEqual(['Donate', 'Tokens', 'Mill']);
+  });
+});

@@ -106,7 +106,13 @@ export const tuning = {
       fadeTo: 45, // ...down to fadeFloor by this many
       fadeFloor: 0.35,
     },
-    chips: ['Go wide with tokens', "Steal opponents' stuff", 'Big splashy turns', 'Grind value from the graveyard', 'Voltron one big threat', 'Spells matter', 'Drain and lifegain', 'Lock the table down', 'Mill everyone', 'Blink and ETB value', '+1/+1 counters', 'Landfall'],
+    // Quick chips: real Commander archetypes. Each inserts its label into the goal text, which goal.otags/keywords map to mechanics
+    // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
+    chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',
+      'Blink & ETB', 'Lifegain & Drain', 'Theft', 'Group Hug', 'Donate', 'Wheels', 'Mill', 'Self-Mill', 'Stax', 'Extra Combats',
+      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort'],
+    chipsShown: 10, // chips visible before "More"
+    chipCommanderWeight: 25, // a chip the commander's own text fits counts as this many pool cards
     keywords: {
       removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
       'card draw': ['role:draw'], 'more cards': ['role:draw'], 'board wipe': ['role:wipe'], wipes: ['role:wipe'], wrath: ['role:wipe'],
@@ -144,7 +150,7 @@ export const tuning = {
       'clone': ['clone'], 'copy': ['copy', 'copy-spell'], 'reanimat': ['reanimate'], 'graveyard': ['self-mill', 'reanimate'], 'self-mill': ['self-mill'],
       'mill': ['mill'], 'wheel': ['wheel'], 'discard': ['discard', 'discard-matters'], 'madness': ['madness'],
       'group hug': ['group-hug'], 'help everyone': ['group-hug'], 'punish': ['punisher'], 'pillow': ['pillowfort'], 'leave me alone': ['pillowfort'],
-      'tax': ['tax'], 'extra combat': ['extra-combat'], 'counters': ['counters-matter'], '+1/+1': ['counters-matter'],
+      'tax': ['tax'], 'stax': ['tax', 'symmetrical'], 'goad': ['goad'], 'extra combat': ['extra-combat'], 'counters': ['counters-matter'], '+1/+1': ['counters-matter'],
       'token': ['synergy-token'], 'go wide': ['synergy-token', 'anthem'], 'anthem': ['anthem'], 'lifegain': ['synergy-lifegain', 'lifegain-matters'], 'gain life': ['synergy-lifegain', 'lifegain-matters'],
       'drain': ['life-drain'], 'enchant': ['enchantress', 'synergy-enchantment'], 'artifact': ['synergy-artifact'], 'equipment': ['synergy-equipment'], 'voltron': ['synergy-equipment'],
       'for value': ['sacrifice-outlet'], 'cash in': ['sacrifice-outlet'], 'cash it': ['sacrifice-outlet'], 'cash them': ['sacrifice-outlet'], 'lots of life': ['synergy-lifegain', 'lifegain-matters'], 'into damage': ['life-drain'], 'graveyard hate': ['graveyard-hate'], 'exile my opponents': ['graveyard-hate'], 'stop their recursion': ['graveyard-hate'], 'hate their graveyard': ['graveyard-hate'], 'when they die': ['death-trigger'], 'die': ['death-trigger'],
