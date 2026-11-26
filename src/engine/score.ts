@@ -253,6 +253,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
+  // Things the goal says no to ("no sacrifice", "stop their recursion").
+  const avoid = ctx.deck.vision?.goalAvoid || [];
+  if (avoid.length && !card.isLand) {
+    const hits = featuresOf(card).filter((f) => avoid.includes(f));
+    if (hits.length) { signals.goalAvoid = 1; reasons.push(`Your goal says no to ${featureLabel(hits[0])}`); }
+  }
+
   // Deck vision
   const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
   if (vf.length) {
