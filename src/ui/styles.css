@@ -614,26 +614,20 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 /* Sparks fly in front of the content (they never block taps) */
 .forge-embers { z-index: 2; mix-blend-mode: screen; }
 
-/* Hammer strike when a card is added (right swipe / Add) */
-.strike { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.hammer { position: absolute; width: 200px; height: 200px; left: calc(50% - 43px); top: calc(50% - 103px);
-  transform-origin: 93.3% 29.2%; filter: drop-shadow(0 10px 16px rgba(0,0,0,.55));
-  animation: hammer-swing .55s cubic-bezier(.55,0,.75,.4) forwards; }
-@keyframes hammer-swing {
-  0% { transform: rotate(55deg); opacity: 0; }
-  10% { opacity: 1; }
-  27% { transform: rotate(-3deg); animation-timing-function: ease-out; }
-  42% { transform: rotate(6deg); }
-  75% { transform: rotate(18deg); opacity: 1; }
-  100% { transform: rotate(30deg); opacity: 0; }
-}
+/* Hammer strike when a card is added. The hammer follows the drag and lands at the Add point. */
+.strike { position: absolute; inset: 0; z-index: 6; pointer-events: none; --hx: 90px; }
+/* Face center (26,62 of 120) sits on the impact point; pivot is the end of the handle. */
+.hammer { position: absolute; width: 200px; height: 200px; left: calc(50% + var(--hx) - 43px); top: calc(50% - 103px);
+  transform-origin: 93.3% 29.2%; fill: #000; opacity: 0; transform: rotate(70deg);
+  filter: drop-shadow(0 0 1px rgba(255,150,80,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+.strike-burst { position: absolute; inset: 0; transform: translateX(var(--hx)); }
 .strike-flash { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,240,210,.95) 0%, rgba(255,150,60,.6) 30%, rgba(255,90,30,0) 70%);
-  mix-blend-mode: screen; opacity: 0; transform: scale(.2); animation: strike-flash .38s ease-out .15s forwards; }
+  mix-blend-mode: screen; opacity: 0; transform: scale(.2); animation: strike-flash .38s ease-out forwards; }
 @keyframes strike-flash { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.9); } }
 .strike-spark { position: absolute; left: 50%; top: 50%; width: 26px; height: 3px; margin-top: -1.5px; border-radius: 2px;
   background: linear-gradient(90deg, rgba(255,120,40,0), #ffd9a8 70%, #fff); transform-origin: 0 50%; opacity: 0;
-  animation: strike-spark .45s cubic-bezier(.15,.7,.3,1) .15s forwards; }
+  animation: strike-spark .45s cubic-bezier(.15,.7,.3,1) forwards; }
 @keyframes strike-spark {
   0% { opacity: 1; transform: rotate(var(--a)) translateX(4px) scaleX(.6); }
   60% { opacity: 1; }
