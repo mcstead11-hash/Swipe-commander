@@ -153,14 +153,14 @@ const THEMES = [
     label: "Theft",
     otags: ["threaten"],
     weakOtags: ["theft"],
-    text: ["gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)", "spells? you don't own", "cards? you don't own", "cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don't|you don't own)", "an opponent's library[^.]*(?:you may (?:cast|play)|onto the battlefield under your control)", "exile the top card of each (?:player|opponent)'s library", "(?:from|in) (?:an opponent's|each opponent's|their) graveyards?[^.]*(?:under your control|you may cast)"],
+    text: ["gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)", "spells? you don't own", "cards? you don't own", "cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don't|you don't own)", "(?:an|target) opponent's library[^.]*(?:you may (?:cast|play)|face down|onto the battlefield under your control)", "exile the top card of each (?:player|opponent)'s library", "(?:from|in) (?:an opponent's|each opponent's|their) graveyards?[^.]*(?:under your control|you may cast)"],
     query: `(otag:theft or otag:threaten or o:"gain control of" or o:"you don't own")`
   },
   {
     key: "group-hug",
     label: "Group Hug",
     weakOtags: ["group-hug"],
-    text: ["each player (?:draws|may draw|may put a land|puts? a land|adds|gains)", "each other player (?:draws|may draw)"],
+    text: ["each player (?:draws|may draw|may put a land|puts? a land|adds|gains)", "each other player (?:draws|may draw)", "that player draws an additional card"],
     query: '(otag:group-hug or o:"each player draws" or o:"each player may")'
   },
   {
@@ -190,7 +190,7 @@ const THEMES = [
     key: "stax",
     label: "Stax",
     weakOtags: ["tax"],
-    text: ["(?:spells?|abilities) (?:your opponents cast |each opponent casts |players cast )?costs? \\{\\d\\} more", "cost \\{\\d\\} more to (?:cast|activate)", "don't untap during", "can't untap", "players can't (?:cast|search|draw|gain)", "each player can't cast more than", "your opponents can't (?:cast|search|draw|gain|untap)", "can't cast more than one spell", "enters? (?:the battlefield )?tapped(?=[^.]*(?:opponent|each player|creatures your opponents control|nonbasic))"],
+    text: ["(?:spells?|abilities) (?:your opponents cast |each opponent casts |players cast )?costs? \\{\\d\\} more", "cost \\{\\d\\} more to (?:cast|activate)", "don't untap during", "can't untap", "players can't (?:cast|search|draw|gain)", "each player can't cast more than", "your opponents can't (?:cast|search|draw|gain|untap)", "can't cast more than one spell", "your opponents control enter (?:the battlefield )?tapped", "opponents control can't be activated", "enters? (?:the battlefield )?tapped(?=[^.]*(?:opponent|each player|creatures your opponents control|nonbasic))"],
     query: `(otag:tax or o:"costs {1} more" or o:"don't untap" or o:"can't cast more than")`
   },
   {
@@ -253,7 +253,7 @@ const THEMES = [
     key: "mill",
     label: "Mill",
     weakOtags: ["synergy-mill", "mill"],
-    text: ["(?:target|each) (?:player|opponent) mills", "each opponent mills", "target opponent mills", "puts? the top [^.]* cards? of (?:target|each) (?:player|opponent)'s library into", "into (?:their|his or her) graveyard", "whenever an opponent mills", "cards? in (?:each|an) opponent's graveyard"],
+    text: ["(?:target|each) (?:player|opponent) mills", "each opponent mills", "target opponent mills", "puts? the top [^.]* cards? of (?:target|each) (?:player|opponent)'s library into", "into (?:their|his or her) graveyard", "whenever an opponent mills", "opponent would mill", "cards? in (?:each|an) opponent's graveyard"],
     query: '(otag:mill or o:"opponent mills" or o:"target player mills")'
   },
   {
@@ -297,7 +297,7 @@ const THEMES = [
     weakOtags: ["counters-matter"],
     keywords: ["Proliferate", "Adapt", "Evolve", "Outlast", "Training", "Backup", "Bolster", "Support", "Modular", "Graft", "Riot"],
     repeat: ["\\+1/\\+1 counters?"],
-    text: ["\\+1/\\+1 counters? would be put", "enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?", "for each \\+1/\\+1 counter", "\\+1/\\+1 counters? on (?:each|all)", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on (?:each|target|another) creature you control", "with (?:one or more |a )?counters on (?:it|them)"],
+    text: ["\\+1/\\+1 counters? would be put", "enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?", "for each \\+1/\\+1 counter", "\\+1/\\+1 counters? on (?:each|all)", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on (?:each|target|another) creature you control", "with (?:one or more |a )?counters on (?:it|them)", "would put one or more counters on"],
     not: ["loyalty counter", "lore counter"],
     query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)'
   },
@@ -319,7 +319,7 @@ const THEMES = [
     key: "burn",
     label: "Burn",
     weakOtags: ["pinger", "punisher"],
-    text: ["deals? \\d+ damage to each opponent", "damage to each opponent", "deals? x damage to each opponent", "whenever a source you control deals noncombat damage", "if a source you control would deal (?:noncombat )?damage", "deals damage to an opponent, that source"],
+    text: ["deals? \\d+ damage to each opponent", "damage to each opponent", "deals? x damage to each opponent", "whenever a source you control deals noncombat damage", "if an? (?:\\w+ )?source you control would deal (?:noncombat )?damage", "if a source would deal damage to an opponent", "damage to each other opponent", "deals damage to an opponent, that source"],
     query: '(o:"damage to each opponent" or otag:pinger)'
   },
   {
@@ -361,7 +361,7 @@ const THEMES = [
   {
     key: "creature-etb",
     label: "Creatures Entering",
-    text: ["whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b", "whenever (?:another|a) creature enters (?:the battlefield )?under your control", "creatures? entering (?:the battlefield )?(?:causes|cause) a triggered ability"],
+    text: ["whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b", "whenever (?:another|a) creature enters (?:the battlefield )?under your control", "(?:creatures?|permanents?) entering (?:the battlefield )?(?:causes|cause) a triggered ability"],
     query: '(o:"another creature you control enters" or o:"creature you control enters" or o:"triggers an additional time")'
   },
   {
@@ -369,7 +369,7 @@ const THEMES = [
     label: "Artifacts",
     otags: ["synergy-artifact"],
     keywords: ["Affinity", "Improvise", "Metalcraft", "Fabricate", "Modular"],
-    text: ["artifacts? you control", "whenever (?:you cast )?an? (?:other )?artifact (?:spell|you control enters|enters)", "artifact spells? (?:you cast )?costs?", "for each artifact", "number of artifacts", "artifact (?:creature )?cards? (?:from|in) your", "\\bmetalcraft\\b", "\\baffinity for artifacts\\b", "\\bimprovise\\b"],
+    text: ["artifacts? you control", "artifact creatures? you control", "whenever (?:you cast )?an? (?:other )?artifact (?:spell|you control enters|enters)", "artifact spells? (?:you cast )?costs?", "for each artifact", "number of artifacts", "artifact (?:creature )?cards? (?:from|in) your", "\\bmetalcraft\\b", "\\baffinity for artifacts\\b", "\\bimprovise\\b"],
     query: '(otag:synergy-artifact or o:"artifacts you control" or o:"artifact spell")'
   },
   {
@@ -450,7 +450,7 @@ const THEMES = [
     label: "Big Creatures",
     weakOtags: ["power-matters"],
     keywords: ["Ferocious"],
-    text: ["creatures? (?:spells? )?with (?:power|mana value) [4-9] or greater", "power [4-9] or greater", "greatest power among", "creature spells? (?:you cast )?with power", "ferocious"],
+    text: ["creatures? (?:spells? )?with (?:power|mana value) [4-9] or greater", "power [4-9] or greater", "greatest power among", "total power of", "creature spells? (?:you cast )?with power", "ferocious"],
     query: '(o:"power 4 or greater" or o:"greatest power" or o:ferocious)'
   },
   {
@@ -464,7 +464,7 @@ const THEMES = [
     key: "overrun",
     label: "Team Pump",
     otags: ["anthem"],
-    text: ["creatures you control get \\+\\d+/\\+\\d+", "other creatures you control get \\+", "creatures you control gain trample", "creatures you control gain [^.]*double strike", "creatures you control get \\+x/\\+x"],
+    text: ["creatures you control get \\+\\d+/\\+\\d+", "other creatures you control get \\+", "creatures you control gain trample", "creatures you control gain [^.]*double strike", "creatures you control get \\+x/\\+x", "double the power (?:and toughness )?of each creature you control"],
     query: '(otag:anthem or o:"creatures you control get +")'
   },
   {
@@ -472,7 +472,7 @@ const THEMES = [
     label: "Combat Triggers",
     weakOtags: ["attack-trigger"],
     keywords: ["Myriad", "Battle cry", "Melee", "Raid", "Mentor"],
-    text: ["whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)", "whenever (?:one or more )?(?:creatures you control|tokens you control) attack", "\\braid\\b", "attacking creatures you control get", "whenever (?:one or more )?(?:other )?(?:creatures you control|a creature you control|another creature you control) deals? combat damage to (?:a player|an opponent)"],
+    text: ["whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)", "whenever (?:one or more )?(?:creatures you control|tokens you control) attack", "creature attacking causes a triggered ability", "\\braid\\b", "attacking creatures you control get", "whenever (?:one or more )?(?:other )?(?:creatures you control|a creature you control|another creature you control) deals? combat damage to (?:a player|an opponent)"],
     query: '(o:"whenever you attack" or o:"creatures you control attack")'
   },
   {
@@ -501,7 +501,7 @@ const THEMES = [
     key: "exile-cast",
     label: "Cast From Exile",
     weakOtags: ["cast-from-exile"],
-    keywords: ["Foretell", "Plot", "Suspend", "Discover"],
+    keywords: ["Foretell", "Plot", "Suspend"],
     text: ["whenever you cast a spell from (?:exile|anywhere other than your hand)", "cast (?:spells?|cards?) from exile", "play (?:lands and )?cast spells from among cards? exiled", "\\bforetell\\b", "\\bplot\\b", "cards? you own in exile"],
     query: '(o:"cast a spell from exile" or o:"spells from exile" or keyword:foretell)'
   },
@@ -510,6 +510,13 @@ const THEMES = [
     label: "Tribal",
     text: ["creature type of your choice", "the chosen (?:creature )?type", "chosen creature type", "share a creature type", "every creature type", "creatures? of the chosen type", "each creature type"],
     query: '(o:"chosen type" or o:"creature type of your choice")'
+  },
+  {
+    key: "cascade",
+    label: "Cascade",
+    keywords: ["Cascade", "Discover"],
+    text: ["\\bcascade\\b", "\\bdiscover \\d", "whenever you cascade"],
+    query: "(keyword:cascade or keyword:discover)"
   },
   {
     key: "chaos",
