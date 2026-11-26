@@ -8,14 +8,12 @@ import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { parseText } from '../engine/importExport';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
-import { ForgeEmbers } from './ForgeEmbers';
 
 export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
   const [panel, setPanel] = useState<'' | 'baseline' | 'packages' | 'settings'>('');
   return (
     <div className="pad home">
-      <ForgeEmbers />
       <section className="hero">
         <header className="home-head">
           <img className="home-mark" src={BRAND.mark} alt="" width={40} height={40} />
