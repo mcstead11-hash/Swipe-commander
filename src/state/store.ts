@@ -4,6 +4,7 @@ import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, Fa
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery } from '../data/cards';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
+import { scryfallFailures } from '../data/http';
 import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
@@ -38,6 +39,7 @@ interface Session {
   poolVersion: number;
   page: number;
   loading: string; // status text while loading, '' when idle
+  loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
   combos: ComboResult;
   identity: Color[];
   upgradeDismissed: Set<string>;
@@ -147,7 +149,7 @@ export const useStore = create<Store>((set, get) => {
 
   return {
     decks: [], favorites: [], packages: STARTER_PACKAGES, baseline: emptyBaseline, settings: defaultSettings,
-    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '',
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadWarning: false,
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
@@ -187,7 +189,9 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       if (!d) return;
       pulledTags.clear();
-      set({ pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      const failedBefore = scryfallFailures;
+      let sourceFailed = false;
+      set({ loadWarning: false, pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
       const db = await getCards(names);
@@ -197,7 +201,7 @@ export const useStore = create<Store>((set, get) => {
       set({ loading: 'Gathering suggestions…' });
       const results = await Promise.all(
         sources.map(async (s) => {
-          try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); return []; }
+          try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; return []; }
         }),
       );
       await mergeCandidates(results.flat());
@@ -206,10 +210,13 @@ export const useStore = create<Store>((set, get) => {
       await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })));
       // Basics are always available in the lands section.
       await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
-      set({ loading: '' });
+      set({ loading: '', loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
-      tagPool(identityQuery(identity)).then((did) => { if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); } });
+      tagPool(identityQuery(identity)).then((did) => {
+        if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
+        if (scryfallFailures > failedBefore && get().currentDeckId === d.id) set({ loadWarning: true });
+      });
     },
 
     async loadGoalCards(features) {

@@ -775,3 +775,7 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 
 /* Shown only when the device refuses to save the app state. */
 .save-warning { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; padding: 10px 16px calc(10px) ; padding-top: max(10px, env(safe-area-inset-top)); background: var(--no); color: #fff; font-size: 13px; text-align: center; }
+
+.load-warning { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 900; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); box-shadow: var(--shadow-2); font-size: 13px; }
+.load-warning span { flex: 1; }
+.load-warning .link { white-space: nowrap; }
