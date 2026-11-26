@@ -4,7 +4,7 @@ import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
 import { isMechanic, chipKey, chipLabel } from './score';
 import { isGenericStaple } from './phase';
-import { steerFeatures } from './steer';
+import { steerFeatures, isSideTheme } from './steer';
 
 /** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
 
@@ -136,10 +136,11 @@ export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
 
 const dfCache = new WeakMap<Card[], Map<string, number>>();
 /**
- * The 1-2 themes a signpost card stands for, as shown under it: its most
+ * The 2-3 themes a signpost card stands for, as shown under it: its most
  * specific mechanics that enough pool cards share (rarer first), deduped like the vision chips.
+ * Roles every deck runs (draw, ramp, removal) and broad tags aren't themes.
  */
-export function cardThemes(c: Card, pool: Card[], n = 2): string[] {
+export function cardThemes(c: Card, pool: Card[], n = 3): string[] {
   let df = dfCache.get(pool);
   if (!df) {
     df = new Map();
@@ -148,7 +149,7 @@ export function cardThemes(c: Card, pool: Card[], n = 2): string[] {
   }
   const best = new Map<string, string>();
   for (const f of directionFeatures(c)) {
-    if (!isMechanic(f) || !caresAbout(c, f)) continue;
+    if (!isMechanic(f) || !caresAbout(c, f) || ((f.startsWith('otag:') || f.startsWith('theme:')) && !isSideTheme(f))) continue;
     const k = chipKey(f), r = best.get(k);
     if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) best.set(k, f);
   }

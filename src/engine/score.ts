@@ -91,7 +91,7 @@ export function affinityScore(features: string[], deck: Deck, settings: Settings
 const THEME_LABELS: Record<string, string> = {
   gifts: 'giving opponents things', theft: 'stealing', sacrifice: 'sacrifice', transform: 'flip/transform cards',
   cheat: 'cheating creatures into play', animate: 'animating noncreatures', overrun: 'team pump finishers', 'artifact-tokens': 'artifact tokens (treasure, clues, food)',
-  sagas: 'sagas', superfriends: 'superfriends', vehicles: 'vehicles', equipment: 'equipment', auras: 'auras', historic: 'legendaries & historic', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
+  sagas: 'sagas', superfriends: 'superfriends', vehicles: 'vehicles', equipment: 'equipment', auras: 'auras', historic: 'legendaries & historic', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', 'creature-etb': 'creatures entering', politics: 'politics', stax: 'stax', burn: 'burn',
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const tutorCache = new WeakMap<Deck, number>();
