@@ -25,11 +25,11 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     };
     resize();
     addEventListener('resize', resize);
-    const target = () => Math.round(Math.min(110, (w * h) / 6000) * density);
+    const target = () => Math.round(Math.min(50, (w * h) / 13000) * density);
     let burstX = -1, burstLeft = 0;
     const spawn = (warm = false): P => {
       // Sparks pop off the forge in little bursts, mostly near the middle.
-      if (burstLeft <= 0 && Math.random() < .06) { burstX = (.25 + Math.random() * .5) * w; burstLeft = 6 + Math.floor(Math.random() * 10); }
+      if (burstLeft <= 0 && Math.random() < .035) { burstX = (.25 + Math.random() * .5) * w; burstLeft = 6 + Math.floor(Math.random() * 10); }
       const inBurst = burstLeft > 0; if (inBurst) burstLeft--;
       const spread = (Math.random() + Math.random() + Math.random()) / 3;
       const max = 1.6 + Math.random() * 2.4;
