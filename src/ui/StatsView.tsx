@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { analyze, type Level } from '../engine/analytics';
 import { fmt, colorName } from '../engine/stats';
+import { tuning } from '../config/tuning';
 import { cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { useStats } from './hooks';
@@ -13,7 +14,7 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
   const over = !overOk && want > 0 && have > want;
   return (
     <div className="bar-row">
-      <div className="bar-label"><span>{label}</span><span className="muted">{right ?? `${have} / ${want}`}</span></div>
+      <div className="bar-label"><span>{label}</span><span className="muted">{right ?? `${+have.toFixed(1)} / ${want}`}</span></div>
       <div className="bar"><div className={'bar-fill' + (over ? ' over' : '')} style={{ width: pct + '%' }} /></div>
     </div>
   );
@@ -54,7 +55,7 @@ export function StatsView() {
         header={
           <div className="subhead">
             <button className="link" onClick={() => setSwipeRole(null)}>‹ Stats</button>
-            <span>{r.label}: {r.count} / {r.target}</span>
+            <span>{r.label}: {+r.count.toFixed(1)} / {r.target}</span>
           </div>
         }
       />
@@ -82,6 +83,7 @@ export function StatsView() {
               <div className="row">
                 <button className="btn ghost wide" onClick={() => setSwipeRole(r.key)}>Swipe More {r.label}</button>
               </div>
+              {r.key === 'removal' && a.stats.removalFromCounters > 0 && <p className="muted small">Includes {+a.stats.removalFromCounters.toFixed(1)} from counterspells: in blue, each one past the first {tuning.roles.find((x) => x.key === 'counter')?.target ?? 2} counts as half a removal.</p>}
               {r.cards.length > 0 && <p className="muted small">{r.fromOtags} of {r.cards.length} tagged by Scryfall, the rest read from card text.</p>}
             </div>
           )}

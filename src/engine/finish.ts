@@ -149,7 +149,7 @@ function balanceSwaps(done: Deck, input: FinishInput, adds: FinishAdd[], roleTar
       const cut = cuts.find((x) => !used.has(x.card.name));
       if (!cut) break;
       used.add(c.card.name); used.add(cut.card.name);
-      out.push({ cut: cut.card.name, add: c.card.name, role: tuning.roles.find((r) => r.key === role)!.label, reason: `${stats.roles[role] || 0} ${label} of ${roleTargets[role]}` });
+      out.push({ cut: cut.card.name, add: c.card.name, role: tuning.roles.find((r) => r.key === role)!.label, reason: `${+(stats.roles[role] || 0).toFixed(1)} ${label} of ${roleTargets[role]}` });
       need--;
     }
   }

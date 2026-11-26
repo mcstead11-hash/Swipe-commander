@@ -207,7 +207,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (gap > 0) {
     signals.roleGap = gap;
     const label = tuning.roles.find((r) => r.key === gapRole)!.label;
-    full && reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
+    full && reasons.push(`Fills ${label.toLowerCase()} (${+ctx.stats.roles[gapRole].toFixed(1)} of ${t.roles[gapRole]})`);
   }
   if (!roles.length && !card.isLand) signals.noRole = 1;
 

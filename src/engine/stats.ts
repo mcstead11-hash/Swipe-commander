@@ -10,7 +10,8 @@ import { relevantCombos } from './combos';
 export interface DeckStats {
   size: number; // cards in main incl. commanders
   nonland: Card[];
-  roles: Record<string, number>;
+  roles: Record<string, number>; // removal includes counterspell credit in blue decks (see removalFromCounters)
+  removalFromCounters: number; // blue decks: extra counterspells count as part removal (tuning.balance.counterAsRemoval)
   curve: number[]; // nonland count by MV (6 = 6+)
   lands: number; // effective lands incl. MDFC value
   realLands: number;
@@ -70,9 +71,15 @@ export function deckStats(deck: Deck): DeckStats {
       for (const c of 'WUBRG') if (sym.includes(c)) pips[c] += qty;
     }
   }
+  // Blue decks: counterspells past the counterspell target also answer threats, so they count as part removal.
+  const blue = deck.commanders.some((n) => cached(n)?.identity.includes('U'));
+  const C = tuning.balance.counterAsRemoval;
+  const counterTarget = tuning.roles.find((r) => r.key === 'counter')?.target ?? 2;
+  const removalFromCounters = blue ? Math.min(C.cap, Math.max(0, roles.counter - counterTarget) * C.each) : 0;
+  roles.removal += removalFromCounters;
   const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
   return {
-    size, nonland, roles, curve, realLands, mdfcs,
+    size, nonland, roles, removalFromCounters, curve, realLands, mdfcs,
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
     gameChangers, massLandDenial, extraTurns, tutors,
@@ -102,8 +109,8 @@ export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: strin
   for (const r of tuning.roles) {
     const want = t.roles[r.key] * Math.max(progress, 0.25);
     const have = stats.roles[r.key];
-    if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${have} of ${t.roles[r.key]})`);
-    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${have} vs ${t.roles[r.key]})`);
+    if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
+    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`);
   }
   stats.curve.forEach((n, mv) => {
     const want = (t.curve[mv] || 0) * Math.max(progress, 0.25);
