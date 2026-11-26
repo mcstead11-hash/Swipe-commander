@@ -29,6 +29,7 @@ export interface ThemeDef {
   needsCost?: boolean; // no theme without a cost match (Big X needs an X to pay)
   typeIf?: string; // the type only counts when the text also matches this
   not?: string[]; // text that vetoes the text rules (not otags)
+  repeat?: string[]; // text that only counts in full on a repeating line (whenever / at the beginning of / an activated ability); a one-shot counts a little
   query: string; // Scryfall search for cards of this theme (deep cuts, 🎯 more like this)
 }
 
@@ -41,7 +42,7 @@ export const THEMES: ThemeDef[] = [
   { key: 'theft', label: 'Theft', otags: ['threaten'], weakOtags: ['theft'],
     text: ['gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)', 'spells? you don\'t own', 'cards? you don\'t own', 'cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don\'t|you don\'t own)', 'an opponent\'s library[^.]*(?:you may (?:cast|play)|onto the battlefield under your control)', 'exile the top card of each (?:player|opponent)\'s library', '(?:from|in) (?:an opponent\'s|each opponent\'s|their) graveyards?[^.]*(?:under your control|you may cast)'],
     query: '(otag:theft or otag:threaten or o:"gain control of" or o:"you don\'t own")' },
-  { key: 'group-hug', label: 'Group Hug', otags: ['group-hug'],
+  { key: 'group-hug', label: 'Group Hug', weakOtags: ['group-hug'],
     text: ['each player (?:draws|may draw|may put a land|puts? a land|adds|gains)', 'each other player (?:draws|may draw)'],
     query: '(otag:group-hug or o:"each player draws" or o:"each player may")' },
   { key: 'goad', label: 'Goad', otags: ['synergy-goad'], keywords: ['Goad'],
@@ -72,10 +73,10 @@ export const THEMES: ThemeDef[] = [
     text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'lands? enters? (?:the battlefield )?under your control', 'play an additional land', 'play (?:lands|land cards|any number of lands) from', 'land cards? from your graveyard', 'for each land you control', 'number of lands you control', 'sacrifice a land:'],
     query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")' },
   { key: 'reanimator', label: 'Reanimator', otags: ['mass-reanimation'], weakOtags: ['reanimate'],
-    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', 'from your graveyard to the battlefield', 'returns? all creature cards[^.]*to the battlefield', 'creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield'],
+    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', '(?:creature|permanent|nonland|artifact|enchantment) cards? [^.]*from your graveyard (?:to|onto) the battlefield', 'returns? all creature cards[^.]*to the battlefield', 'creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield'],
     query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")' },
   { key: 'graveyard', label: 'Graveyard', weakOtags: ['self-mill', 'recursion'], keywords: ['Dredge', 'Threshold', 'Delirium'], // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
-    text: ['for each [^.]*cards? in your graveyard', '(?:seven|\\w+|\\d+) or more cards in your graveyard', 'number of [^.]*cards? in your graveyard', '(?:cast|play) [^.]*from your graveyard', 'exile [^.]*cards? from your graveyard:', 'your graveyard (?:has|contains)', '(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? ' + N + ' cards?', 'put the top [^.]* cards? of your library into your graveyard', 'whenever [^.]*cards? (?:are|is) put into your graveyard', 'leaves? your graveyard'],
+    text: ['for each [^.]*cards? in your graveyard', '(?:seven|\\w+|\\d+) or more cards in your graveyard', 'number of [^.]*cards? in your graveyard', '(?:cast|play) [^.]*from your graveyard', 'exile [^.]*cards? from your graveyard:', 'your graveyard (?:has|contains)', '(?<!\\b(?:player|opponent|opponents|they|who|controller) )\\bmills? ' + N + ' cards?', 'put the top [^.]* cards? of your library into your graveyard', 'whenever [^.]*cards? (?:are|is) put into your graveyard', 'leaves? your graveyard'],
     not: ['exile (?:target|each) (?:player|opponent)\'s graveyard'],
     query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")' },
   { key: 'mill', label: 'Mill', weakOtags: ['synergy-mill', 'mill'],
@@ -97,7 +98,8 @@ export const THEMES: ThemeDef[] = [
     not: ['its controller creates', 'opponent creates'],
     query: '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone))' },
   { key: 'counters', label: '+1/+1 Counters', otags: ['counter-doubler', 'synergy-proliferate'], weakOtags: ['counters-matter'], keywords: ['Proliferate', 'Adapt', 'Evolve', 'Outlast', 'Training', 'Backup', 'Bolster', 'Support', 'Modular', 'Graft', 'Riot'],
-    text: ['\\+1/\\+1 counters?', 'double the number of [^.]*counters', 'twice that many [^.]*counters', '\\bproliferate\\b', 'counters? on (?:each|target|another) creature you control', 'with (?:one or more |a )?counters on (?:it|them)'],
+    repeat: ['\\+1/\\+1 counters?'],
+    text: ['\\+1/\\+1 counters? would be put', 'enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?', 'for each \\+1/\\+1 counter', '\\+1/\\+1 counters? on (?:each|all)', 'double the number of [^.]*counters', 'twice that many [^.]*counters', '\\bproliferate\\b', 'counters? on (?:each|target|another) creature you control', 'with (?:one or more |a )?counters on (?:it|them)'],
     not: ['loyalty counter', 'lore counter'],
     query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)' },
   { key: 'lifegain', label: 'Lifegain', otags: ['lifegain-matters', 'synergy-lifegain'],
@@ -148,7 +150,7 @@ export const THEMES: ThemeDef[] = [
     text: ['\\bvehicles?\\b', '\\bcrews?\\b', '\\bcrewed\\b'],
     query: '(t:vehicle or o:vehicle or o:crew)' },
   { key: 'historic', label: 'Legends & Historic', otags: ['synergy-legendary', 'synergy-historic'],
-    text: ['\\bhistoric\\b', 'legendary (?:creatures?|spells?|permanents?|cards?)(?! named)', 'for each legendary'],
+    text: ['\\bhistoric\\b', '(?<!non)legendary (?:creatures?|spells?|permanents?|cards?)(?! named)', 'for each legendary'],
     query: '(o:historic or o:"legendary spell" or o:"legendary creature you control")' },
   { key: 'sagas', label: 'Sagas', otags: ['synergy-saga'], types: '\\bSaga\\b',
     text: ['\\bsagas?\\b', 'lore counters?', 'chapter abilit'],
@@ -208,6 +210,7 @@ export const themeTuning = {
   weakOtag: 1, // a broad tag (needs another signal)
   text: 2, // first text rule that matches
   textMore: 1, // a second, different text rule
+  weakText: 1, // a `repeat` rule on a one-shot line
   keyword: 2.5, // the card has the mechanic's keyword
   type: 2, // the card's own type (an Equipment is an Equipment card, a planeswalker a Superfriends card)
   cost: 1, // its mana cost (an {X} spell): needs text too

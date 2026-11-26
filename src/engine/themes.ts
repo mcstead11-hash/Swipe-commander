@@ -10,11 +10,12 @@ import { caringText, otagsOf, spellText, indexStamp } from './roles';
  * something on that list.
  */
 
-interface Compiled { def: ThemeDef; text: RegExp[]; not: RegExp[]; types?: RegExp; typeIf?: RegExp; cost?: RegExp; otags: Set<string>; weak: Set<string>; kws: Set<string> }
+interface Compiled { def: ThemeDef; text: RegExp[]; not: RegExp[]; repeat: RegExp[]; types?: RegExp; typeIf?: RegExp; cost?: RegExp; otags: Set<string>; weak: Set<string>; kws: Set<string> }
 const compiled: Compiled[] = THEMES.map((def) => ({
   def,
   text: (def.text || []).map((p) => new RegExp(p, 'im')),
   not: (def.not || []).map((p) => new RegExp(p, 'im')),
+  repeat: (def.repeat || []).map((p) => new RegExp(p, 'i')),
   types: def.types ? new RegExp(def.types, 'i') : undefined,
   cost: def.cost ? new RegExp(def.cost, 'i') : undefined,
   typeIf: def.typeIf ? new RegExp(def.typeIf, 'im') : undefined,
@@ -54,6 +55,9 @@ const withoutUltimates = (t: string) => t.split('\n').filter((l) => {
   return !(m && Number(m[1]) >= tuning.bracketMld.ignoreUltimatesFrom);
 }).join('\n');
 
+/** A line that happens again and again: a trigger or an activated ability. */
+const REPEATS = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
+
 export interface ThemeScore { key: string; score: number; why: string[] }
 
 const cache = new WeakMap<Card, { v: number; s: ThemeScore[] }>();
@@ -85,8 +89,12 @@ function compute(card: Card): ThemeScore[] {
     const kw = [...c.kws].find((k) => kws.has(k));
     if (kw) { score += T.keyword; why.push('kw:' + kw); }
     if (!c.not.some((re) => re.test(text))) {
-      const hits = c.text.filter((re) => re.test(text));
-      if (hits.length) { score += T.text + (hits.length > 1 ? T.textMore : 0); why.push('text'); }
+      const hits = c.text.filter((re) => re.test(text)).length;
+      const lines = text.split('\n');
+      const rep = c.repeat.filter((re) => lines.some((l) => re.test(l) && REPEATS.test(l))).length;
+      const once = !hits && !rep && c.repeat.some((re) => re.test(text));
+      if (hits + rep) { score += T.text + (hits + rep > 1 ? T.textMore : 0); why.push('text'); }
+      else if (once) { score += T.weakText; why.push('once'); }
     }
     if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) { score += T.type; why.push('type'); }
     if (costHit) { score += T.cost; why.push('cost'); }

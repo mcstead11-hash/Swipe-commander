@@ -159,7 +159,7 @@ const THEMES = [
   {
     key: "group-hug",
     label: "Group Hug",
-    otags: ["group-hug"],
+    weakOtags: ["group-hug"],
     text: ["each player (?:draws|may draw|may put a land|puts? a land|adds|gains)", "each other player (?:draws|may draw)"],
     query: '(otag:group-hug or o:"each player draws" or o:"each player may")'
   },
@@ -236,7 +236,7 @@ const THEMES = [
     label: "Reanimator",
     otags: ["mass-reanimation"],
     weakOtags: ["reanimate"],
-    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "from your graveyard to the battlefield", "returns? all creature cards[^.]*to the battlefield", "creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield"],
+    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "(?:creature|permanent|nonland|artifact|enchantment) cards? [^.]*from your graveyard (?:to|onto) the battlefield", "returns? all creature cards[^.]*to the battlefield", "creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield"],
     query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")'
   },
   {
@@ -245,7 +245,7 @@ const THEMES = [
     weakOtags: ["self-mill", "recursion"],
     keywords: ["Dredge", "Threshold", "Delirium"],
     // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
-    text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? " + N + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
+    text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who|controller) )\\bmills? " + N + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
     not: ["exile (?:target|each) (?:player|opponent)'s graveyard"],
     query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")'
   },
@@ -296,7 +296,8 @@ const THEMES = [
     otags: ["counter-doubler", "synergy-proliferate"],
     weakOtags: ["counters-matter"],
     keywords: ["Proliferate", "Adapt", "Evolve", "Outlast", "Training", "Backup", "Bolster", "Support", "Modular", "Graft", "Riot"],
-    text: ["\\+1/\\+1 counters?", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on (?:each|target|another) creature you control", "with (?:one or more |a )?counters on (?:it|them)"],
+    repeat: ["\\+1/\\+1 counters?"],
+    text: ["\\+1/\\+1 counters? would be put", "enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?", "for each \\+1/\\+1 counter", "\\+1/\\+1 counters? on (?:each|all)", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on (?:each|target|another) creature you control", "with (?:one or more |a )?counters on (?:it|them)"],
     not: ["loyalty counter", "lore counter"],
     query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)'
   },
@@ -417,7 +418,7 @@ const THEMES = [
     key: "historic",
     label: "Legends & Historic",
     otags: ["synergy-legendary", "synergy-historic"],
-    text: ["\\bhistoric\\b", "legendary (?:creatures?|spells?|permanents?|cards?)(?! named)", "for each legendary"],
+    text: ["\\bhistoric\\b", "(?<!non)legendary (?:creatures?|spells?|permanents?|cards?)(?! named)", "for each legendary"],
     query: '(o:historic or o:"legendary spell" or o:"legendary creature you control")'
   },
   {
@@ -564,6 +565,8 @@ const themeTuning = {
   // first text rule that matches
   textMore: 1,
   // a second, different text rule
+  weakText: 1,
+  // a `repeat` rule on a one-shot line
   keyword: 2.5,
   // the card has the mechanic's keyword
   type: 2,
@@ -581,6 +584,7 @@ const compiled = THEMES.map((def) => ({
   def,
   text: (def.text || []).map((p) => new RegExp(p, "im")),
   not: (def.not || []).map((p) => new RegExp(p, "im")),
+  repeat: (def.repeat || []).map((p) => new RegExp(p, "i")),
   types: def.types ? new RegExp(def.types, "i") : void 0,
   cost: def.cost ? new RegExp(def.cost, "i") : void 0,
   typeIf: def.typeIf ? new RegExp(def.typeIf, "im") : void 0,
@@ -601,6 +605,7 @@ const withoutUltimates = (t) => t.split("\n").filter((l) => {
   const m = /^[−-](\d+):/.exec(l.trim());
   return !(m && Number(m[1]) >= tuning.bracketMld.ignoreUltimatesFrom);
 }).join("\n");
+const REPEATS = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
 const cache = /* @__PURE__ */ new WeakMap();
 function themeScores(card) {
   const v = indexStamp();
@@ -639,10 +644,16 @@ function compute(card) {
       why.push("kw:" + kw);
     }
     if (!c.not.some((re) => re.test(text))) {
-      const hits = c.text.filter((re) => re.test(text));
-      if (hits.length) {
-        score += themeTuning.text + (hits.length > 1 ? themeTuning.textMore : 0);
+      const hits = c.text.filter((re) => re.test(text)).length;
+      const lines2 = text.split("\n");
+      const rep = c.repeat.filter((re) => lines2.some((l) => re.test(l) && REPEATS.test(l))).length;
+      const once = !hits && !rep && c.repeat.some((re) => re.test(text));
+      if (hits + rep) {
+        score += themeTuning.text + (hits + rep > 1 ? themeTuning.textMore : 0);
         why.push("text");
+      } else if (once) {
+        score += themeTuning.weakText;
+        why.push("once");
       }
     }
     if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) {
