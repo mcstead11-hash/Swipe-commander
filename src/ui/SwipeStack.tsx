@@ -69,7 +69,7 @@ interface Props {
 
 const THRESH = 90;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
-const RAISED = 70;
+const RAISED = 40;
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -145,15 +145,15 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
   const p = Math.max(0, Math.min(1, drag.x / THRESH));
   const hammerStyle: React.CSSProperties =
     mode === 'drag' ? { transform: `rotate(${struck.current ? 0 : RAISED * (1 - p * p)}deg)`, opacity: Math.min(1, p * 2.2), transition: 'none' }
-    : mode === 'lift' ? { transform: 'rotate(28deg)', opacity: 0, transition: 'transform .3s ease-out .06s, opacity .25s ease-out .1s' }
+    : mode === 'lift' ? { transform: 'rotate(18deg)', opacity: 0, transition: 'transform .3s ease-out .06s, opacity .25s ease-out .1s' }
     : mode === 'swing' ? { transform: 'rotate(0deg)', opacity: 1, transition: 'transform .15s cubic-bezier(.55,0,.9,.5), opacity .06s' }
     : { transform: `rotate(${RAISED}deg)`, opacity: 0 };
   const strikeFx = (
     <div className="strike" aria-hidden style={{ ['--hx' as string]: `${hx}px` }}>
-      <svg className="hammer" style={hammerStyle} viewBox="0 0 120 120">
-        {/* Blacksmith's cross-peen hammer, flat silhouette like the anvil. */}
-        <path d="M40 29.5 L111 31.5 Q117 35 111 38.5 L40 40.5 Z" />
-        <path d="M5 62 L47 62 L47 56 L41 51 L41 22 L31 5 L21 5 L11 22 L11 51 L5 56 Z" />
+      <svg className="hammer" style={hammerStyle} viewBox="0 0 200 70">
+        {/* Sledge: heavy double-faced head, long straight handle. Flat silhouette like the anvil. */}
+        <path d="M8 66 L32 66 L36 62 L36 8 L32 4 L8 4 L4 8 L4 62 Z" />
+        <path d="M34 29.5 L191 30.6 Q197 31 197 35 Q197 39 191 39.4 L34 40.5 Z" />
       </svg>
       {hit > 0 && (
         <div key={hit} className="strike-burst">
