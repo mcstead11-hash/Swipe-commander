@@ -28,7 +28,7 @@ import { biggestGap } from '../../src/engine/balance';
 import type { Baseline, Card, Color, Deck, Settings } from '../../src/data/types';
 import type { Candidate } from '../../src/sources/types';
 
-export interface Config { commanders: string[]; goal?: string; bracket?: number; spice?: number; companion?: string; budgetCard?: number; budgetDeck?: number; comboMode?: 'off' | 'flag' | 'seek' }
+export interface Config { commanders: string[]; goal?: string; noneOfThese?: boolean; bracket?: number; spice?: number; companion?: string; budgetCard?: number; budgetDeck?: number; comboMode?: 'off' | 'flag' | 'seek' }
 
 const baseline: Baseline = { deckCount: 0, roles: {}, curve: [...tuning.defaults.curve], lands: tuning.defaults.lands, cardFrequency: {} };
 const settings0: Settings = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
@@ -98,7 +98,7 @@ export async function openWorld(cfg: Config): Promise<World> {
 }
 
 /** Signposts: 3 rounds; the player ticks every option that hits the goal, else "None of these" (no goal: picks the top option). */
-function signposts(w: World, r: () => number) {
+function signposts(w: World, r: () => number, noneOfThese = false) {
   const gv = goalVision(w.deck.vision?.goal || '', w.poolCards);
   const seed = gv.goalFeatures;
   const shown = new Set<string>();
@@ -108,7 +108,7 @@ function signposts(w: World, r: () => number) {
   for (let i = 0; i < tuning.direction.rounds; i++) {
     const opts = nextRound(w.poolCards, w.pool, picks, shown, w.deck, new Set(), r, seed, rejectedFeatures(log));
     opts.forEach((c) => shown.add(c.name));
-    const hits = seed.length ? opts.filter((c) => hitsGoal(c, seed)) : opts.slice(0, 1);
+    const hits = noneOfThese ? [] : seed.length ? opts.filter((c) => hitsGoal(c, seed)) : opts.slice(0, 1);
     if (seed.length && hits.length) { goalShown += hits.length; if (i === 0) goalInR1 = true; }
     picks.push(...hits);
     log.push({ shown: opts, picks: hits });
@@ -241,7 +241,7 @@ export async function pressure(cfg: Config, seed = 1) {
   const r = rng(seed);
   const w = await openWorld(cfg);
   if (!w.commanders.length) return { cfg, errors: w.errors };
-  const sign = signposts(w, r);
+  const sign = signposts(w, r, cfg.noneOfThese);
   const afterSign = w.deck;
   const poolAtStart = { spells: w.poolCards.length, lands: w.landCards.length, candidates: w.pool.size };
   // A: Finish straight after signposts (zero swipes).
@@ -384,7 +384,7 @@ export async function perfProbe(cfg: Config, swipes = 300) {
 export async function feedProbe(cfg: Config, n = 30, seed = 1) {
   const r = rng(seed);
   const w = await openWorld(cfg);
-  const sign = signposts(w, r);
+  const sign = signposts(w, r, cfg.noneOfThese);
   const combos0 = { included: [] as Combo[], almost: [] as Combo[] };
   const log = swipeUntil(w, r, n, 999, combos0);
   const withEdh = w.poolCards.filter((c) => (w.pool.get(c.name)?.signals['edhrec.inclusion'] ?? 0) > 0).length;

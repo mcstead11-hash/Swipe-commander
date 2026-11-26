@@ -2980,7 +2980,7 @@ function scoreCard(card, cand, ctx, full = true) {
   if (!card.isLand && !gf.length) {
     const N2 = tuning.feed.noGoal;
     w["edhrec.synergy"] = (w["edhrec.synergy"] ?? 0) * N2.synergyBoost;
-    const vouched = Object.entries((cand == null ? void 0 : cand.signals) || {}).some(([k, v]) => k.includes(".") && !k.startsWith("spice.") && v > 0);
+    const vouched = Object.entries((cand == null ? void 0 : cand.signals) || {}).some(([k, v]) => v > 0 && /^(edhrec|userDecks|history|spellbook)\./.test(k));
     const fits = signals.vision || signals.visionPerfect || signals.lookingFor || (signals.steer ?? 0) > 0 || signals.theme || signals.owned;
     if (!vouched && !fits && spiceLevel(ctx.deck) <= N2.unbackedUpToSpice) signals.unbacked = 1;
   }
@@ -4430,7 +4430,7 @@ async function openWorld(cfg) {
   if (w.avg.length) await getCards(w.avg);
   return w;
 }
-function signposts(w, r) {
+function signposts(w, r, noneOfThese = false) {
   var _a;
   const gv = goalVision(((_a = w.deck.vision) == null ? void 0 : _a.goal) || "", w.poolCards);
   const seed = gv.goalFeatures;
@@ -4441,7 +4441,7 @@ function signposts(w, r) {
   for (let i = 0; i < tuning.direction.rounds; i++) {
     const opts2 = nextRound(w.poolCards, w.pool, picks, shown, w.deck, /* @__PURE__ */ new Set(), r, seed, rejectedFeatures(log));
     opts2.forEach((c) => shown.add(c.name));
-    const hits = seed.length ? opts2.filter((c) => hitsGoal(c, seed)) : opts2.slice(0, 1);
+    const hits = noneOfThese ? [] : seed.length ? opts2.filter((c) => hitsGoal(c, seed)) : opts2.slice(0, 1);
     if (seed.length && hits.length) {
       goalShown += hits.length;
       if (i === 0) goalInR1 = true;
@@ -4605,7 +4605,7 @@ async function pressure(cfg, seed = 1) {
   const r = rng(seed);
   const w = await openWorld(cfg);
   if (!w.commanders.length) return { cfg, errors: w.errors };
-  const sign = signposts(w, r);
+  const sign = signposts(w, r, cfg.noneOfThese);
   const afterSign = w.deck;
   const poolAtStart = { spells: w.poolCards.length, lands: w.landCards.length, candidates: w.pool.size };
   const instant = await finish(w, afterSign);
@@ -4765,7 +4765,7 @@ async function feedProbe(cfg, n = 30, seed = 1) {
   var _a;
   const r = rng(seed);
   const w = await openWorld(cfg);
-  const sign = signposts(w, r);
+  const sign = signposts(w, r, cfg.noneOfThese);
   const combos0 = { included: [], almost: [] };
   const log = swipeUntil(w, r, n, 999, combos0);
   const withEdh = w.poolCards.filter((c) => {

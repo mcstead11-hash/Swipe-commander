@@ -370,7 +370,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (!card.isLand && !gf.length) {
     const N = tuning.feed.noGoal;
     w['edhrec.synergy'] = (w['edhrec.synergy'] ?? 0) * N.synergyBoost;
-    const vouched = Object.entries(cand?.signals || {}).some(([k, v]) => k.includes('.') && !k.startsWith('spice.') && v > 0);
+    // A Scryfall text-search hit alone doesn't count: it only means the words matched.
+    const vouched = Object.entries(cand?.signals || {}).some(([k, v]) => v > 0 && /^(edhrec|userDecks|history|spellbook)\./.test(k));
     const fits = signals.vision || signals.visionPerfect || signals.lookingFor || (signals.steer ?? 0) > 0 || signals.theme || signals.owned;
     if (!vouched && !fits && spiceLevel(ctx.deck) <= N.unbackedUpToSpice) signals.unbacked = 1;
   }
