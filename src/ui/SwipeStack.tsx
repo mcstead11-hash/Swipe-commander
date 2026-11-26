@@ -68,11 +68,15 @@ interface Props {
 }
 
 const THRESH = 90;
+/** When the hammer lands, in ms (matches the .strike CSS timing). */
+const STRIKE_MS = 150;
 
 export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
+  const [hit, setHit] = useState(0);
   const start = useRef({ x: 0, y: 0, t: 0 });
+  const stackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setFly(null); setDrag({ x: 0, y: 0, active: false }); }, [card?.name]);
 
@@ -81,10 +85,32 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
     for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of c.images.slice(0, 1)) new Image().src = src;
   }, [upcoming]);
 
+  const pending = useRef(false);
+  useEffect(() => { pending.current = false; }, [card?.name]);
   const commit = (dir: SwipeDir) => {
-    if (navigator.vibrate) navigator.vibrate(8);
-    setFly(dir);
-    setTimeout(() => onSwipe(dir), 180);
+    if (pending.current) return; // one decision per card, even mid-animation
+    pending.current = true;
+    // Adding a card: a hammer strikes it on the anvil, sparks fly, then it flies into the deck.
+    const strike = dir === 'right' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!strike) {
+      if (navigator.vibrate) navigator.vibrate(8);
+      setFly(dir);
+      setTimeout(() => onSwipe(dir), 180);
+      return;
+    }
+    setHit((h) => h + 1);
+    setTimeout(() => {
+      if (navigator.vibrate) navigator.vibrate(18);
+      stackRef.current?.animate?.(
+        [{ transform: 'translate(0,0)' }, { transform: 'translate(-3px,4px)' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-1px,1px)' }, { transform: 'translate(0,0)' }],
+        { duration: 200, easing: 'ease-out' },
+      );
+      stackRef.current?.querySelector('.stack-card.top .card-frame')?.animate?.(
+        [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(.95,.93)', filter: 'brightness(1.6) sepia(.4)' }, { transform: 'scale(1)', filter: 'brightness(1)' }],
+        { duration: 160, easing: 'ease-out' },
+      );
+      setTimeout(() => { setFly(dir); setTimeout(() => onSwipe(dir), 180); }, 110);
+    }, STRIKE_MS);
   };
 
   // Expose button-triggered swipes
@@ -94,7 +120,23 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
     return () => window.removeEventListener('sc-swipe', h);
   });
 
-  if (!card) return <div className="stack empty">{overlay}</div>;
+  const strikeFx = hit > 0 && (
+    <div key={hit} className="strike" aria-hidden>
+      <svg className="hammer" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="hm-head" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9aa1aa" /><stop offset="1" stop-color="#363a41" /></linearGradient>
+          <linearGradient id="hm-handle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a0673f" /><stop offset="1" stop-color="#5a3520" /></linearGradient>
+        </defs>
+        <rect x="42" y="29" width="72" height="12" rx="6" fill="url(#hm-handle)" />
+        <path d="M10 14 Q10 8 16 8 L36 8 Q42 8 42 14 L44 56 Q44 62 38 62 L14 62 Q8 62 8 56 Z" fill="url(#hm-head)" /><path d="M14 8 L38 8 L35 2 L17 2 Z" fill="#6c727b" />
+        <rect x="9" y="56" width="35" height="6" rx="3" fill="#ffb070" opacity=".55" />
+      </svg>
+      <span className="strike-flash" />
+      {Array.from({ length: 14 }, (_, i) => <span key={i} className="strike-spark" style={{ ['--a' as string]: `${-160 + i * (140 / 13) + (i % 3) * 4}deg`, ['--d' as string]: `${90 + (i * 37) % 90}px` }} />)}
+    </div>
+  );
+
+  if (!card) return <div className="stack empty">{overlay}{strikeFx}</div>;
 
   const dir: SwipeDir | null =
     drag.x > THRESH / 2 ? 'right' : drag.x < -THRESH / 2 ? 'left' : allowUp && drag.y < -THRESH / 2 && Math.abs(drag.y) > Math.abs(drag.x) ? 'up' : null;
@@ -105,7 +147,8 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
 
   const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : drag.x)) / THRESH));
   return (
-    <div className="stack">
+    <div className="stack" ref={stackRef}>
+      {strikeFx}
       <div className="edge-glow left" style={{ opacity: 0.3 + 0.5 * pull(-1) }} aria-hidden />
       <div className="edge-glow right" style={{ opacity: 0.3 + 0.5 * pull(1) }} aria-hidden />
       <div
