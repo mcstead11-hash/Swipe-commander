@@ -185,11 +185,13 @@ select.input { appearance: none; }
 
 /* Spice */
 .spice { position: relative; }
-.spice-btn { display: flex; flex-direction: column; gap: 0; line-height: 1; font-size: 15px; }
-.spice-btn b { font-size: 11px; color: var(--accent); }
+.swipe-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 16px -2px; }
+.swipe-top .deck-jump { margin: 0 0 0 auto; }
+.spice-btn { display: flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 999px; background: none; border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.spice-btn b { color: var(--accent); }
 .spice-btn.on { outline: 1px solid var(--accent); }
 .spice-scrim { position: fixed; inset: 0; z-index: 9; }
-.spice-pop { position: absolute; bottom: 56px; right: -8px; width: 230px; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.spice-pop { position: absolute; top: calc(100% + 8px); left: 0; width: 230px; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .spice-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .spice-pop input[type=range] { width: 100%; accent-color: var(--accent); }
 .spice-ends { display: flex; justify-content: space-between; }

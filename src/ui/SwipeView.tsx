@@ -32,11 +32,14 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
   return (
     <div className="swipe-view">
       {header}
-      {onOpenDeck && (
-        <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
-          <span>📚 Deck</span><b>{stats?.size ?? 0}/100</b><span className="muted">›</span>
-        </button>
-      )}
+      <div className="swipe-top">
+        <SpiceControl />
+        {onOpenDeck && (
+          <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
+            <span>📚 Deck</span><b>{stats?.size ?? 0}/100</b><span className="muted">›</span>
+          </button>
+        )}
+      </div>
       <SwipeStack
         card={cur?.card}
         upcoming={feed.next.map((n) => n.card)}
@@ -63,7 +66,6 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
         <Cap label="Skip"><button className="round" onClick={() => swipeVia('left')} aria-label="Skip" title="Skip this card (swipe left)" disabled={!cur}>✕</button></Cap>
         <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile (swipe up)" disabled={!cur}>?</button></Cap>
         <Cap label="Add"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" title="Add to deck (swipe right)" disabled={!cur}>✓</button></Cap>
-        <Cap label="Spice"><SpiceControl /></Cap>
       </div>
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>

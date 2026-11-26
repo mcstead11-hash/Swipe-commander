@@ -3,7 +3,7 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { spiceLevel } from '../engine/score';
 
-/** Small chili button on the swipe screen; tap for a 1-5 slider. */
+/** Small chili pill at the top of the swipe screen; tap for a 1-5 slider. */
 export function SpiceControl() {
   const deck = useDeck();
   const updateDeck = useStore((s) => s.updateDeck);
@@ -12,8 +12,8 @@ export function SpiceControl() {
   const level = spiceLevel(deck);
   return (
     <div className="spice">
-      <button className={'round small spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice level ${level}`} title={`Spice ${level} of 5: how deep the suggestions go. Tap to change.`}>
-        <span>🌶</span><b>{level}</b>
+      <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice level ${level}`} title={`Spice ${level} of 5: how deep the suggestions go. Tap to change.`}>
+        <span>🌶</span><b>{level}</b><span className="muted">Spice</span>
       </button>
       {open && (
         <>
