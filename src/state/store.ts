@@ -3,10 +3,10 @@ import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery } from '../data/cards';
-import { kvGet, kvSet } from '../data/cache';
+import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
-import { findCombos, type Combo } from '../sources/spellbook';
+import { findCombos, type ComboResult } from '../sources/spellbook';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, steeringFeatures, otagsOf } from '../engine/roles';
 import { isMechanic } from '../engine/score';
@@ -17,7 +17,9 @@ import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 
-const ORDER = ['otag', 'theme', 'sub', 'kw']; // 🎯 themes: Scryfall tags first, then text themes
+const ORDER = ['otag', 'theme', 'sub', 'kw'];
+/** Basics and "any number of cards named …" cards can have several copies. */
+const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 interface Persisted {
@@ -36,7 +38,7 @@ interface Session {
   poolVersion: number;
   page: number;
   loading: string; // status text while loading, '' when idle
-  combos: { included: Combo[]; almost: Combo[] };
+  combos: ComboResult;
   identity: Color[];
   upgradeDismissed: Set<string>;
 }
@@ -77,19 +79,25 @@ const emptyBaseline: Baseline = { deckCount: 0, roles: {}, curve: [...tuning.def
 const defaultSettings: Settings = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Write any pending save right away (before a reload, or when the app goes to the background). */
+export let flushSave: () => Promise<void> = () => Promise.resolve();
 let comboTimer: ReturnType<typeof setTimeout> | undefined;
 const pulledTags = new Set<string>(); // otags whose cards were pulled into this deck's pool
 
 export const useStore = create<Store>((set, get) => {
   const deck = () => get().decks.find((d) => d.id === get().currentDeckId);
 
+  const saveNow = () => {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    const { decks, favorites, packages, baseline, settings, currentDeckId } = get();
+    return kvSet('app', 'state', { decks, favorites, packages, baseline, settings, currentDeckId });
+  };
   const persist = () => {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      const { decks, favorites, packages, baseline, settings, currentDeckId } = get();
-      kvSet('app', 'state', { decks, favorites, packages, baseline, settings, currentDeckId });
-    }, 300);
+    saveTimer = setTimeout(saveNow, 300);
   };
+  flushSave = () => (saveTimer !== undefined ? saveNow() : Promise.resolve());
 
   const mutateDeck = (fn: (d: Deck) => Deck) => {
     const cur = deck();
@@ -143,6 +151,7 @@ export const useStore = create<Store>((set, get) => {
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
+      void requestPersistence();
       const saved = await kvGet<Persisted>('app', 'state');
       if (saved) set({ ...saved, packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
       // Role counting has changed since this baseline was learned: relearn it quietly.
@@ -167,7 +176,9 @@ export const useStore = create<Store>((set, get) => {
     },
 
     deleteDeck(id) {
-      set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId });
+      // Remember the delete so a sync from another device doesn't bring the deck back.
+      const deletedDecks = { ...(get().settings.deletedDecks || {}), [id]: Date.now() };
+      set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId, settings: { ...get().settings, deletedDecks } });
       persist();
     },
 
@@ -230,13 +241,15 @@ export const useStore = create<Store>((set, get) => {
     async addCard(name, by, board = 'main') {
       const card = await (async () => cached(name) || (await getCards([name])).get(norm(name)))();
       if (!card) return;
+      if (!canHaveMany(card) && deck()?.cards.some((c) => c.name === card.name && c.board === board)) return; // Commander is singleton: already there
       const features = featuresOf(card);
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
       set({ settings: { ...get().settings, globalAffinity: global } });
       mutateDeck((d) => {
         const cards = [...d.cards];
-        const i = cards.findIndex((c) => c.name === card.name && c.board === board);
-        if (i >= 0) cards[i] = { ...cards[i], qty: cards[i].qty + 1 };
+        if (board === 'main') { const m = cards.findIndex((c) => c.name === card.name && c.board === 'maybe'); if (m >= 0) cards.splice(m, 1); }
+        const j = cards.findIndex((c) => c.name === card.name && c.board === board);
+        if (j >= 0) cards[j] = { ...cards[j], qty: cards[j].qty + 1 };
         else cards.push({ name: card.name, qty: 1, board, addedBy: by });
         return { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features } as DeckAction] };
       });
@@ -363,7 +376,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       if (!d) return;
       const main = d.cards.filter((c) => c.board === 'main').map((c) => c.name);
-      const combos = await findCombos(d.commanders, main).catch(() => ({ included: [], almost: [] }));
+      const combos = await findCombos(d.commanders, main, get().settings.corsProxy).catch(() => ({ included: [], almost: [], available: false }));
       set({ combos });
       const ctx = sourceCtx();
       if (!ctx) return;

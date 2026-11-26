@@ -1,6 +1,7 @@
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { search, identityQuery, norm } from '../data/cards';
+import { scryfallFailures } from '../data/http';
 import { themesOf } from './themes';
 import { EVERGREEN_KEYWORDS } from '../config/themes';
 
@@ -119,6 +120,7 @@ export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
   const found: Card[] = [];
   if (loadedIdentities.has(key)) return found;
   loadedIdentities.add(key);
+  const failedBefore = scryfallFailures;
   for (const role of tuning.roles) {
     const not = ((role as { excludeOtags?: string[] }).excludeOtags || []).map((t) => ` -otag:${t}`).join('');
     const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} f:commander -t:land`;
@@ -131,6 +133,7 @@ export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
     const cards = await search(q, 1);
     for (const c of cards) tag(flagIndex, c.name, flag);
   }
+  if (scryfallFailures > failedBefore) loadedIdentities.delete(key); // retry on the next open
   return found;
 }
 

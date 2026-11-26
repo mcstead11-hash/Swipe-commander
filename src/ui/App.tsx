@@ -15,6 +15,7 @@ import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
 import { Icon } from './Icons';
 import { ErrorBoundary } from './ErrorBoundary';
+import { onSave } from '../data/cache';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -25,12 +26,17 @@ export function App() {
   const goHome = () => setScreen('home');
   // A crash on one screen shows a way back instead of a blank page. On the signpost
   // screen, "start again" clears its saved draft so it reopens at the goal box.
+  const [saveOk, setSaveOk] = useState(true);
+  useEffect(() => onSave(setSaveOk), []);
   return (
+    <>
+    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device right now. Keep this tab open and download a backup (Home, Collection &amp; Sync).</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
       resetLabel="Restart Deck Direction">
       <Screens screen={screen} setScreen={setScreen} />
     </ErrorBoundary>
+    </>
   );
 }
 

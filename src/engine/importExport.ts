@@ -24,13 +24,15 @@ function cleanName(raw: string) {
 
 export function parseText(text: string): ParsedDeck {
   const out: ParsedDeck = { name: 'Imported deck', commanders: [], cards: [], maybe: [] };
-  let section: 'main' | 'commander' | 'maybe' | 'companion' | 'skip' = 'main';
+  let section: 'main' | 'commander' | 'maybe' | 'side' | 'companion' | 'skip' = 'main';
+  const side: { name: string; qty: number }[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
     const header = line.replace(/^\/\/\s*|^#+\s*/, '').replace(/:$/, '').toLowerCase();
     if (/^(commanders?|command zone)\b/.test(header) && !LINE.test(line)) { section = 'commander'; continue; }
-    if (/^(maybe(board)?|considering|sideboard)\b/.test(header) && !LINE.test(line)) { section = 'maybe'; continue; }
+    if (/^sideboard\b/.test(header) && !LINE.test(line)) { section = 'side'; continue; }
+    if (/^(maybe(board)?|considering)\b/.test(header) && !LINE.test(line)) { section = 'maybe'; continue; }
     if (/^companions?\b/.test(header) && !LINE.test(line)) { section = 'companion'; continue; }
     if (/^(deck|main(board)?|mainboard|creatures?|lands?|instants?|sorcer(y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|other|spells)\b/.test(header) && !LINE.test(line)) { section = 'main'; continue; }
     if (/^(tokens?|attractions?|stickers?)\b/.test(header) && !LINE.test(line)) { section = 'skip'; continue; }
@@ -45,11 +47,15 @@ export function parseText(text: string): ParsedDeck {
     if (section === 'commander' || isCmdrTag) out.commanders.push(name);
     else if (section === 'companion') out.companion = name;
     else if (section === 'maybe') out.maybe.push({ name, qty });
+    else if (section === 'side') side.push({ name, qty });
     else {
       const prev = out.cards.find((c) => c.name === name);
       if (prev) prev.qty += qty; else out.cards.push({ name, qty });
     }
   }
+  // MTGO-style exports (Moxfield's "Copy for MTGO") put the commander(s) alone in the sideboard.
+  if (!out.commanders.length && side.length >= 1 && side.length <= 2) out.commanders.push(...side.map((c) => c.name));
+  else out.maybe.push(...side);
   return out;
 }
 

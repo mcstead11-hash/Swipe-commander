@@ -11,10 +11,10 @@ import { relevantCombos, comboMode } from '../engine/combos';
 
 export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
   const { deck, stats } = useStats();
-  const { baseline, combos, updateDeck } = useStore();
+  const { baseline, combos, updateDeck, identity } = useStore();
   const [copied, setCopied] = useState('');
   if (!deck || !stats) return null;
-  const notes = deckNotes(stats, baseline);
+  const notes = deckNotes(stats, baseline, identity);
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
 
@@ -76,6 +76,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       </label>
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />
+        {combos.available === false && <div className="muted small">Couldn't reach Commander Spellbook just now, so combos aren't being checked. It retries as you build.</div>}
       </div>
       {deck.theme && <label className="field">Theme notes (older decks; the goal now covers this)<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>}
       <div className="row">

@@ -115,20 +115,22 @@ export async function search(query: string, pages = 1, order = 'edhrec'): Promis
   }
   const out: Card[] = [];
   let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
+  let complete = true; // false when a page failed: don't cache a partial answer for a day
   for (let p = 0; p < pages && url; p++) {
     try {
       const res = await scryfallFetch(url);
-      if (!res.ok) break;
+      if (!res.ok) { if (res.status !== 404) complete = false; break; } // 404 = no matches
       const json: any = await res.json();
       out.push(...(json.data || []).map(trimCard));
       url = json.has_more ? json.next_page : null;
     } catch {
+      complete = false;
       break;
     }
   }
   remember(out);
-  if (out.length) {
-    await kvSetMany('cards', out.map((c) => [norm(c.name), c] as [string, Card]));
+  if (out.length) await kvSetMany('cards', out.map((c) => [norm(c.name), c] as [string, Card]));
+  if (complete) {
     await kvSet('meta', key, { at: Date.now(), names: out.map((c) => c.name) });
   }
   return out;

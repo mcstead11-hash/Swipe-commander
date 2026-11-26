@@ -127,6 +127,7 @@ export interface Settings {
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;
+  deletedDecks?: Record<string, number>; // deck id -> when it was deleted, so sync doesn't bring it back
 }
 
 export interface DirectionDraft {
