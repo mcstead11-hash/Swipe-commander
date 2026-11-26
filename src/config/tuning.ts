@@ -397,14 +397,18 @@ export const tuning = {
   roles: [
     { key: 'ramp', label: 'Ramp', otags: ['ramp'], target: 10,
       patterns: ['add \\{[wubrgc]', 'search your library for (a|up to \\w+) (basic )?lands?', 'add (one|two|three) mana', 'put (a|that) land card onto the battlefield'] },
-    { key: 'draw', label: 'Card draw', otags: ['draw', 'card-advantage'], target: 10,
+    // excludeOtags: Scryfall tags are hierarchical, so a parent tag pulls in
+    // children we don't want counted (otag:tutor includes land tutors like
+    // Cultivate and Path to Exile; otag:card-advantage includes recursion;
+    // otag:draw includes one-shot cantrips like Opt or Pentarch Ward).
+    { key: 'draw', label: 'Card Draw', otags: ['draw', 'impulse-draw'], excludeOtags: ['cantrip'], target: 10,
       patterns: ['draw (a|two|three|\\w+) cards?', 'draws? cards? equal', 'exile the top .* you may play'] },
-    { key: 'removal', label: 'Removal', otags: ['spot-removal', 'removal'], target: 8,
+    { key: 'removal', label: 'Removal', otags: ['spot-removal', 'removal'], excludeOtags: ['board-wipe', 'sweeper'], target: 8,
       patterns: ['destroy target', 'exile target (creature|artifact|enchantment|permanent|nonland)', 'deals? \\d+ damage to (any )?target', 'return target .* to its owner\'s hand'] },
-    { key: 'wipe', label: 'Board wipes', otags: ['board-wipe', 'sweeper'], target: 3,
+    { key: 'wipe', label: 'Board Wipes', otags: ['board-wipe', 'sweeper'], target: 3,
       patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get -\\d', 'each creature deals? .* damage'] },
-    { key: 'tutor', label: 'Tutors', otags: ['tutor'], target: 2,
-      patterns: ['search your library for a (card|creature|artifact|enchantment|instant|sorcery)'] },
+    { key: 'tutor', label: 'Tutors', otags: ['tutor'], excludeOtags: ['tutor-land'], target: 2,
+      patterns: ['search your library for an? (card|creature|artifact|enchantment|instant|sorcery|aura|equipment|planeswalker|legendary)'] },
     { key: 'counter', label: 'Counterspells', otags: ['counterspell'], target: 2,
       patterns: ['counter target'] },
     { key: 'protection', label: 'Protection', otags: ['protects-permanent', 'hexproof-granter', 'indestructible-granter'], target: 3,

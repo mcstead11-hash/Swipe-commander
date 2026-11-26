@@ -3,7 +3,10 @@ import type { Baseline, FavoriteDeck } from '../data/types';
 import { getCards, norm } from '../data/cards';
 import { rolesOf, loadRoleIndex } from './roles';
 
-/** Learns your typical counts from favorite decks. */
+/** Bump when role tagging or counting changes, so saved baselines are recomputed. */
+export const BASELINE_VERSION = 2;
+
+/** Learns your typical counts (per-deck averages) from favorite decks. */
 export async function computeBaseline(favorites: FavoriteDeck[]): Promise<Baseline> {
   const empty: Baseline = { deckCount: 0, roles: {}, curve: [...tuning.defaults.curve], lands: tuning.defaults.lands, cardFrequency: {} };
   if (!favorites.length) return empty;
@@ -41,5 +44,6 @@ export async function computeBaseline(favorites: FavoriteDeck[]): Promise<Baseli
     curve: curveSums.map((s) => Math.round((s / n) * 10) / 10),
     lands: Math.round(landSum / n),
     cardFrequency,
+    version: BASELINE_VERSION,
   };
 }

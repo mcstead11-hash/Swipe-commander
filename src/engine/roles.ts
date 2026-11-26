@@ -36,10 +36,25 @@ export function spellText(card: Card): string {
   return faces.filter((_, i) => !/\bLand\b/.test(types[i] || '')).join('\n') || faces[0];
 }
 
+/**
+ * A one-shot "draw a card" (Pentarch Ward, Opt, an Aura that cantrips when
+ * its creature dies) only replaces itself, so it isn't card draw. It counts
+ * when it repeats (whenever / at the beginning of / an activated ability).
+ */
+const REPEATS = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
+function drawsCards(text: string, res: RegExp[]): boolean {
+  return text.split('\n').some((line) => res.some((re) => {
+    const m = re.exec(line);
+    if (!m) return false;
+    const once = /^draws? a card/i.test(m[0]) && !/draws? a card for each/i.test(line.slice(m.index));
+    return !once || REPEATS.test(line);
+  }));
+}
+
 export function heuristicRoles(card: Card): string[] {
   if (card.isLand) return [];
   const text = spellText(card).replace(/\([^)]*\)/g, ''); // drop reminder text
-  return compiled.filter((r) => r.res.some((re) => re.test(text))).map((r) => r.key);
+  return compiled.filter((r) => (r.key === 'draw' ? drawsCards(text, r.res) : r.res.some((re) => re.test(text)))).map((r) => r.key);
 }
 
 export function rolesOf(card: Card): string[] {
@@ -103,7 +118,8 @@ export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
   if (loadedIdentities.has(key)) return found;
   loadedIdentities.add(key);
   for (const role of tuning.roles) {
-    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${idq} f:commander -t:land`;
+    const not = ((role as { excludeOtags?: string[] }).excludeOtags || []).map((t) => ` -otag:${t}`).join('');
+    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} f:commander -t:land`;
     const cards = await search(q, tuning.roleIndexPages);
     for (const c of cards) tag(otagIndex, c.name, role.key);
     found.push(...cards);

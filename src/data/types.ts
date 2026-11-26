@@ -113,6 +113,7 @@ export interface Baseline {
   curve: number[];
   lands: number;
   cardFrequency: Record<string, number>; // name -> share of favorite decks running it
+  version?: number; // BASELINE_VERSION it was computed with; older ones are recomputed on load
 }
 
 export interface Settings {
