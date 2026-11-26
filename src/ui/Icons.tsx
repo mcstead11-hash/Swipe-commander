@@ -1,0 +1,28 @@
+/** Small stroke icons (24px grid, currentColor). Original drawings. */
+const paths: Record<string, string> = {
+  home: 'M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5',
+  plus: 'M12 5v14M5 12h14',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
+  swipe: 'M7 5.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2zM9 10l2.5 2.5L9 15M19 8v9',
+  stats: 'M5 20V11M10 20V5M15 20v-7M20 20V9',
+  lands: 'M3 19l6-10 4 6 2.5-3.5L21 19z',
+  deck: 'M8 4h10a2 2 0 0 1 2 2v12M5 7.5h10a2 2 0 0 1 2 2V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V9A1.5 1.5 0 0 1 5 7.5z',
+  overview: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
+  anvil: 'M3 8h4.5V7H21v3.5h-3l-2 2.5v2.5l2.5 2.5v1.5h-11V18.5L10 16v-2.5C7 13 4 11 3 8z',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  sync: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4',
+  dice: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+  hammer: 'M13.5 3.5l7 7-2.5 2.5-7-7zM12 8L4.5 15.5a2.1 2.1 0 0 0 3 3L15 11',
+  chevron: 'M9 6l6 6-6 6',
+};
+const dots: Record<string, [number, number][]> = { dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
+
+export function Icon({ name, size = 22, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
+  return (
+    <svg className={'icon ' + (className || '')} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={paths[name]} />
+      {dots[name]?.map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r={1.3} fill="currentColor" stroke="none" />)}
+    </svg>
+  );
+}

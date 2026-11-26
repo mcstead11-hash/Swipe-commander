@@ -6,6 +6,7 @@ import { Wheel } from './Wheel';
 import { goalFeatures } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
+import { Icon } from './Icons';
 import { getCard } from '../data/cards';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
@@ -65,7 +66,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   return (
     <div className="pad challenge">
       <div className="subhead" style={{ justifyContent: 'space-between' }}>
-        <button className="link home-btn" onClick={onBack} aria-label="Home">⌂ Home</button>
+        <button className="link home-btn" onClick={onBack} aria-label="Home"><Icon name="home" size={18} /> Home</button>
         <span>Challenge</span>
         <button className="link" onClick={() => setShowFilters(!showFilters)}>Filters</button>
       </div>

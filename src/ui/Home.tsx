@@ -7,27 +7,33 @@ import { PackagesPanel } from './Packages';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { parseText } from '../engine/importExport';
 import { BRAND } from '../config/brand';
+import { Icon } from './Icons';
 
 export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
   const [panel, setPanel] = useState<'' | 'baseline' | 'packages' | 'settings'>('');
   return (
     <div className="pad home">
-      <header className="home-head">
-        <img className="home-mark" src={BRAND.mark} alt="" width={40} height={40} />
-        <div>
+      <div className="embers" aria-hidden>{Array.from({ length: 16 }, (_, i) => <i key={i} />)}</div>
+      <section className="hero">
+        <header className="home-head">
+          <img className="home-mark" src={BRAND.mark} alt="" width={40} height={40} />
           <h1 className="logo" aria-label={BRAND.name}>{BRAND.wordmark[0]}<span className="accent">{BRAND.wordmark[1]}</span></h1>
-          <div className="home-tagline">{BRAND.tagline}</div>
+        </header>
+        <div className="hero-fan" aria-hidden>
+          {[0, 1, 2].map((i) => {
+            const d = decks[i];
+            const img = d && cached(d.commanders[0])?.images[0];
+            return <span key={i} className={'fan-card f' + i + (img ? '' : ' back')} style={img ? { backgroundImage: `url(${img})` } : undefined} />;
+          })}
         </div>
-      </header>
-      <div className="home-actions">
-        <button className="action-card primary" onClick={onNew}>
-          <b>New Deck</b>
-        </button>
-        <button className="action-card" onClick={onUpgrade}>
-          <b>Upgrade / Finish</b>
-        </button>
-      </div>
+        <h2 className="hero-title">Forge your next<br /><span className="accent">Commander deck.</span></h2>
+        <p className="hero-sub">Swipe right on the cards you love.</p>
+        <div className="home-actions">
+          <button className="action-card primary" onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
+          <button className="action-card" onClick={onUpgrade}><Icon name="hammer" /><b>Upgrade / Finish</b></button>
+        </div>
+      </section>
       {decks.length > 0 && <h5>Your Decks</h5>}
       <ul className="deck-cards">
         {decks.map((d) => {
@@ -55,16 +61,16 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
         })}
       </ul>
       <button className="challenge-tile" onClick={onChallenge}>
-        <span className="challenge-dice">🎲</span>
+        <span className="challenge-dice"><Icon name="dice" size={26} /></span>
         <span><b>Challenge</b><span className="muted small">Feeling lucky? Spin for a commander and a theme.</span></span>
-        <span className="chev" aria-hidden>›</span>
+        <Icon name="chevron" size={18} className="chev" />
       </button>
       <h5>More</h5>
       <div className="tool-list">
-        {([['baseline', 'Favorite Decks'], ['packages', 'Packages'], ['settings', 'Collection & Sync']] as const).map(([k, label]) => (
+        {([['baseline', 'Favorite Decks', 'heart'], ['packages', 'Packages', 'box'], ['settings', 'Collection & Sync', 'sync']] as const).map(([k, label, icon]) => (
           <button key={k} className={'tab-link' + (panel === k ? ' on' : '')} onClick={() => setPanel(panel === k ? '' : k)} aria-expanded={panel === k}>
-            <span><b>{label}</b></span>
-            <span className="chev" aria-hidden>›</span>
+            <span className="tool-icon"><Icon name={icon} size={20} /></span><span><b>{label}</b></span>
+            <Icon name="chevron" size={18} className="chev" />
           </button>
         ))}
       </div>

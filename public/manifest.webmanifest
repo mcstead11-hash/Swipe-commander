@@ -1,6 +1,6 @@
 {
-  "name": "Swipeforge",
-  "short_name": "Swipeforge",
+  "name": "SwipeForge",
+  "short_name": "SwipeForge",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#110c0a",

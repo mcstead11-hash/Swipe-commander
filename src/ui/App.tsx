@@ -13,6 +13,7 @@ import { SearchSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
+import { Icon } from './Icons';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -46,12 +47,12 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home">⌂</button>
+        <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <div className="title">
           <span className="deck-name">{deck.name}</span>
           {stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{loading ? ` · ${loading}` : ''}</span>}
         </div>
-        <button className="link" onClick={() => setSearch(true)} aria-label="Search cards">＋</button>
+        <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
       <main className="content">
         {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} />)}
@@ -62,7 +63,7 @@ export function App() {
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={k} size={20} /><span>{label}</span></button>
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}
