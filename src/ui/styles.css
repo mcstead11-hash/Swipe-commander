@@ -399,7 +399,7 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .wheel.right .wheel-pointer { animation-name: wheel-tick-r; }
 @keyframes wheel-tick-r { 0% { transform: rotate(0); } 40% { transform: rotate(14deg); } 100% { transform: rotate(0); } }
 .wheel-btn { position: absolute; top: calc(50% + var(--d) * 0.24); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 10px; border-radius: 12px;
-  background: rgba(17,12,10,.95); border: 1px solid var(--accent); color: var(--accent); font: inherit; font-size: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.5); font-weight: 700; letter-spacing: .04em; cursor: pointer; z-index: 3; }
+  background: #110c0a; border: 1px solid var(--accent); color: var(--accent); font: inherit; font-size: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.5); font-weight: 700; letter-spacing: .04em; cursor: pointer; z-index: 3; }
 .wheel-btn span { font-size: 18px; line-height: 1; }
 .wheel.left .wheel-btn { right: calc(var(--peek) / 2 - 34px); }
 .wheel.right .wheel-btn { left: calc(var(--peek) / 2 - 34px); }
@@ -650,3 +650,6 @@ body[data-embers='off'] .forge-embers { opacity: 0; }
 .pick-card:active { transform: scale(.97); }
 @media (hover: hover) { .pick-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-2), 0 0 0 2px var(--accent); } }
 .pick-fallback { display: grid; place-items: center; height: 100%; padding: 10px; background: var(--panel-2); color: var(--text); font-weight: 600; text-align: center; }
+
+/* Disabled buttons dim with a filter, not opacity, so they stay solid and the background sparks never show through them. */
+button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightness(.5); cursor: default; }
