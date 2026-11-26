@@ -140,7 +140,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
-    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats } });
+    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), goal: goal.trim() || undefined, goalFeatures: goalFeats,
+      passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
   };

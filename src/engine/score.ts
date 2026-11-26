@@ -142,11 +142,19 @@ export function skipState(deck: Deck, name: string): 'skipped' | 'blacklisted' |
   return (deck.swipeCount ?? 0) - s.at < tuning.feed.resurfaceAfter ? 'skipped' : null;
 }
 
+/** A signpost card you saw and didn't pick rests like a skip: you'd have picked it if you wanted it. */
+export function passedSignpost(deck: Deck, name: string): boolean {
+  const v = deck.vision;
+  if (!v?.passed?.includes(name)) return false;
+  return (deck.swipeCount ?? 0) - (v.passedAt ?? 0) < tuning.feed.resurfaceAfter;
+}
+
 /** Excluded from suggestion feeds (never because of brackets: those are only flagged). */
 export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: string[]): string | null {
   if (deck.cards.some((c) => c.name === card.name) && !/^Basic/.test(card.typeLine)) return 'in deck';
   const skip = skipState(deck, card.name);
   if (skip) return skip;
+  if (passedSignpost(deck, card.name)) return 'passed signpost';
   if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
   if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
   if (!card.legalCommander) return 'not legal';
