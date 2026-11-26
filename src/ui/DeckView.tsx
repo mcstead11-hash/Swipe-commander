@@ -50,6 +50,21 @@ function Row({ dc, onTap, onLong, onHover }: { dc: DeckCard; onTap: () => void; 
   );
 }
 
+/** Stacked view: overlapping card images with the title bar showing; hover lifts the stack below to reveal a card. */
+function StackCard({ dc, onTap, onLong }: { dc: DeckCard; onTap: () => void; onLong: () => void }) {
+  const card = cached(dc.name);
+  return (
+    <li className="sc" {...longPress(onLong, onTap)} title={dc.name}>
+      {card?.images[0] ? <img src={card.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} /> : <span className="sc-fallback">{dc.name}</span>}
+      {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
+    </li>
+  );
+}
+
+type DeckLayout = 'list' | 'stacks';
+const LAYOUT_KEY = 'sf.deckLayout';
+const loadLayout = (): DeckLayout => { try { return localStorage.getItem(LAYOUT_KEY) === 'stacks' ? 'stacks' : 'list'; } catch { return 'list'; } };
+
 /** Desktop only: hovering a row shows the card next to the cursor. */
 function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
   const card = cached(name);
@@ -69,6 +84,8 @@ export function DeckView() {
   const [playtest, setPlaytest] = useState(false);
   const [lookingFor, setLookingFor] = useState(false);
   const [finish, setFinish] = useState(false);
+  const [layout, setLayoutState] = useState<DeckLayout>(loadLayout);
+  const setLayout = (l: DeckLayout) => { setLayoutState(l); try { localStorage.setItem(LAYOUT_KEY, l); } catch { /* private mode */ } };
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
@@ -114,7 +131,29 @@ export function DeckView() {
       {deck.history[deck.history.length - 1]?.kind === 'finish' && (
         <button className="link small" onClick={undo}>Undo Finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
       )}
-      <p className="muted small">Tap a card for details. Long-press to swap it.</p>
+      <div className="deck-view-bar">
+        <p className="muted small">Tap a card for details. Long-press to swap it.</p>
+        <div className="seg" role="tablist" aria-label="Deck view">
+          <button role="tab" aria-selected={layout === 'list'} className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')}>List</button>
+          <button role="tab" aria-selected={layout === 'stacks'} className={layout === 'stacks' ? 'on' : ''} onClick={() => setLayout('stacks')}>Stacks</button>
+        </div>
+      </div>
+      {layout === 'stacks' ? (
+        <div className="deck-stacks">
+          {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
+            <section key={g} className="stack-col">
+              <h5>{g} <span className="muted">{grouped.get(g)!.reduce((s, c) => s + c.qty, 0)}</span></h5>
+              <ul>{grouped.get(g)!.sort((a, b) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0)).map((dc) => <StackCard key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />)}</ul>
+            </section>
+          ))}
+          {maybe.length > 0 && (
+            <section className="stack-col maybe">
+              <h5>Maybe <span className="muted">{maybe.length}</span></h5>
+              <ul>{maybe.map((dc) => <StackCard key={dc.name} dc={dc} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />)}</ul>
+            </section>
+          )}
+        </div>
+      ) : (
       <div className="deck-groups">
       {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
         <section key={g} className="deck-group">
@@ -135,7 +174,8 @@ export function DeckView() {
         </section>
       )}
       </div>
-      {hover && !open && <HoverPreview {...hover} />}
+      )}
+      {hover && !open && layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
           <CardDetails card={openCard} actions={openDc && (
