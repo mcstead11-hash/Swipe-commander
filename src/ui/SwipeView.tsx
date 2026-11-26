@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
 import { featureLabel } from '../engine/score';
@@ -13,7 +14,8 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
   const { swipe, undo, loading, loadMore, superLike, updateDeck } = useStore();
   const { stats } = useStats();
   const deck = useDeck();
-  const side = feed.side;
+  const [timedOut, setTimedOut] = useState<Set<string>>(new Set()); // suggestions that hid themselves this session
+  const side = feed.side && !timedOut.has(feed.side.feature) ? feed.side : undefined;
   const addSide = (yes: boolean) => {
     if (!deck || !side) return;
     const v = deck.vision || { picks: [], features: [] };
@@ -59,6 +61,8 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
           <span>You keep picking {featureLabel(side.feature)}.</span>
           <button className="link" onClick={() => addSide(true)}>Add to Goal</button>
           <button className="link muted" onClick={() => addSide(false)} aria-label="No thanks">✕</button>
+          <div key={side.feature} className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }}
+            onAnimationEnd={() => setTimedOut((s) => new Set(s).add(side.feature))} />
         </div>
       )}
       <div className="swipe-buttons">
