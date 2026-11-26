@@ -377,3 +377,18 @@ export async function perfProbe(cfg: Config, swipes = 300) {
   const t = now(); for (let k = 0; k < 20; k++) JSON.stringify(Array(1).fill(w.deck)); const ser = (now() - t) / 20;
   return { cfg: cfg.commanders.join(' + '), samples, deckBytes: json.length, historyLen: w.deck.history.length, skipped: w.deck.skipped.length, serializeMs: +ser.toFixed(2) };
 }
+
+/** No-goal diagnosis: open, signposts, then the first `n` feed cards with their signals and source signals. */
+export async function feedProbe(cfg: Config, n = 30, seed = 1) {
+  const r = rng(seed);
+  const w = await openWorld(cfg);
+  const sign = signposts(w, r);
+  const combos0 = { included: [] as Combo[], almost: [] as Combo[] };
+  const log = swipeUntil(w, r, n, 999, combos0);
+  const withEdh = w.poolCards.filter((c) => (w.pool.get(c.name)?.signals['edhrec.inclusion'] ?? 0) > 0).length;
+  const stats = deckStats(w.deck);
+  const ctx = { deck: w.deck, stats, baseline, settings: settings0, phase: staplePhase(w.deck, w.pool), deckFeatures: deckFeatureCounts(w.deck, cached), recent: recent(w.deck), comboMap: new Map() };
+  const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: momentum(w.deck, w.poolCards) ?? null }, w.identity);
+  const top = ranked.slice(0, 15).map((x) => ({ name: x.card.name, score: +x.score.toFixed(2), sig: Object.fromEntries(Object.entries(x.signals).map(([k, v]) => [k, +(+v).toFixed(2)])), src: w.pool.get(x.card.name)?.signals }));
+  return { sign, vision: w.deck.vision?.features, pool: w.poolCards.length, withEdh, avg: w.avg.length, log: log.map((x) => `${x.liked ? '+' : '-'} ${x.name} i${x.incl.toFixed(2)} s${x.syn.toFixed(2)}${x.inAvg ? ' AVG' : ''}`), top };
+}
