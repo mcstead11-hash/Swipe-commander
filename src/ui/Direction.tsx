@@ -10,6 +10,7 @@ import { featureLabel, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
+import { Icon } from './Icons';
 import { longPress } from './hooks';
 
 /**
@@ -17,7 +18,7 @@ import { longPress } from './hooks';
  * commander. Picks set the deck's vision; they aren't added unless you choose.
  */
 export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
-  const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)">⌂ Home</button>;
+  const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)"><Icon name="home" size={18} /> Home</button>;
   const deck = useDeck();
   const { poolCards, pool, loading, updateDeck, addCard, loadGoalCards } = useStore();
   const [goalLoading, setGoalLoading] = useState(false);
