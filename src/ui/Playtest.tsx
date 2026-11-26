@@ -48,7 +48,7 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Sheet onClose={onClose} title="Playtest hand">
+    <Sheet onClose={onClose} title="Playtest Hand">
       {pool.length < 7 ? <div className="muted">Add at least 7 cards to the deck to draw a hand.</div> : (
         <>
           <div className="muted small">

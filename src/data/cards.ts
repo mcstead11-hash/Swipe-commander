@@ -8,6 +8,11 @@ const API = 'https://api.scryfall.com';
 const mem = new Map<string, Card>(); // key: normalized name (full and front face)
 
 export const norm = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+/** For matching names loosely: no accents, punctuation or case ("Lim-Dûl's" -> "lim dul s"). */
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Scryfall name filter that ignores punctuation: "go shintai" -> name:go name:shintai. */
+export const nameQuery = (q: string) => fold(q).split(' ').filter(Boolean).map((w) => `name:${w}`).join(' ');
+
 export const frontFace = (name: string) => name.split(' // ')[0];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -144,13 +149,18 @@ export async function randomCard(query: string): Promise<Card | undefined> {
 
 export async function autocomplete(q: string): Promise<string[]> {
   if (q.trim().length < 2) return [];
+  let names: string[] = [];
   try {
     const res = await scryfallFetch(`${API}/cards/autocomplete?q=${encodeURIComponent(q)}`);
-    if (!res.ok) return [];
-    return ((await res.json()).data || []) as string[];
-  } catch {
-    return [];
+    if (res.ok) names = ((await res.json()).data || []) as string[];
+  } catch { /* fall through */ }
+  // "go shintai", "lim dul", "jotun": punctuation and accents trip autocomplete, so also match word by word.
+  if ((names.length < 3 && fold(q).includes(' ')) || names.length === 0) {
+    const more = (await search(nameQuery(q), 1, 'edhrec')).map((c) => c.name);
+    names = [...new Set([...names, ...more])];
   }
+  const f = fold(q);
+  return names.sort((a, b) => Number(!fold(a).startsWith(f)) - Number(!fold(b).startsWith(f))).slice(0, 20);
 }
 
 /* ---------- helpers on cards ---------- */

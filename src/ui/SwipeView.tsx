@@ -47,14 +47,14 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
         overlay={
           loading ? <Loader /> : <div className="empty-note">
             {'Nothing left in this feed.'}
-            {!loading && filter.kind !== 'lands' && <button className="btn ghost" onClick={() => loadMore()}>Find more</button>}
+            {!loading && filter.kind !== 'lands' && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
           </div>
         }
       />
       {side && (
         <div className="side-theme">
           <span>You keep picking {featureLabel(side.feature)}.</span>
-          <button className="link" onClick={() => addSide(true)}>Add to goal</button>
+          <button className="link" onClick={() => addSide(true)}>Add to Goal</button>
           <button className="link muted" onClick={() => addSide(false)} aria-label="No thanks">✕</button>
         </div>
       )}
@@ -68,7 +68,7 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={cur} flags={flags} actions={
-            <button className="btn" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}>🎯 Add + more like this</button>
+            <button className="btn" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}>🎯 Add + More Like This</button>
           } />
         </Sheet>
       )}

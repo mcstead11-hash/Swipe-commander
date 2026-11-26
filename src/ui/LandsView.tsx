@@ -49,7 +49,7 @@ export function LandsView() {
               <button onClick={() => setQty(b, qty(b) + 1)}>+</button>
             </div>
           ))}
-          <button className="btn ghost small" onClick={autoBasics}>Fill basics by pips</button>
+          <button className="btn ghost small" onClick={autoBasics}>Fill Basics by Pips</button>
         </div>
         <div className="muted small">
           Sources: {identity.map((c) => `${colorName(c)} ${fmt(stats.sources[c])} (${stats.pips[c]} pips)`).join(' · ') || 'colorless'}

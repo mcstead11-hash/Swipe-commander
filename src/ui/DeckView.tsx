@@ -69,18 +69,18 @@ export function DeckView() {
           </div>
         ) : null;
       })()}
-      <button className="btn find-btn wide" onClick={() => setLookingFor(true)}>🎯 Find what I'm looking for<span className="muted small">Search a card, get more like it</span></button>
+      <button className="btn find-btn wide" onClick={() => setLookingFor(true)}>🎯 Find What I'm Looking For<span className="muted small">Search a card, get more like it</span></button>
       <div className="row">
-        <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search a card</button>
-        <button className="btn ghost wide" onClick={() => setPkgs(true)}>+ Add a package</button>
+        <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search a Card</button>
+        <button className="btn ghost wide" onClick={() => setPkgs(true)}>+ Add a Package</button>
       </div>
       <div className="row">
-        <button className="btn ghost wide" onClick={() => setFinish(true)}>✨ Finish my deck</button>
-        <button className="btn ghost wide" onClick={() => setPlaytest(true)}>🃏 Playtest hand</button>
+        <button className="btn ghost wide" onClick={() => setFinish(true)}>✨ Finish My Deck</button>
+        <button className="btn ghost wide" onClick={() => setPlaytest(true)}>🃏 Playtest Hand</button>
       </div>
       <CopyExport />
       {deck.history[deck.history.length - 1]?.kind === 'finish' && (
-        <button className="link small" onClick={undo}>Undo finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
+        <button className="link small" onClick={undo}>Undo Finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
       )}
       <p className="muted small">Tap a card for details. Long-press to swap it.</p>
       {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
@@ -106,8 +106,8 @@ export function DeckView() {
           <CardDetails card={openCard} actions={openDc && (
             <>
               {openDc.board === 'maybe'
-                ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to deck</button>
-                : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To maybe</button>}
+                ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to Deck</button>
+                : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To Maybe</button>}
               <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Swap</button>
               <button className="btn danger" onClick={() => { removeCard(openDc.name); setOpen(null); }}>Remove</button>
             </>

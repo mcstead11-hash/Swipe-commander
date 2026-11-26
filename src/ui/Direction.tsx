@@ -149,7 +149,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         <div className="subhead">
           <span />
           <span>Deck direction</span>
-          <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip all</button>
+          <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
         </div>
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
@@ -162,7 +162,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         <button className="btn wide" disabled={goalLoading} onClick={async () => {
           if (goalFeats.length) { setGoalLoading(true); await loadGoalCards(goalFeats).catch(() => {}); setGoalLoading(false); }
           setGoalDone(true);
-        }}>{goalLoading ? 'Finding cards for your goal…' : goal.trim() ? 'Next: pick cards' : 'Skip to picking cards'}</button>
+        }}>{goalLoading ? 'Finding cards for your goal…' : goal.trim() ? 'Next: Pick Cards' : 'Skip to Picking Cards'}</button>
       </div>
     );
   }
@@ -210,7 +210,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
             </div>
           </>
         )}
-        <button className="btn wide" onClick={finish}>Start swiping</button>
+        <button className="btn wide" onClick={finish}>Start Swiping</button>
       </div>
     );
   }
@@ -224,7 +224,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
       <div className="subhead">
         {round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}
         <span>Round {round + 1} of {D.rounds}</span>
-        <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip all</button>
+        <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
       </div>
       <p className="muted small center">Tap every card that feels like your deck (or none). ★ for a perfect fit, hold for details.</p>
       {(
@@ -235,7 +235,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
                 <CardImage card={c} />
                 {c.gameChanger && <GcStamp />}
               </button>
-              <button className={'perfect-btn' + (perfect.has(c.name) && selected.has(c.name) ? ' on' : '')} onClick={() => toggle(c, true)}>★ Perfect fit</button>
+              <button className={'perfect-btn' + (perfect.has(c.name) && selected.has(c.name) ? ' on' : '')} onClick={() => toggle(c, true)}>★ Perfect Fit</button>
             </div>
           ))}
           {!options.length && <div className="empty-note">No more ideas from the pool. Search your own or skip.</div>}
@@ -249,14 +249,14 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
           </ul>
         )}
         <div className="row center">
-          <button className={selected.size ? 'btn' : 'link'} onClick={next}>{selected.size ? `Next (${selected.size} picked)` : 'None of these'}</button>
+          <button className={selected.size ? 'btn' : 'link'} onClick={next}>{selected.size ? `Next (${selected.size} picked)` : 'None of These'}</button>
           {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && <button className="link" onClick={() => { next(); setDone(true); }}>Done</button>}
         </div>
         {extra.length > 0 && <div className="muted small center">Your own: {extra.map((c) => c.name).join(' · ')}</div>}
-        <div className="muted small center">"None of these" steers the next round away from these ideas.</div>
+        <div className="muted small center">"None of These" steers the next round away from these ideas.</div>
         {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
       </div>
-      {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); toggle(peek); }}>{selected.has(peek.name) ? 'Unpick' : 'Pick this'}</button><button className="btn ghost" onClick={() => { setPeek(null); toggle(peek, true); }}>★ Perfect fit</button></>} /></Sheet>}
+      {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); toggle(peek); }}>{selected.has(peek.name) ? 'Unpick' : 'Pick This'}</button><button className="btn ghost" onClick={() => { setPeek(null); toggle(peek, true); }}>★ Perfect Fit</button></>} /></Sheet>}
     </div>
   );
 }
@@ -281,7 +281,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
     <div className="vision-summary">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <h5 style={{ margin: 0 }}>Deck vision</h5>
-        <button className="link" onClick={onEdit}>{v ? 'Redo' : 'Set direction'}</button>
+        <button className="link" onClick={onEdit}>{v ? 'Redo' : 'Set Direction'}</button>
       </div>
       {v ? (
         <>

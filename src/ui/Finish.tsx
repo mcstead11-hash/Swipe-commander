@@ -42,14 +42,14 @@ export function FinishSheet({ onClose }: { onClose: () => void }) {
   const groups = GROUP_ORDER.filter((g) => list.some((a) => a.group === g));
 
   return (
-    <Sheet onClose={onClose} title="Finish my deck">
+    <Sheet onClose={onClose} title="Finish My Deck">
       {open === 0 ? <div className="muted">Your deck already has 100 cards.</div> : (
         <>
           <div className="muted small">
             {total} of {open} open slots: {spells} spells, {total - spells} lands. Built from your vision, spice, bracket, combo setting and budget.
             {shortBy > 0 && ` ${shortBy} slot${shortBy > 1 ? 's' : ''} left open.`}
           </div>
-          {shortBy > 0 && !loading && <button className="btn ghost small" onClick={() => loadMore()}>Find more candidates</button>}
+          {shortBy > 0 && !loading && <button className="btn ghost small" onClick={() => loadMore()}>Find More Candidates</button>}
           {loading && <div className="muted small">{loading}</div>}
           {groups.map((g) => (
             <section key={g}>
@@ -81,8 +81,8 @@ export function FinishSheet({ onClose }: { onClose: () => void }) {
             </section>
           ))}
           <div className="sheet-actions">
-            <button className="btn wide" disabled={!total} onClick={() => { applyFinish(list.map(({ name, qty }) => ({ name, qty }))); onClose(); }}>Add {total} cards</button>
-            <div className="muted small center">“Undo finish” on the Deck tab (or ↺ while swiping) removes them all in one step.</div>
+            <button className="btn wide" disabled={!total} onClick={() => { applyFinish(list.map(({ name, qty }) => ({ name, qty }))); onClose(); }}>Add {total} Cards</button>
+            <div className="muted small center">“Undo Finish” on the Deck tab (or ↺ while swiping) removes them all in one step.</div>
           </div>
         </>
       )}

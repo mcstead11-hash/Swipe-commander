@@ -35,7 +35,7 @@ export function PackageEditor({ pkg, initial, onClose }: { pkg?: CardPackage; in
         <textarea className="input" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Sol Ring\nArcane Signet\nCultivate\n…'} />
       </label>
       <div className="row wrap">
-        <button className="btn" disabled={!count} onClick={() => { savePackage({ id: pkg?.id, name, cards: parseText(text).cards.map((c) => c.name) }); onClose(); }}>Save package</button>
+        <button className="btn" disabled={!count} onClick={() => { savePackage({ id: pkg?.id, name, cards: parseText(text).cards.map((c) => c.name) }); onClose(); }}>Save Package</button>
         {pkg && <button className="btn danger" onClick={() => { if (confirm(`Delete ${pkg.name}?`)) { deletePackage(pkg.id); onClose(); } }}>Delete</button>}
       </div>
     </Sheet>
@@ -54,7 +54,7 @@ export function PackagesPanel() {
           <span>{p.name}</span><span className="muted small">{p.cards.length} cards ›</span>
         </button>
       ))}
-      <button className="btn ghost" onClick={() => setEditing('new')}>+ New package</button>
+      <button className="btn ghost" onClick={() => setEditing('new')}>+ New Package</button>
       {editing && <PackageEditor pkg={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -121,8 +121,8 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
         );
       })}
       <div className="row wrap" style={{ marginTop: 12 }}>
-        <button className="btn ghost" onClick={() => setEditor('new')}>+ New package</button>
-        <button className="btn ghost" onClick={() => setEditor('fromDeck')}>Save this deck as a package</button>
+        <button className="btn ghost" onClick={() => setEditor('new')}>+ New Package</button>
+        <button className="btn ghost" onClick={() => setEditor('fromDeck')}>Save This Deck as a Package</button>
       </div>
       {editor && <PackageEditor initial={editor === 'fromDeck' ? deckSpells(deck) : undefined} onClose={() => setEditor(null)} />}
     </Sheet>

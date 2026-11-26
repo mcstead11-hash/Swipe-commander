@@ -49,7 +49,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <label className="toggle small" style={{ width: '100%' }}><input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />Also add it to the deck</label>
-            <button className="btn" onClick={async () => { await superLike(preview.name, add); onClose(); }}>🎯 This is what I'm looking for</button>
+            <button className="btn" onClick={async () => { await superLike(preview.name, add); onClose(); }}>🎯 This Is What I'm Looking For</button>
             <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>
           </>
         } />

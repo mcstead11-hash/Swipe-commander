@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Loader } from './Loader';
 import { Cap } from './SwipeView';
-import { cached } from '../data/cards';
+import { cached, fold } from '../data/cards';
 import type { Card } from '../data/types';
 import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
@@ -45,10 +45,10 @@ export function UpgradeView() {
       </div>
       {goal === 'custom' && <UpgradeGoalText />}
       {stats && stats.size < 100 && (
-        <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · ✨ Finish my deck</button>
+        <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · ✨ Finish My Deck</button>
       )}
       {stats && stats.size > 100 && (
-        <button className="finish-banner over" onClick={() => setReview(true)}>{stats.size}/100 · ✂ Choose {stats.size - 100} cut{stats.size - 100 > 1 ? 's' : ''}</button>
+        <button className="finish-banner over" onClick={() => setReview(true)}>{stats.size}/100 · ✂ Choose {stats.size - 100} Cut{stats.size - 100 > 1 ? 's' : ''}</button>
       )}
       {pair && cutCard && (
         <button className="cut-strip" onClick={() => setDrawer(true)} aria-label="Choose what to cut">
@@ -80,7 +80,7 @@ export function UpgradeView() {
               <h3>Cut what for {pair.add.card.name}?</h3>
               <button className="link" onClick={() => setDrawer(false)} aria-label="Close">✕</button>
             </div>
-            <button className="btn ghost wide" onClick={() => { setDrawer(false); setPicker(true); }}>Pick from the whole deck…</button>
+            <button className="btn ghost wide" onClick={() => { setDrawer(false); setPicker(true); }}>Pick from the Whole Deck…</button>
             <div className="drawer-grid">
               {[pair.cut, ...pair.alts].slice(0, tuning.upgrade.cutOptions + 1).map((a) => (
                 <button key={a.card.name} className={'drawer-card' + (a.card.name === cutName ? ' on' : '')}
@@ -128,7 +128,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
     .filter((c) => c.board === 'main' && !deck.commanders.includes(c.name))
     .map((c) => cached(c.name))
     .filter((c): c is Card => !!c && !c.isLand)
-    .filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()));
+    .filter((c) => !fold(q) || fold(c.name).includes(fold(q)));
   const addRoles = addCard ? rolesOf(addCard) : [];
   const typeOf = (c: Card) => (c.typeLine.split(' // ')[0].match(/Creature|Planeswalker|Battle|Artifact|Enchantment|Instant|Sorcery/)?.[0] || 'Other');
   const COLOR_NAMES: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
@@ -166,7 +166,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
       {multi && (
         <div className="sheet-actions sticky">
           <button className="btn wide" disabled={!marked.length} onClick={() => onCut!(marked)}>
-            Cut {marked.length || ''} card{marked.length === 1 ? '' : 's'}{marked.length && marked.length !== need ? ` (${need} needed)` : ''}
+            Cut {marked.length || ''} Card{marked.length === 1 ? '' : 's'}{marked.length && marked.length !== need ? ` (${need} needed)` : ''}
           </button>
         </div>
       )}

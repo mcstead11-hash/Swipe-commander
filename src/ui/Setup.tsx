@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { autocomplete, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
+import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalFeatures } from '../engine/goal';
 import { featureLabel } from '../engine/score';
@@ -15,7 +15,7 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
   useEffect(() => {
     const t = setTimeout(async () => {
       if (q.trim().length < 2) return setHits([]);
-      if (query) setHits((await search(`${query} name:"${q.replace(/"/g, '')}"`, 1, 'edhrec')).map((c) => c.name).slice(0, 10));
+      if (query) setHits((await search(`${query} ${nameQuery(q)}`, 1, 'edhrec')).map((c) => c.name).slice(0, 10));
       else setHits(await autocomplete(q));
     }, 220);
     return () => clearTimeout(t);
@@ -84,7 +84,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
       {err && <div className="error">{err}</div>}
       <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
       <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="btn ghost" disabled={busy || !text.trim()} onClick={goText}>Import list</button>
+      <button className="btn ghost" disabled={busy || !text.trim()} onClick={goText}>Import List</button>
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
         <>
           <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query="is:commander" />
           {pk?.name && !second && (
-            <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add partner: {pk.name}</button>
+            <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
           )}
           {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={pk.query} />}
           <h5>Bracket</h5>
@@ -170,7 +170,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <div className="companion-slot">
               {showCompanion
                 ? <CardPicker label="Companion (optional)" value={companion} onPick={setCompanion} query={`keyword:companion id<=${[...new Set([...(cmdr?.identity || []), ...(second?.identity || [])])].join('').toLowerCase() || 'c'}`} />
-                : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a companion (optional)</button>}
+                : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a Companion (optional)</button>}
               {companion && companionRule(companion.name) && (
                 <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
                   {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
@@ -184,7 +184,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
           </div>
           </details>
           {err && <div className="error">{err}</div>}
-          <button className="btn wide" onClick={start}>{mode === 'build' ? 'Start swiping' : 'Start upgrading'}</button>
+          <button className="btn wide" onClick={start}>{mode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>
         </>
       )}
     </div>

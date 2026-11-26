@@ -53,3 +53,13 @@ describe('tutors', () => {
     expect(isTutor(card('Farseek', { oracle: 'Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.' }))).toBe(false);
   });
 });
+
+import { fold, nameQuery } from '../src/data/cards';
+describe('loose name matching', () => {
+  it('ignores punctuation and accents', () => {
+    expect(fold('Go-Shintai of Life\'s Origin')).toContain('go shintai');
+    expect(fold('Lim-Dûl the Necromancer')).toBe('lim dul the necromancer');
+    expect(fold('Jötun Grunt')).toBe('jotun grunt');
+    expect(nameQuery('go shintai')).toBe('name:go name:shintai');
+  });
+});

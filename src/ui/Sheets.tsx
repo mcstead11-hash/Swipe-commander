@@ -84,7 +84,7 @@ export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; 
       {preview ? (
         <CardDetails card={preview} actions={
           <>
-            <button className="btn" onClick={async () => { await addCard(preview.name, 'search', board); onClose(); }}>Add to deck</button>
+            <button className="btn" onClick={async () => { await addCard(preview.name, 'search', board); onClose(); }}>Add to Deck</button>
             <button className="btn ghost" onClick={async () => { await addCard(preview.name, 'search', 'maybe'); onClose(); }}>Maybe</button>
             <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>
           </>

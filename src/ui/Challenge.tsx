@@ -98,7 +98,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       {err && <div className="error">{err}</div>}
       <div className="row" style={{ alignItems: 'center' }}>
         <button className="btn ghost" disabled={busy} onClick={() => rerollCommander(true)}>🎲 Both</button>
-        <button className="btn wide" disabled={!cmdr || spinning} onClick={accept}>Accept challenge</button>
+        <button className="btn wide" disabled={!cmdr || spinning} onClick={accept}>Accept Challenge</button>
       </div>
     </div>
   );

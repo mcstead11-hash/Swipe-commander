@@ -14,8 +14,8 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
     <div className="pad home">
       <h1 className="logo">Swipe Commander</h1>
       <div className="row">
-        <button className="btn wide" onClick={onNew}>New deck</button>
-        <button className="btn ghost wide" onClick={onUpgrade}>Upgrade / finish a deck</button>
+        <button className="btn wide" onClick={onNew}>New Deck</button>
+        <button className="btn ghost wide" onClick={onUpgrade}>Upgrade / Finish a Deck</button>
       </div>
       {decks.length > 0 && <h5>Your decks</h5>}
       <ul className="deck-cards">
@@ -38,9 +38,9 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
         <span><b>Challenge</b><span className="muted small"> Roll a surprising commander and a theme to build around</span></span>
       </button>
       <div className="row">
-        <button className={'tab-link' + (panel === 'baseline' ? ' on' : '')} onClick={() => setPanel(panel === 'baseline' ? '' : 'baseline')}>Favorite decks</button>
+        <button className={'tab-link' + (panel === 'baseline' ? ' on' : '')} onClick={() => setPanel(panel === 'baseline' ? '' : 'baseline')}>Favorite Decks</button>
         <button className={'tab-link' + (panel === 'packages' ? ' on' : '')} onClick={() => setPanel(panel === 'packages' ? '' : 'packages')}>Packages</button>
-        <button className={'tab-link' + (panel === 'settings' ? ' on' : '')} onClick={() => setPanel(panel === 'settings' ? '' : 'settings')}>Collection & sync</button>
+        <button className={'tab-link' + (panel === 'settings' ? ' on' : '')} onClick={() => setPanel(panel === 'settings' ? '' : 'settings')}>Collection & Sync</button>
       </div>
       {panel === 'baseline' && <Baseline />}
       {panel === 'packages' && <PackagesPanel />}
@@ -61,7 +61,7 @@ function Baseline() {
       {adding ? (
         <DeckImport onParsed={async (d) => { setAdding(false); await addFavorite({ name: d.name, source: 'import', commanders: d.commanders, cards: d.cards }); }} />
       ) : (
-        <button className="btn ghost" onClick={() => setAdding(true)}>+ Add a favorite deck</button>
+        <button className="btn ghost" onClick={() => setAdding(true)}>+ Add a Favorite Deck</button>
       )}
       {loading && <div className="muted small">{loading}</div>}
       {baseline.deckCount > 0 && (
@@ -92,7 +92,7 @@ function SettingsPanel() {
           const p = parseText(collText);
           const names = [...new Set([...settings.collection, ...p.cards.map((c) => c.name)])];
           updateSettings({ collection: names }); setCollText(''); setMsg(`Collection now has ${names.length} cards.`);
-        }}>Add to collection</button>
+        }}>Add to Collection</button>
         <button className="btn ghost" onClick={() => { if (confirm('Clear your collection?')) updateSettings({ collection: [] }); }}>Clear</button>
       </div>
 
@@ -104,9 +104,9 @@ function SettingsPanel() {
       <input className="input" type="password" placeholder="GitHub token (gist scope)" value={settings.gistToken || ''} onChange={(e) => updateSettings({ gistToken: e.target.value.trim() })} />
       <input className="input" placeholder="Gist ID (filled in after first sync; paste it on your other device)" value={settings.gistId || ''} onChange={(e) => updateSettings({ gistId: e.target.value.trim() || undefined })} />
       <div className="row wrap">
-        <button className="btn" onClick={async () => { setMsg('Syncing…'); try { setMsg(await syncNow()); } catch (e) { setMsg(String((e as Error).message)); } }}>Sync now</button>
-        <button className="btn ghost" onClick={downloadBackup}>Download backup</button>
-        <button className="btn ghost" onClick={() => fileRef.current?.click()}>Restore backup</button>
+        <button className="btn" onClick={async () => { setMsg('Syncing…'); try { setMsg(await syncNow()); } catch (e) { setMsg(String((e as Error).message)); } }}>Sync Now</button>
+        <button className="btn ghost" onClick={downloadBackup}>Download Backup</button>
+        <button className="btn ghost" onClick={() => fileRef.current?.click()}>Restore Backup</button>
         <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { await restoreBackup(f); setMsg('Restored.'); } }} />
       </div>
       {settings.lastSync && <div className="muted small">Last sync {new Date(settings.lastSync).toLocaleString()}</div>}
