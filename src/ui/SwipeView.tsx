@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader } from './Loader';
-import { useStore } from '../state/store';
+import { useStore, useDeck } from '../state/store';
+import { featureLabel } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
 import { SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
@@ -9,7 +10,16 @@ import { LookingForSheet } from './LookingFor';
 
 export function SwipeView({ filter, header }: { filter: FeedFilter; header?: React.ReactNode }) {
   const feed = useFeed(filter);
-  const { swipe, undo, loading, loadMore, superLike } = useStore();
+  const { swipe, undo, loading, loadMore, superLike, updateDeck } = useStore();
+  const deck = useDeck();
+  const side = feed.side;
+  const addSide = (yes: boolean) => {
+    if (!deck || !side) return;
+    const v = deck.vision || { picks: [], features: [] };
+    updateDeck(yes
+      ? { vision: { ...v, goalFeatures: [...(v.goalFeatures || []), side.feature] } }
+      : { dismissedThemes: [...(deck.dismissedThemes || []), side.feature] });
+  };
   const [lookingFor, setLookingFor] = useState(false);
   const [details, setDetails] = useState(false);
   const cur = feed.current;
@@ -36,6 +46,13 @@ export function SwipeView({ filter, header }: { filter: FeedFilter; header?: Rea
           </div>
         }
       />
+      {side && (
+        <div className="side-theme">
+          <span>You keep picking {featureLabel(side.feature)}.</span>
+          <button className="link" onClick={() => addSide(true)}>Add to goal</button>
+          <button className="link muted" onClick={() => addSide(false)} aria-label="No thanks">✕</button>
+        </div>
+      )}
       <div className="swipe-buttons">
         <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo last swipe" title="Undo last swipe">↺</button></Cap>
         <Cap label="Skip"><button className="round" onClick={() => swipeVia('left')} aria-label="Skip" title="Skip this card (swipe left)" disabled={!cur}>✕</button></Cap>

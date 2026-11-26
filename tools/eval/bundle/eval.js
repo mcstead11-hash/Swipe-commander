@@ -242,14 +242,14 @@ const tuning = {
     // swap options shown per card
   },
   challenge: {
-    rollsPerPick: 3,
-    // roll this many random commanders and keep the least played (1 = pure random)
+    rollsPerPick: 1,
+    // 1 = plain random commander; more = roll that many and keep the least played
     themeFromCommander: 0.4,
     // chance the theme comes from the commander's own mechanics instead of the list
     spinMs: { commander: 3200, theme: 2600 },
     // how long each wheel takes to land
-    wheel: { turns: 3, freeSpeed: 0.5 },
-    // full turns before landing; degrees per ms while waiting for a roll
+    wheel: { turns: 3, freeSpeed: 0.5, flickSpeed: 0.8 },
+    // flickSpeed: degrees per ms; a faster release counts as a real spin // full turns before landing; degrees per ms while waiting for a roll
     reelLength: 18,
     // decoy rows that fly past before the result
     // Shown flying past on the commander reel until real rolls fill it in.
@@ -497,6 +497,19 @@ const tuning = {
     // how much pull it takes to reach full strength (smaller = sharper)
     reasonMin: 0.4,
     // pull from one card needed to say "Because you added X"
+    // Side themes: something you keep picking that isn't in your deck goal.
+    goalRelaxAt: 2.5,
+    // net skip pull on a goal mechanic that halves its goal boost (keep skipping goal cards and the goal backs off)...
+    goalRelaxFloor: 0.25,
+    // ...down to this share of the boost
+    sideEvery: 4,
+    // every Nth card comes from your strongest off-goal theme (0 = off)...
+    sideMinAccepts: 1,
+    // ...once you've picked this many of its cards recently
+    sideMinIdf: 0.3,
+    // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")
+    suggestAt: 3,
+    // picks of an off-goal theme before offering "Add X to your goal?"
     tagPages: 1,
     // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
@@ -1523,6 +1536,27 @@ function steerScore(card, m) {
   }
   return best >= S.reasonMin && value > 0 ? { value, because, via } : { value };
 }
+function sideTheme(deck, m, minAccepts) {
+  var _a, _b;
+  if (!m) return void 0;
+  const S = tuning.steering;
+  const own = /* @__PURE__ */ new Set([...((_a = deck.vision) == null ? void 0 : _a.goalFeatures) || [], ...((_b = deck.vision) == null ? void 0 : _b.features) || [], ...deck.dismissedThemes || []]);
+  const count = /* @__PURE__ */ new Map();
+  for (const a of m.accepts) for (const f of a.feats) {
+    if (own.has(f) || !(f.startsWith("otag:") || f.startsWith("theme:")) || m.idf(f) < S.sideMinIdf) continue;
+    count.set(f, (count.get(f) || 0) + 1);
+  }
+  let best, bestV = 0;
+  for (const [f, n] of count) {
+    if (n < minAccepts) continue;
+    const v = (m.pull.get(f) || 0) * m.idf(f);
+    if (v > bestV) {
+      bestV = v;
+      best = { feature: f, count: n };
+    }
+  }
+  return best;
+}
 function featureSimilarity(a, b) {
   const A = new Set(a.filter((f) => !f.startsWith("role:"))), B = new Set(b.filter((f) => !f.startsWith("role:")));
   if (!A.size || !B.size) return 0;
@@ -1714,7 +1748,12 @@ function scoreCard(card, cand, ctx) {
     if (hits.length) {
       const G = tuning.goal.feed;
       const have = goalCardCount(ctx.deck, gf);
-      const fade = have <= G.fadeFrom ? 1 : Math.max(G.fadeFloor, 1 - (1 - G.fadeFloor) * (have - G.fadeFrom) / Math.max(1, G.fadeTo - G.fadeFrom));
+      let fade = have <= G.fadeFrom ? 1 : Math.max(G.fadeFloor, 1 - (1 - G.fadeFloor) * (have - G.fadeFrom) / Math.max(1, G.fadeTo - G.fadeFrom));
+      if (ctx.momentum) {
+        const S = tuning.steering;
+        const p = Math.min(0, ...hits.map((f) => ctx.momentum.pull.get(f) || 0));
+        if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
+      }
       signals.goal = fade;
       reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(", ")}`);
     }
@@ -1808,6 +1847,19 @@ function pickNext(ranked, rng2 = Math.random, explore = tuning.feed.explore, dep
   let r = rng2() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < top.length; i++) if ((r -= weights[i]) <= 0) return top[i];
   return top[0];
+}
+function pickFeed(ranked, deck, m, rng2 = Math.random, explore, depth) {
+  var _a, _b;
+  const S = tuning.steering;
+  const n = deck.swipeCount ?? 0;
+  if (S.sideEvery > 0 && (((_b = (_a = deck.vision) == null ? void 0 : _a.goalFeatures) == null ? void 0 : _b.length) || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
+    const side = sideTheme(deck, m, S.sideMinAccepts);
+    if (side) {
+      const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);
+      if (pick) return pick;
+    }
+  }
+  return pickNext(ranked, rng2, explore, depth);
 }
 function learn(deckAff, globalAff, features, signal) {
   const L = tuning.learning;
@@ -2006,9 +2058,10 @@ function run(s, persona, n, seed, onShow) {
   for (let i = 0; i < n; i++) {
     const stats = deckStats(deck);
     const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
-    const ranked = rank(cards, pool, ctx, s.identity);
+    const m = momentum(deck, cards) ?? null;
+    const ranked = rank(cards, pool, { ...ctx, momentum: m }, s.identity);
     const sp = spiceOf(deck);
-    const next = pickNext(ranked, r, sp.explore, sp.exploreDepth);
+    const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth);
     if (!next) break;
     const liked = persona.likes(next.card.name, i);
     shown.push({ name: next.card.name, liked });
@@ -2065,7 +2118,9 @@ const SCENARIOS = [
   { snap: "tatyova", label: "Tatyova, no goal: player wants landfall", like: ["landfall", "lands-matter"] },
   { snap: "teysa", label: "Teysa Karlov, no goal: player wants sacrifice/death triggers", like: ["sacrifice-outlet", "death-trigger"] },
   { snap: "zedruu", label: "Zedruu, no goal: player wants donate/give-away", like: ["donate", "threaten", "group-hug", "punisher"] },
-  { snap: "tatyova-goal", label: 'Tatyova, goal "landfall": player wants bounce within it', like: ["bounce"] }
+  { snap: "tatyova-goal", label: 'Tatyova, goal "landfall": player wants only bounce', like: ["bounce"] },
+  { snap: "tatyova-goal", label: 'Tatyova, goal "landfall": player takes landfall and bounce (bounce share)', like: ["landfall", "lands-matter", "bounce"], hit: ["bounce"] },
+  { snap: "teysa-goal", label: 'Teysa, goal "tokens": player takes tokens and lifegain (lifegain share)', like: ["synergy-token", "lifegain", "life-drain"], hit: ["lifegain", "life-drain"] }
 ];
 const PIVOTS = [
   { snap: "teysa", label: "Teysa: sacrifice for 15 swipes, then switches to lifegain", a: ["sacrifice-outlet", "death-trigger"], b: ["lifegain", "life-drain"] }
@@ -2083,8 +2138,9 @@ function report(poolOtags, only) {
     const s = loadSnapshot(sc.snap);
     install(s, poolOtags);
     const like = memberSet(s, sc.like);
-    const base = baseRate(s, (n) => like.has(n));
-    const w = windows(s, { label: sc.label, likes: (n) => like.has(n) }, W);
+    const hitSet = sc.hit ? memberSet(s, sc.hit) : like;
+    const base = baseRate(s, (n) => hitSet.has(n));
+    const w = windows(s, { label: sc.label, likes: (n) => like.has(n) }, W, simOpts.seeds, (n) => hitSet.has(n));
     lines.push(`${sc.label}
   unsteered top-40: ${pct(base)} | swipes 1-10: ${pct(w[0])} | 11-20: ${pct(w[1])} | 21-40: ${pct(w[2])}`);
   }

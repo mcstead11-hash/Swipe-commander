@@ -241,6 +241,13 @@ export const tuning = {
     commonFloor: 0.1, // ...fading as it gets common, down to this (e.g. "mentions artifacts")
     scale: 1.2, // how much pull it takes to reach full strength (smaller = sharper)
     reasonMin: 0.4, // pull from one card needed to say "Because you added X"
+    // Side themes: something you keep picking that isn't in your deck goal.
+    goalRelaxAt: 2.5, // net skip pull on a goal mechanic that halves its goal boost (keep skipping goal cards and the goal backs off)...
+    goalRelaxFloor: 0.25, // ...down to this share of the boost
+    sideEvery: 4, // every Nth card comes from your strongest off-goal theme (0 = off)...
+    sideMinAccepts: 1, // ...once you've picked this many of its cards recently
+    sideMinIdf: 0.3, // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")
+    suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',

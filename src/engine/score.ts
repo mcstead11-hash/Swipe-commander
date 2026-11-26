@@ -9,7 +9,7 @@ import { targets, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
-import { momentum, steerScore, type Momentum } from './steer';
+import { momentum, steerScore, sideTheme, type Momentum } from './steer';
 
 export interface Scored {
   card: Card;
@@ -228,7 +228,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (hits.length) {
       const G = tuning.goal.feed;
       const have = goalCardCount(ctx.deck, gf);
-      const fade = have <= G.fadeFrom ? 1 : Math.max(G.fadeFloor, 1 - (1 - G.fadeFloor) * (have - G.fadeFrom) / Math.max(1, G.fadeTo - G.fadeFrom));
+      let fade = have <= G.fadeFrom ? 1 : Math.max(G.fadeFloor, 1 - (1 - G.fadeFloor) * (have - G.fadeFrom) / Math.max(1, G.fadeTo - G.fadeFrom));
+      // Keep skipping goal cards and the goal backs off, so what you do pick can come through.
+      if (ctx.momentum) {
+        const S = tuning.steering;
+        const p = Math.min(0, ...hits.map((f) => ctx.momentum!.pull.get(f) || 0));
+        if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
+      }
       signals.goal = fade;
       reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(', ')}`);
     }
@@ -355,6 +361,24 @@ export function pickNext(
   let r = rng() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < top.length; i++) if ((r -= weights[i]) <= 0) return top[i];
   return top[0];
+}
+
+/**
+ * The feed's pick: usually pickNext, but every tuning.steering.sideEvery-th
+ * card comes from the strongest theme you're picking outside your deck goal,
+ * so a side theme isn't drowned out by the goal boost.
+ */
+export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number): Scored | undefined {
+  const S = tuning.steering;
+  const n = deck.swipeCount ?? 0;
+  if (S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
+    const side = sideTheme(deck, m, S.sideMinAccepts);
+    if (side) {
+      const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);
+      if (pick) return pick;
+    }
+  }
+  return pickNext(ranked, rng, explore, depth);
 }
 
 /** Updates affinity maps after an action. Returns new maps. */
