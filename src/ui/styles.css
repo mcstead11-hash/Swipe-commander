@@ -587,6 +587,9 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 
 /* Lists and tiles get icons */
 .tool-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+/* The icon box is the row's first span: keep it a centered square, and let the label take the space. */
+.tool-list .tab-link > span.tool-icon { flex: none; display: grid; place-items: center; gap: 0; }
+.tool-list .tab-link > span.tool-icon + span { flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .tool-list .tab-link > span:nth-child(2) { flex: 1; }
 .tool-list .tab-link > span:first-child { flex: none; }
 .challenge-dice { color: var(--accent); }
