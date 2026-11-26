@@ -13,3 +13,16 @@ Numbers = share of cards shown that the player wanted. "Unsteered" = the top 40 
 | Tatyova, skips every mana dork/rock: their share at 11-20 / 21-40 | 2% / 2% | 3% / 2% |
 
 Before = main at 5dd13ef. After = weights.steer 6, steering.halfLife 3, pool otag tagging and pull-in on.
+
+## Side themes vs. the deck goal (2026-11-26)
+
+Before = main after #1. After = goal relaxes on skips, 1 in 4 cards from your off-goal theme (or a top off-goal card until one starts).
+
+| Scenario | Before (1-10 / 11-20 / 21-40) | After |
+|---|---|---|
+| Tatyova, goal "landfall", wants only bounce | 0% / 5% / 17% | 26% / 53% / 55% |
+| Teysa, goal "tokens", takes tokens + lifegain (lifegain share) | 41% / 49% / 36% | 42% / 55% / 60% |
+| Tatyova, goal "landfall", takes landfall + bounce (bounce share) | 1% / 0% / 3% | 0% / 0% / 0% |
+
+The last one is still open: if the player happily takes every landfall card, no bounce card reaches the top, so there's nothing to pick. Use 🎯 to seed it.
+Earlier no-goal scenarios are unchanged (same numbers as above).
