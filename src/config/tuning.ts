@@ -85,6 +85,7 @@ export const tuning = {
     diversity: 2.5, // how hard round 1 pushes the options apart
     buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
     visionFeatures: 6, // mechanic chips inferred from your picks
+    secondaryThemeWeight: 0.5, // a pick's lesser themes (beyond its 2-3 defining ones) count this much toward the chips
     themeOptions: 8, // theme chips offered on the deck vision screen (near-duplicates merged)
     themesOn: 2, // how many of the strongest start selected; the rest start greyed out
     themesOnMax: 3, // ...up to this many when the next one is nearly as strong
@@ -132,25 +133,25 @@ export const tuning = {
       counterspell: ['role:counter'], tutor: ['role:tutor'], protection: ['role:protection'],
       token: ['theme:tokens'], 'go wide': ['theme:tokens', 'theme:attack'], wide: ['theme:tokens'],
       steal: ['theme:theft'], theft: ['theme:theft'], 'opponents\' stuff': ['theme:theft'], control: ['role:removal', 'role:counter'],
-      big: ['theme:big'], splash: ['theme:big'], huge: ['theme:big'], ramp: ['theme:big', 'theme:landfall'],
-      graveyard: ['theme:graveyard'], recursion: ['theme:graveyard'], reanimat: ['theme:graveyard'], grind: ['role:draw'],
-      voltron: ['theme:voltron'], equipment: ['theme:voltron'], aura: ['theme:voltron', 'theme:enchantments'],
+      big: ['theme:big-creatures', 'theme:big'], huge: ['theme:big-creatures'], ramp: ['theme:big-creatures', 'theme:landfall'],
+      graveyard: ['theme:graveyard'], recursion: ['theme:graveyard'], reanimat: ['theme:reanimator', 'theme:graveyard'], grind: ['role:draw'],
+      voltron: ['theme:voltron'], equipment: ['theme:equipment', 'theme:voltron'], aura: ['theme:voltron', 'theme:enchantments'],
       spell: ['theme:spells'], storm: ['theme:spells', 'theme:copy'], copy: ['theme:copy'],
-      drain: ['theme:lifegain', 'theme:burn'], lifegain: ['theme:lifegain'], life: ['theme:lifegain'], burn: ['theme:burn'], damage: ['theme:burn'],
+      drain: ['theme:drain', 'theme:lifegain'], lifegain: ['theme:lifegain'], life: ['theme:lifegain'], burn: ['theme:burn'], damage: ['theme:burn'],
       lock: ['theme:stax'], stax: ['theme:stax'], tax: ['theme:stax'],
-      mill: ['theme:mill'], blink: ['theme:blink', 'theme:etb'], flicker: ['theme:blink'], etb: ['theme:etb'],
+      mill: ['theme:mill'], blink: ['theme:blink'], flicker: ['theme:blink'], etb: ['theme:blink', 'theme:creature-etb'], bounce: ['theme:bounce'],
       animate: ['theme:animate'], 'into creatures': ['theme:animate'], 'become creatures': ['theme:animate'], 'turn them into': ['theme:animate'],
       'swing out': ['theme:overrun', 'theme:attack'], swing: ['theme:attack'], 'alpha strike': ['theme:overrun'], 'attack with everything': ['theme:overrun'], overrun: ['theme:overrun'], pump: ['theme:overrun'],
       'artifact token': ['theme:artifact-tokens'], treasure: ['theme:artifact-tokens'], clue: ['theme:artifact-tokens'], food: ['theme:artifact-tokens'],
-      'x spell': ['theme:big'], stomp: ['theme:big'], 'huge creature': ['theme:big'], 'big creature': ['theme:big'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
+      'x spell': ['theme:big'], stomp: ['theme:big-creatures'], 'huge creature': ['theme:big-creatures'], 'big creature': ['theme:big-creatures'], toughness: ['theme:toughness'], defender: ['theme:toughness'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
       '+1/+1 counter': ['theme:counters'], 'counters on': ['theme:counters'],
       'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'], 'make them huge': ['theme:overrun'], 'make them bigger': ['theme:overrun'],
       'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
-      'attack each other': ['kw:goad', 'theme:politics'], 'fight each other': ['kw:goad', 'theme:politics'], goad: ['kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
+      'attack each other': ['theme:goad', 'kw:goad'], 'fight each other': ['theme:goad', 'kw:goad'], goad: ['theme:goad', 'kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
       superfriends: ['theme:superfriends'], planeswalker: ['theme:superfriends'], vehicle: ['theme:vehicles'], crew: ['theme:vehicles'], auras: ['theme:auras'], historic: ['theme:historic'], legendar: ['theme:historic'],
       sacrifice: ['theme:sacrifice'], aristocrat: ['theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
-      discard: ['theme:discard'], wheel: ['theme:discard', 'theme:draw'], flying: ['theme:flying'], fliers: ['theme:flying'],
-      attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
+      discard: ['theme:discard'], wheel: ['theme:discard'], flying: ['theme:flying'], fliers: ['theme:flying'],
+      attack: ['theme:attack'], combat: ['theme:attack'], dragon: ['sub:dragon'], politic: ['theme:politics'], group: ['theme:group-hug'], 'extra turn': ['theme:extra-turns'], 'extra combat': ['theme:extra-combat'], infect: ['theme:poison'], poison: ['theme:poison'], toxic: ['theme:poison'], clone: ['theme:clones'], pillow: ['theme:pillowfort'], donat: ['theme:gifts'], monarch: ['theme:politics'], vote: ['theme:politics'], ninja: ['theme:ninjutsu'], saga: ['theme:sagas'], 'from exile': ['theme:exile-cast'], coin: ['theme:chaos'], chaos: ['theme:chaos'], cycling: ['theme:cycling'], morph: ['theme:face-down'], 'face down': ['theme:face-down'],
     } as Record<string, string[]>,
     // Ways people say things -> the words the phrase lists below know. Rewritten before matching
     // (whole words; longest first). Typos within one letter of a known word are fixed first.
@@ -295,22 +296,7 @@ export const tuning = {
       5: { label: 'Wild', explore: 0.45, exploreDepth: 200, deepPages: 2,
         weights: { 'edhrec.inclusion': -3, 'scryfall.popularity': -3, 'edhrec.synergy': 1.5, mechanicOverlap: 3.5, affinity: 3, theme: 3, 'spice.deepcut': 3, roleGap: 1.5, 'userDecks.frequency': 0.5, jitter: 1 } },
     } as Record<number, { label: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
-    // Scryfall query per mechanic, used to find deep cuts that share your deck's mechanics.
-    mechanicQueries: {
-      'theme:counters': 'o:"+1/+1 counter"', 'theme:tokens': 'o:create o:token',
-      'theme:graveyard': 'o:graveyard', 'theme:lifegain': '(o:"gain" o:"life" or keyword:lifelink)', 'theme:spells': 'o:"instant or sorcery"',
-      'theme:superfriends': '(t:planeswalker or o:"loyalty" or o:proliferate or o:"planeswalkers you control" or o:"planeswalker spell")', 'theme:vehicles': '(t:vehicle or o:vehicle or o:crew)', 'theme:equipment': '(t:equipment or o:equipped)', 'theme:auras': '(t:aura or o:aura)', 'theme:historic': '(o:historic or o:legendary)', 'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:creature-etb': '(o:"another creature you control enters" or o:"creature you control enters" or o:"another creature enters")', 'theme:attack': 'o:attacks',
-      'theme:discard': 'o:discard', 'theme:flying': '(o:"with flying" or o:"flying creatures")', 'theme:blink': 'o:exile o:return o:battlefield',
-      'theme:landfall': '(keyword:landfall or o:"land you control enters" or o:"land enters" or o:"lands you control enter" or o:"additional land" or o:"land cards from your graveyard" or o:"for each land you control")',
-      'theme:gifts': '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
-      'theme:theft': '(o:"gain control of" or o:"you don\'t own")', 'theme:sacrifice': 'o:"sacrifice another"',
-      'theme:transform': '(is:transform or is:mdfc o:transform)', 'theme:sagas': 't:saga', 'theme:ninjutsu': '(keyword:ninjutsu or o:unblocked)',
-      'theme:mill': 'o:mill',
-      'theme:cheat': '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")',
-      'theme:animate': '(o:"becomes an artifact creature" or o:"become artifact creatures" or o:"are artifact creatures" or o:"becomes a creature" or o:"is an artifact creature in addition")',
-      'theme:overrun': '(o:"creatures you control get +" o:"until end of turn")',
-      'theme:artifact-tokens': '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone or o:"artifact token"))', 'theme:copy': 'o:copy', 'theme:stax': '(o:"can\'t" o:"each opponent")',
-    } as Record<string, string>,
+    // Scryfall query per theme: config/themes.ts (`query`).
   },
 
   /* ---------- 🎯 "What I'm looking for" ---------- */
@@ -325,16 +311,13 @@ export const tuning = {
     maxOtagSearches: 5, // otag searches run per 🎯 card to find more like it
     // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.
     otags: [
-      'donate', 'gain-control', 'threaten', 'group-hug', 'symmetrical', 'punisher', 'goad', 'forced-attack', 'monarch', 'vote',
-      'gives-opponent-tokens', 'opponent-gains-life', 'gift',
-      'sacrifice-outlet', 'death-trigger', 'aristocrats', 'edict', 'token-generator', 'tokens-matter', 'anthem',
-      'blink', 'flicker', 'clone', 'copy-spell', 'copy-permanent', 'reanimation', 'recursion', 'self-mill', 'mill', 'graveyard-hate',
+      'donate', 'threaten', 'group-hug', 'symmetrical', 'punisher',       'opponent-gains-life',       'sacrifice-outlet', 'death-trigger', 'edict', 'anthem',
+      'blink', 'flicker', 'clone', 'copy-spell', 'copy-permanent', 'recursion', 'self-mill', 'mill', 'graveyard-hate',
       'wheel', 'loot', 'rummage', 'impulse-draw', 'cantrip', 'card-advantage', 'draw', 'tutor', 'discard', 'hand-disruption',
-      'ramp', 'mana-rock', 'mana-dork', 'cost-reducer', 'ritual', 'untapper', 'extra-land-drop', 'land-destruction',
-      'removal', 'board-wipe', 'counterspell', 'bounce', 'fight', 'pacifism', 'burn', 'pinger', 'life-drain', 'lifegain',
-      'evasion', 'extra-combat', 'extra-turn', 'pump', 'protection', 'pillowfort', 'stax', 'tax', 'lure', 'chaos', 'coin-flip',
-      'enchantress', 'spellslinger', 'storm', 'proliferate', 'counters-matter', 'equipment-matters', 'voltron', 'theft', 'steal',
-    ] as string[],
+      'ramp', 'mana-rock', 'mana-dork', 'cost-reducer', 'ritual', 'untapper', 'land-destruction',
+      'removal', 'board-wipe', 'counterspell', 'bounce', 'pacifism', 'burn', 'pinger', 'life-drain', 'lifegain',
+      'evasion', 'extra-combat', 'extra-turn', 'protection', 'pillowfort', 'tax', 'lure', 'coin-flip',
+      'enchantress', 'counters-matter', 'equipment-matters', 'theft',     ] as string[],
   },
 
   /* ---------- Steering: your last swipes change what comes next, right away ----------
@@ -363,13 +346,7 @@ export const tuning = {
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
-    // Never offered as a side theme ("You keep picking X") or given side slots: roles every deck runs
-    // (draw, ramp, removal, tutors...) and tags too broad to be a deck direction. Role otags in `roles` are blocked too.
-    notThemes: ['card-advantage', 'card-selection', 'draw', 'impulse-draw', 'cantrip', 'loot', 'rummage', 'ramp', 'land-ramp', 'mana-rock', 'mana-dork',
-      'mana-source', 'fixing', 'cost-reducer', 'ritual', 'untapper', 'removal', 'spot-removal', 'creature-removal', 'artifact-removal', 'enchantment-removal',
-      'bounce', 'pacifism', 'edict', 'board-wipe', 'sweeper', 'counterspell', 'tutor', 'tutor-land', 'protects-permanent', 'hexproof-granter',
-      'indestructible-granter', 'protection', 'interaction', 'fog', 'graveyard-hate', 'hand-disruption', 'symmetrical', 'cast-trigger',
-      'etb', 'transform', 'artifacts', 'enchantments', 'attack', 'discard'] as string[],
+    // Side themes are only ever taxonomy themes (config/themes.ts), never roles or raw tags.
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',

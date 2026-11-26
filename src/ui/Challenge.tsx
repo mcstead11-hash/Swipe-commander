@@ -26,7 +26,10 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   const [revealed, setRevealed] = useState(false);
   const [seen, setSeen] = useState<string[]>([]);
   const [spinningTheme, setSpinningTheme] = useState(false);
-  const [cheated, setCheated] = useState(0); // >0 = picked by dragging a wheel; the number restarts the stamp animation
+  // Cheater stamps: >0 = that wheel was dragged onto a pick; the number restarts the stamp animation.
+  // A dragged theme taints the whole challenge, so it stamps every card.
+  const [cheated, setCheated] = useState(0); // commander wheel
+  const [themeCheated, setThemeCheated] = useState(0);
   // Partner wheel: pops out under the commander wheel when the commander can have a second one.
   const [partner, setPartner] = useState<Card>();
   const [pool, setPool] = useState<{ for: string; label: string; cards: Card[] }>();
@@ -63,7 +66,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   };
 
   const spinTheme = (c: Card | undefined, avoid: string) => {
-    setCheated(0);
+    setThemeCheated(0);
     setTheme(rollTheme(c, Math.random, avoid));
     setSpinningTheme(true);
     setThemeSpin((n) => n + 1);
@@ -93,6 +96,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       commanders: !duo ? [cmdr.name] : /\bBackground\b/.test(cmdr.typeLine) ? [partner!.name, cmdr.name] : [cmdr.name, partner!.name],
       name: `${duo ? `${cmdr.name} + ${partner!.name}` : cmdr.name}: ${theme}`, theme,
       vision: { picks: [], features: [], goal: `Build around ${theme}`, goalFeatures: goalFeatures(theme) },
+      challenge: { cheated: cheated + themeCheated + (duo ? partnerCheated : 0) > 0 },
     });
     onAccept();
     await openDeck();
@@ -131,18 +135,18 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
         )}
         <Wheel side="right" label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
           duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)}
-          onPick={(t) => { if (t === theme) return; setTheme(t); setSpinningTheme(false); setCheated((n) => n + 1); }} />
+          onPick={(t) => { if (t === theme) return; setTheme(t); setSpinningTheme(false); setThemeCheated((n) => n + 1); }} />
         <div className={'wheels-center' + (duo ? ' duo' : '')}>
           <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')} onClick={() => revealed && cmdr && setZoom(cmdr)}
             role="button" aria-label={cmdr ? `Magnify ${cmdr.name}` : undefined}>
             {cmdr && <CardImage card={cmdr} />}
-            {cheated > 0 && <div key={cheated} className="cheater-stamp">Cheater</div>}
+            {cheated + themeCheated > 0 && <div key={`${cheated}.${themeCheated}`} className="cheater-stamp">Cheater</div>}
           </div>
           {duo && (
             <div className={'challenge-card partner-card' + (partnerLanded ? ' shown' : '')} onClick={() => partnerLanded && setZoom(partner)}
               role="button" aria-label={`Magnify ${partner!.name}`}>
               <CardImage card={partner!} />
-              {partnerCheated > 0 && <div key={partnerCheated} className="cheater-stamp">Cheater</div>}
+              {partnerCheated + themeCheated > 0 && <div key={`${partnerCheated}.${themeCheated}`} className="cheater-stamp">Cheater</div>}
             </div>
           )}
           <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>

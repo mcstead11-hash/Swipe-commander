@@ -5,6 +5,7 @@ import type { Candidate } from '../sources/types';
 import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf } from './roles';
+import { themeOfFeature, themeLabel, isThemeKey } from './themes';
 import { targets, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import type { Combo } from '../sources/spellbook';
@@ -88,11 +89,6 @@ export function affinityScore(features: string[], deck: Deck, settings: Settings
   return { value: Math.max(-1, Math.min(1, sum / Math.sqrt(features.length) / tuning.learning.clamp)), top };
 }
 
-const THEME_LABELS: Record<string, string> = {
-  gifts: 'giving opponents things', theft: 'stealing', sacrifice: 'sacrifice', transform: 'flip/transform cards',
-  cheat: 'cheating creatures into play', animate: 'animating noncreatures', overrun: 'team pump finishers', 'artifact-tokens': 'artifact tokens (treasure, clues, food)',
-  sagas: 'sagas', superfriends: 'superfriends', vehicles: 'vehicles', equipment: 'equipment', auras: 'auras', historic: 'legendaries & historic', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', 'creature-etb': 'creatures entering', politics: 'politics', stax: 'stax', burn: 'burn',
-};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const tutorCache = new WeakMap<Deck, number>();
 function tutorCount(deck: Deck): number {
@@ -121,7 +117,8 @@ function goalCardCount(deck: Deck, gf: string[]): number {
 
 export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
-export const chipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
+export const chipLabel = (f: string) => { const t = themeOfFeature(f); return t ? themeLabel(t) : plainChipLabel(f); };
+const plainChipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
   .replace(/\b(Etb|Ltb|Mv)\b/g, (m) => m.toUpperCase());
 /** Themes that read as the same idea on a chip ("Flicker Creature" is Blink, "Sacrifice Outlet" is Sacrifice). */
 const CHIP_SYNONYMS: Record<string, string> = {
@@ -132,6 +129,8 @@ const CHIP_SYNONYMS: Record<string, string> = {
 };
 /** Key that treats near-identical themes as one chip (theme:mill, kw:mill, otag:mill; Blink and Flicker Creature). */
 export const chipKey = (f: string) => {
+  const t = themeOfFeature(f);
+  if (t) return t;
   const k = chipLabel(f).toLowerCase().replace(/s matter$/, '').replace(/s$/, '');
   return CHIP_SYNONYMS[k] ?? k;
 };
@@ -139,8 +138,9 @@ const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;
+  if (kind === 'otag' && themeOfFeature(f)) return themeLabel(themeOfFeature(f)!);
   if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
-  if (kind === 'theme') return THEME_LABELS[v] || `${v} cards`;
+  if (kind === 'theme') return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');
 };

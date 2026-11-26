@@ -4,6 +4,7 @@ export { directionReport } from './direction';
 export { confidenceReport } from './confidence';
 export { report, simOpts, snapshots, SCENARIOS, PIVOTS, AVOIDS, run, install } from './sim';
 export { tuning } from '../../src/config/tuning';
+export { themeOtags } from '../../src/engine/themes';
 import type { Snapshot } from './collect';
 
 export async function unpack(b64: string): Promise<Snapshot> {

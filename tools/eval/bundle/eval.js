@@ -123,6 +123,8 @@ const tuning = {
     // how different the build-on options are from each other in later rounds
     visionFeatures: 6,
     // mechanic chips inferred from your picks
+    secondaryThemeWeight: 0.5,
+    // a pick's lesser themes (beyond its 2-3 defining ones) count this much toward the chips
     themeOptions: 8,
     // theme chips offered on the deck vision screen (near-duplicates merged)
     themesOn: 2,
@@ -289,21 +291,20 @@ const tuning = {
       theft: ["theme:theft"],
       "opponents' stuff": ["theme:theft"],
       control: ["role:removal", "role:counter"],
-      big: ["theme:big"],
-      splash: ["theme:big"],
-      huge: ["theme:big"],
-      ramp: ["theme:big", "theme:landfall"],
+      big: ["theme:big-creatures", "theme:big"],
+      huge: ["theme:big-creatures"],
+      ramp: ["theme:big-creatures", "theme:landfall"],
       graveyard: ["theme:graveyard"],
       recursion: ["theme:graveyard"],
-      reanimat: ["theme:graveyard"],
+      reanimat: ["theme:reanimator", "theme:graveyard"],
       grind: ["role:draw"],
       voltron: ["theme:voltron"],
-      equipment: ["theme:voltron"],
+      equipment: ["theme:equipment", "theme:voltron"],
       aura: ["theme:voltron", "theme:enchantments"],
       spell: ["theme:spells"],
       storm: ["theme:spells", "theme:copy"],
       copy: ["theme:copy"],
-      drain: ["theme:lifegain", "theme:burn"],
+      drain: ["theme:drain", "theme:lifegain"],
       lifegain: ["theme:lifegain"],
       life: ["theme:lifegain"],
       burn: ["theme:burn"],
@@ -312,9 +313,10 @@ const tuning = {
       stax: ["theme:stax"],
       tax: ["theme:stax"],
       mill: ["theme:mill"],
-      blink: ["theme:blink", "theme:etb"],
+      blink: ["theme:blink"],
       flicker: ["theme:blink"],
-      etb: ["theme:etb"],
+      etb: ["theme:blink", "theme:creature-etb"],
+      bounce: ["theme:bounce"],
       animate: ["theme:animate"],
       "into creatures": ["theme:animate"],
       "become creatures": ["theme:animate"],
@@ -330,9 +332,11 @@ const tuning = {
       clue: ["theme:artifact-tokens"],
       food: ["theme:artifact-tokens"],
       "x spell": ["theme:big"],
-      stomp: ["theme:big"],
-      "huge creature": ["theme:big"],
-      "big creature": ["theme:big"],
+      stomp: ["theme:big-creatures"],
+      "huge creature": ["theme:big-creatures"],
+      "big creature": ["theme:big-creatures"],
+      toughness: ["theme:toughness"],
+      defender: ["theme:toughness"],
       "one hit": ["theme:voltron"],
       "one shot": ["theme:voltron"],
       "beat them": ["theme:attack"],
@@ -348,9 +352,9 @@ const tuning = {
       "big spell": ["theme:big"],
       cheat: ["theme:cheat"],
       "into play": ["theme:cheat"],
-      "attack each other": ["kw:goad", "theme:politics"],
-      "fight each other": ["kw:goad", "theme:politics"],
-      goad: ["kw:goad"],
+      "attack each other": ["theme:goad", "kw:goad"],
+      "fight each other": ["theme:goad", "kw:goad"],
+      goad: ["theme:goad", "kw:goad"],
       "commander damage": ["theme:voltron"],
       "+1/+1": ["theme:counters"],
       landfall: ["theme:landfall"],
@@ -367,14 +371,32 @@ const tuning = {
       artifact: ["theme:artifacts"],
       enchantment: ["theme:enchantments"],
       discard: ["theme:discard"],
-      wheel: ["theme:discard", "theme:draw"],
+      wheel: ["theme:discard"],
       flying: ["theme:flying"],
       fliers: ["theme:flying"],
       attack: ["theme:attack"],
-      combat: ["theme:attack", "theme:big"],
-      dragon: ["theme:dragons", "sub:dragon"],
+      combat: ["theme:attack"],
+      dragon: ["sub:dragon"],
       politic: ["theme:politics"],
-      group: ["theme:politics"]
+      group: ["theme:group-hug"],
+      "extra turn": ["theme:extra-turns"],
+      "extra combat": ["theme:extra-combat"],
+      infect: ["theme:poison"],
+      poison: ["theme:poison"],
+      toxic: ["theme:poison"],
+      clone: ["theme:clones"],
+      pillow: ["theme:pillowfort"],
+      donat: ["theme:gifts"],
+      monarch: ["theme:politics"],
+      vote: ["theme:politics"],
+      ninja: ["theme:ninjutsu"],
+      saga: ["theme:sagas"],
+      "from exile": ["theme:exile-cast"],
+      coin: ["theme:chaos"],
+      chaos: ["theme:chaos"],
+      cycling: ["theme:cycling"],
+      morph: ["theme:face-down"],
+      "face down": ["theme:face-down"]
     },
     // Ways people say things -> the words the phrase lists below know. Rewritten before matching
     // (whole words; longest first). Typos within one letter of a known word are fixed first.
@@ -669,42 +691,8 @@ const tuning = {
         deepPages: 2,
         weights: { "edhrec.inclusion": -3, "scryfall.popularity": -3, "edhrec.synergy": 1.5, mechanicOverlap: 3.5, affinity: 3, theme: 3, "spice.deepcut": 3, roleGap: 1.5, "userDecks.frequency": 0.5, jitter: 1 }
       }
-    },
-    // Scryfall query per mechanic, used to find deep cuts that share your deck's mechanics.
-    mechanicQueries: {
-      "theme:counters": 'o:"+1/+1 counter"',
-      "theme:tokens": "o:create o:token",
-      "theme:graveyard": "o:graveyard",
-      "theme:lifegain": '(o:"gain" o:"life" or keyword:lifelink)',
-      "theme:spells": 'o:"instant or sorcery"',
-      "theme:superfriends": '(t:planeswalker or o:"loyalty" or o:proliferate or o:"planeswalkers you control" or o:"planeswalker spell")',
-      "theme:vehicles": "(t:vehicle or o:vehicle or o:crew)",
-      "theme:equipment": "(t:equipment or o:equipped)",
-      "theme:auras": "(t:aura or o:aura)",
-      "theme:historic": "(o:historic or o:legendary)",
-      "theme:artifacts": "o:artifact",
-      "theme:enchantments": "o:enchantment",
-      "theme:etb": "o:enters",
-      "theme:creature-etb": '(o:"another creature you control enters" or o:"creature you control enters" or o:"another creature enters")',
-      "theme:attack": "o:attacks",
-      "theme:discard": "o:discard",
-      "theme:flying": '(o:"with flying" or o:"flying creatures")',
-      "theme:blink": "o:exile o:return o:battlefield",
-      "theme:landfall": '(keyword:landfall or o:"land you control enters" or o:"land enters" or o:"lands you control enter" or o:"additional land" or o:"land cards from your graveyard" or o:"for each land you control")',
-      "theme:gifts": '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
-      "theme:theft": `(o:"gain control of" or o:"you don't own")`,
-      "theme:sacrifice": 'o:"sacrifice another"',
-      "theme:transform": "(is:transform or is:mdfc o:transform)",
-      "theme:sagas": "t:saga",
-      "theme:ninjutsu": "(keyword:ninjutsu or o:unblocked)",
-      "theme:mill": "o:mill",
-      "theme:cheat": '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")',
-      "theme:animate": '(o:"becomes an artifact creature" or o:"become artifact creatures" or o:"are artifact creatures" or o:"becomes a creature" or o:"is an artifact creature in addition")',
-      "theme:overrun": '(o:"creatures you control get +" o:"until end of turn")',
-      "theme:artifact-tokens": '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone or o:"artifact token"))',
-      "theme:copy": "o:copy",
-      "theme:stax": `(o:"can't" o:"each opponent")`
     }
+    // Scryfall query per theme: config/themes.ts (`query`).
   },
   /* ---------- 🎯 "What I'm looking for" ---------- */
   lookingFor: {
@@ -727,31 +715,20 @@ const tuning = {
     // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.
     otags: [
       "donate",
-      "gain-control",
       "threaten",
       "group-hug",
       "symmetrical",
       "punisher",
-      "goad",
-      "forced-attack",
-      "monarch",
-      "vote",
-      "gives-opponent-tokens",
       "opponent-gains-life",
-      "gift",
       "sacrifice-outlet",
       "death-trigger",
-      "aristocrats",
       "edict",
-      "token-generator",
-      "tokens-matter",
       "anthem",
       "blink",
       "flicker",
       "clone",
       "copy-spell",
       "copy-permanent",
-      "reanimation",
       "recursion",
       "self-mill",
       "mill",
@@ -772,13 +749,11 @@ const tuning = {
       "cost-reducer",
       "ritual",
       "untapper",
-      "extra-land-drop",
       "land-destruction",
       "removal",
       "board-wipe",
       "counterspell",
       "bounce",
-      "fight",
       "pacifism",
       "burn",
       "pinger",
@@ -787,23 +762,15 @@ const tuning = {
       "evasion",
       "extra-combat",
       "extra-turn",
-      "pump",
       "protection",
       "pillowfort",
-      "stax",
       "tax",
       "lure",
-      "chaos",
       "coin-flip",
       "enchantress",
-      "spellslinger",
-      "storm",
-      "proliferate",
       "counters-matter",
       "equipment-matters",
-      "voltron",
-      "theft",
-      "steal"
+      "theft"
     ]
   },
   /* ---------- Steering: your last swipes change what comes next, right away ----------
@@ -851,55 +818,7 @@ const tuning = {
     // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3,
     // picks of an off-goal theme before offering "Add X to your goal?"
-    // Never offered as a side theme ("You keep picking X") or given side slots: roles every deck runs
-    // (draw, ramp, removal, tutors...) and tags too broad to be a deck direction. Role otags in `roles` are blocked too.
-    notThemes: [
-      "card-advantage",
-      "card-selection",
-      "draw",
-      "impulse-draw",
-      "cantrip",
-      "loot",
-      "rummage",
-      "ramp",
-      "land-ramp",
-      "mana-rock",
-      "mana-dork",
-      "mana-source",
-      "fixing",
-      "cost-reducer",
-      "ritual",
-      "untapper",
-      "removal",
-      "spot-removal",
-      "creature-removal",
-      "artifact-removal",
-      "enchantment-removal",
-      "bounce",
-      "pacifism",
-      "edict",
-      "board-wipe",
-      "sweeper",
-      "counterspell",
-      "tutor",
-      "tutor-land",
-      "protects-permanent",
-      "hexproof-granter",
-      "indestructible-granter",
-      "protection",
-      "interaction",
-      "fog",
-      "graveyard-hate",
-      "hand-disruption",
-      "symmetrical",
-      "cast-trigger",
-      "etb",
-      "transform",
-      "artifacts",
-      "enchantments",
-      "attack",
-      "discard"
-    ],
+    // Side themes are only ever taxonomy themes (config/themes.ts), never roles or raw tags.
     tagPages: 1,
     // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
@@ -1348,9 +1267,9 @@ const edhrecSource = {
         reasons: [`In ${Math.round(c.inclusion * 100)}% of EDHREC decks${c.synergy > 0.1 ? `, +${Math.round(c.synergy * 100)}% synergy` : ""}`]
       });
     }
-    const themeText = [ctx.deck.theme, (_a = ctx.deck.vision) == null ? void 0 : _a.goal].filter(Boolean).join(" ");
-    if (themeText) {
-      for (const t of themeMatches(themeText, main.themes)) {
+    const themeText2 = [ctx.deck.theme, (_a = ctx.deck.vision) == null ? void 0 : _a.goal].filter(Boolean).join(" ");
+    if (themeText2) {
+      for (const t of themeMatches(themeText2, main.themes)) {
         const page = await loadPage(`${slug}/${t.slug}`);
         for (const c of (page == null ? void 0 : page.cards) || []) {
           const cand = out.get(c.name) || { name: c.name, signals: {}, reasons: [] };
@@ -1375,9 +1294,9 @@ const edhrecSource = {
 };
 const front = (c) => c.typeLine.split(" // ")[0];
 const isPermanent = (c) => /Creature|Artifact|Enchantment|Planeswalker|Battle|Land/.test(front(c));
-const TYPES$1 = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "Tribal"];
+const TYPES = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "Tribal"];
 const ACTIVATED_KEYWORDS = /^(Equip|Crew|Cycling|Ninjutsu|Level up|Reconfigure|Outlast|Scavenge|Unearth|Embalm|Eternalize|Channel|Transmute|Forecast|Boast|Exhaust)\b/;
-const typesOf = (c) => TYPES$1.filter((t) => front(c).includes(t));
+const typesOf = (c) => TYPES.filter((t) => front(c).includes(t));
 const COMPANIONS = {
   "Lurrus of the Dream-Den": {
     name: "Lurrus of the Dream-Den",
@@ -1426,7 +1345,7 @@ const COMPANIONS = {
     name: "Umori, the Collector",
     rule: "Every nonland card shares a card type",
     check: (c, deck) => {
-      const counts = TYPES$1.map((t) => [t, deck.filter((d) => typesOf(d).includes(t)).length]).sort((x, y) => y[1] - x[1]);
+      const counts = TYPES.map((t) => [t, deck.filter((d) => typesOf(d).includes(t)).length]).sort((x, y) => y[1] - x[1]);
       if (!counts[0][1]) return null;
       const main = counts[0][0];
       return typesOf(c).includes(main) ? null : `not a ${main.toLowerCase()}`;
@@ -1563,8 +1482,566 @@ const identityQuery = (ci) => ci.length ? ci.join("").toLowerCase() : "c";
 function fitsIdentity(card, ci) {
   return card.identity.every((c) => ci.includes(c));
 }
-function isBasic(name) {
-  return /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(name);
+const N = "(?:a|an|one|two|three|four|five|x|that many|\\d+)";
+const THEMES = [
+  {
+    key: "gifts",
+    label: "Donate",
+    otags: ["donate"],
+    text: ["(?:an?|target|each) (?:opponent|player) gains control of", "(?:each|target) opponent creates", "under (?:an|target) opponent's control", "exchange control of"],
+    query: '(otag:donate or o:"opponent gains control" or o:"opponent creates")'
+  },
+  {
+    key: "theft",
+    label: "Theft",
+    otags: ["threaten"],
+    weakOtags: ["theft"],
+    text: ["gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)", "spells? you don't own", "cards? you don't own", "cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don't|you don't own)", "(?:an|target) opponent's library[^.]*(?:you may (?:cast|play)|face down|onto the battlefield under your control)", "exile the top card of each (?:player|opponent)'s library", "(?:from|in) (?:an opponent's|each opponent's|their) graveyards?[^.]*(?:under your control|you may cast)"],
+    query: `(otag:theft or otag:threaten or o:"gain control of" or o:"you don't own")`
+  },
+  {
+    key: "group-hug",
+    label: "Group Hug",
+    weakOtags: ["group-hug"],
+    text: ["each player (?:draws|may draw|may put a land|puts? a land|adds|gains)", "each other player (?:draws|may draw)", "that player draws an additional card"],
+    query: '(otag:group-hug or o:"each player draws" or o:"each player may")'
+  },
+  {
+    key: "goad",
+    label: "Goad",
+    otags: ["synergy-goad"],
+    keywords: ["Goad"],
+    text: ["\\bgoad", "creatures (?:your opponents|target opponent|each opponent) controls? attack each combat if able", "attacks? a player other than you"],
+    query: '(keyword:goad or o:goad or o:"attacks each combat if able")'
+  },
+  {
+    key: "politics",
+    label: "Politics",
+    otags: ["voting", "synergy-vote"],
+    keywords: ["Council's dilemma", "Will of the council", "Monarch", "The initiative", "Initiative"],
+    text: ["\\bvotes?\\b", "become the monarch", "the monarch", "take the initiative", "each opponent may", "any player may pay"],
+    query: '(o:vote or o:monarch or o:initiative or o:"each opponent may")'
+  },
+  {
+    key: "pillowfort",
+    label: "Pillowfort",
+    otags: ["pillowfort"],
+    text: ["can't attack you (?:or |unless)", "creatures can't attack you", "damage that would be dealt to you[^.]*prevent", "attacks? you[^.]*pays? \\{"],
+    query: `(otag:pillowfort or o:"can't attack you")`
+  },
+  {
+    key: "stax",
+    label: "Stax",
+    weakOtags: ["tax"],
+    text: ["(?:spells?|abilities) (?:your opponents cast |each opponent casts |players cast )?costs? \\{\\d\\} more", "cost \\{\\d\\} more to (?:cast|activate)", "don't untap during", "can't untap", "players can't (?:cast|search|draw|gain)", "each player can't cast more than", "your opponents can't (?:cast|search|draw|gain|untap)", "can't cast more than one spell", "your opponents control enter (?:the battlefield )?tapped", "opponents control can't be activated", "enters? (?:the battlefield )?tapped(?=[^.]*(?:opponent|each player|creatures your opponents control|nonbasic))"],
+    query: `(otag:tax or o:"costs {1} more" or o:"don't untap" or o:"can't cast more than")`
+  },
+  {
+    key: "extra-turns",
+    label: "Extra Turns",
+    otags: ["extra-turn"],
+    text: ["take an extra turn", "takes? an extra turn", "extra turn after this one"],
+    query: '(otag:extra-turn or o:"extra turn")'
+  },
+  {
+    key: "extra-combat",
+    label: "Extra Combats",
+    otags: ["extra-combat"],
+    text: ["additional combat phase", "extra combat"],
+    query: '(otag:extra-combat or o:"additional combat phase")'
+  },
+  {
+    key: "poison",
+    label: "Poison & Infect",
+    otags: ["synergy-poison"],
+    keywords: ["Infect", "Toxic", "Poisonous"],
+    text: ["poison counters?", "\\binfect\\b", "\\btoxic\\b", "\\bcorrupted\\b"],
+    query: '(keyword:infect or keyword:toxic or o:"poison counter")'
+  },
+  {
+    key: "superfriends",
+    label: "Superfriends",
+    weakOtags: ["synergy-planeswalker"],
+    types: "\\bPlaneswalker\\b",
+    text: ["loyalty (?:counters?|abilit)", "(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)", "(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)", "for each planeswalker", "planeswalkers? (?:get|have|gain)", "another planeswalker"],
+    not: ["loyalty counter on it if it's a planeswalker"],
+    // Spark Double copying a walker
+    query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")'
+  },
+  {
+    key: "landfall",
+    label: "Landfall",
+    otags: ["landfall", "extra-land"],
+    weakOtags: ["lands-matter"],
+    keywords: ["Landfall"],
+    text: ["\\blandfall\\b", "whenever (?:a|one or more) lands? (?:you control )?enters?", "lands? enters? (?:the battlefield )?under your control", "play an additional land", "play (?:lands|land cards|any number of lands) from", "land cards? from your graveyard", "for each land you control", "number of lands you control", "sacrifice a land:"],
+    query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")'
+  },
+  {
+    key: "reanimator",
+    label: "Reanimator",
+    otags: ["mass-reanimation"],
+    weakOtags: ["reanimate"],
+    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "(?:creature|permanent|nonland|artifact|enchantment) cards? [^.]*from your graveyard (?:to|onto) the battlefield", "returns? all creature cards[^.]*to the battlefield", "creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield"],
+    query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")'
+  },
+  {
+    key: "graveyard",
+    label: "Graveyard",
+    weakOtags: ["self-mill", "recursion"],
+    keywords: ["Dredge", "Threshold", "Delirium"],
+    // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
+    text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who|controller) )\\bmills? " + N + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
+    not: ["exile (?:target|each) (?:player|opponent)'s graveyard"],
+    query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")'
+  },
+  {
+    key: "mill",
+    label: "Mill",
+    weakOtags: ["synergy-mill", "mill"],
+    text: ["(?:target|each) (?:player|opponent) mills", "each opponent mills", "target opponent mills", "puts? the top [^.]* cards? of (?:target|each) (?:player|opponent)'s library into", "into (?:their|his or her) graveyard", "whenever an opponent mills", "opponent would mill", "cards? in (?:each|an) opponent's graveyard"],
+    query: '(otag:mill or o:"opponent mills" or o:"target player mills")'
+  },
+  {
+    key: "discard",
+    label: "Discard & Wheels",
+    otags: ["wheel", "discard-matters", "synergy-discard", "madness"],
+    keywords: ["Madness"],
+    text: ["each player discards (?:their|his or her) hand", "discards? (?:your|their) hand(?:,)? then draws?", "whenever you discard", "whenever (?:a player|an opponent|one or more players?) discards", "whenever you cycle or discard", "for each card discarded"],
+    query: '(otag:wheel or otag:discard-matters or keyword:madness or o:"whenever you discard")'
+  },
+  {
+    key: "sacrifice",
+    label: "Sacrifice",
+    otags: ["free-sacrifice-outlet", "synergy-sacrifice"],
+    weakOtags: ["sacrifice-outlet", "death-trigger"],
+    text: ["sacrifice (?:a|another|one or more|x|an?) (?:other )?(?:nontoken )?(?:creatures?|artifacts?|permanents?)[^.]*:", "whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)", "whenever you sacrifice", "you may sacrifice (?:a|another) (?:other )?(?:nontoken )?creature", "sacrifices? another creature", "as an additional cost to cast this spell, sacrifice an? (?:creature|artifact|permanent)", "whenever a creature dies", "whenever [^.]*another creature (?:you control )?dies", "creature dying causes a triggered ability", "creatures? (?:you control )?(?:dies|die) this turn", "\\bexploit\\b", "\\bcasualty\\b"],
+    query: '(otag:sacrifice-outlet or otag:death-trigger or o:"whenever you sacrifice")'
+  },
+  {
+    key: "tokens",
+    label: "Tokens",
+    otags: ["synergy-token", "token-doubler"],
+    keywords: ["Populate", "Amass", "Myriad", "Fabricate", "Squad", "Incubate"],
+    text: ["create (?:" + N + "|a number of|that many|x)? ?[^.]*creature tokens?", "create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?", "creature tokens? you control", "tokens? you control", "whenever (?:you create|one or more) [^.]*tokens?", "\\bpopulate\\b", "twice that many [^.]*tokens", "for each token"],
+    not: ["opponent creates"],
+    query: '(otag:synergy-token or o:"create" o:"creature token")'
+  },
+  {
+    key: "artifact-tokens",
+    label: "Treasure & Clues",
+    otags: ["synergy-treasure", "synergy-food", "synergy-clue"],
+    text: ["create[^.]*\\b(?:treasure|clue|food|blood|map|powerstone|gold|junk|incubator)\\b[^.]*tokens?", "\\b(?:treasures?|clues?|foods?) you control", "sacrifice an? (?:treasure|clue|food)", "whenever you sacrifice (?:a|an)? ?(?:treasure|clue|food|artifact)", "\\binvestigate\\b"],
+    keywords: ["Investigate"],
+    not: ["its controller creates", "opponent creates"],
+    query: '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone))'
+  },
+  {
+    key: "counters",
+    label: "+1/+1 Counters",
+    otags: ["counter-doubler", "synergy-proliferate"],
+    weakOtags: ["counters-matter"],
+    keywords: ["Proliferate", "Adapt", "Evolve", "Outlast", "Training", "Backup", "Bolster", "Support", "Modular", "Graft", "Riot"],
+    repeat: ["\\+1/\\+1 counters?"],
+    text: ["\\+1/\\+1 counters? would be put", "enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?", "for each \\+1/\\+1 counter", "\\+1/\\+1 counters? on (?:each|all)", "double the number of [^.]*counters", "twice that many [^.]*counters", "\\bproliferate\\b", "counters? on each (?:other )?creature you control", "with (?:one or more |a )?counters on (?:it|them)", "would put one or more counters on"],
+    not: ["loyalty counter", "lore counter"],
+    query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)'
+  },
+  {
+    key: "lifegain",
+    label: "Lifegain",
+    otags: ["lifegain-matters", "synergy-lifegain"],
+    text: ["whenever you gain life", "if you would gain life", "you've gained [^.]*life this turn", "(?:creatures|other creatures|creature tokens|\\w+s) you control (?:have|has) lifelink", "with lifelink you control", "(?:whenever|at the beginning of)[^.]*you gain \\d+ life", "life total[^.]*(?:greater|more) than your starting", "for each 1 life you gained"],
+    query: '(otag:lifegain-matters or o:"whenever you gain life")'
+  },
+  {
+    key: "drain",
+    label: "Drain",
+    otags: ["life-drain"],
+    text: ["each opponent loses \\d+ life", "each opponent loses x life", "target opponent loses \\d+ life and you gain", "whenever an opponent loses life", "each opponent loses life equal", "(?:they|that player) loses? \\d+ life"],
+    query: '(otag:life-drain or o:"each opponent loses")'
+  },
+  {
+    key: "burn",
+    label: "Burn",
+    weakOtags: ["pinger", "punisher"],
+    text: ["deals? \\d+ damage to each opponent", "damage to each opponent", "deals? x damage to each opponent", "whenever a source you control deals noncombat damage", "if an? (?:\\w+ )?source you control would deal (?:noncombat )?damage", "if a source would deal damage to an opponent", "damage to each other opponent", "deals damage to an opponent, that source"],
+    query: '(o:"damage to each opponent" or otag:pinger)'
+  },
+  {
+    key: "spells",
+    label: "Spellslinger",
+    weakOtags: ["synergy-instant", "synergy-sorcery"],
+    keywords: ["Magecraft", "Prowess", "Storm"],
+    text: ["whenever you cast (?:or copy )?an instant or sorcery", "whenever you cast an? (?:instant|sorcery)", "instant (?:or|and) sorcery spells? (?:you cast )?costs?", "instant (?:and|or) sorcery cards? (?:in|from) your", "whenever you cast a noncreature spell", "noncreature spells? you cast", "\\bmagecraft\\b", "\\bstorm\\b", "for each instant (?:and|or) sorcery"],
+    query: '(otag:synergy-spellslinger or o:"whenever you cast an instant or sorcery" or keyword:magecraft)'
+  },
+  {
+    key: "copy",
+    label: "Copy Spells",
+    otags: ["copy-spell"],
+    text: ["copy (?:target|that|it|the next|each) [^.]*(?:instant|sorcery|spell)", "copy that spell", "copies? of (?:that|target) spell", "copy it[^.]*(?:spell)"],
+    query: '(otag:copy-spell or o:"copy target instant" or o:"copy that spell")'
+  },
+  {
+    key: "clones",
+    label: "Clones",
+    otags: ["clone", "copy-permanent"],
+    weakOtags: ["copy-creature"],
+    text: ["enter (?:the battlefield )?as a copy of", "becomes? a copy of", "create a token that's a copy of", "tokens? that are copies of"],
+    query: `(otag:clone or o:"as a copy of" or o:"token that's a copy")`
+  },
+  {
+    key: "blink",
+    label: "Blink",
+    otags: ["blink", "flicker", "flicker-creature"],
+    text: ["exile (?:up to (?:one|two|x) )?(?:another )?(?:target )?(?:creatures?|permanents?|nonland permanents?|artifacts?) you (?:control|own)[^.]*,? then return (?:it|them|that card|those cards)", "exile [^.]* you control[^.]*\\. return (?:it|that card|those cards|them) to the battlefield"],
+    query: "(otag:blink or otag:flicker-creature)"
+  },
+  {
+    key: "bounce",
+    label: "Bounce & Replay",
+    text: ["return (?:target |another target |up to (?:one|two) target |a |an |another )?(?:\\w+ )?(?:nonland )?(?:permanents?|creatures?|lands?|artifacts?|enchantments?) you (?:control|own) to (?:its|their) owner's hand", "return [^.]* you control to (?:its owner's|your) hand", "return (?:a|an|another) (?:\\w+ )?(?:land|creature|permanent) you control to its owner's hand"],
+    query: `(o:"you control to its owner's hand" or o:"you control to your hand")`
+  },
+  {
+    key: "creature-etb",
+    label: "Creatures Entering",
+    text: ["whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b", "whenever (?:another|a) creature enters (?:the battlefield )?under your control", "(?:creatures?|permanents?) entering (?:the battlefield )?(?:causes|cause) a triggered ability"],
+    query: '(o:"another creature you control enters" or o:"creature you control enters" or o:"triggers an additional time")'
+  },
+  {
+    key: "artifacts",
+    label: "Artifacts",
+    otags: ["synergy-artifact"],
+    keywords: ["Affinity", "Improvise", "Metalcraft", "Fabricate", "Modular"],
+    text: ["artifacts? you control", "artifact creatures? you control", "whenever (?:you cast )?an? (?:other )?artifact (?:spell|you control enters|enters)", "artifact spells? (?:you cast )?costs?", "for each artifact", "number of artifacts", "artifact (?:creature )?cards? (?:from|in) your", "\\bmetalcraft\\b", "\\baffinity for artifacts\\b", "\\bimprovise\\b"],
+    query: '(otag:synergy-artifact or o:"artifacts you control" or o:"artifact spell")'
+  },
+  {
+    key: "enchantments",
+    label: "Enchantress",
+    otags: ["enchantress", "synergy-enchantment"],
+    keywords: ["Constellation"],
+    text: ["whenever you cast an? (?:aura|enchantment)", "enchantments? you control", "whenever an? (?:other )?enchantment (?:you control )?enters", "enchantment spells? (?:you cast )?costs?", "for each enchantment", "\\bconstellation\\b", "enchantment cards? (?:from|in) your"],
+    query: '(otag:enchantress or o:"enchantments you control" or o:"enchantment spell")'
+  },
+  {
+    key: "equipment",
+    label: "Equipment",
+    otags: ["synergy-equipment"],
+    types: "\\bEquipment\\b",
+    text: ["equipment (?:you control|spells?|cards?)", "whenever an equipment", "attach (?:target|an|any number of) equipment", "for each equipment", "equipped creatures? you control", "\\bequipment\\b[^.]*\\bcosts?\\b"],
+    query: '(t:equipment or otag:synergy-equipment or o:"equipment you control")'
+  },
+  {
+    key: "auras",
+    label: "Auras",
+    otags: ["synergy-aura"],
+    types: "\\bAura\\b",
+    typeIf: "enchanted creature (?:gets \\+|has|gains|can't be blocked)|on enchanted creature",
+    // a removal or ramp Aura (Imprisoned in the Moon, Utopia Sprawl) isn't an Auras card
+    text: ["auras? (?:you control|spells?|cards?)", "whenever an aura", "cast an aura", "enchanted by an aura", "for each aura", "aura spells?"],
+    query: '(t:aura or o:"aura spell" or o:"auras you control")'
+  },
+  {
+    key: "voltron",
+    label: "Voltron",
+    text: ["(?:equipped|enchanted) creature gets \\+\\d+/\\+\\d+", "(?:equipped|enchanted) creature (?:has|gains?) double strike", "commander damage", "for each (?:aura|equipment) attached", "attached to (?:it|a creature you control)"],
+    not: ["gets -\\d+/-\\d+", "enchant creature an opponent controls", "can't attack or block"],
+    query: '(o:"equipped creature gets" or o:"enchanted creature gets +")'
+  },
+  {
+    key: "vehicles",
+    label: "Vehicles",
+    otags: ["synergy-vehicle"],
+    types: "\\bVehicle\\b",
+    keywords: ["Crew"],
+    text: ["\\bvehicles?\\b", "\\bcrews?\\b", "\\bcrewed\\b"],
+    query: "(t:vehicle or o:vehicle or o:crew)"
+  },
+  {
+    key: "historic",
+    label: "Legends & Historic",
+    otags: ["synergy-legendary", "synergy-historic"],
+    text: ["\\bhistoric\\b", "(?<!non)legendary (?:creatures?|spells?|permanents?|cards?)(?! named)", "for each legendary"],
+    query: '(o:historic or o:"legendary spell" or o:"legendary creature you control")'
+  },
+  {
+    key: "sagas",
+    label: "Sagas",
+    otags: ["synergy-saga"],
+    types: "\\bSaga\\b",
+    text: ["\\bsagas?\\b", "lore counters?", "chapter abilit"],
+    query: '(t:saga or o:"lore counter")'
+  },
+  {
+    key: "cheat",
+    label: "Cheat Into Play",
+    weakOtags: ["cheat-into-play"],
+    text: ["put (?:a|an|that|any number of|up to \\w+) [^.]*(?:creature|permanent|artifact|enchantment|nonland) cards? [^.]*from your hand onto the battlefield", "(?:creature|permanent|nonland) cards? from among them onto the battlefield", "reveal cards from the top of your library until you reveal [^.]*(?:creature|permanent) card[^.]*onto the battlefield"],
+    query: '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")'
+  },
+  {
+    key: "big",
+    label: "Big X Spells",
+    cost: "\\{X\\}",
+    needsCost: true,
+    // X in the cost (1) plus X doing something big (2); an X tutor (Green Sun's Zenith) isn't a big spell.
+    text: ["spells? with \\{x\\} in (?:its|their) mana costs?", "deals? x damage", "draws? x cards", "half x", "creates? x ", "\\bx \\+1/\\+1 counters", "(?:gains?|loses?) x life", "\\bx target", "x/x", "put x ", "x is (?:twice|equal to)", "mills? x"],
+    query: "(m:{X} -t:land)"
+  },
+  {
+    key: "big-creatures",
+    label: "Big Creatures",
+    weakOtags: ["power-matters"],
+    keywords: ["Ferocious"],
+    text: ["creatures? (?:spells? )?with (?:power|mana value) [4-9] or greater", "power [4-9] or greater", "greatest power among", "total power of", "creature spells? (?:you cast )?with power", "ferocious"],
+    query: '(o:"power 4 or greater" or o:"greatest power" or o:ferocious)'
+  },
+  {
+    key: "toughness",
+    label: "Toughness Matters",
+    otags: ["synergy-defender"],
+    weakOtags: ["toughness-matters"],
+    text: ["damage equal to its toughness", "combat damage equal to (?:its|their) toughness", "assigns combat damage equal to its toughness", "creatures? (?:you control )?with defender", "greatest toughness", "toughness greater than its power"],
+    query: '(o:"equal to its toughness" or o:"with defender")'
+  },
+  {
+    key: "overrun",
+    label: "Team Pump",
+    otags: ["anthem"],
+    text: ["creatures you control get \\+\\d+/\\+\\d+", "other creatures you control get \\+", "creatures you control gain trample", "creatures you control gain [^.]*double strike", "creatures you control get \\+x/\\+x", "double the power (?:and toughness )?of each creature you control"],
+    query: '(otag:anthem or o:"creatures you control get +")'
+  },
+  {
+    key: "attack",
+    label: "Combat Triggers",
+    weakOtags: ["attack-trigger"],
+    keywords: ["Myriad", "Battle cry", "Melee", "Raid", "Mentor"],
+    text: ["whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)", "whenever (?:one or more )?(?:creatures you control|tokens you control) attack", "creature attacking causes a triggered ability", "\\braid\\b", "attacking creatures you control get", "whenever (?:one or more )?(?:other )?(?:creatures you control|a creature you control|another creature you control) deals? combat damage to (?:a player|an opponent)"],
+    query: '(o:"whenever you attack" or o:"creatures you control attack")'
+  },
+  {
+    key: "ninjutsu",
+    label: "Ninjutsu",
+    keywords: ["Ninjutsu", "Commander ninjutsu", "Sneak"],
+    text: ["\\bninjutsu\\b", "unblocked (?:attacking )?creature"],
+    query: "(keyword:ninjutsu or o:unblocked)"
+  },
+  {
+    key: "flying",
+    label: "Flyers",
+    otags: ["synergy-flying"],
+    text: ["(?:creatures?|permanents?|spells?|cards?) (?:you control )?with flying", "flying creatures", "\\bflyers?\\b"],
+    query: '(o:"creatures you control with flying" or o:"flying creatures you control")'
+  },
+  {
+    key: "animate",
+    label: "Animate Noncreatures",
+    weakOtags: ["animate"],
+    text: ["becomes? an? (?:\\d+/\\d+ )?(?:artifact |enchantment )?creature", "(?:artifacts|noncreature artifacts|enchantments|lands) you control (?:are|become)[^.]*creatures", "is an? (?:\\d+/\\d+ )?(?:artifact )?creature in addition"],
+    not: ["^\\{t\\}: .*becomes? an? .*creature until end of turn"],
+    query: '(o:"becomes an artifact creature" or o:"becomes a creature" or o:"are artifact creatures")'
+  },
+  {
+    key: "exile-cast",
+    label: "Cast From Exile",
+    weakOtags: ["cast-from-exile"],
+    keywords: ["Foretell", "Plot", "Suspend"],
+    text: ["whenever you cast a spell from (?:exile|anywhere other than your hand)", "cast (?:spells?|cards?) from exile", "play (?:lands and )?cast spells from among cards? exiled", "\\bforetell\\b", "\\bplot\\b", "cards? you own in exile"],
+    query: '(o:"cast a spell from exile" or o:"spells from exile" or keyword:foretell)'
+  },
+  {
+    key: "tribal",
+    label: "Tribal",
+    text: ["creature type of your choice", "the chosen (?:creature )?type", "chosen creature type", "share a creature type", "every creature type", "creatures? of the chosen type", "each creature type"],
+    query: '(o:"chosen type" or o:"creature type of your choice")'
+  },
+  {
+    key: "cascade",
+    label: "Cascade",
+    keywords: ["Cascade", "Discover"],
+    text: ["\\bcascade\\b", "\\bdiscover \\d", "whenever you cascade"],
+    query: "(keyword:cascade or keyword:discover)"
+  },
+  {
+    key: "chaos",
+    label: "Chaos",
+    otags: ["coin-flip", "dice-roll", "synergy-dice"],
+    text: ["flip a coin", "roll (?:a|two|one or more) (?:d\\d+|dice|die)", "whenever you roll", "chosen at random", "at random"],
+    query: '(otag:coin-flip or o:"flip a coin" or o:"roll a")'
+  },
+  {
+    key: "face-down",
+    label: "Face-Down",
+    otags: ["synergy-face-down"],
+    keywords: ["Morph", "Megamorph", "Disguise", "Manifest", "Cloak", "Manifest dread"],
+    text: ["face-down", "turned face up", "\\bmanifest\\b", "\\bcloak\\b"],
+    query: "(o:face-down or keyword:morph or keyword:disguise)"
+  },
+  {
+    key: "cycling",
+    label: "Cycling",
+    otags: ["synergy-cycling"],
+    text: ["whenever you cycle", "cycle or discard", "cycling abilities"],
+    query: '(o:"whenever you cycle")'
+  }
+];
+const EVERGREEN_KEYWORDS = [
+  "flying",
+  "haste",
+  "vigilance",
+  "trample",
+  "reach",
+  "defender",
+  "deathtouch",
+  "lifelink",
+  "menace",
+  "first strike",
+  "double strike",
+  "hexproof",
+  "indestructible",
+  "flash",
+  "shroud",
+  "fear",
+  "intimidate",
+  "skulk",
+  "horsemanship",
+  "prowess"
+];
+const themeTuning = {
+  otag: 3,
+  // a strong Scryfall tag
+  weakOtag: 1,
+  // a broad tag (needs another signal)
+  text: 2,
+  // first text rule that matches
+  textMore: 1,
+  // a second, different text rule
+  weakText: 1,
+  // a `repeat` rule on a one-shot line
+  keyword: 2.5,
+  // the card has the mechanic's keyword
+  type: 2,
+  // the card's own type (an Equipment is an Equipment card, a planeswalker a Superfriends card)
+  cost: 1,
+  // its mana cost (an {X} spell): needs text too
+  min: 2,
+  // score needed to have the theme
+  shown: 3,
+  // most themes named for a card
+  thirdAt: 0.6
+  // a 3rd theme only if it scores this share of the card's top theme
+};
+const compiled$1 = THEMES.map((def) => ({
+  def,
+  text: (def.text || []).map((p) => new RegExp(p, "im")),
+  not: (def.not || []).map((p) => new RegExp(p, "im")),
+  repeat: (def.repeat || []).map((p) => new RegExp(p, "i")),
+  types: def.types ? new RegExp(def.types, "i") : void 0,
+  cost: def.cost ? new RegExp(def.cost, "i") : void 0,
+  typeIf: def.typeIf ? new RegExp(def.typeIf, "im") : void 0,
+  otags: new Set(def.otags || []),
+  weak: new Set(def.weakOtags || []),
+  kws: new Set((def.keywords || []).map((k) => k.toLowerCase()))
+}));
+const byKey = new Map(THEMES.map((d) => [d.key, d]));
+const byOtag = /* @__PURE__ */ new Map();
+const byKeyword = /* @__PURE__ */ new Map();
+for (const c of compiled$1) {
+  for (const t of [...c.otags, ...c.weak]) if (!byOtag.has(t)) byOtag.set(t, c.def.key);
+  for (const k of c.kws) if (!byKeyword.has(k)) byKeyword.set(k, c.def.key);
+}
+const themeDef = (key) => byKey.get(key);
+const isThemeKey = (key) => byKey.has(key);
+const themeLabel = (key) => {
+  var _a;
+  return ((_a = byKey.get(key)) == null ? void 0 : _a.label) ?? key;
+};
+const themeOtags = () => [...byOtag.keys()];
+function themeOfFeature(f) {
+  const i = f.indexOf(":");
+  const kind = f.slice(0, i), v = f.slice(i + 1);
+  if (kind === "theme") return byKey.has(v) ? v : void 0;
+  if (kind === "otag") return byOtag.get(v);
+  if (kind === "kw") return byKeyword.get(v);
+  return void 0;
+}
+const themeText = (card) => caringText(withoutUltimates(spellText(card)));
+const withoutUltimates = (t) => t.split("\n").filter((l) => {
+  const m = /^[−-](\d+):/.exec(l.trim());
+  return !(m && Number(m[1]) >= tuning.bracketMld.ignoreUltimatesFrom);
+}).join("\n");
+const REPEATS$1 = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
+const cache$1 = /* @__PURE__ */ new WeakMap();
+function themeScores(card) {
+  const v = indexStamp();
+  const hit = cache$1.get(card);
+  if (hit && hit.v === v) return hit.s;
+  const s = compute(card);
+  cache$1.set(card, { v, s });
+  return s;
+}
+function compute(card) {
+  if (card.isLand) return [];
+  const text = themeText(card);
+  const tags = new Set(otagsOf(card));
+  const kws = new Set(card.keywords.map((k) => k.toLowerCase()));
+  const frontTypes = card.isMdfcLand ? card.typeLine.split(" // ")[0] : card.typeLine;
+  const out = [];
+  compiled$1.forEach((c, order) => {
+    const costHit = !!c.cost && c.cost.test(card.manaCost.split(" // ")[0]);
+    if (c.def.needsCost && !costHit) return;
+    let score = 0;
+    const why = [];
+    const tag2 = [...c.otags].find((t) => tags.has(t));
+    if (tag2) {
+      score += themeTuning.otag;
+      why.push("otag:" + tag2);
+    } else {
+      const w = [...c.weak].find((t) => tags.has(t));
+      if (w) {
+        score += themeTuning.weakOtag;
+        why.push("otag:" + w);
+      }
+    }
+    const kw = [...c.kws].find((k) => kws.has(k));
+    if (kw) {
+      score += themeTuning.keyword;
+      why.push("kw:" + kw);
+    }
+    if (!c.not.some((re) => re.test(text))) {
+      const hits = c.text.filter((re) => re.test(text)).length;
+      const lines = text.split("\n");
+      const rep = c.repeat.filter((re) => lines.some((l) => re.test(l) && REPEATS$1.test(l))).length;
+      const once = !hits && !rep && c.repeat.some((re) => re.test(text));
+      if (hits + rep) {
+        score += themeTuning.text + (hits + rep > 1 ? themeTuning.textMore : 0);
+        why.push("text");
+      } else if (once) {
+        score += themeTuning.weakText;
+        why.push("once");
+      }
+    }
+    if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) {
+      score += themeTuning.type;
+      why.push("type");
+    }
+    if (costHit) {
+      score += themeTuning.cost;
+      why.push("cost");
+    }
+    if (score >= themeTuning.min) out.push({ key: c.def.key, score: score - order * 1e-4, why });
+  });
+  return out.sort((a, b) => b.score - a.score);
+}
+const themesOf = (card) => themeScores(card).map((t) => t.key);
+function definingThemes(card, n = themeTuning.shown) {
+  var _a;
+  const s = themeScores(card);
+  const top = ((_a = s[0]) == null ? void 0 : _a.score) || 0;
+  return s.filter((t, i) => i < 2 || t.score >= top * themeTuning.thirdAt).slice(0, n).map((t) => t.key);
 }
 const otagIndex = /* @__PURE__ */ new Map();
 const flagIndex = /* @__PURE__ */ new Map();
@@ -1604,10 +2081,6 @@ function rolesOf(card) {
   const tagged = otagIndex.get(norm(card.name));
   if (tagged && tagged.size) return [...tagged];
   return heuristicRoles(card);
-}
-function roleSource(card) {
-  const tagged = otagIndex.get(norm(card.name));
-  return tagged && tagged.size ? "otag" : "text";
 }
 function mldText(oracle) {
   return oracle.split("\n").filter((l) => {
@@ -1664,10 +2137,12 @@ function steeringFeatures(card) {
   const all = featuresOf(card);
   const hit = featureCache.get(card);
   if (hit.s) return hit.s;
-  hit.s = all.filter((f) => !f.startsWith("mv:") && f !== "theme:etb" && f !== "theme:draw" && (!f.startsWith("sub:") || caresAboutType(card, f)));
+  hit.s = all.filter((f) => !f.startsWith("mv:") && !EVERGREEN_KW.has(f) && (!f.startsWith("sub:") || caresAboutType(card, f)));
   return hit.s;
 }
+const EVERGREEN_KW = new Set(EVERGREEN_KEYWORDS.map((k) => "kw:" + k));
 let indexVersion = 0;
+const indexStamp = () => indexVersion;
 const featureCache = /* @__PURE__ */ new WeakMap();
 function featuresOf(card) {
   const hit = featureCache.get(card);
@@ -1685,20 +2160,12 @@ function computeFeatures(card) {
     for (const t of (types[0] || "").split(" ")) if (t && t !== "Legendary" && t !== "Basic" && (i === 0 || t !== "Land")) f.push("type:" + t.toLowerCase());
     for (const t of (types[1] || "").split(" ")) if (t) f.push("sub:" + t.toLowerCase());
   });
-  if (faces.length > 1 || /\btransform/i.test(card.oracle)) f.push("theme:transform");
   f.push("mv:" + Math.min(6, Math.round(card.mv)));
   for (const k of card.keywords.slice(0, 6)) f.push("kw:" + k.toLowerCase());
-  const themeText = caringText(card.oracle);
-  for (const [label, re] of THEME_HINTS) if (re.test(themeText)) f.push("theme:" + label);
-  if (/\{X\}/.test(card.manaCost) && !f.includes("theme:big")) f.push("theme:big");
-  const tl = card.typeLine.toLowerCase();
-  for (const [label, re] of TYPE_THEMES) if (re.test(tl) && !f.includes("theme:" + label)) f.push("theme:" + label);
-  const selfMillWrong = /mills?\b/i.test(card.oracle) && !SELF_MILL.test(card.oracle);
-  for (const t of otagsOf(card)) if (!(t === "self-mill" && selfMillWrong)) f.push("otag:" + t);
+  for (const t of themesOf(card)) f.push("theme:" + t);
+  for (const t of otagsOf(card)) f.push("otag:" + t);
   return f;
 }
-const TYPE_THEMES = [["superfriends", /\bplaneswalker\b/], ["vehicles", /\bvehicle\b/], ["equipment", /\bequipment\b/], ["auras", /\baura\b/], ["sagas", /\bsaga\b/]];
-const SELF_MILL = /(^|\n|[.:,] )(you )?mills? (a|an|one|two|three|four|five|six|seven|x|\d+|that many|cards)\b|\byou mill\b|into your graveyard/i;
 const RECIPIENT = "(?:player|opponent|creature|battle|permanent)s?";
 const INCIDENTAL = [
   [/\([^)]*\)/g, ""],
@@ -1718,54 +2185,6 @@ function caringText(oracle) {
   for (const [re, to] of INCIDENTAL) t = t.replace(re, to);
   return t;
 }
-const THEME_HINTS = [
-  ["counters", /\+1\/\+1 counter|double the number of [^.]*counters|twice that many [^.]*counters/i],
-  // Soul Warden / Impact Tremors style: payoffs for creatures entering (go-wide, tokens, blink).
-  ["creature-etb", /whenever (another|a|one or more)( other)?( nontoken)? creatures?( tokens?)? (you control )?enters?\b|whenever (another|a) creature enters (the battlefield )?under your control/i],
-  ["tokens", /create .* token/i],
-  ["sacrifice", /sacrifice (a|another)/i],
-  // Your own graveyard as a resource (not "exile each opponent's graveyard").
-  ["graveyard", /your graveyard|cards? in graveyards|from (a|any) graveyard|graveyards? (to|onto) the battlefield/i],
-  ["lifegain", /gain .* life|(have|has|gains?) lifelink|with lifelink/i],
-  ["spells", /instant or sorcery/i],
-  ["artifacts", /artifact/i],
-  ["enchantments", /enchantment/i],
-  ["etb", /enters( the battlefield)?/i],
-  ["attack", /whenever .* attacks/i],
-  ["draw", /draw/i],
-  ["discard", /discard/i],
-  // Cares about flyers (a flyers lord, "for each creature with flying"), not just has flying.
-  ["flying", /(creatures?|permanents?|spells?|cards?) (you control )?with flying|flying creatures|(you control|creatures) (have|gain)[^.]*\bflying|\bflyers?\b/i],
-  ["blink", /exile .* return .* to the battlefield/i],
-  // Oracle text now reads "Whenever a land you control enters", so match that too.
-  ["landfall", /landfall|lands? (you control )?enters?\b|lands? enter (the battlefield )?under your control|play an additional land|play (lands|land cards) from|land cards? from your graveyard|sacrifice a land|lands you control (have|are)|for each land you control/i],
-  ["theft", /gain control of|you don't own|cast .* spells? (from among|exiled with)|an opponent's library/i],
-  ["mill", /mills?\b|puts? the top .* cards? of (their|his or her) library into/i],
-  ["voltron", /\bequip\b|equipped creature|enchanted creature gets \+/i],
-  ["burn", /damage to each opponent|deals? \d+ damage to (each|any|target) (player|opponent)/i],
-  ["stax", /can't (cast|attack|untap)|don't untap|cost \{\d\} more|costs? \{\d\} more/i],
-  ["copy", /\bcop(y|ies)\b/i],
-  // Big X spells need an X; doubling counters or power isn't one (that's counters/voltron).
-  ["big", /\{X\}/],
-  ["dragons", /\bdragon\b/i],
-  ["politics", /each player|each opponent may|vote|goad/i],
-  ["gifts", /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
-  // Card types that are deck directions in their own right.
-  // Cares about walkers: loyalty, proliferate, walkers you control / cast / find. Not "damage to a player or planeswalker".
-  ["superfriends", /loyalty (counters?|abilit)|\bproliferate\b|planeswalkers? (you control|spells?|cards?)|planeswalker (you control|spell|card)|for each planeswalker|planeswalkers? (get|have|gain)|another planeswalker/i],
-  ["vehicles", /\bvehicles?\b|\bcrew(ed)?\b/i],
-  ["equipment", /\bequipment\b|equipped creature|\bequip\b/i],
-  ["auras", /\bauras?\b|enchanted creature/i],
-  ["historic", /\bhistoric\b|legendary (creatures?|spells?|permanents?)\b/i],
-  ["ninjutsu", /ninjutsu|unblocked/i],
-  ["sagas", /\bsagas?\b|lore counter|chapter/i],
-  // Turning noncreatures into creatures (Tezzeret, March of the Machines, manlands of artifacts)
-  ["animate", /becomes? an? (\d+\/\d+ )?(artifact )?creature|(artifacts|noncreature artifacts|enchantments|lands) you control (are|become)[^.]*creatures|is an? (\d+\/\d+ )?(artifact )?creature in addition/i],
-  // Team pump finishers: Overrun, Craterhoof-style
-  ["cheat", /from your hand onto the battlefield|put (a|an|that|any number of) [^.]*creature cards?[^.]* onto the battlefield/i],
-  ["overrun", /creatures you control get \+\d+\/\+\d+[^.]*(until end of turn|trample)|creatures you control gain trample/i],
-  ["artifact-tokens", /create[^.]*\b(treasure|clue|food|blood|map|powerstone|gold|junk|incubator|artifact)\b[^.]*tokens?/i]
-];
 function dumpIndexes() {
   const ser = (m) => Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
   return { roles: ser(otagIndex), flags: ser(flagIndex), otags: ser(cardOtags) };
@@ -1859,39 +2278,7 @@ function lookingForMatch(card, targets2) {
   }
   return { value: best, target };
 }
-function keyPhrases(card, max = 3) {
-  const clauses = prep(card).split(/[.;:\n•—]|\/\/|, then |\bwhenever\b|\bwhen\b|\bif you do\b/i).map(clean).map((c) => c.replace(/^(~ )?(enters|attacks)( the battlefield)?\s*,?\s*/, "").replace(/^[\s,]+|[\s,]+$/g, "")).filter((c) => c.split(" ").length >= 3 && c.split(" ").length <= 16 && !/^(i|ii|iii|iv)( |$)/.test(c));
-  return [...new Set(clauses)].slice(0, max);
-}
-function phraseQuery(phrase) {
-  const w = phrase.split(" ").filter((x) => !["~", "#"].includes(x));
-  let best = null, bestScore = 0;
-  for (let n = 3; n >= 2; n--) {
-    for (let i = 0; i + n <= w.length; i++) {
-      const g = w.slice(i, i + n);
-      const score = g.filter((x) => !STOP.has(x)).length + n * 0.1;
-      if (score > bestScore && g.filter((x) => !STOP.has(x)).length >= 2) {
-        best = g;
-        bestScore = score;
-      }
-    }
-  }
-  return best ? `o:"${best.join(" ")}"` : null;
-}
-function relevantCombos(combos) {
-  return combos.filter((c) => c.cards.length >= 2 && c.cards.length <= tuning.combos.maxCards && (!tuning.combos.infiniteOnly || c.produces.some((p) => /infinite/i.test(p))));
-}
 const comboMode = (deck) => deck.comboMode ?? tuning.combos.default;
-function comboPieces(almost, deck) {
-  const have = /* @__PURE__ */ new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === "main").map((c) => c.name)]);
-  const out = /* @__PURE__ */ new Map();
-  for (const combo of relevantCombos(almost)) {
-    const missing = combo.cards.filter((n) => !have.has(n));
-    if (missing.length !== 1) continue;
-    out.set(missing[0], [...out.get(missing[0]) || [], combo]);
-  }
-  return out;
-}
 function mainCards(deck) {
   return deck.cards.filter((c) => c.board === "main").map((c) => ({ card: cached(c.name), qty: c.qty })).filter((x) => x.card);
 }
@@ -1900,7 +2287,7 @@ function deckStats(deck) {
   const roles = Object.fromEntries(tuning.roles.map((r) => [r.key, 0]));
   const curve = Array(7).fill(0);
   const pips = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  const sources2 = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  const sources = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   let realLands = 0, mdfcs = 0, price = 0, mvSum = 0, nonlandCount = 0;
   const nonland = [];
   const gameChangers = [], massLandDenial = [], extraTurns = [], tutors = [];
@@ -1914,14 +2301,14 @@ function deckStats(deck) {
     if (rolesOf(card).includes("tutor")) tutors.push(card.name);
     if (card.isLand) {
       realLands += qty;
-      for (const m of card.producedMana) if (m in sources2) sources2[m] += qty;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty;
       continue;
     }
     if (card.isMdfcLand) {
       mdfcs += qty;
-      for (const m of card.producedMana) if (m in sources2) sources2[m] += qty * tuning.lands.mdfcLandValue;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.lands.mdfcLandValue;
     } else if (card.producedMana.length && rolesOf(card).includes("ramp")) {
-      for (const m of card.producedMana) if (m in sources2) sources2[m] += qty * tuning.analytics.rockSourceValue;
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.analytics.rockSourceValue;
     }
     if (deck.commanders.includes(card.name)) continue;
     nonland.push(card);
@@ -1943,7 +2330,7 @@ function deckStats(deck) {
     mdfcs,
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips,
-    sources: sources2,
+    sources,
     price,
     avgMv: nonlandCount ? mvSum / nonlandCount : 0,
     gameChangers,
@@ -1960,56 +2347,6 @@ function targets(baseline2) {
     curve: baseline2.deckCount ? baseline2.curve : tuning.defaults.curve,
     lands: baseline2.deckCount ? baseline2.lands : tuning.defaults.lands
   };
-}
-function deckNotes(stats, baseline2) {
-  const t = targets(baseline2);
-  const notes = [];
-  const progress = Math.min(1, stats.size / 100);
-  for (const r of tuning.roles) {
-    const want = t.roles[r.key] * Math.max(progress, 0.25);
-    const have = stats.roles[r.key];
-    if (want >= 1 && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${have} of ${t.roles[r.key]})`);
-    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${have} vs ${t.roles[r.key]})`);
-  }
-  stats.curve.forEach((n, mv) => {
-    const want = (t.curve[mv] || 0) * Math.max(progress, 0.25);
-    if (n - want >= tuning.notes.curveHeavyBy) notes.push(`Heavy on ${mv === 6 ? "6+" : mv}-drops (${n} vs ~${Math.round(t.curve[mv] || 0)})`);
-  });
-  if (stats.size >= 60) {
-    const landWant = t.lands;
-    if (stats.lands < landWant - 2) notes.push(`Low on lands (${fmt(stats.lands)} of ${landWant})`);
-  }
-  for (const c of "WUBRG") {
-    if (stats.pips[c] >= 8 && stats.realLands >= 20 && stats.sources[c] < stats.pips[c] / 3) {
-      notes.push(`${colorName(c)} sources look thin for ${stats.pips[c]} ${colorName(c).toLowerCase()} pips`);
-    }
-  }
-  return notes;
-}
-const fmt = (n) => Number.isInteger(n) ? String(n) : n.toFixed(1);
-const colorName = (c) => ({ W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" })[c] || c;
-function bracketStatus(deck, stats, combos) {
-  const rule = tuning.brackets[deck.bracket];
-  const problems = [];
-  if (stats.gameChangers.length > rule.gameChangers) problems.push(`${stats.gameChangers.length} Game Changers (limit ${rule.gameChangers})`);
-  if (!rule.massLandDenial && stats.massLandDenial.length) problems.push(`Mass land denial: ${stats.massLandDenial.join(", ")}`);
-  if (stats.extraTurns.length > rule.extraTurns) problems.push(`${stats.extraTurns.length} extra-turn cards`);
-  if (stats.tutors.length > rule.tutors) problems.push(`${stats.tutors.length} tutors (limit ${rule.tutors})`);
-  const two = relevantCombos(combos).filter((c) => c.cards.length === 2);
-  if (!rule.twoCardCombos && two.length) problems.push(`Two-card combo: ${two[0].cards.join(" + ")}`);
-  return { within: problems.length === 0, problems };
-}
-function bracketFlags(card, deck, stats, status, almost) {
-  if (!status.within) return [];
-  const rule = tuning.brackets[deck.bracket];
-  const out = [];
-  if (card.gameChanger && stats.gameChangers.length + 1 > rule.gameChangers) out.push("Game Changer");
-  const flags = bracketFlagsOf(card);
-  if (flags.includes("massLandDenial") && !rule.massLandDenial) out.push("Mass land denial");
-  if (flags.includes("extraTurn") && stats.extraTurns.length + 1 > rule.extraTurns) out.push("Extra turns");
-  if (rolesOf(card).includes("tutor") && stats.tutors.length + 1 > rule.tutors) out.push("Tutor limit");
-  if (!rule.twoCardCombos && relevantCombos(almost).some((c) => c.cards.length === 2 && c.cards.includes(card.name))) out.push("Two-card combo");
-  return out;
 }
 function isTutor(card) {
   var _a;
@@ -2127,12 +2464,8 @@ function steerScore(card, m) {
   }
   return best >= S.reasonMin && value > 0 ? { value, because, via } : { value };
 }
-let notThemes;
 function isSideTheme(f) {
-  if (!(f.startsWith("otag:") || f.startsWith("theme:"))) return false;
-  if (!notThemes) notThemes = new Set([...tuning.steering.notThemes, ...tuning.roles.flatMap((r) => [r.key, ...r.otags, ...r.excludeOtags || []])].filter((x) => x !== "recursion" && x !== "reanimate"));
-  const v = f.slice(f.indexOf(":") + 1);
-  return !notThemes.has(v) && !/removal|(^|-)draw$|^mana-|^tutor|^land(s)?$|-granter$/.test(v);
+  return f.startsWith("theme:") && isThemeKey(f.slice(6));
 }
 function sideTheme(deck, m, minAccepts, includeDismissed = false) {
   var _a, _b;
@@ -2209,28 +2542,6 @@ function affinityScore(features, deck, settings) {
   }
   return { value: Math.max(-1, Math.min(1, sum / Math.sqrt(features.length) / tuning.learning.clamp)), top };
 }
-const THEME_LABELS = {
-  gifts: "giving opponents things",
-  theft: "stealing",
-  sacrifice: "sacrifice",
-  transform: "flip/transform cards",
-  cheat: "cheating creatures into play",
-  animate: "animating noncreatures",
-  overrun: "team pump finishers",
-  "artifact-tokens": "artifact tokens (treasure, clues, food)",
-  sagas: "sagas",
-  superfriends: "superfriends",
-  vehicles: "vehicles",
-  equipment: "equipment",
-  auras: "auras",
-  historic: "legendaries & historic",
-  ninjutsu: "ninjutsu & sneaking in",
-  big: "big X spells",
-  "creature-etb": "creatures entering",
-  politics: "politics",
-  stax: "stax",
-  burn: "burn"
-};
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const tutorCache = /* @__PURE__ */ new WeakMap();
 function tutorCount(deck) {
@@ -2258,7 +2569,11 @@ function goalCardCount(deck, gf) {
   return n;
 }
 const featureLabel = (f) => cap(rawFeatureLabel(f));
-const chipLabel = (f) => rawFeatureLabel(f).replace(/ cards$/, "").replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase()).replace(/\b(Etb|Ltb|Mv)\b/g, (m) => m.toUpperCase());
+const chipLabel = (f) => {
+  const t = themeOfFeature(f);
+  return t ? themeLabel(t) : plainChipLabel(f);
+};
+const plainChipLabel = (f) => rawFeatureLabel(f).replace(/ cards$/, "").replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase()).replace(/\b(Etb|Ltb|Mv)\b/g, (m) => m.toUpperCase());
 const CHIP_SYNONYMS = {
   "flicker creature": "blink",
   flicker: "blink",
@@ -2271,6 +2586,8 @@ const CHIP_SYNONYMS = {
   reanimation: "reanimate"
 };
 const chipKey = (f) => {
+  const t = themeOfFeature(f);
+  if (t) return t;
   const k = chipLabel(f).toLowerCase().replace(/s matter$/, "").replace(/s$/, "");
   return CHIP_SYNONYMS[k] ?? k;
 };
@@ -2279,8 +2596,9 @@ const rawFeatureLabel = (f) => {
   const [kind, v] = f.split(":");
   if (kind === "role") return ((_a = tuning.roles.find((r) => r.key === v)) == null ? void 0 : _a.label.toLowerCase()) || v;
   if (kind === "mv") return `${v}-drops`;
+  if (kind === "otag" && themeOfFeature(f)) return themeLabel(themeOfFeature(f));
   if (kind === "otag") return v.startsWith("synergy-") ? `${v.slice(8)}s matter` : v.replace(/-/g, " ");
-  if (kind === "theme") return THEME_LABELS[v] || `${v} cards`;
+  if (kind === "theme") return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === "sub" || kind === "kw") return `${v} cards`;
   return v + (kind === "type" ? "s" : "");
 };
@@ -2519,7 +2837,8 @@ function mechanicQuery(f) {
   const [kind, v] = f.split(":");
   if (kind === "sub") return `t:${v}`;
   if (kind === "kw") return `keyword:"${v}"`;
-  return tuning.spice.mechanicQueries[f] || null;
+  const t = themeOfFeature(f);
+  return t ? themeDef(t).query : null;
 }
 async function deepCuts(ctx) {
   const pages = spiceOf(ctx.deck).deepPages;
@@ -2539,7 +2858,7 @@ const spiceSource = { id: "spice", label: "Deep cuts", gather: deepCuts, refresh
 function goalQueries(features) {
   return features.filter((f) => !f.startsWith("role:")).map((f) => f.startsWith("otag:") ? `otag:${f.slice(5)}` : mechanicQuery(f)).filter((q) => !!q).slice(0, tuning.goal.feed.maxMechanics);
 }
-async function gather$1(ctx) {
+async function gather(ctx) {
   var _a, _b;
   const qs = goalQueries(((_a = ctx.deck.vision) == null ? void 0 : _a.goalFeatures) || []);
   const out = /* @__PURE__ */ new Map();
@@ -2553,7 +2872,7 @@ async function gather$1(ctx) {
   }
   return [...out.values()];
 }
-const goalSource = { id: "goal", label: "Your goal", gather: gather$1, refresh: gather$1 };
+const goalSource = { id: "goal", label: "Your goal", gather, refresh: gather };
 const FINISH = /\b(swing|win|kill|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/;
 const strip = (p) => p.replace(/['\u2018\u2019]/g, "");
 const esc = (p) => p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
@@ -2738,9 +3057,6 @@ function phraseRead(text) {
 function readGoal(text) {
   return phraseRead(text);
 }
-function goalAvoid(text) {
-  return text.trim() ? readGoal(text).avoid : [];
-}
 function goalFeatures(text, pool = [], given) {
   const t = text.toLowerCase();
   if (!t.trim()) return [];
@@ -2768,10 +3084,6 @@ function singulars(w) {
   if (w.endsWith("s")) out.push(w.slice(0, -1));
   if (w === "men") out.push("man");
   return out;
-}
-function goalVision(text, pool = []) {
-  const avoid = goalAvoid(text);
-  return { goal: text.trim() || void 0, goalFeatures: goalFeatures(text, pool), goalAvoid: avoid.length ? avoid : void 0 };
 }
 async function collect(opts) {
   const log = opts.log || (() => {
@@ -2835,7 +3147,6 @@ async function pack(snap) {
   return btoa(s);
 }
 const mech = (c) => new Set(featuresOf(c).filter(isMechanic));
-const hitsGoal = (c, goal) => goal.some((g) => mech(c).has(g));
 function similarity(a, b) {
   if (!a.size || !b.size) return 0;
   let inter = 0;
@@ -2860,8 +3171,8 @@ function visionFeatures(picks, commanders, perfect = /* @__PURE__ */ new Set()) 
   for (const c of picks) {
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
     const seen = /* @__PURE__ */ new Set();
-    for (const f of mech(c)) {
-      if (f === "theme:etb" || f === "theme:draw" || f === "theme:transform" || !themeWorthy(f) || !caresAbout(c, f)) continue;
+    const defining = new Set(cardThemes(c));
+    for (const f of themeFeaturesOf(c)) {
       const k = chipKey(f);
       if (!all.has(k)) all.set(k, /* @__PURE__ */ new Set());
       all.get(k).add(f);
@@ -2869,7 +3180,7 @@ function visionFeatures(picks, commanders, perfect = /* @__PURE__ */ new Set()) 
       if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) rep.set(k, f);
       if (seen.has(k)) continue;
       seen.add(k);
-      counts.set(k, (counts.get(k) || 0) + w * (cmdr.has(f) ? 1.5 : 1));
+      counts.set(k, (counts.get(k) || 0) + w * (cmdr.has(f) ? 1.5 : 1) * (defining.has(f) ? 1 : tuning.direction.secondaryThemeWeight));
       if (w > 1) starred.add(k);
     }
   }
@@ -2879,43 +3190,17 @@ function visionFeatures(picks, commanders, perfect = /* @__PURE__ */ new Set()) 
   const groups = sorted.map(([k, w]) => ({ key: k, features: [rep.get(k), ...[...all.get(k)].filter((f) => f !== rep.get(k))], weight: w, starred: starred.has(k) }));
   return { features, starred: keys.filter((k) => starred.has(k)).map((k) => rep.get(k)), groups };
 }
-function themeOptions(goalFeats, picks, commanders, perfect = /* @__PURE__ */ new Set()) {
-  const D = tuning.direction;
-  const groups = /* @__PURE__ */ new Map();
-  const get2 = (k) => {
-    let g = groups.get(k);
-    if (!g) groups.set(k, g = { key: k, label: "", features: [], weight: 0, goalW: 0, starred: false });
-    return g;
-  };
-  const addF = (g, f) => {
-    if (!g.features.includes(f)) g.features.push(f);
-    const l = chipLabel(f);
-    if (!g.label || l.length < g.label.length) g.label = l;
-  };
-  goalFeats.forEach((f, i) => {
-    const g = get2(chipKey(f));
-    addF(g, f);
-    g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5));
-  });
-  for (const v of visionFeatures(picks, commanders, perfect).groups) {
-    const g = get2(v.key);
-    v.features.forEach((f) => addF(g, f));
-    g.weight += v.weight;
-    g.starred || (g.starred = v.starred);
-  }
-  return [...groups.values()].map(({ goalW, ...g }) => ({ ...g, weight: g.weight + goalW })).sort((a, b) => Number(b.starred) - Number(a.starred) || b.weight - a.weight).slice(0, D.themeOptions);
+function cardThemes(c, _pool, n = 3) {
+  const out = definingThemes(c, n).map((k) => "theme:" + k);
+  for (const f of tribesOf(c)) if (out.length < n && out.length < 2) out.push(f);
+  return out;
 }
-function defaultThemesOn(opts) {
-  var _a;
-  const D = tuning.direction;
-  const top = ((_a = opts[0]) == null ? void 0 : _a.weight) || 0;
-  return new Set(opts.filter((o, i) => o.starred || i < D.themesOn || i < D.themesOnMax && o.weight >= top * D.extraThemeAt).map((o) => o.key));
-}
-const EVERGREEN$1 = /* @__PURE__ */ new Set(["kw:flying", "kw:haste", "kw:vigilance", "kw:trample", "kw:reach", "kw:defender", "kw:deathtouch", "kw:lifelink", "kw:menace", "kw:first strike", "kw:double strike", "kw:hexproof", "kw:indestructible", "kw:flash", "kw:ward", "kw:enchant", "kw:equip", "theme:etb", "theme:draw", "theme:transform"]);
+const tribesOf = (c) => [...new Set(featuresOf(c).filter((f) => f.startsWith("sub:") && caresAbout(c, f)))];
+const EVERGREEN = /* @__PURE__ */ new Set(["kw:flying", "kw:haste", "kw:vigilance", "kw:trample", "kw:reach", "kw:defender", "kw:deathtouch", "kw:lifelink", "kw:menace", "kw:first strike", "kw:double strike", "kw:hexproof", "kw:indestructible", "kw:flash", "kw:ward", "kw:enchant", "kw:equip", "theme:etb", "theme:draw", "theme:transform"]);
 const KW_THEMES = new Set(tuning.direction.keywordThemes.map((k) => "kw:" + k));
 const themeWorthy = (f) => !f.startsWith("kw:") || KW_THEMES.has(f);
-const directionFeatures = (c) => steerFeatures(c).filter((f) => !EVERGREEN$1.has(f) && themeWorthy(f));
-const themeFeaturesOf = (c) => directionFeatures(c).filter((f) => isMechanic(f) && caresAbout(c, f));
+const directionFeatures = (c) => steerFeatures(c).filter((f) => !EVERGREEN.has(f) && themeWorthy(f));
+const themeFeaturesOf = (c) => [...themesOf(c).map((k) => "theme:" + k), ...tribesOf(c)];
 function clusterer(pool) {
   const df = /* @__PURE__ */ new Map();
   for (const c of pool) for (const f of new Set(directionFeatures(c))) df.set(f, (df.get(f) || 0) + 1);
@@ -3056,19 +3341,20 @@ function install(s, poolOtags) {
   installed.add(s);
   seedCards(s.cards.map((c) => ({ ...c, images: [], scryfallUri: "" })));
   loadIndexes(s.indexes);
+  const tagged = /* @__PURE__ */ new Set([...tuning.steering.otags, ...themeOtags()]);
   if (poolOtags) {
-    for (const [t, names] of Object.entries(s.otagMembers)) for (const n of names.slice(0, 175 * tuning.steering.tagPages)) if (tuning.steering.otags.includes(t)) addCardOtags(n, [t]);
+    for (const [t, names] of Object.entries(s.otagMembers)) for (const n of names.slice(0, 175 * tuning.steering.tagPages)) if (tagged.has(t)) addCardOtags(n, [t]);
   }
   bumpOtagVersion();
 }
 const simOpts = { seeds: 8, pullIn: true, poolOtags: true };
-const settings0$1 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
-const baseline$1 = { deckCount: 0, roles: {}, curve: tuning.defaults.curve, lands: 36, cardFrequency: {} };
-function rng$3(seed) {
+const settings0 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
+const baseline = { deckCount: 0, roles: {}, curve: tuning.defaults.curve, lands: 36, cardFrequency: {} };
+function rng$2(seed) {
   let s = seed || 1;
   return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 }
-function run$1(s, persona, n, seed, onShow) {
+function run(s, persona, n, seed, onShow) {
   const pool = new Map(s.candidates.map((c) => [c.name, c]));
   const cards = [...new Set(s.candidates.map((c) => c.name))].map((x) => cached(x)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
   let deck = {
@@ -3087,14 +3373,14 @@ function run$1(s, persona, n, seed, onShow) {
     updatedAt: 0,
     vision: { picks: [], features: [], goal: s.goal, goalFeatures: s.goalFeatures }
   };
-  let settings = settings0$1;
-  const r = rng$3(seed);
+  let settings = settings0;
+  const r = rng$2(seed);
   const pulled = /* @__PURE__ */ new Set();
   const pullIn = simOpts.pullIn && simOpts.poolOtags;
   const shown = [];
   for (let i = 0; i < n; i++) {
     const stats = deckStats(deck);
-    const ctx = { deck, stats, baseline: baseline$1, settings, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent$1(deck) };
+    const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
     const m = momentum(deck, cards) ?? null;
     const ranked = rank(cards, pool, { ...ctx, momentum: m }, s.identity);
     const sp = spiceOf(deck);
@@ -3120,7 +3406,7 @@ function run$1(s, persona, n, seed, onShow) {
   }
   return shown;
 }
-function recent$1(deck) {
+function recent(deck) {
   const out = [];
   for (let i = deck.history.length - 1; i >= 0 && out.length < tuning.feed.recentWindow; i--) {
     const a = deck.history[i];
@@ -3133,7 +3419,7 @@ function baseRate(s, likes, k = 40) {
   const cards = [...pool.keys()].map((x) => cached(x)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
   const deck = { id: "base", name: "b", commanders: s.commanders, bracket: 3, spice: 2, theme: "", cards: [], skipped: [], history: [], affinity: {}, mode: "build", createdAt: 0, updatedAt: 0, vision: { picks: [], features: [], goal: s.goal, goalFeatures: s.goalFeatures } };
   const stats = deckStats(deck);
-  const ranked = rank(cards, pool, { deck, stats, baseline: baseline$1, settings: settings0$1, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached) }, s.identity);
+  const ranked = rank(cards, pool, { deck, stats, baseline, settings: settings0, phase: staplePhase(deck, pool), deckFeatures: deckFeatureCounts(deck, cached) }, s.identity);
   const top = ranked.slice(0, k);
   return top.filter((x) => likes(x.card.name)).length / Math.max(1, top.length);
 }
@@ -3142,7 +3428,7 @@ function windows(s, persona, wins, seeds = simOpts.seeds, hit) {
   const n = Math.max(...wins.map((w) => w[1]));
   const sums = wins.map(() => 0);
   for (let seed = 1; seed <= seeds; seed++) {
-    const shown = run$1(s, persona, n, seed * 101);
+    const shown = run(s, persona, n, seed * 101);
     wins.forEach(([a, b], k) => {
       const part = shown.slice(a, b);
       sums[k] += part.filter((x, j) => hit ? hit(x.name, a + j) : x.liked).length / Math.max(1, part.length);
@@ -3205,22 +3491,22 @@ function report(poolOtags, only) {
   }
   return lines.join("\n");
 }
-const GENERIC$2 = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption"]);
-function rng$2(seed) {
+const GENERIC$1 = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption"]);
+function rng$1(seed) {
   let s = seed || 1;
   return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 }
 function themeOf(s) {
   const size = new Map(Object.entries(s.otagMembers).map(([t, n]) => [t, n.length]));
   const tagsOf = /* @__PURE__ */ new Map();
-  for (const [t, names] of Object.entries(s.otagMembers)) if (!GENERIC$2.has(t)) for (const n of names) tagsOf.set(n, [...tagsOf.get(n) || [], t]);
+  for (const [t, names] of Object.entries(s.otagMembers)) if (!GENERIC$1.has(t)) for (const n of names) tagsOf.set(n, [...tagsOf.get(n) || [], t]);
   return (name) => (tagsOf.get(name) || []).sort((a, b) => size.get(a) - size.get(b))[0];
 }
 function directionRun(s, persona, rounds, seed) {
   const pool = new Map(s.candidates.map((c) => [c.name, c]));
   const cards = [...pool.keys()].map((n) => cached(n)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
   const deck = { commanders: s.commanders };
-  const r = rng$2(seed);
+  const r = rng$1(seed);
   const log = [];
   const shown = /* @__PURE__ */ new Set();
   const picks = [];
@@ -3263,8 +3549,8 @@ function directionReport(names = ["tatyova", "teysa", "zedruu", "teysa-goal"], s
   }
   return out.join("\n");
 }
-const GENERIC$1 = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption", "lifegain"]);
-function rng$1(seed) {
+const GENERIC = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption", "lifegain"]);
+function rng(seed) {
   let s = seed || 1;
   return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 }
@@ -3279,7 +3565,7 @@ function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, po
     const pool = new Map(s.candidates.map((c) => [c.name, c]));
     const cards = [...pool.keys()].map((n) => cached(n)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
     const inPool = new Set(cards.map((c) => c.name));
-    const targets2 = Object.entries(s.otagMembers).filter(([t, m]) => !GENERIC$1.has(t) && m.filter((n) => inPool.has(n)).length >= 8);
+    const targets2 = Object.entries(s.otagMembers).filter(([t, m]) => !GENERIC.has(t) && m.filter((n) => inPool.has(n)).length >= 8);
     for (const [t, members] of targets2) {
       const mem2 = new Set(members);
       const incl = members.filter((n) => inPool.has(n)).map((n) => {
@@ -3307,7 +3593,7 @@ function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, po
         bumpOtagVersion();
       }
       for (let seed = 1; seed <= seeds; seed++) {
-        const r = rng$1(seed * 97 + t.length);
+        const r = rng(seed * 97 + t.length);
         const deck = { commanders: s.commanders };
         const log = [], shown = /* @__PURE__ */ new Set(), picks = [];
         let first = 0;
@@ -3340,837 +3626,11 @@ function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, po
     const y = [...x].sort((a, b) => a - b);
     return y.length ? y[Math.floor(y.length / 2)] : NaN;
   };
-  const fmt2 = (label, a) => `${label}: ${withGoal ? `goal understood ${Math.round(a.parsed / a.n * 100)}% | ` : ""}shown in round 1 ${Math.round(a.seen1 / a.n * 100)}% | target shown by round ${rounds} ${Math.round(a.seen / a.n * 100)}% | 2+ on-target picks ${Math.round(a.base / a.n * 100)}% | in the top 3 theme chips ${Math.round(a.vision / a.n * 100)}% | median first round ${med(a.first)} (${a.n} runs)`;
-  lines.push(fmt2("ALL", all));
-  for (const [kind, a] of Object.entries(byKind)) lines.push(fmt2(kind, a));
+  const fmt = (label, a) => `${label}: ${withGoal ? `goal understood ${Math.round(a.parsed / a.n * 100)}% | ` : ""}shown in round 1 ${Math.round(a.seen1 / a.n * 100)}% | target shown by round ${rounds} ${Math.round(a.seen / a.n * 100)}% | 2+ on-target picks ${Math.round(a.base / a.n * 100)}% | in the top 3 theme chips ${Math.round(a.vision / a.n * 100)}% | median first round ${med(a.first)} (${a.n} runs)`;
+  lines.push(fmt("ALL", all));
+  for (const [kind, a] of Object.entries(byKind)) lines.push(fmt(kind, a));
   return lines.join("\n");
 }
-const URL = "https://backend.commanderspellbook.com/find-my-combos";
-let lastKey = "";
-let lastResult = { included: [], almost: [] };
-async function findCombos(commanders, main) {
-  var _a, _b;
-  const key = commanders.join("|") + "#" + [...main].sort().join("|");
-  if (key === lastKey) return lastResult;
-  const json = await getJson(URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ commanders: commanders.map((card) => ({ card })), main: main.map((card) => ({ card })) })
-  });
-  const toCombo = (v) => ({
-    cards: (v.uses || []).map((u) => {
-      var _a2;
-      return (_a2 = u.card) == null ? void 0 : _a2.name;
-    }).filter(Boolean),
-    produces: (v.produces || []).map((p) => {
-      var _a2;
-      return ((_a2 = p.feature) == null ? void 0 : _a2.name) || p.name;
-    }).filter(Boolean)
-  });
-  lastKey = key;
-  lastResult = {
-    included: (((_a = json == null ? void 0 : json.results) == null ? void 0 : _a.included) || []).map(toCombo),
-    almost: (((_b = json == null ? void 0 : json.results) == null ? void 0 : _b.almostIncluded) || []).map(toCombo)
-  };
-  return lastResult;
-}
-async function combosFor(ctx) {
-  const main = ctx.deck.cards.filter((c) => c.board === "main").map((c) => c.name);
-  if (!main.length) return [];
-  const { almost: all } = await findCombos(ctx.deck.commanders, main);
-  const almost = relevantCombos(all);
-  const have = /* @__PURE__ */ new Set([...main, ...ctx.deck.commanders]);
-  const out = /* @__PURE__ */ new Map();
-  for (const combo of almost) {
-    const missing = combo.cards.filter((n) => !have.has(n));
-    if (missing.length !== 1) continue;
-    const name = missing[0];
-    const cand = out.get(name) || { name, signals: { "spellbook.combo": 1 }, reasons: [] };
-    out.set(name, cand);
-  }
-  return [...out.values()];
-}
-const spellbookSource = {
-  id: "spellbook",
-  label: "Commander Spellbook",
-  gather: combosFor,
-  refresh: combosFor
-};
-const userDecksSource = {
-  id: "userDecks",
-  label: "Your decks",
-  async gather(ctx) {
-    const out = /* @__PURE__ */ new Map();
-    for (const [name, share] of Object.entries(ctx.baseline.cardFrequency)) {
-      out.set(name, {
-        name,
-        signals: { "userDecks.frequency": share },
-        reasons: [`In ${Math.round(share * ctx.baseline.deckCount)} of your ${ctx.baseline.deckCount} favorite decks`]
-      });
-    }
-    for (const [name, n] of Object.entries(ctx.settings.pickCounts)) {
-      const cand = out.get(name) || { name, signals: {}, reasons: [] };
-      cand.signals["history.picked"] = Math.min(1, n / 3);
-      cand.reasons.push(`You picked it in ${n} other deck${n > 1 ? "s" : ""}`);
-      out.set(name, cand);
-    }
-    return [...out.values()];
-  }
-};
-const inflight = /* @__PURE__ */ new Map();
-function lookupOtags(card) {
-  const key = "otags:" + card.oracleId;
-  if (!inflight.has(key)) inflight.set(key, run(card, key));
-  return inflight.get(key);
-}
-async function run(card, key) {
-  const hit = await kvGet("meta", key);
-  if (hit && Date.now() - hit.at < 30 * 864e5) {
-    addCardOtags(card.name, hit.tags);
-    return hit.tags;
-  }
-  const id = `oracleid:${card.oracleId}`;
-  const all = tuning.lookingFor.otags;
-  const size = tuning.lookingFor.otagGroupSize;
-  const found = [];
-  let ok = false;
-  for (let i = 0; i < all.length; i += size) {
-    const group = all.slice(i, i + size);
-    const anyHit = (await search(`${id} (${group.map((t) => `otag:${t}`).join(" or ")})`, 1)).length > 0;
-    ok = true;
-    if (!anyHit) continue;
-    if (group.length === 1) {
-      found.push(group[0]);
-      continue;
-    }
-    for (const t of group) if ((await search(`${id} otag:${t}`, 1)).length) found.push(t);
-  }
-  addCardOtags(card.name, found);
-  if (ok && (found.length || typeof navigator !== "undefined" && navigator.onLine)) await kvSet("meta", key, { at: Date.now(), tags: found });
-  return found.length ? found : otagsOf(card);
-}
-const taggedIdentities = /* @__PURE__ */ new Set();
-const tagMembers = /* @__PURE__ */ new Map();
-const membersOf = (tag2) => tagMembers.get(tag2) || [];
-async function tagPool(identityQ) {
-  if (taggedIdentities.has(identityQ)) return false;
-  taggedIdentities.add(identityQ);
-  const S = tuning.steering;
-  for (const t of S.otags) {
-    try {
-      const cards = await search(`otag:${t} id<=${identityQ} f:commander -t:land`, S.tagPages);
-      for (const c of cards) addCardOtags(c.name, [t]);
-      tagMembers.set(t, cards.map((c) => c.name));
-    } catch {
-    }
-  }
-  return true;
-}
-const EVERGREEN = /* @__PURE__ */ new Set(["flying", "haste", "vigilance", "trample", "reach", "defender", "deathtouch", "lifelink", "menace", "first strike", "hexproof", "indestructible", "flash", "transform"]);
-const GENERIC = /* @__PURE__ */ new Set(["theme:etb", "theme:draw", "theme:attack", "theme:graveyard", "theme:tokens", "theme:artifacts", "theme:enchantments", "theme:flying"]);
-function lookingForQueries(card) {
-  const f = steeringFeatures(card);
-  const themes = f.filter((x) => x.startsWith("theme:") && !GENERIC.has(x));
-  const kws = f.filter((x) => x.startsWith("kw:") && !EVERGREEN.has(x.slice(3)));
-  const subs = f.filter((x) => x.startsWith("sub:"));
-  const phrases = keyPhrases(card, 4).map(phraseQuery).filter(Boolean);
-  const mech2 = [...themes, ...kws, ...subs].map(mechanicQuery).filter(Boolean);
-  const out = [];
-  for (let i = 0; out.length < tuning.lookingFor.searchesPerCard && (i < phrases.length || i < mech2.length); i++) {
-    if (phrases[i]) out.push(phrases[i]);
-    if (mech2[i] && out.length < tuning.lookingFor.searchesPerCard) out.push(mech2[i]);
-  }
-  return [...new Set(out)];
-}
-const BROAD = /* @__PURE__ */ new Set(["removal", "draw", "card-advantage", "ramp", "tutor", "board-wipe", "counterspell", "protection", "cantrip", "lifegain", "evasion", "pump"]);
-async function gather(ctx) {
-  var _a;
-  const targets2 = (((_a = ctx.deck.vision) == null ? void 0 : _a.perfect) || []).map((n) => cached(n)).filter(Boolean);
-  const out = [];
-  const idq = `id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`;
-  for (const t of targets2) {
-    const tags = (await lookupOtags(t)).sort((a, b) => Number(BROAD.has(a)) - Number(BROAD.has(b))).slice(0, tuning.lookingFor.maxOtagSearches);
-    for (const tag2 of tags) {
-      const cards = await search(`otag:${tag2} ${idq}`, 1);
-      for (const c of cards) {
-        addCardOtags(c.name, [tag2]);
-        if (c.name !== t.name) out.push({ name: c.name, signals: { "lookingFor.otag": 1 }, reasons: [`Tagged “${tag2.replace(/-/g, " ")}” on Scryfall, like your 🎯 ${t.name.split(" // ")[0]}`] });
-      }
-    }
-    for (const q of lookingForQueries(t)) {
-      const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, 1);
-      for (const c of cards) if (c.name !== t.name) out.push({ name: c.name, signals: { "lookingFor.found": 1 }, reasons: [] });
-    }
-  }
-  return out;
-}
-const lookingForSource = { id: "lookingFor", label: "More like your 🎯 cards", gather, refresh: gather };
-const sources = [edhrecSource, scryfallSource, spellbookSource, userDecksSource, spiceSource, lookingForSource, goalSource];
-const BASICS = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest" };
-function groupOf(s) {
-  const gap = s.reasons.find((r) => r.startsWith("Fills "));
-  if (gap) {
-    const role = tuning.roles.find((r) => gap.toLowerCase().startsWith("fills " + r.label.toLowerCase()));
-    if (role) return role.label;
-  }
-  const first = tuning.roles.find((r) => s.roles.includes(r.key));
-  return first && !s.signals.vision && !s.signals.mechanicOverlap ? first.label : "Synergy";
-}
-function blocker(deck, input, stats) {
-  const status = bracketStatus(deck, stats, input.combos.included);
-  const pieces = comboMode(deck) === "off" ? comboPieces(input.combos.almost, deck) : /* @__PURE__ */ new Map();
-  return (card) => bracketFlags(card, deck, stats, status, input.combos.almost).length > 0 || pieces.has(card.name);
-}
-const withCards = (deck, cards) => ({ ...deck, cards });
-function planFinish(input) {
-  const { baseline: baseline2, settings, pool, identity } = input;
-  let deck = input.deck;
-  let stats = deckStats(deck);
-  const t = targets(baseline2);
-  const landsWanted = Math.max(0, Math.ceil(t.lands - stats.lands));
-  const open = Math.max(0, 100 - stats.size);
-  const spellsWanted = Math.max(0, open - Math.min(open, landsWanted));
-  const adds = [];
-  const mk = (d) => ({ deck: d, stats: deckStats(d), baseline: baseline2, settings, deckFeatures: deckFeatureCounts(d, cached) });
-  let shortlist = rank(input.poolCards.filter((c) => !c.isLand), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
-  let leftovers = [];
-  for (let i = 0; i < spellsWanted; i++) {
-    const isBlocked = blocker(deck, input, stats);
-    const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    const best = ranked[0];
-    if (!best) break;
-    adds.push({ name: best.card.name, qty: 1, group: groupOf(best), reason: best.reasons[0] || "", kind: "spell" });
-    deck = withCards(deck, [...deck.cards, { name: best.card.name, qty: 1, board: "main", addedBy: "finish" }]);
-    stats = deckStats(deck);
-    shortlist = shortlist.filter((c) => c !== best.card);
-    leftovers = ranked.slice(1);
-  }
-  const landCap = () => Math.min(Math.max(0, 100 - stats.size), Math.max(0, Math.ceil(t.lands - stats.lands)));
-  let landSlots = landCap();
-  const share = identity.length <= 1 ? tuning.finish.nonbasicShareMono : tuning.finish.nonbasicShareMulti;
-  const nonbasicCount = Math.round(landSlots * share);
-  const landBlocked = blocker(deck, input, stats);
-  const landRank = rank(input.landCards.filter((c) => !isBasic(c.name)), pool, mk(deck), identity).filter((s) => !landBlocked(s.card));
-  for (const s of landRank.slice(0, nonbasicCount)) {
-    adds.push({ name: s.card.name, qty: 1, group: "Lands", reason: s.reasons[0] || "", kind: "land" });
-    deck = withCards(deck, [...deck.cards, { name: s.card.name, qty: 1, board: "main", addedBy: "finish" }]);
-  }
-  stats = deckStats(deck);
-  landSlots = landCap();
-  const basics = identity.length ? identity.map((c) => BASICS[c]) : ["Wastes"];
-  const totalPips = identity.reduce((s, c) => s + stats.pips[c], 0);
-  let left = landSlots;
-  basics.forEach((b, i) => {
-    const c = identity[i];
-    const share2 = totalPips ? (stats.pips[c] || 0) / totalPips : 1 / basics.length;
-    const n = i === basics.length - 1 ? left : Math.min(left, Math.round(landSlots * share2));
-    left -= n;
-    if (n > 0) adds.push({ name: b, qty: n, group: "Basic lands", reason: c ? `Split by ${c} pips` : "", kind: "basic" });
-  });
-  return { adds, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.slice(nonbasicCount) };
-}
-function applyAdds(cards, adds) {
-  const out = cards.map((c) => ({ ...c }));
-  for (const a of adds) {
-    const i = out.findIndex((c) => c.name === a.name && c.board === "main");
-    if (i >= 0) out[i].qty += a.qty;
-    else {
-      const m = out.findIndex((c) => c.name === a.name && c.board === "maybe");
-      if (m >= 0) out.splice(m, 1);
-      out.push({ name: a.name, qty: a.qty, board: "main", addedBy: "finish" });
-    }
-  }
-  return out;
-}
-const TYPES = ["Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment"];
-const neverLight = (key, identity) => tuning.analytics.neverLight.includes(key) || key === "counter" && !identity.includes("U");
-const byMv = (a, b) => a.mv - b.mv || a.name.localeCompare(b.name);
-const level = (have, want, progress = 1) => {
-  if (!want) return "ok";
-  if (have / (want * progress) < tuning.analytics.roleLight) return "light";
-  return have / want > tuning.analytics.roleHeavy ? "heavy" : "ok";
-};
-function spells(deck) {
-  const out = [];
-  for (const dc of deck.cards) {
-    if (dc.board !== "main" || deck.commanders.includes(dc.name)) continue;
-    const c = cached(dc.name);
-    if (c && !c.isLand) for (let i = 0; i < dc.qty; i++) out.push(c);
-  }
-  return out;
-}
-function analyze(deck, baseline2, identity, stats = deckStats(deck)) {
-  const t = targets(baseline2);
-  const nonland = spells(deck);
-  const unique = [...new Map(nonland.map((c) => [c.name, c])).values()].sort(byMv);
-  const rolesBy = new Map(unique.map((c) => [c.name, rolesOf(c)]));
-  const progress = Math.max(0.25, Math.min(1, stats.size / 100));
-  const roles = tuning.roles.map((r) => {
-    const cards = unique.filter((c) => rolesBy.get(c.name).includes(r.key));
-    const count = stats.roles[r.key] ?? cards.length;
-    return { key: r.key, label: r.label, count, target: t.roles[r.key], level: neverLight(r.key, identity) && count < t.roles[r.key] ? "ok" : level(count, t.roles[r.key], progress), cards, fromOtags: cards.filter((c) => roleSource(c) === "otag").length };
-  });
-  const inter = unique.filter((c) => rolesBy.get(c.name).some((r) => tuning.analytics.interaction.includes(r)));
-  const main = deck.cards.filter((d) => d.board === "main");
-  let basics = 0, nonbasics = 0;
-  const mdfcs = [];
-  for (const dc of main) {
-    const c = cached(dc.name);
-    if (!c) continue;
-    if (c.isLand) {
-      if (isBasic(c.name)) basics += dc.qty;
-      else nonbasics += dc.qty;
-    } else if (c.isMdfcLand) mdfcs.push(c);
-  }
-  const curveCards = Array.from({ length: 7 }, () => []);
-  for (const c of unique) curveCards[Math.min(6, Math.round(c.mv))].push(c);
-  const totalPips = identity.reduce((s, c) => s + (stats.pips[c] || 0), 0);
-  const totalSources = Math.max(stats.lands, t.lands * Math.min(1, stats.size / 100));
-  const colors = identity.map((c) => {
-    const pips = stats.pips[c] || 0;
-    const share = totalPips ? pips / totalPips : 0;
-    const want = pips ? Math.max(tuning.analytics.minSources * Math.min(1, stats.size / 100), Math.round(totalSources * share)) : 0;
-    let heaviest;
-    for (const card of unique) {
-      const n = (card.manaCost.split(" // ")[0].match(/\{[^}]+\}/g) || []).filter((s) => s.includes(c)).length;
-      if (n >= 2 && (!heaviest || n > heaviest.pips)) heaviest = { name: card.name, pips: n };
-    }
-    const sources2 = stats.sources[c] || 0;
-    return { color: c, pips, sources: sources2, want: Math.round(want), low: want > 0 && sources2 / want < tuning.analytics.sourcesLowBelow, heaviest };
-  });
-  const types = TYPES.map((label) => {
-    const cards = unique.filter((c) => c.typeLine.split(" // ")[0].includes(label));
-    return { label, count: cards.reduce((s, c) => s + nonland.filter((x) => x === c).length, 0), cards };
-  }).filter((x) => x.count);
-  return {
-    stats,
-    roles,
-    interaction: { count: inter.length, cards: inter },
-    lands: { effective: stats.lands, real: stats.realLands, basics, nonbasics, mdfcs, target: t.lands, level: level(stats.lands, t.lands) },
-    curve: { counts: stats.curve, target: t.curve, cards: curveCards },
-    colors,
-    types,
-    themes: deckThemes(deck)
-  };
-}
-function deckThemes(deck) {
-  const groups = /* @__PURE__ */ new Map();
-  const add = (c, w) => {
-    const seen = /* @__PURE__ */ new Set();
-    for (const f of themeFeaturesOf(c)) {
-      const k = chipKey(f);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      if (!groups.has(k)) groups.set(k, { label: chipLabel(f), cards: /* @__PURE__ */ new Map(), weight: 0 });
-      const g = groups.get(k);
-      g.cards.set(c.name, c);
-      g.weight += w;
-    }
-  };
-  for (const n of deck.commanders) {
-    const c = cached(n);
-    if (c) add(c, 2);
-  }
-  for (const c of new Map(spells(deck).map((c2) => [c2.name, c2])).values()) add(c, 1);
-  return [...groups.entries()].map(([key, g]) => ({ key, label: g.label, count: [...g.cards.values()].filter((c) => !deck.commanders.includes(c.name)).length, cards: [...g.cards.values()].sort(byMv), weight: g.weight })).filter((g) => g.count >= tuning.analytics.themeMinCards).sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label)).slice(0, tuning.analytics.themes).map(({ weight: _w, ...g }) => g);
-}
-const goalFit = (s) => (s.signals.vision || 0) + (s.signals.visionPerfect || 0) * 1.5 + (s.signals.theme || 0) + (s.signals.lookingFor || 0) + (s.signals.mechanicOverlap || 0) * 0.3;
-function rankCuts(goal, pool, ctx) {
-  const g = tuning.upgradeGoals[goal] || tuning.upgradeGoals.powerUp;
-  const weights = { ...tuning.weights, ...g.weights, roleGap: 0, curveFit: 0, curveOver: 0 };
-  const sctx = { ...ctx, weights };
-  const deckCards = ctx.deck.cards.filter((c) => c.board === "main").map((c) => cached(c.name)).filter((c) => !!c && !c.isLand && !ctx.deck.commanders.includes(c.name));
-  const cutScore = (s) => {
-    switch (g.cutBias) {
-      case "strongest":
-        return -((s.signals["edhrec.inclusion"] || 0) + (s.signals["scryfall.popularity"] || 0) + (s.card.gameChanger ? 2 : 0));
-      case "priciest":
-        return -(s.card.priceUsd || 0);
-      case "offTheme":
-        return (s.signals.theme || 0) + (s.signals["edhrec.theme"] || 0) + (s.signals.affinity || 0);
-      case "offGoal":
-        return goalFit(s);
-      default:
-        return s.score;
-    }
-  };
-  const cuts = deckCards.map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => cutScore(a) - cutScore(b));
-  return { cuts, sctx };
-}
-function upgradePairs(goal, pool, candidates, ctx, identity, dismissed, limit = 30) {
-  var _a;
-  const g = tuning.upgradeGoals[goal];
-  if (!g) return [];
-  const { cuts, sctx } = rankCuts(goal, pool, ctx);
-  const adds = candidates.filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, identity)).map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => b.score - a.score);
-  const used = /* @__PURE__ */ new Set();
-  const pairs = [];
-  for (const cut of cuts) {
-    if (pairs.length >= limit) break;
-    const cutRoles = rolesOf(cut.card);
-    const add = adds.find((a) => {
-      if (used.has(a.card.name) || dismissed.has(cut.card.name + ">" + a.card.name)) return false;
-      if (cutRoles.length && !a.roles.some((r) => cutRoles.includes(r))) return false;
-      if (goal === "budget" && (a.card.priceUsd ?? 0) >= (cut.card.priceUsd ?? 0) * 0.8) return false;
-      if (goal === "powerUp" && a.score <= cut.score) return false;
-      if (goal === "powerDown" && (a.signals["scryfall.popularity"] || 0) >= (cut.signals["scryfall.popularity"] || 0)) return false;
-      if (goal === "custom" && goalFit(a) <= goalFit(cut)) return false;
-      if (goal === "theme" && (a.signals.theme || 0) + (a.signals["edhrec.theme"] || 0) <= (cut.signals.theme || 0) + (cut.signals["edhrec.theme"] || 0)) return false;
-      return true;
-    });
-    if (!add) continue;
-    used.add(add.card.name);
-    const role = cutRoles[0] ? (_a = tuning.roles.find((r) => r.key === cutRoles[0])) == null ? void 0 : _a.label.toLowerCase() : "";
-    const why = {
-      strongest: "One of the strongest cards in the deck",
-      weakest: "Weakest fit in the deck",
-      offTheme: "Least on-theme card",
-      offGoal: "Least in line with your goal",
-      priciest: "One of the priciest cards"
-    };
-    let note = role ? `Same role: ${role}` : why[g.cutBias] || "Weakest fit in the deck";
-    if (goal === "custom") note = add.reasons.find((r) => /vision|theme|🎯/.test(r)) || note;
-    if (goal === "budget" && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
-    const addRoles = add.roles;
-    const others = cuts.filter((c) => c !== cut);
-    const sameRole = others.filter((c) => addRoles.length && c.roles.some((r) => addRoles.includes(r)));
-    const alts = [...sameRole, ...others.filter((c) => !sameRole.includes(c))].slice(0, tuning.upgrade.cutOptions);
-    pairs.push({ cut, add, note, alts });
-  }
-  return pairs;
-}
-const baseline = { deckCount: 0, roles: {}, curve: [...tuning.defaults.curve], lands: tuning.defaults.lands, cardFrequency: {} };
-const settings0 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
-function rng(seed) {
-  let s = seed || 1;
-  return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
-}
-const now = () => performance.now();
-async function mergeInto(w, cands) {
-  for (const c of cands) {
-    const prev = w.pool.get(c.name);
-    if (!prev) {
-      w.pool.set(c.name, { ...c, signals: { ...c.signals }, reasons: [...c.reasons] });
-      continue;
-    }
-    for (const [k, v] of Object.entries(c.signals)) prev.signals[k] = Math.max(prev.signals[k] ?? -Infinity, v);
-  }
-  const db = await getCards(cands.map((c) => c.name));
-  const have = new Set(w.poolCards.map((c) => c.name)), haveL = new Set(w.landCards.map((c) => c.name));
-  for (const c of db.values()) {
-    if (!c.identity.every((x) => w.identity.includes(x))) continue;
-    if (c.isLand) {
-      if (!haveL.has(c.name)) {
-        haveL.add(c.name);
-        w.landCards.push(c);
-      }
-    } else if (!have.has(c.name)) {
-      have.add(c.name);
-      w.poolCards.push(c);
-    }
-  }
-}
-async function averageDeck(names) {
-  var _a, _b;
-  try {
-    const r = await fetch(`https://json.edhrec.com/pages/average-decks/${edhrecSlug(names)}.json`);
-    if (!r.ok) return [];
-    const j = await r.json();
-    if (Array.isArray(j.deck)) return j.deck.map((l) => l.replace(/^\d+\s+/, "").trim());
-    const lists = ((_b = (_a = j.container) == null ? void 0 : _a.json_dict) == null ? void 0 : _b.cardlists) || [];
-    return lists.flatMap((l) => (l.cardviews || []).map((c) => c.name));
-  } catch {
-    return [];
-  }
-}
-async function openWorld(cfg) {
-  const errors = [];
-  const t0 = now();
-  const db = await getCards([...cfg.commanders, ...cfg.companion ? [cfg.companion] : []]);
-  const commanders = cfg.commanders.map((n) => db.get(norm(n))).filter((c) => !!c);
-  if (commanders.length !== cfg.commanders.length) errors.push("commander not found");
-  const identity = [...new Set(commanders.flatMap((c) => c.identity))];
-  const deck = {
-    id: "p-" + cfg.commanders.join("+"),
-    name: "pressure",
-    commanders: commanders.map((c) => c.name),
-    companion: cfg.companion,
-    bracket: cfg.bracket ?? 3,
-    spice: cfg.spice,
-    comboMode: cfg.comboMode,
-    budgetCard: cfg.budgetCard,
-    budgetDeck: cfg.budgetDeck,
-    theme: "",
-    cards: [],
-    skipped: [],
-    history: [],
-    affinity: {},
-    mode: "build",
-    createdAt: 0,
-    updatedAt: 0,
-    vision: { picks: [], features: [], goal: cfg.goal, goalFeatures: [] }
-  };
-  const w = { deck, pool: /* @__PURE__ */ new Map(), poolCards: [], landCards: [], identity, commanders, avg: [], gatherMs: 0, tagMs: 0, errors };
-  const ctx = () => ({ deck: w.deck, commanders, identity, baseline, settings: settings0, favorites: [] });
-  const results = await Promise.all(sources.map(async (s) => {
-    try {
-      return await s.gather(ctx());
-    } catch (e) {
-      errors.push("source " + s.id + ": " + e);
-      return [];
-    }
-  }));
-  await mergeInto(w, results.flat());
-  const lands = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
-  await mergeInto(w, lands.map((c) => ({ name: c.name, signals: { "scryfall.popularity": c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })));
-  await getCards(["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"]);
-  w.gatherMs = now() - t0;
-  const t1 = now();
-  await tagPool(identityQuery(identity));
-  bumpOtagVersion();
-  w.tagMs = now() - t1;
-  w.avg = await averageDeck(w.deck.commanders);
-  if (w.avg.length) await getCards(w.avg);
-  return w;
-}
-function signposts(w, r) {
-  var _a;
-  const gv = goalVision(((_a = w.deck.vision) == null ? void 0 : _a.goal) || "", w.poolCards);
-  const seed = gv.goalFeatures;
-  const shown = /* @__PURE__ */ new Set();
-  const picks = [];
-  const log = [];
-  let goalInR1 = false, goalShown = 0;
-  for (let i = 0; i < tuning.direction.rounds; i++) {
-    const opts2 = nextRound(w.poolCards, w.pool, picks, shown, w.deck, /* @__PURE__ */ new Set(), r, seed, rejectedFeatures(log));
-    opts2.forEach((c) => shown.add(c.name));
-    const hits = seed.length ? opts2.filter((c) => hitsGoal(c, seed)) : opts2.slice(0, 1);
-    if (seed.length && hits.length) {
-      goalShown += hits.length;
-      if (i === 0) goalInR1 = true;
-    }
-    picks.push(...hits);
-    log.push({ shown: opts2, picks: hits });
-  }
-  const opts = themeOptions(seed, picks, w.commanders);
-  const on = defaultThemesOn(opts);
-  const off = new Set(opts.filter((o) => !on.has(o.key)).flatMap((o) => o.features));
-  w.deck = { ...w.deck, vision: {
-    picks: picks.map((p) => p.name),
-    features: opts.filter((o) => on.has(o.key)).flatMap((o) => o.features),
-    perfect: [],
-    starred: opts.filter((o) => on.has(o.key) && o.starred).flatMap((o) => o.features),
-    ...gv,
-    goalFeatures: gv.goalFeatures.filter((f) => !off.has(f)),
-    offThemes: off.size ? [...off] : void 0,
-    passed: [...shown].filter((n) => !picks.some((p) => p.name === n)),
-    passedAt: 0
-  } };
-  return { goalFeatures: gv.goalFeatures, goalInR1, goalShown, chips: opts.filter((o) => on.has(o.key)).map((o) => o.label), roundsShown: log.map((l) => l.shown.length) };
-}
-function recent(deck) {
-  const out = [];
-  for (let i = deck.history.length - 1; i >= 0 && out.length < tuning.feed.recentWindow; i--) {
-    const a = deck.history[i];
-    if (a.kind === "swipe" || a.kind === "add") out.push(a.features);
-  }
-  return out;
-}
-function swipeUntil(w, r, maxSwipes, wantSpells, combos) {
-  var _a, _b;
-  const log = [];
-  const goal = ((_a = w.deck.vision) == null ? void 0 : _a.goalFeatures) || [];
-  const avg = new Set(w.avg);
-  const pulled = /* @__PURE__ */ new Set();
-  let settings = settings0;
-  for (let i = 0; i < maxSwipes; i++) {
-    const deck = w.deck;
-    const stats = deckStats(deck);
-    if (stats.nonland.length >= wantSpells) break;
-    const t = now();
-    const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, w.pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck), comboMap: comboPieces(combos.almost, deck) };
-    const m = momentum(deck, w.poolCards) ?? null;
-    const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
-    const sp = spiceOf(deck);
-    const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth);
-    const rankMs = now() - t;
-    if (!next) break;
-    const c = next.card;
-    const sig = ((_b = w.pool.get(c.name)) == null ? void 0 : _b.signals) || {};
-    const incl = sig["edhrec.inclusion"] ?? 0, syn = sig["edhrec.synergy"] ?? 0;
-    const g = goal.length > 0 && hitsGoal(c, goal);
-    const status = bracketStatus(deck, stats, combos.included);
-    const flagged = bracketFlags(c, deck, stats, status, combos.almost).length > 0;
-    const p = flagged ? 0 : g ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
-    const liked = r() < p;
-    log.push({ name: c.name, liked, goal: g, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
-    w.deck = swipeDeck(deck, settings, c.name, liked ? "right" : "left").deck;
-    if (liked) {
-      const extra = otagsOf(c).filter((t2) => !pulled.has(t2) && (pulled.add(t2), true)).flatMap(membersOf);
-      if (extra.length) {
-        for (const n of extra) if (!w.pool.has(n)) w.pool.set(n, { name: n, signals: {}, reasons: [] });
-        for (const n of extra) {
-          const cc = cached(n);
-          if (cc && !cc.isLand && cc.identity.every((x) => w.identity.includes(x)) && !w.poolCards.includes(cc)) w.poolCards.push(cc);
-        }
-      }
-    }
-  }
-  return log;
-}
-function evaluate(w, deck, combos) {
-  var _a;
-  const stats = deckStats(deck);
-  const main = deck.cards.filter((c) => c.board === "main");
-  const dupes = main.filter((c) => c.qty > 1 && !isBasic(c.name)).map((c) => c.name);
-  const names = main.map((c) => c.name);
-  const dupNames = names.filter((n, i) => names.indexOf(n) !== i);
-  const offColor = main.filter((c) => {
-    const k = cached(c.name);
-    return k && !fitsIdentity(k, w.identity);
-  }).map((c) => c.name);
-  const illegal = main.filter((c) => {
-    const k = cached(c.name);
-    return k && !k.legalCommander;
-  }).map((c) => c.name);
-  const missing = main.filter((c) => !cached(c.name)).map((c) => c.name);
-  const companionBreaks = deck.companion ? main.filter((c) => {
-    const k = cached(c.name);
-    return k && companionBlock(k, deck.companion, []);
-  }).map((c) => c.name) : [];
-  const budgetBreaks = deck.budgetCard ? main.filter((c) => {
-    var _a2;
-    return (((_a2 = cached(c.name)) == null ? void 0 : _a2.priceUsd) ?? 0) > deck.budgetCard;
-  }).map((c) => c.name) : [];
-  const status = bracketStatus(deck, stats, combos);
-  const t = targets(baseline);
-  const goal = ((_a = deck.vision) == null ? void 0 : _a.goalFeatures) || [];
-  const spells2 = stats.nonland.filter((c) => !deck.commanders.includes(c.name));
-  const goalShare = goal.length ? spells2.filter((c) => hitsGoal(c, goal)).length / Math.max(1, spells2.length) : null;
-  const avgSet = new Set(w.avg);
-  const nonbasic = main.filter((c) => !isBasic(c.name));
-  const overlap = w.avg.length ? nonbasic.filter((c) => avgSet.has(c.name)).length / Math.max(1, nonbasic.length) : null;
-  const a = analyze(deck, baseline, w.identity, stats);
-  const notes = deckNotes(stats, baseline);
-  const basics = main.filter((c) => isBasic(c.name)).reduce((s, c) => s + c.qty, 0);
-  return {
-    size: stats.size,
-    dupes: [...dupes, ...dupNames],
-    offColor,
-    illegal,
-    missing,
-    companionBreaks,
-    budgetBreaks,
-    bracketOk: status.within,
-    bracketProblems: status.problems,
-    lands: +stats.lands.toFixed(1),
-    realLands: stats.realLands,
-    basics,
-    mdfcs: stats.mdfcs,
-    avgMv: +stats.avgMv.toFixed(2),
-    curve: stats.curve,
-    roles: stats.roles,
-    roleTargets: t.roles,
-    lightRoles: a.roles.filter((r) => r.level === "light").map((r) => r.key),
-    heavyRoles: a.roles.filter((r) => r.level === "heavy").map((r) => r.key),
-    notes,
-    lowColors: a.colors.filter((c) => c.low).map((c) => c.color),
-    goalShare,
-    overlap,
-    price: Math.round(stats.price),
-    gameChangers: stats.gameChangers.length,
-    tutors: stats.tutors.length,
-    themes: a.themes.slice(0, 4).map((t2) => `${t2.label} ${t2.count}`)
-  };
-}
-function evaluateAvg(w) {
-  if (!w.avg.length) return null;
-  const counts = /* @__PURE__ */ new Map();
-  for (const n of w.avg) counts.set(n, (counts.get(n) || 0) + 1);
-  const deck = { ...w.deck, cards: [...counts].filter(([n]) => !w.deck.commanders.includes(n)).map(([name, qty]) => ({ name, qty, board: "main", addedBy: "import" })) };
-  const e = evaluate(w, deck, []);
-  return { size: e.size, lands: e.lands, avgMv: e.avgMv, roles: e.roles, goalShare: e.goalShare, price: e.price, gameChangers: e.gameChangers, lightRoles: e.lightRoles, missing: e.missing.length };
-}
-async function finish(w, deck) {
-  const combos = await findCombos(deck.commanders, deck.cards.filter((c) => c.board === "main").map((c) => c.name)).catch(() => ({ included: [], almost: [] }));
-  const t = now();
-  const plan = planFinish({ deck, baseline, settings: settings0, pool: w.pool, poolCards: w.poolCards, landCards: w.landCards, identity: w.identity, combos });
-  const ms = now() - t;
-  const done = { ...deck, cards: applyAdds(deck.cards, plan.adds) };
-  const after = await findCombos(done.commanders, done.cards.filter((c) => c.board === "main").map((c) => c.name)).catch(() => ({ included: [], almost: [] }));
-  const infinite2 = relevantCombos(after.included).filter((c) => c.cards.length === 2).map((c) => c.cards.join(" + "));
-  return { deck: done, ms, spellsWanted: plan.spellsWanted, landsWanted: plan.landsWanted, added: plan.adds.reduce((s, a) => s + a.qty, 0), eval: evaluate(w, done, after.included), combosIncluded: relevantCombos(after.included).length, infinite2 };
-}
-async function pressure(cfg, seed = 1) {
-  const r = rng(seed);
-  const w = await openWorld(cfg);
-  if (!w.commanders.length) return { cfg, errors: w.errors };
-  const sign = signposts(w, r);
-  const afterSign = w.deck;
-  const poolAtStart = { spells: w.poolCards.length, lands: w.landCards.length, candidates: w.pool.size };
-  const instant = await finish(w, afterSign);
-  const combos0 = { included: [], almost: [] };
-  const wantSpells = 100 - Math.ceil(tuning.defaults.lands) - w.deck.commanders.length;
-  const log = swipeUntil(w, r, 260, wantSpells, combos0);
-  const built = await finish(w, w.deck);
-  const accepted = log.filter((x) => x.liked);
-  const at = (n) => {
-    let k = 0;
-    for (let i = 0; i < log.length; i++) if (log[i].liked && ++k >= n) return i + 1;
-    return null;
-  };
-  const first = log.slice(0, 50);
-  const share = (xs, f) => +(xs.filter(f).length / Math.max(1, xs.length)).toFixed(2);
-  const defensible = (x) => x.goal || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
-  const ms = log.map((x) => x.rankMs).sort((a, b) => a - b);
-  return {
-    cfg,
-    errors: w.errors,
-    gatherMs: Math.round(w.gatherMs),
-    tagMs: Math.round(w.tagMs),
-    avgDeckCards: w.avg.length,
-    poolAtStart,
-    poolAtEnd: w.poolCards.length,
-    signposts: sign,
-    swipes: {
-      total: log.length,
-      accepted: accepted.length,
-      acceptRate: share(log, (x) => x.liked),
-      to20: at(20),
-      to40: at(40),
-      toFull: at(wantSpells),
-      first50: { goal: share(first, (x) => x.goal), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
-      all: { goal: share(log, (x) => x.goal), defensible: share(log, defensible), inAvg: share(log, (x) => x.inAvg) },
-      rankMsMedian: +(ms[Math.floor(ms.length / 2)] || 0).toFixed(1),
-      rankMsP95: +(ms[Math.floor(ms.length * 0.95)] || 0).toFixed(1),
-      firstTen: log.slice(0, 10).map((x) => x.name)
-    },
-    instant: { ms: Math.round(instant.ms), added: instant.added, ...instant.eval, combos: instant.combosIncluded, infinite2: instant.infinite2 },
-    built: { ms: Math.round(built.ms), added: built.added, ...built.eval, combos: built.combosIncluded, infinite2: built.infinite2 },
-    avg: evaluateAvg(w)
-  };
-}
-const CONFIGS = [
-  { commanders: ["Tatyova, Benthic Druid"], goal: "landfall, bounce my lands back to hand" },
-  { commanders: ["Teysa Karlov"], goal: "aristocrats: sacrifice tokens and drain everyone" },
-  { commanders: ["Zedruu the Greathearted"], goal: "give my opponents bad permanents", bracket: 2 },
-  { commanders: ["Atraxa, Praetors' Voice"], goal: "proliferate superfriends", bracket: 4 },
-  { commanders: ["Krenko, Mob Boss"], goal: "goblins go wide" },
-  { commanders: ["Talrand, Sky Summoner"], goal: "spellslinger, cast lots of instants and sorceries" },
-  { commanders: ["K'rrik, Son of Yawgmoth"], goal: "pay life for value, black devotion" },
-  { commanders: ["Light-Paws, Emperor's Voice"], goal: "auras voltron" },
-  { commanders: ["Ezuri, Renegade Leader"], goal: "elf tribal" },
-  { commanders: ["Kenrith, the Returned King"] },
-  { commanders: ["Karn, Legacy Reforged"], goal: "big artifacts" },
-  { commanders: ["Thrasios, Triton Hero", "Tymna the Weaver"], bracket: 4 },
-  { commanders: ["Rograkh, Son of Rohgahh", "Silas Renn, Seeker Adept"], goal: "artifacts recursion" },
-  { commanders: ["Wilson, Refined Grizzly", "Raised by Giants"], goal: "voltron one big creature" },
-  { commanders: ["Abdel Adrian, Gorion's Ward", "Candlekeep Sage"], goal: "blink creatures for ETB value" },
-  { commanders: ["The Thirteenth Doctor", "Yasmin Khan"], goal: "time counters, suspend" },
-  { commanders: ["Edgar Markov"], goal: "vampires", companion: "Lurrus of the Dream-Den" },
-  { commanders: ["Rhys the Redeemed"], goal: "tokens", companion: "Kaheera, the Orphanguard" },
-  { commanders: ["Sythis, Harvest's Hand"], goal: "enchantress", bracket: 2 },
-  { commanders: ["Meren of Clan Nel Toth"], goal: "sacrifice creatures and reanimate them" },
-  { commanders: ["Muldrotha, the Gravetide"], goal: "self mill and play from graveyard" },
-  { commanders: ["Lathril, Blade of the Elves"], goal: "elves tokens drain" },
-  { commanders: ["The Ur-Dragon"], goal: "dragons", bracket: 4 },
-  { commanders: ["Yuriko, the Tiger's Shadow"], goal: "ninjas" },
-  { commanders: ["Prosper, Tome-Bound"], goal: "exile cards and play them, treasure" },
-  { commanders: ["Niv-Mizzet, Parun"], goal: "draw cards to ping opponents, wheels" },
-  { commanders: ["Gishath, Sun's Avatar"], goal: "dinosaurs" },
-  { commanders: ["Ghave, Guru of Spores"], goal: "+1/+1 counters and tokens" },
-  { commanders: ["Kinnan, Bonder Prodigy"], goal: "infinite mana combo", bracket: 5, comboMode: "seek", spice: 1 },
-  { commanders: ["Edric, Spymaster of Trest"], goal: "evasive creatures draw", bracket: 2, budgetCard: 2 },
-  { commanders: ["Chulane, Teller of Tales"], budgetDeck: 150 },
-  { commanders: ["Lord Windgrace"], goal: "lands in graveyard", spice: 4 },
-  { commanders: ["Sliver Gravemother"], goal: "slivers" },
-  { commanders: ["Kozilek, the Great Distortion"], goal: "eldrazi ramp", spice: 5 }
-];
-async function runAll(cfgs = CONFIGS, from = 0) {
-  var _a;
-  const g = globalThis;
-  g.__pressure ?? (g.__pressure = { done: 0, total: cfgs.length, results: [] });
-  g.__pressure.total = cfgs.length;
-  for (let i = from; i < cfgs.length; i++) {
-    g.__pressure.current = cfgs[i].commanders.join(" + ");
-    try {
-      g.__pressure.results[i] = await pressure(cfgs[i], i + 1);
-    } catch (e) {
-      g.__pressure.results[i] = { cfg: cfgs[i], crash: String(e), stack: (_a = e == null ? void 0 : e.stack) == null ? void 0 : _a.slice(0, 600) };
-    }
-    g.__pressure.done = i + 1;
-  }
-  g.__pressure.current = void 0;
-  return g.__pressure;
-}
-async function upgradeCheck(cfg) {
-  const w = await openWorld(cfg);
-  if (!w.avg.length) return { cfg, error: "no average deck" };
-  const counts = /* @__PURE__ */ new Map();
-  for (const n of w.avg) if (!w.deck.commanders.includes(n)) counts.set(n, (counts.get(n) || 0) + 1);
-  const deck = { ...w.deck, mode: "upgrade", cards: [...counts].map(([name, qty]) => ({ name, qty, board: "main", addedBy: "import" })) };
-  const out = { cfg: cfg.commanders.join(" + "), deckSize: deckStats(deck).size };
-  for (const goal of ["powerUp", "powerDown", "budget", "custom"]) {
-    const d = goal === "custom" ? { ...deck, vision: { ...deck.vision, ...goalVision(cfg.goal || "more removal", w.poolCards) } } : deck;
-    const stats = deckStats(d);
-    const ctx = { deck: d, stats, baseline, settings: settings0, deckFeatures: deckFeatureCounts(d, cached) };
-    const t = now();
-    const pairs = upgradePairs(goal, w.pool, w.poolCards, ctx, w.identity, /* @__PURE__ */ new Set());
-    const ms = now() - t;
-    const bad = pairs.filter((p) => !fitsIdentity(p.add.card, w.identity) || d.cards.some((c) => c.name === p.add.card.name));
-    const roleMatch = pairs.filter((p) => {
-      const r = rolesOf(p.cut.card);
-      return !r.length || p.add.roles.some((x) => r.includes(x));
-    }).length;
-    const saved = pairs.reduce((s, p) => s + ((p.cut.card.priceUsd ?? 0) - (p.add.card.priceUsd ?? 0)), 0);
-    const gcIn = pairs.filter((p) => p.add.card.gameChanger).length, gcOut = pairs.filter((p) => p.cut.card.gameChanger).length;
-    out[goal] = { pairs: pairs.length, ms: Math.round(ms), bad: bad.length, roleMatch, saved: Math.round(saved), gcIn, gcOut, sample: pairs.slice(0, 4).map((p) => `${p.cut.card.name} -> ${p.add.card.name}`) };
-  }
-  return out;
-}
-async function perfProbe(cfg, swipes = 300) {
-  const w = await openWorld(cfg);
-  const r = rng(7);
-  const samples = [];
-  let settings = settings0;
-  const pulled = /* @__PURE__ */ new Set();
-  for (let i = 0; i < swipes; i++) {
-    const deck = w.deck;
-    const t2 = now();
-    const stats = deckStats(deck);
-    const ctx = { deck, stats, baseline, settings, phase: staplePhase(deck, w.pool), deckFeatures: deckFeatureCounts(deck, cached), recent: recent(deck) };
-    const m = momentum(deck, w.poolCards) ?? null;
-    const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
-    const next = pickFeed(ranked, deck, m, r);
-    const ms = now() - t2;
-    if (i % 20 === 0) samples.push({ i, pool: w.poolCards.length, ms: Math.round(ms) });
-    if (!next) break;
-    const like = stats.size < 64 && r() < 0.7;
-    ({ deck: w.deck, settings } = swipeDeck(deck, settings, next.card.name, like ? "right" : "left"));
-    if (like) for (const n of otagsOf(next.card).filter((t22) => !pulled.has(t22) && (pulled.add(t22), true)).flatMap(membersOf)) {
-      const cc = cached(n);
-      if (cc && !cc.isLand && cc.identity.every((x) => w.identity.includes(x)) && !w.pool.has(n)) {
-        w.pool.set(n, { name: n, signals: {}, reasons: [] });
-        w.poolCards.push(cc);
-      }
-    }
-  }
-  const json = JSON.stringify(w.deck);
-  const t = now();
-  for (let k = 0; k < 20; k++) JSON.stringify(Array(1).fill(w.deck));
-  const ser = (now() - t) / 20;
-  return { cfg: cfg.commanders.join(" + "), samples, deckBytes: json.length, historyLen: w.deck.history.length, skipped: w.deck.skipped.length, serializeMs: +ser.toFixed(2) };
-}
-const pressure$1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
-  __proto__: null,
-  CONFIGS,
-  openWorld,
-  perfProbe,
-  pressure,
-  runAll,
-  tuning,
-  upgradeCheck
-}, Symbol.toStringTag, { value: "Module" }));
 async function unpack(b64) {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -4192,11 +3652,11 @@ export {
   install,
   pack,
   patch,
-  pressure$1 as pressure,
   report,
-  run$1 as run,
+  run,
   simOpts,
   snapshots,
+  themeOtags,
   tuning,
   unpack
 };

@@ -2,6 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
 import { cached } from '../data/cards';
 import { steeringFeatures } from './roles';
+import { isThemeKey } from './themes';
 
 /**
  * Steering: your last few swipes push the feed right away.
@@ -91,16 +92,12 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
 }
 
 /**
- * Can a mechanic be a side theme? Only otags and text themes that are a real deck
- * direction: not a role every deck runs (draw, ramp, removal, lands) or a broad tag.
+ * Can a mechanic be a side theme ("You keep picking X")? Only themes from the
+ * curated taxonomy: never a role every deck runs (draw, ramp, removal) or a
+ * raw Scryfall tag.
  */
-let notThemes: Set<string> | undefined;
 export function isSideTheme(f: string): boolean {
-  if (!(f.startsWith('otag:') || f.startsWith('theme:'))) return false;
-  if (!notThemes) notThemes = new Set([...tuning.steering.notThemes, ...tuning.roles.flatMap((r) => [r.key, ...r.otags, ...(r.excludeOtags || [])])]
-    .filter((x) => x !== 'recursion' && x !== 'reanimate')); // recursion/reanimator decks are real directions
-  const v = f.slice(f.indexOf(':') + 1);
-  return !notThemes.has(v) && !/removal|(^|-)draw$|^mana-|^tutor|^land(s)?$|-granter$/.test(v);
+  return f.startsWith('theme:') && isThemeKey(f.slice(6));
 }
 
 /**

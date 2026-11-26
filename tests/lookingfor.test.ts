@@ -32,7 +32,8 @@ describe('🎯 steering reads mechanics, not creature types', () => {
   });
   it('Tribute to Horobi steers to gifts, stealing, sacrifice, sagas and flip cards, not rats', () => {
     const f = steeringFeatures(horobi);
-    for (const x of ['theme:gifts', 'theme:theft', 'theme:sacrifice', 'theme:sagas', 'theme:transform']) expect(f).toContain(x);
+    for (const x of ['theme:gifts', 'theme:theft', 'theme:sacrifice', 'theme:sagas']) expect(f).toContain(x);
+    expect(f).not.toContain('theme:transform'); // a card layout isn't a deck direction
     expect(f).not.toContain('sub:spirit');
     expect(cardSimilarity(thief, horobi)).toBeGreaterThan(cardSimilarity(rats, horobi));
     expect(lookingForQueries(horobi).join(' ')).not.toMatch(/t:rat|t:spirit/);
@@ -50,23 +51,24 @@ describe('🎯 steering reads mechanics, not creature types', () => {
 import { lookupOtags } from '../src/engine/otags';
 import { addCardOtags, otagsOf } from '../src/engine/roles';
 import { tuning } from '../src/config/tuning';
+import { themeOtags } from '../src/engine/themes';
 
 describe('🎯 Scryfall otags lead', () => {
   it('finds a card\'s otags by group-testing searches', async () => {
     const orig = globalThis.fetch;
     const queries: string[] = [];
-    // Fake Scryfall: Akroan Horse has otag:donate and otag:token-generator, nothing else.
+    // Fake Scryfall: Akroan Horse has otag:donate and otag:synergy-token, nothing else.
     globalThis.fetch = (async (u: string) => {
       const q = decodeURIComponent(new URL(u).searchParams.get('q') || '');
       queries.push(q);
-      const has = ['donate', 'token-generator'].some((t) => new RegExp(`otag:${t}(\\b|\\)|$)`).test(q));
+      const has = ['donate', 'synergy-token'].some((t) => new RegExp(`otag:${t}(\\b|\\)|$)`).test(q));
       return has ? new Response(JSON.stringify({ data: [{ name: 'Akroan Horse', id: 'h', oracle_id: horse.oracleId, type_line: horse.typeLine, oracle_text: horse.oracle, cmc: 4, legalities: { commander: 'legal' } }], has_more: false }))
         : new Response('{}', { status: 404 });
     }) as typeof fetch;
     try {
       const tags = await lookupOtags(horse);
-      expect(tags.sort()).toEqual(['donate', 'token-generator']);
-      expect(queries.length).toBeLessThan(tuning.lookingFor.otags.length / 2);
+      expect(tags.sort()).toEqual(['donate', 'synergy-token']);
+      expect(queries.length).toBeLessThan(new Set([...tuning.lookingFor.otags, ...themeOtags()]).size / 2); // group testing: far fewer searches than tags
       expect(otagsOf(horse)).toContain('donate');
     } finally { globalThis.fetch = orig; }
   });

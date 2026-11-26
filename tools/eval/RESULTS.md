@@ -52,3 +52,20 @@ Players with a hidden target theme (104 themes across Tatyova, Teysa, Zedruu; 1,
 | Goal typed (the theme's name) | 99% | 100% | 98% | 89% |
 
 The goal is understood for natural phrasings too ("give my opponents bad stuff" → donate, "sacrifice creatures for value" → sacrifice outlet + death triggers); not yet for "make my opponents fight each other" (no goad otag on Scryfall).
+
+## Theme taxonomy overhaul (2026-11-26)
+
+Same live snapshots (Tatyova, Teysa, Zedruu; collected fresh), 8 seeds, spice 2. Before = main at 0c627e1. After = curated theme list (src/config/themes.ts), side themes only from that list, evergreen keywords no longer steer.
+
+| Scenario | Before (1-10 / 11-20 / 21-40) | After |
+|---|---|---|
+| Tatyova, no goal, wants landfall (unsteered 45%) | 74% / 68% / 71% | 64% / 66% / 71% |
+| Teysa, no goal, wants sacrifice (unsteered 80-85%) | 100% / 99% / 89% | 99% / 99% / 89% |
+| Zedruu, no goal, wants donate (unsteered 33-35%) | 91% / 84% / 82% | 93% / 84% / 73% |
+| Tatyova, goal "landfall", wants only bounce | 21% / 36% / 19% | 13% / 43% / 54% |
+| Tatyova, goal "landfall", takes landfall + bounce (bounce share) | 0% / 0% / 1% | 0% / 0% / 1% |
+| Teysa, goal "tokens", takes tokens + lifegain (lifegain share) | 13% / 43% / 48% | 3% / 23% / 38% |
+| Teysa pivot: sacrifice x15, then lifegain. Lifegain share at 11-15 / 16-25 / 26-40 | 8% / 35% / 58% | 10% / 39% / 68% |
+| Tatyova, skips every dork/rock: their share | 11% / 5% / 2% | 15% / 4% / 1% |
+
+Bounce now has its own theme (Bounce & Replay), so a bounce side theme can form. The lifegain side share dropped because the simulated player likes Scryfall's broad lifegain tag (any "gain N life"), while the Lifegain theme now needs a lifegain payoff or repeated gain.

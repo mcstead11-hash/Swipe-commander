@@ -21,7 +21,8 @@ describe('deck vision chips', () => {
   });
   it('keeps self-mill when you mill yourself', () => {
     const c = card('Stitcher', { oracle: 'When this enters, mill three cards.' });
-    expect(featuresOf(c)).toContain('theme:mill');
+    expect(featuresOf(c)).toContain('theme:graveyard'); // milling yourself is a graveyard deck
+    expect(featuresOf(c)).not.toContain('theme:mill');
     expect(/mill/i.test(c.oracle)).toBe(true);
   });
   it('keeps a tribe the text cares about', () => {
@@ -31,7 +32,7 @@ describe('deck vision chips', () => {
   it('Title Case chip labels', () => {
     expect(chipLabel('theme:mill')).toBe('Mill');
     expect(chipLabel('theme:superfriends')).toBe('Superfriends');
-    expect(chipLabel('otag:self-mill')).toBe('Self Mill');
+    expect(chipLabel('otag:self-mill')).toBe('Graveyard');
   });
 });
 
@@ -57,7 +58,8 @@ describe('keyword themes', () => {
       ...Array.from({ length: 4 }, (_, i) => card('w' + i, { typeLine: 'Planeswalker — X', oracle: '+1: Draw a card.' }))];
     const t = cardThemes(vraska, pool).map(chipLabel);
     expect(t.some((l) => /compleated/i.test(l))).toBe(false);
-    expect(t).toContain('Proliferate');
+    expect(t).toContain('+1/+1 Counters'); // Proliferate reads as counters (and Superfriends on a walker)
+    expect(t).toContain('Superfriends');
     expect(visionFeatures([vraska], []).features).not.toContain('kw:compleated');
   });
 });
