@@ -16,7 +16,7 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
       <header className="home-head">
         <img className="home-mark" src={BRAND.mark} alt="" width={40} height={40} />
         <div>
-          <h1 className="logo">{BRAND.name}</h1>
+          <h1 className="logo" aria-label={BRAND.name}>{BRAND.wordmark[0]}<span className="accent">{BRAND.wordmark[1]}</span></h1>
           <div className="home-tagline">{BRAND.tagline}</div>
         </div>
       </header>
