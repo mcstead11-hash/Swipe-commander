@@ -528,7 +528,10 @@ export const tuning = {
   },
 
   /* ---------- Upgrade mode: weight overrides per goal ---------- */
-  upgrade: { cutOptions: 4 }, // other cards offered as the cut for each suggested add
+  upgrade: {
+    cutOptions: 4, // other cards offered as the cut for each suggested add
+    minGain: 1, // Power up: the add must score at least this much higher than the cut
+  },
   upgradeGoals: {
     powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5 }, cutBias: 'weakest' },
     powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5 }, cutBias: 'strongest' },

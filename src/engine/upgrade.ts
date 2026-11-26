@@ -27,11 +27,13 @@ export function rankCuts(goal: string, pool: Map<string, Candidate>, ctx: ScoreC
       case 'strongest': return -((s.signals['edhrec.inclusion'] || 0) + (s.signals['scryfall.popularity'] || 0) + (s.card.gameChanger ? 2 : 0));
       case 'priciest': return -(s.card.priceUsd || 0);
       case 'offTheme': return (s.signals.theme || 0) + (s.signals['edhrec.theme'] || 0) + (s.signals.affinity || 0);
-      case 'offGoal': return goalFit(s);
+      case 'offGoal': return goalFit(s) * 10 + s.score; // least on-goal first; among those, the weakest card
       default: return s.score;
     }
   };
-  const cuts = deckCards.map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => cutScore(a) - cutScore(b));
+  // Never offer to cut a card you marked as what you're looking for (🎯).
+  const keep = new Set(ctx.deck.vision?.perfect || []);
+  const cuts = deckCards.filter((c) => !keep.has(c.name)).map((c) => scoreCard(c, pool.get(c.name), sctx)).sort((a, b) => cutScore(a) - cutScore(b));
   return { cuts, sctx };
 }
 
@@ -61,7 +63,7 @@ export function upgradePairs(
       if (used.has(a.card.name) || dismissed.has(cut.card.name + '>' + a.card.name)) return false;
       if (cutRoles.length && !a.roles.some((r) => cutRoles.includes(r))) return false;
       if (goal === 'budget' && (a.card.priceUsd ?? 0) >= (cut.card.priceUsd ?? 0) * 0.8) return false;
-      if (goal === 'powerUp' && a.score <= cut.score) return false;
+      if (goal === 'powerUp' && a.score < cut.score + tuning.upgrade.minGain) return false; // a clear upgrade, not a sidegrade
       if (goal === 'powerDown' && (a.signals['scryfall.popularity'] || 0) >= (cut.signals['scryfall.popularity'] || 0)) return false;
       if (goal === 'custom' && goalFit(a) <= goalFit(cut)) return false;
       if (goal === 'theme' && (a.signals.theme || 0) + (a.signals['edhrec.theme'] || 0) <= (cut.signals.theme || 0) + (cut.signals['edhrec.theme'] || 0)) return false;
