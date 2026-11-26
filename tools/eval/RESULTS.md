@@ -41,3 +41,14 @@ Before = current rounds. After = one option per distinct direction (`direction.m
 
 Round 1 with three different directions: 80-90% before, 83-95% before otags load, 88-100% once they do. Staples shown: 0% before and after.
 Otags load in the background ~15s after a deck opens, so round 1 usually runs without them and later rounds with them.
+
+## Signposts: 3 rounds of 3, multi-select (2026-11-26)
+
+Players with a hidden target theme (104 themes across Tatyova, Teysa, Zedruu; 1,040 runs) pick every option on target and tap "None of these" otherwise.
+
+| | Shown in round 1 | Shown by round 3 | 2+ on-target picks | In top 3 theme chips |
+|---|---|---|---|---|
+| No goal typed | 9% | 20% (25% once otags load) | 10% (14%) | 0% (15%) |
+| Goal typed (the theme's name) | 99% | 100% | 98% | 89% |
+
+The goal is understood for natural phrasings too ("give my opponents bad stuff" → donate, "sacrifice creatures for value" → sacrifice outlet + death triggers); not yet for "make my opponents fight each other" (no goad otag on Scryfall).
