@@ -26,3 +26,18 @@ Before = main after #1. After = goal relaxes on skips, 1 in 4 cards from your of
 
 The last one is still open: if the player happily takes every landfall card, no bounce card reaches the top, so there's nothing to pick. Use 🎯 to seed it.
 Earlier no-goal scenarios are unchanged (same numbers as above).
+
+## Signpost round variety (2026-11-26)
+
+20 runs per commander, first 3 rounds (9 cards). "Distinct mechanics" = different Scryfall otag directions among the 9 cards (role tags like ramp/removal don't count).
+Before = current rounds. After = one option per distinct direction (`direction.minClusterSize`), never repeating a direction already shown, first 2 rounds all fresh (`direction.openRounds`), pool 300.
+
+| Commander | Before: skip x3 / pick each | After, before otags load / once otags load |
+|---|---|---|
+| Tatyova | 3.6 / 3.3 | 5.3 / 4.2 → 6.4 / 4.1 |
+| Teysa | 4.3 / 4.0 | 5.0 / 4.0 → 6.3 / 4.3 |
+| Zedruu | 4.8 / 4.2 | 5.7 / 5.2 → 6.0 / 5.2 |
+| Teysa, tokens goal | 4.8 / 3.9 | 5.2 / 3.8 → 6.0 / 3.9 |
+
+Round 1 with three different directions: 80-90% before, 83-95% before otags load, 88-100% once they do. Staples shown: 0% before and after.
+Otags load in the background ~15s after a deck opens, so round 1 usually runs without them and later rounds with them.
