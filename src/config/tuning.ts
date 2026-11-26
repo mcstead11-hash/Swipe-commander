@@ -45,6 +45,7 @@ export const tuning = {
     'lookingFor.otag': 3, // shares a Scryfall otag with a 🎯 card (found by an otag search)
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
+    extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
     unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
@@ -267,8 +268,11 @@ export const tuning = {
   balance: {
     every: 5, // every Nth card fills your biggest role gap (0 = off)
     roles: ['removal', 'ramp', 'draw', 'wipe', 'counter'], // counterspells only count in blue decks
-    // In blue decks each counterspell past the counterspell target counts as this much removal, up to `cap`.
+    // Only in control decks (goal or themes include one of controlFeatures): each counterspell past the
+    // counterspell target counts as this much removal, up to `cap`. Other blue decks lean on real removal:
+    // counterspells past the target score `weights.extraCounter`, and the gap slot never chases counters.
     counterAsRemoval: { each: 0.5, cap: 4 },
+    controlFeatures: ['role:counter', 'otag:counterspell'],
     fullAt: 60, // spells at which the full role targets apply
     minGap: 0.25, // how far behind (share of the full target) before a gap slot kicks in
   },

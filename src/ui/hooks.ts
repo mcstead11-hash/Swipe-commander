@@ -72,7 +72,7 @@ function useFeedInner(filter: FeedFilter) {
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
     // Once staples are phasing in, every few cards fills the role you're furthest behind on.
-    const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity)?.role : undefined;
+    const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
     const feedKey = filter.kind + ':' + ((filter as { role?: string }).role || '');
     const pinKey = deck.id + ':' + feedKey;
     const saved = deck.pinned?.[feedKey];

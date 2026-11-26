@@ -64,6 +64,8 @@ const tuning = {
     // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25,
     // random exploration so the feed doesn't get stale
+    extraCounter: -1.5,
+    // not a control deck and it already has its counterspells: lean toward removal instead
     unbacked: -2
     // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   },
@@ -604,6 +606,11 @@ const tuning = {
     // every Nth card fills your biggest role gap (0 = off)
     roles: ["removal", "ramp", "draw", "wipe", "counter"],
     // counterspells only count in blue decks
+    // Only in control decks (goal or themes include one of controlFeatures): each counterspell past the
+    // counterspell target counts as this much removal, up to `cap`. Other blue decks lean on real removal:
+    // counterspells past the target score `weights.extraCounter`, and the gap slot never chases counters.
+    counterAsRemoval: { each: 0.5, cap: 4 },
+    controlFeatures: ["role:counter", "otag:counterspell"],
     fullAt: 60,
     // spells at which the full role targets apply
     minGap: 0.25
@@ -2415,7 +2422,14 @@ function comboPieces(almost, deck) {
 function mainCards(deck) {
   return deck.cards.filter((c) => c.board === "main").map((c) => ({ card: cached(c.name), qty: c.qty })).filter((x) => x.card);
 }
+function isControlDeck(deck) {
+  const v = deck.vision;
+  const f = [...(v == null ? void 0 : v.goalFeatures) || [], ...(v == null ? void 0 : v.features) || [], ...(v == null ? void 0 : v.starred) || []];
+  const avoid = new Set((v == null ? void 0 : v.goalAvoid) || []);
+  return f.some((x) => tuning.balance.controlFeatures.includes(x) && !avoid.has(x));
+}
 function deckStats(deck) {
+  var _a;
   const cards = mainCards(deck);
   const roles = Object.fromEntries(tuning.roles.map((r) => [r.key, 0]));
   const curve = Array(7).fill(0);
@@ -2453,11 +2467,20 @@ function deckStats(deck) {
       for (const c of "WUBRG") if (sym.includes(c)) pips[c] += qty;
     }
   }
+  const blue = isControlDeck(deck) && deck.commanders.some((n) => {
+    var _a2;
+    return (_a2 = cached(n)) == null ? void 0 : _a2.identity.includes("U");
+  });
+  const C = tuning.balance.counterAsRemoval;
+  const counterTarget = ((_a = tuning.roles.find((r) => r.key === "counter")) == null ? void 0 : _a.target) ?? 2;
+  const removalFromCounters = blue ? Math.min(C.cap, Math.max(0, roles.counter - counterTarget) * C.each) : 0;
+  roles.removal += removalFromCounters;
   const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
   return {
     size,
     nonland,
     roles,
+    removalFromCounters,
     curve,
     realLands,
     mdfcs,
@@ -2489,8 +2512,8 @@ function deckNotes(stats, baseline2, identity) {
   for (const r of tuning.roles) {
     const want = t.roles[r.key] * Math.max(progress, 0.25);
     const have = stats.roles[r.key];
-    if (want >= 1 && !neverLight2(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${have} of ${t.roles[r.key]})`);
-    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${have} vs ${t.roles[r.key]})`);
+    if (want >= 1 && !neverLight2(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
+    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`);
   }
   stats.curve.forEach((n, mv) => {
     const want = (t.curve[mv] || 0) * Math.max(progress, 0.25);
@@ -2845,9 +2868,10 @@ function scoreCard(card, cand, ctx, full = true) {
   if (gap > 0) {
     signals.roleGap = gap;
     const label = tuning.roles.find((r) => r.key === gapRole).label;
-    full && reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
+    full && reasons.push(`Fills ${label.toLowerCase()} (${+ctx.stats.roles[gapRole].toFixed(1)} of ${t.roles[gapRole]})`);
   }
   if (!roles.length && !card.isLand) signals.noRole = 1;
+  if (roles.includes("counter") && !roles.includes("removal") && (ctx.stats.roles.counter || 0) >= (t.roles.counter || 0) && !isControlDeck(ctx.deck)) signals.extraCounter = 1;
   if (!card.isLand) {
     const b = Math.min(6, Math.round(card.mv));
     const totalTarget = t.curve.reduce((a, x) => a + x, 0) || 1;
@@ -4120,7 +4144,7 @@ function balanceSwaps(done, input, adds, roleTargets) {
   var _a, _b;
   const F = tuning.finish;
   const stats = deckStats(done);
-  const short = tuning.balance.roles.filter((r) => (r !== "counter" || input.identity.includes("U")) && (roleTargets[r] || 0) > 0 && (stats.roles[r] || 0) < roleTargets[r] * F.balanceBelow);
+  const short = tuning.balance.roles.filter((r) => (r !== "counter" || input.identity.includes("U") && isControlDeck(input.deck)) && (roleTargets[r] || 0) > 0 && (stats.roles[r] || 0) < roleTargets[r] * F.balanceBelow);
   if (!short.length) return [];
   const ctx = { deck: done, stats, baseline: input.baseline, settings: input.settings, deckFeatures: deckFeatureCounts(done, cached) };
   const isBlocked = blocker(done, input, stats);
@@ -4140,7 +4164,7 @@ function balanceSwaps(done, input, adds, roleTargets) {
       if (!cut) break;
       used.add(c.card.name);
       used.add(cut.card.name);
-      out.push({ cut: cut.card.name, add: c.card.name, role: tuning.roles.find((r) => r.key === role).label, reason: `${stats.roles[role] || 0} ${label} of ${roleTargets[role]}` });
+      out.push({ cut: cut.card.name, add: c.card.name, role: tuning.roles.find((r) => r.key === role).label, reason: `${+(stats.roles[role] || 0).toFixed(1)} ${label} of ${roleTargets[role]}` });
       need--;
     }
   }
@@ -4251,14 +4275,14 @@ function deckThemes(deck) {
   for (const c of new Map(spells(deck).map((c2) => [c2.name, c2])).values()) add(c, 1);
   return [...groups.entries()].map(([key, g]) => ({ key, label: g.label, count: [...g.cards.values()].filter((c) => !deck.commanders.includes(c.name)).length, cards: [...g.cards.values()].sort(byMv), weight: g.weight })).filter((g) => g.count >= tuning.analytics.themeMinCards).sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label)).slice(0, tuning.analytics.themes).map(({ weight: _w, ...g }) => g);
 }
-function biggestGap(stats, baseline2, identity) {
+function biggestGap(stats, baseline2, identity, deck) {
   const B = tuning.balance;
   const t = targets(baseline2);
   const progress = Math.min(1, stats.nonland.length / B.fullAt);
   let best;
   let bestD = 0;
   for (const role of B.roles) {
-    if (role === "counter" && !identity.includes("U")) continue;
+    if (role === "counter" && (!identity.includes("U") || !isControlDeck(deck))) continue;
     const full = t.roles[role] || 0;
     const want = full * progress;
     if (want < 1) continue;
@@ -4490,7 +4514,7 @@ function swipeUntil(w, r, maxSwipes, wantSpells, combos) {
     const m = momentum(deck, w.poolCards) ?? null;
     const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
     const sp = spiceOf(deck);
-    const gapRole = (ctx.phase ?? 0) > 0 ? (_c = biggestGap(stats, baseline, w.identity)) == null ? void 0 : _c.role : void 0;
+    const gapRole = (ctx.phase ?? 0) > 0 ? (_c = biggestGap(stats, baseline, w.identity, deck)) == null ? void 0 : _c.role : void 0;
     const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth, gapRole);
     const rankMs = now() - t;
     if (!next) break;

@@ -6,7 +6,7 @@ import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey } from './themes';
-import { targets, type DeckStats } from './stats';
+import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
@@ -210,6 +210,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     full && reasons.push(`Fills ${label.toLowerCase()} (${+ctx.stats.roles[gapRole].toFixed(1)} of ${t.roles[gapRole]})`);
   }
   if (!roles.length && !card.isLand) signals.noRole = 1;
+  // Not a control deck and the counterspells are covered: prefer real removal over more counters.
+  if (roles.includes('counter') && !roles.includes('removal') && (ctx.stats.roles.counter || 0) >= (t.roles.counter || 0) && !isControlDeck(ctx.deck)) signals.extraCounter = 1;
 
   // Curve
   if (!card.isLand) {
