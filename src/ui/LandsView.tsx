@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { targets, fmt, colorName } from '../engine/stats';
+import { targets, fmt } from '../engine/stats';
+import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
 import { SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
@@ -52,7 +53,7 @@ export function LandsView() {
           <button className="btn ghost small" onClick={autoBasics}>Fill Basics by Pips</button>
         </div>
         <div className="muted small">
-          Sources: {identity.map((c) => `${colorName(c)} ${fmt(stats.sources[c])} (${stats.pips[c]} pips)`).join(' · ') || 'colorless'}
+          Sources: {identity.length ? identity.map((c, i) => <span key={c} className="src-color">{i > 0 && ' · '}<ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : 'colorless'}
         </div>
       </div>
       <div className="swipe-view">

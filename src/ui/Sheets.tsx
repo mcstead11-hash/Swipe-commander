@@ -6,6 +6,7 @@ import { rolesOf, roleSource } from '../engine/roles';
 import { scoreCard, excluded, type Scored } from '../engine/score';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
+import { ManaCost, ManaText } from './Mana';
 import { SwipeStack, CardImage, swipeVia } from './SwipeStack';
 
 export function Sheet({ onClose, children, title }: { onClose: () => void; children: React.ReactNode; title?: string }) {
@@ -31,6 +32,7 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
         <CardImage card={card} className="thumb" />
         <div>
           <h4>{card.name}</h4>
+          <ManaCost cost={card.manaCost} className="details-cost" />
           <div className="muted">{card.typeLine}</div>
           <div className="stat-row">
             <span>MV {card.mv}</span>
@@ -51,7 +53,7 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
       )}
       <h5>Roles {roles.length > 0 && <span className="muted small">({roleSource(card) === 'otag' ? 'Scryfall tags' : 'from card text'})</span>}</h5>
       <div className="tags">{roles.length ? roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>) : <span className="muted">None tracked</span>}</div>
-      <p className="oracle">{card.oracle}</p>
+      <p className="oracle"><ManaText text={card.oracle} /></p>
       {scored && (
         <details className="score-debug">
           <summary>Score {scored.score.toFixed(2)}</summary>
