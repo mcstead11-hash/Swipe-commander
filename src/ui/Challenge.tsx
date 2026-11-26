@@ -65,7 +65,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   return (
     <div className="pad challenge">
       <div className="subhead" style={{ justifyContent: 'space-between' }}>
-        <button className="link" onClick={onBack}>‹ Home</button>
+        <button className="link home-btn" onClick={onBack} aria-label="Home">⌂ Home</button>
         <span>Challenge</span>
         <button className="link" onClick={() => setShowFilters(!showFilters)}>Filters</button>
       </div>

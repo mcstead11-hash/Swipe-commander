@@ -16,7 +16,8 @@ import { longPress } from './hooks';
  * Deck direction: a few rounds of "pick 1 of 3" right after choosing the
  * commander. Picks set the deck's vision; they aren't added unless you choose.
  */
-export function DirectionScreen({ onDone }: { onDone: () => void }) {
+export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
+  const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)">⌂ Home</button>;
   const deck = useDeck();
   const { poolCards, pool, loading, updateDeck, addCard, loadGoalCards } = useStore();
   const [goalLoading, setGoalLoading] = useState(false);
@@ -153,7 +154,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
     return (
       <div className="pad direction goal-step">
         <div className="subhead">
-          <span />
+          <span className="subhead-left">{home}</span>
           <span>Deck direction</span>
           <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
         </div>
@@ -189,7 +190,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   if (finished) {
     return (
       <div className="pad direction">
-        <div className="subhead"><button className="link" onClick={back}>‹ Back</button><span>Deck vision</span></div>
+        <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck vision</span></div>
         <p className="muted small">These steer your suggestions. Tap ★ on a card to mark it a perfect fit (much more weight). Tick any you also want in the deck.</p>
         <div className="vision-picks">
           {picks.map((c) => (
@@ -241,7 +242,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   return (
     <div className="direction-screen">
       <div className="subhead">
-        {round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}
+        <span className="subhead-left">{home}{round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}</span>
         <span>Round {round + 1} of {D.rounds}</span>
         <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
       </div>

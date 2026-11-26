@@ -137,7 +137,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
 
   return (
     <div className="pad setup">
-      <div className="subhead"><button className="link" onClick={onCancel}>‹ Back</button><span>{mode === 'build' ? 'New deck' : 'Upgrade or finish a deck'}</span></div>
+      <div className="subhead"><button className="link home-btn" onClick={onCancel} aria-label="Home">⌂ Home</button><span>{mode === 'build' ? 'New deck' : 'Upgrade or finish a deck'}</span></div>
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} />}
       {mode === 'upgrade' && imported && <p className="muted small">Imported {imported.cards.reduce((s, c) => s + c.qty, 0)} cards from “{imported.name}”.</p>}
       {(mode === 'build' || imported) && (

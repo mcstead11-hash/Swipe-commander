@@ -37,7 +37,7 @@ export function App() {
     return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
 
   if (screen === 'direction' && deck)
-    return <div className="app"><main className="content"><DirectionScreen onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
+    return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
     return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); setScreen(useStore.getState().decks.find((d) => d.id === id)?.directionDraft ? 'direction' : 'deck'); openDeck(id); }} />;
@@ -46,7 +46,7 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="link" onClick={() => setScreen('home')} aria-label="Home">‹</button>
+        <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home">⌂</button>
         <div className="title">
           <span className="deck-name">{deck.name}</span>
           {stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{loading ? ` · ${loading}` : ''}</span>}

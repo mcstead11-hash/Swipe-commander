@@ -60,6 +60,8 @@ textarea.input { resize: vertical; }
 .tabbar button { flex: 1; padding: 12px 0; font-size: 13px; color: var(--muted); }
 .tabbar button.on { color: var(--accent); font-weight: 600; }
 .subhead { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-weight: 600; }
+.subhead-left { display: flex; align-items: center; gap: 10px; }
+.home-btn { white-space: nowrap; }
 
 /* Swipe */
 .swipe-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
