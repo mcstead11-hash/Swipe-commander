@@ -33,10 +33,15 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
       {decks.length > 0 && <h5>Your Decks</h5>}
       <ul className="deck-cards">
         {decks.map((d) => {
-          const c = cached(d.commanders[0]);
+          const arts = d.commanders.map((n) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/')).filter(Boolean) as string[];
           const size = d.cards.filter((x) => x.board === 'main').reduce((s, x) => s + x.qty, 0) + d.commanders.length;
           return (
-            <li key={d.id} onClick={() => onOpen(d.id)} style={c?.images[0] ? { backgroundImage: `url(${c.images[0].replace('/normal/', '/art_crop/')})` } : undefined}>
+            <li key={d.id} onClick={() => onOpen(d.id)}>
+              {arts.length > 0 && (
+                <div className="deck-art" aria-hidden>
+                  {arts.map((a) => <span key={a} style={{ backgroundImage: `url(${a})` }} />)}
+                </div>
+              )}
               <div className="deck-card-body">
                 <b>{d.name}</b>
                 <span className="deck-meta">
