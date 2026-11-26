@@ -62,8 +62,10 @@ const tuning = {
     // shares a Scryfall otag with a 🎯 card (found by an otag search)
     "spice.deepcut": 0,
     // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
-    jitter: 0.25
+    jitter: 0.25,
     // random exploration so the feed doesn't get stale
+    unbacked: -2
+    // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   },
   /* ---------- Feed phasing: unique cards first, "vegetables" later ----------
    * The main feed opens with cards that make the deck unique (synergy,
@@ -1066,6 +1068,8 @@ const tuning = {
     // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     lookahead: 3,
     // images to preload
+    reasonsTop: 80,
+    // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
     refillBelow: 40,
     // fetch more candidates when unseen pool drops below this
     explore: 0.1,
@@ -1080,8 +1084,11 @@ const tuning = {
     // compare each candidate with the last N cards you were shown
     recentSimilarity: 0.45,
     // overlap (0-1) with a recent card above which it's "too similar"
-    jitterReshuffleEvery: 8
+    jitterReshuffleEvery: 8,
     // re-roll the random tiebreak every N swipes
+    // With no deck goal there's nothing to steer by early on, so lean on what
+    // the sources know about this commander instead of random pulled-in cards.
+    noGoal: { synergyBoost: 1.5, unbackedUpToSpice: 3 }
   },
   /* ---------- Commander Brackets (1-5) ----------
    * A card is flagged if adding it would push the deck past these limits.
@@ -2122,8 +2129,13 @@ function addCardOtags(name, tags) {
   if (!cardOtags.has(n)) cardOtags.set(n, /* @__PURE__ */ new Set());
   for (const t of tags) cardOtags.get(n).add(t);
 }
+const otagCache = /* @__PURE__ */ new WeakMap();
 function otagsOf(card) {
-  return [...cardOtags.get(norm(card.name)) || []];
+  const hit = otagCache.get(card);
+  if (hit && hit.v === indexVersion) return hit.t;
+  const t = [...cardOtags.get(norm(card.name)) || []];
+  otagCache.set(card, { v: indexVersion, t });
+  return t;
 }
 const compiled = tuning.roles.map((r) => ({ key: r.key, res: r.patterns.map((p) => new RegExp(p, "i")) }));
 function spellText(card) {
@@ -2146,10 +2158,14 @@ function heuristicRoles(card) {
   const text = spellText(card).replace(/\([^)]*\)/g, "");
   return compiled.filter((r) => r.key === "draw" ? drawsCards(text, r.res) : r.res.some((re) => re.test(text))).map((r) => r.key);
 }
+const roleCache = /* @__PURE__ */ new WeakMap();
 function rolesOf(card) {
+  const hit = roleCache.get(card);
+  if (hit && hit.v === indexVersion) return hit.r;
   const tagged = otagIndex.get(norm(card.name));
-  if (tagged && tagged.size) return [...tagged];
-  return heuristicRoles(card);
+  const r = tagged && tagged.size ? [...tagged] : heuristicRoles(card);
+  roleCache.set(card, { v: indexVersion, r });
+  return r;
 }
 function roleSource(card) {
   const tagged = otagIndex.get(norm(card.name));
@@ -2341,11 +2357,21 @@ function cardSimilarity(a, b) {
   const tagShare = tb.filter((t) => ta.has(t)).length / tb.length;
   return Math.min(1, S.otagShare * Math.min(1, tagShare * 2) + (1 - S.otagShare) * base);
 }
+const simCache = /* @__PURE__ */ new WeakMap();
+function similarityCached(card, t) {
+  const stamp = indexStamp();
+  let e = simCache.get(card);
+  if (!e || e.v !== stamp) simCache.set(card, e = { v: stamp, m: /* @__PURE__ */ new Map() });
+  const m = e.m;
+  let v = m.get(t);
+  if (v === void 0) m.set(t, v = cardSimilarity(card, t));
+  return v;
+}
 function lookingForMatch(card, targets2) {
   let best = 0, target;
   for (const t of targets2) {
     if (t.name === card.name) continue;
-    const v = cardSimilarity(card, t);
+    const v = similarityCached(card, t);
     if (v > best) {
       best = v;
       target = t;
@@ -2683,7 +2709,16 @@ function hash(s) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return (h >>> 0) % 1e4 / 1e4;
 }
+const themeWordCache = /* @__PURE__ */ new Map();
 function themeWords(theme) {
+  const hit = themeWordCache.get(theme);
+  if (hit) return hit;
+  const w = themeWordsRaw(theme);
+  if (themeWordCache.size > 50) themeWordCache.clear();
+  themeWordCache.set(theme, w);
+  return w;
+}
+function themeWordsRaw(theme) {
   const stop = /* @__PURE__ */ new Set(["the", "and", "with", "deck", "for", "that", "cards", "card", "lots", "more", "want", "like"]);
   return theme.toLowerCase().split(/[^a-z0-9+/-]+/).filter((w) => w.length > 2 && !stop.has(w));
 }
@@ -2790,7 +2825,7 @@ function excluded(card, deck, stats, identity) {
   if (deck.budgetDeck && (card.priceUsd ?? 0) > deck.budgetDeck - stats.price) return "over deck budget";
   return null;
 }
-function scoreCard(card, cand, ctx) {
+function scoreCard(card, cand, ctx, full = true) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const w = { ...tuning.weights, ...spiceOf(ctx.deck).weights, ...ctx.weights || {} };
   const signals = { ...(cand == null ? void 0 : cand.signals) || {} };
@@ -2810,7 +2845,7 @@ function scoreCard(card, cand, ctx) {
   if (gap > 0) {
     signals.roleGap = gap;
     const label = tuning.roles.find((r) => r.key === gapRole).label;
-    reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
+    full && reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
   }
   if (!roles.length && !card.isLand) signals.noRole = 1;
   if (!card.isLand) {
@@ -2825,11 +2860,11 @@ function scoreCard(card, cand, ctx) {
   }
   const aff = affinityScore(featuresOf(card), ctx.deck, ctx.settings);
   if (aff.value) signals.affinity = aff.value;
-  if (aff.value > 0.15 && aff.top) reasons.push(`You've been picking ${featureLabel(aff.top)}`);
+  if (aff.value > 0.15 && aff.top) full && reasons.push(`You've been picking ${featureLabel(aff.top)}`);
   if (ctx.momentum && w.steer && !card.isLand) {
     const st = steerScore(card, ctx.momentum);
     if (st.value) signals.steer = st.value;
-    if (st.because) reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ""}`);
+    if (st.because) full && reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ""}`);
   }
   if (ctx.deckFeatures && ctx.deckFeatures.size) {
     const mine = featuresOf(card).filter(isMechanic);
@@ -2846,7 +2881,7 @@ function scoreCard(card, cand, ctx) {
     }
     if (sum > 0) {
       signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
-      reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(", ")} with your picks`);
+      full && reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(", ")} with your picks`);
     }
   }
   const gf = (((_a = ctx.deck.vision) == null ? void 0 : _a.goalFeatures) || []).filter((f) => !f.startsWith("role:"));
@@ -2862,7 +2897,7 @@ function scoreCard(card, cand, ctx) {
         if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
       }
       signals.goal = fade;
-      reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(", ")}`);
+      full && reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(", ")}`);
     }
   }
   const avoid = ((_b = ctx.deck.vision) == null ? void 0 : _b.goalAvoid) || [];
@@ -2870,7 +2905,7 @@ function scoreCard(card, cand, ctx) {
     const hits = featuresOf(card).filter((f) => avoid.includes(f));
     if (hits.length) {
       signals.goalAvoid = 1;
-      reasons.push(`Your goal says no to ${featureLabel(hits[0])}`);
+      full && reasons.push(`Your goal says no to ${featureLabel(hits[0])}`);
     }
   }
   const vf = [...((_c = ctx.deck.vision) == null ? void 0 : _c.features) || [], ...((_d = ctx.deck.vision) == null ? void 0 : _d.goalFeatures) || []];
@@ -2881,20 +2916,20 @@ function scoreCard(card, cand, ctx) {
     const normal = hits.filter((f) => !star.has(f));
     if (normal.length) signals.vision = Math.min(1, normal.length / 2);
     if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
-    if (hits.length) {
+    if (hits.length && full) {
       const label = [...starHits.map((f) => "★ " + featureLabel(f)), ...normal.map(featureLabel)].slice(0, 3).join(", ");
-      reasons.unshift(`${starHits.length ? "Perfect fit for" : "Fits"} your vision: ${label}`);
+      full && reasons.unshift(`${starHits.length ? "Perfect fit for" : "Fits"} your vision: ${label}`);
     }
   }
   if (!card.isLand && ((_g = (_f = ctx.deck.vision) == null ? void 0 : _f.perfect) == null ? void 0 : _g.length)) {
     const targets2 = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean);
     const m = lookingForMatch(card, targets2);
     if (m.value > 0) signals.lookingFor = m.value;
-    if (m.target && m.value >= tuning.lookingFor.minToShow) reasons.unshift(`Like your 🎯 ${m.target.name}`);
+    if (m.target && m.value >= tuning.lookingFor.minToShow) full && reasons.unshift(`Like your 🎯 ${m.target.name}`);
   }
   if (!card.edhrecRank || card.edhrecRank > tuning.spice.deepCutRank) {
     signals["spice.deepcut"] = 1;
-    if (spiceLevel(ctx.deck) >= 3) reasons.push("Deep cut: rarely played");
+    if (spiceLevel(ctx.deck) >= 3) full && reasons.push("Deep cut: rarely played");
   }
   const words = themeWords(ctx.deck.theme);
   if (words.length) {
@@ -2902,12 +2937,12 @@ function scoreCard(card, cand, ctx) {
     const hits = words.filter((x) => text.includes(x.replace(/s$/, "")));
     if (hits.length) {
       signals.theme = Math.min(1, hits.length / Math.min(2, words.length));
-      reasons.push(`Matches your theme: ${hits.join(", ")}`);
+      full && reasons.push(`Matches your theme: ${hits.join(", ")}`);
     }
   }
   if (ctx.settings.collectionOn && ctx.settings.collection.some((n) => norm(n) === norm(card.name))) {
     signals.owned = 1;
-    reasons.push("You own it");
+    full && reasons.push("You own it");
   }
   if (ctx.deck.budgetDeck && card.priceUsd) {
     const remaining = Math.max(1, ctx.deck.budgetDeck - ctx.stats.price);
@@ -2935,23 +2970,34 @@ function scoreCard(card, cand, ctx) {
       delete signals["spellbook.combo"];
     }
     if (mode === "seek") signals.comboSeek = 1;
-    reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ""}`);
+    full && reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ""}`);
   }
   if ((_i = ctx.recent) == null ? void 0 : _i.length) {
     const mine = featuresOf(card);
     const sim = Math.max(...ctx.recent.map((r) => featureSimilarity(mine, r)));
     if (sim > tuning.feed.recentSimilarity) signals.recentSimilar = sim;
   }
+  if (!card.isLand && !gf.length) {
+    const N2 = tuning.feed.noGoal;
+    w["edhrec.synergy"] = (w["edhrec.synergy"] ?? 0) * N2.synergyBoost;
+    const vouched = Object.entries((cand == null ? void 0 : cand.signals) || {}).some(([k, v]) => v > 0 && /^(edhrec|userDecks|history|spellbook)\./.test(k));
+    const fits = signals.vision || signals.visionPerfect || signals.lookingFor || (signals.steer ?? 0) > 0 || signals.theme || signals.owned;
+    if (!vouched && !fits && spiceLevel(ctx.deck) <= N2.unbackedUpToSpice) signals.unbacked = 1;
+  }
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
   let score = 0;
   for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
+  if (!full) return { card, score, signals, reasons, roles };
   const all = [...(cand == null ? void 0 : cand.reasons) || [], ...reasons];
   const ordered = spiceLevel(ctx.deck) >= 3 ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))] : all;
   return { card, score, signals, reasons: ordered, roles };
 }
 function rank(cards, pool, ctx, identity) {
   if (ctx.momentum === void 0) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
-  return cards.filter((c) => !excluded(c, ctx.deck, ctx.stats, identity)).map((c) => scoreCard(c, pool.get(c.name), ctx)).sort((a, b) => b.score - a.score);
+  const ranked = cards.filter((c) => !excluded(c, ctx.deck, ctx.stats, identity)).map((c) => scoreCard(c, pool.get(c.name), ctx, false)).sort((a, b) => b.score - a.score);
+  const top = Math.min(ranked.length, tuning.feed.reasonsTop);
+  for (let i = 0; i < top; i++) ranked[i] = scoreCard(ranked[i].card, pool.get(ranked[i].card.name), ctx);
+  return ranked;
 }
 function pickNext(ranked, rng2 = Math.random, explore = tuning.feed.explore, depth = tuning.feed.exploreDepth, topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature) {
   if (!ranked.length) return void 0;
@@ -4384,7 +4430,7 @@ async function openWorld(cfg) {
   if (w.avg.length) await getCards(w.avg);
   return w;
 }
-function signposts(w, r) {
+function signposts(w, r, noneOfThese = false) {
   var _a;
   const gv = goalVision(((_a = w.deck.vision) == null ? void 0 : _a.goal) || "", w.poolCards);
   const seed = gv.goalFeatures;
@@ -4395,7 +4441,7 @@ function signposts(w, r) {
   for (let i = 0; i < tuning.direction.rounds; i++) {
     const opts2 = nextRound(w.poolCards, w.pool, picks, shown, w.deck, /* @__PURE__ */ new Set(), r, seed, rejectedFeatures(log));
     opts2.forEach((c) => shown.add(c.name));
-    const hits = seed.length ? opts2.filter((c) => hitsGoal(c, seed)) : opts2.slice(0, 1);
+    const hits = noneOfThese ? [] : seed.length ? opts2.filter((c) => hitsGoal(c, seed)) : opts2.slice(0, 1);
     if (seed.length && hits.length) {
       goalShown += hits.length;
       if (i === 0) goalInR1 = true;
@@ -4428,9 +4474,10 @@ function recent(deck) {
   return out;
 }
 function swipeUntil(w, r, maxSwipes, wantSpells, combos) {
-  var _a, _b, _c;
+  var _a, _b, _c, _d;
   const log = [];
   const goal = ((_a = w.deck.vision) == null ? void 0 : _a.goalFeatures) || [];
+  const visionF = ((_b = w.deck.vision) == null ? void 0 : _b.features) || [];
   const avg = new Set(w.avg);
   const pulled = /* @__PURE__ */ new Set();
   let settings = settings0;
@@ -4443,19 +4490,20 @@ function swipeUntil(w, r, maxSwipes, wantSpells, combos) {
     const m = momentum(deck, w.poolCards) ?? null;
     const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
     const sp = spiceOf(deck);
-    const gapRole = (ctx.phase ?? 0) > 0 ? (_b = biggestGap(stats, baseline, w.identity)) == null ? void 0 : _b.role : void 0;
+    const gapRole = (ctx.phase ?? 0) > 0 ? (_c = biggestGap(stats, baseline, w.identity)) == null ? void 0 : _c.role : void 0;
     const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth, gapRole);
     const rankMs = now() - t;
     if (!next) break;
     const c = next.card;
-    const sig = ((_c = w.pool.get(c.name)) == null ? void 0 : _c.signals) || {};
+    const sig = ((_d = w.pool.get(c.name)) == null ? void 0 : _d.signals) || {};
     const incl = sig["edhrec.inclusion"] ?? 0, syn = sig["edhrec.synergy"] ?? 0;
     const g = goal.length > 0 && hitsGoal(c, goal);
+    const v = !goal.length && visionF.length > 0 && hitsGoal(c, visionF);
     const status = bracketStatus(deck, stats, combos.included);
     const flagged = bracketFlags(c, deck, stats, status, combos.almost).length > 0;
-    const p = flagged ? 0 : g ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
+    const p = flagged ? 0 : g || v ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
     const liked = r() < p;
-    log.push({ name: c.name, liked, goal: g, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
+    log.push({ name: c.name, liked, goal: g, vision: v, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
     w.deck = swipeDeck(deck, settings, c.name, liked ? "right" : "left").deck;
     if (liked) {
       const extra = otagsOf(c).filter((t2) => !pulled.has(t2) && (pulled.add(t2), true)).flatMap(membersOf);
@@ -4557,7 +4605,7 @@ async function pressure(cfg, seed = 1) {
   const r = rng(seed);
   const w = await openWorld(cfg);
   if (!w.commanders.length) return { cfg, errors: w.errors };
-  const sign = signposts(w, r);
+  const sign = signposts(w, r, cfg.noneOfThese);
   const afterSign = w.deck;
   const poolAtStart = { spells: w.poolCards.length, lands: w.landCards.length, candidates: w.pool.size };
   const instant = await finish(w, afterSign);
@@ -4573,7 +4621,7 @@ async function pressure(cfg, seed = 1) {
   };
   const first = log.slice(0, 50);
   const share = (xs, f) => +(xs.filter(f).length / Math.max(1, xs.length)).toFixed(2);
-  const defensible = (x) => x.goal || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
+  const defensible = (x) => x.goal || x.vision || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
   const ms = log.map((x) => x.rankMs).sort((a, b) => a - b);
   return {
     cfg,
@@ -4591,7 +4639,7 @@ async function pressure(cfg, seed = 1) {
       to20: at(20),
       to40: at(40),
       toFull: at(wantSpells),
-      first50: { goal: share(first, (x) => x.goal), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
+      first50: { goal: share(first, (x) => x.goal), vision: share(first, (x) => x.vision), edhrec: share(first, (x) => x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
       all: { goal: share(log, (x) => x.goal), defensible: share(log, defensible), inAvg: share(log, (x) => x.inAvg) },
       rankMsMedian: +(ms[Math.floor(ms.length / 2)] || 0).toFixed(1),
       rankMsP95: +(ms[Math.floor(ms.length * 0.95)] || 0).toFixed(1),
@@ -4713,9 +4761,30 @@ async function perfProbe(cfg, swipes = 300) {
   const ser = (now() - t) / 20;
   return { cfg: cfg.commanders.join(" + "), samples, deckBytes: json.length, historyLen: w.deck.history.length, skipped: w.deck.skipped.length, serializeMs: +ser.toFixed(2) };
 }
+async function feedProbe(cfg, n = 30, seed = 1) {
+  var _a;
+  const r = rng(seed);
+  const w = await openWorld(cfg);
+  const sign = signposts(w, r, cfg.noneOfThese);
+  const combos0 = { included: [], almost: [] };
+  const log = swipeUntil(w, r, n, 999, combos0);
+  const withEdh = w.poolCards.filter((c) => {
+    var _a2;
+    return (((_a2 = w.pool.get(c.name)) == null ? void 0 : _a2.signals["edhrec.inclusion"]) ?? 0) > 0;
+  }).length;
+  const stats = deckStats(w.deck);
+  const ctx = { deck: w.deck, stats, baseline, settings: settings0, phase: staplePhase(w.deck, w.pool), deckFeatures: deckFeatureCounts(w.deck, cached), recent: recent(w.deck), comboMap: /* @__PURE__ */ new Map() };
+  const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: momentum(w.deck, w.poolCards) ?? null }, w.identity);
+  const top = ranked.slice(0, 15).map((x) => {
+    var _a2;
+    return { name: x.card.name, score: +x.score.toFixed(2), sig: Object.fromEntries(Object.entries(x.signals).map(([k, v]) => [k, +(+v).toFixed(2)])), src: (_a2 = w.pool.get(x.card.name)) == null ? void 0 : _a2.signals };
+  });
+  return { sign, vision: (_a = w.deck.vision) == null ? void 0 : _a.features, pool: w.poolCards.length, withEdh, avg: w.avg.length, log: log.map((x) => `${x.liked ? "+" : "-"} ${x.name} i${x.incl.toFixed(2)} s${x.syn.toFixed(2)}${x.inAvg ? " AVG" : ""}`), top };
+}
 const pressure$1 = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
   CONFIGS,
+  feedProbe,
   openWorld,
   perfProbe,
   pressure,

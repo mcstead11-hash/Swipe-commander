@@ -28,7 +28,7 @@ import { biggestGap } from '../../src/engine/balance';
 import type { Baseline, Card, Color, Deck, Settings } from '../../src/data/types';
 import type { Candidate } from '../../src/sources/types';
 
-export interface Config { commanders: string[]; goal?: string; bracket?: number; spice?: number; companion?: string; budgetCard?: number; budgetDeck?: number; comboMode?: 'off' | 'flag' | 'seek' }
+export interface Config { commanders: string[]; goal?: string; noneOfThese?: boolean; bracket?: number; spice?: number; companion?: string; budgetCard?: number; budgetDeck?: number; comboMode?: 'off' | 'flag' | 'seek' }
 
 const baseline: Baseline = { deckCount: 0, roles: {}, curve: [...tuning.defaults.curve], lands: tuning.defaults.lands, cardFrequency: {} };
 const settings0: Settings = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
@@ -98,7 +98,7 @@ export async function openWorld(cfg: Config): Promise<World> {
 }
 
 /** Signposts: 3 rounds; the player ticks every option that hits the goal, else "None of these" (no goal: picks the top option). */
-function signposts(w: World, r: () => number) {
+function signposts(w: World, r: () => number, noneOfThese = false) {
   const gv = goalVision(w.deck.vision?.goal || '', w.poolCards);
   const seed = gv.goalFeatures;
   const shown = new Set<string>();
@@ -108,7 +108,7 @@ function signposts(w: World, r: () => number) {
   for (let i = 0; i < tuning.direction.rounds; i++) {
     const opts = nextRound(w.poolCards, w.pool, picks, shown, w.deck, new Set(), r, seed, rejectedFeatures(log));
     opts.forEach((c) => shown.add(c.name));
-    const hits = seed.length ? opts.filter((c) => hitsGoal(c, seed)) : opts.slice(0, 1);
+    const hits = noneOfThese ? [] : seed.length ? opts.filter((c) => hitsGoal(c, seed)) : opts.slice(0, 1);
     if (seed.length && hits.length) { goalShown += hits.length; if (i === 0) goalInR1 = true; }
     picks.push(...hits);
     log.push({ shown: opts, picks: hits });
@@ -133,7 +133,7 @@ function recent(deck: Deck): string[][] {
   return out;
 }
 
-export interface SwipeLog { name: string; liked: boolean; goal: boolean; incl: number; syn: number; flagged: boolean; inAvg: boolean; rankMs: number; poolSize: number; staple: boolean }
+export interface SwipeLog { name: string; liked: boolean; goal: boolean; vision: boolean; incl: number; syn: number; flagged: boolean; inAvg: boolean; rankMs: number; poolSize: number; staple: boolean }
 
 /**
  * The player: takes on-goal cards (90%), strong EDHREC cards (60%), decent ones (25%),
@@ -142,6 +142,7 @@ export interface SwipeLog { name: string; liked: boolean; goal: boolean; incl: n
 function swipeUntil(w: World, r: () => number, maxSwipes: number, wantSpells: number, combos: { included: Combo[]; almost: Combo[] }) {
   const log: SwipeLog[] = [];
   const goal = w.deck.vision?.goalFeatures || [];
+  const visionF = w.deck.vision?.features || [];
   const avg = new Set(w.avg);
   const pulled = new Set<string>();
   let settings = settings0;
@@ -162,11 +163,12 @@ function swipeUntil(w: World, r: () => number, maxSwipes: number, wantSpells: nu
     const sig = w.pool.get(c.name)?.signals || {};
     const incl = sig['edhrec.inclusion'] ?? 0, syn = sig['edhrec.synergy'] ?? 0;
     const g = goal.length > 0 && hitsGoal(c, goal);
+    const v = !goal.length && visionF.length > 0 && hitsGoal(c, visionF); // no goal: the player wants the themes they picked in signposts
     const status = bracketStatus(deck, stats, combos.included);
     const flagged = bracketFlags(c, deck, stats, status, combos.almost).length > 0;
-    const p = flagged ? 0 : g ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
+    const p = flagged ? 0 : g || v ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
     const liked = r() < p;
-    log.push({ name: c.name, liked, goal: g, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
+    log.push({ name: c.name, liked, goal: g, vision: v, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
     w.deck = swipeDeck(deck, settings, c.name, liked ? 'right' : 'left').deck;
     if (liked) {
       const extra = otagsOf(c).filter((t2) => !pulled.has(t2) && (pulled.add(t2), true)).flatMap(membersOf);
@@ -239,7 +241,7 @@ export async function pressure(cfg: Config, seed = 1) {
   const r = rng(seed);
   const w = await openWorld(cfg);
   if (!w.commanders.length) return { cfg, errors: w.errors };
-  const sign = signposts(w, r);
+  const sign = signposts(w, r, cfg.noneOfThese);
   const afterSign = w.deck;
   const poolAtStart = { spells: w.poolCards.length, lands: w.landCards.length, candidates: w.pool.size };
   // A: Finish straight after signposts (zero swipes).
@@ -253,7 +255,7 @@ export async function pressure(cfg: Config, seed = 1) {
   const at = (n: number) => { let k = 0; for (let i = 0; i < log.length; i++) if (log[i].liked && ++k >= n) return i + 1; return null; };
   const first = log.slice(0, 50);
   const share = (xs: SwipeLog[], f: (x: SwipeLog) => boolean) => +(xs.filter(f).length / Math.max(1, xs.length)).toFixed(2);
-  const defensible = (x: SwipeLog) => x.goal || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
+  const defensible = (x: SwipeLog) => x.goal || x.vision || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
   const ms = log.map((x) => x.rankMs).sort((a, b) => a - b);
   return {
     cfg, errors: w.errors, gatherMs: Math.round(w.gatherMs), tagMs: Math.round(w.tagMs), avgDeckCards: w.avg.length, poolAtStart, poolAtEnd: w.poolCards.length,
@@ -261,7 +263,7 @@ export async function pressure(cfg: Config, seed = 1) {
     swipes: {
       total: log.length, accepted: accepted.length, acceptRate: share(log, (x) => x.liked),
       to20: at(20), to40: at(40), toFull: at(wantSpells),
-      first50: { goal: share(first, (x) => x.goal), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
+      first50: { goal: share(first, (x) => x.goal), vision: share(first, (x) => x.vision), edhrec: share(first, (x) => x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
       all: { goal: share(log, (x) => x.goal), defensible: share(log, defensible), inAvg: share(log, (x) => x.inAvg) },
       rankMsMedian: +(ms[Math.floor(ms.length / 2)] || 0).toFixed(1), rankMsP95: +(ms[Math.floor(ms.length * 0.95)] || 0).toFixed(1),
       firstTen: log.slice(0, 10).map((x) => x.name),
@@ -376,4 +378,19 @@ export async function perfProbe(cfg: Config, swipes = 300) {
   const json = JSON.stringify(w.deck);
   const t = now(); for (let k = 0; k < 20; k++) JSON.stringify(Array(1).fill(w.deck)); const ser = (now() - t) / 20;
   return { cfg: cfg.commanders.join(' + '), samples, deckBytes: json.length, historyLen: w.deck.history.length, skipped: w.deck.skipped.length, serializeMs: +ser.toFixed(2) };
+}
+
+/** No-goal diagnosis: open, signposts, then the first `n` feed cards with their signals and source signals. */
+export async function feedProbe(cfg: Config, n = 30, seed = 1) {
+  const r = rng(seed);
+  const w = await openWorld(cfg);
+  const sign = signposts(w, r, cfg.noneOfThese);
+  const combos0 = { included: [] as Combo[], almost: [] as Combo[] };
+  const log = swipeUntil(w, r, n, 999, combos0);
+  const withEdh = w.poolCards.filter((c) => (w.pool.get(c.name)?.signals['edhrec.inclusion'] ?? 0) > 0).length;
+  const stats = deckStats(w.deck);
+  const ctx = { deck: w.deck, stats, baseline, settings: settings0, phase: staplePhase(w.deck, w.pool), deckFeatures: deckFeatureCounts(w.deck, cached), recent: recent(w.deck), comboMap: new Map() };
+  const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: momentum(w.deck, w.poolCards) ?? null }, w.identity);
+  const top = ranked.slice(0, 15).map((x) => ({ name: x.card.name, score: +x.score.toFixed(2), sig: Object.fromEntries(Object.entries(x.signals).map(([k, v]) => [k, +(+v).toFixed(2)])), src: w.pool.get(x.card.name)?.signals }));
+  return { sign, vision: w.deck.vision?.features, pool: w.poolCards.length, withEdh, avg: w.avg.length, log: log.map((x) => `${x.liked ? '+' : '-'} ${x.name} i${x.incl.toFixed(2)} s${x.syn.toFixed(2)}${x.inAvg ? ' AVG' : ''}`), top };
 }

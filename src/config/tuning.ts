@@ -45,6 +45,7 @@ export const tuning = {
     'lookingFor.otag': 3, // shares a Scryfall otag with a 🎯 card (found by an otag search)
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
+    unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
   /* ---------- Feed phasing: unique cards first, "vegetables" later ----------
@@ -479,6 +480,9 @@ export const tuning = {
     recentWindow: 6, // compare each candidate with the last N cards you were shown
     recentSimilarity: 0.45, // overlap (0-1) with a recent card above which it's "too similar"
     jitterReshuffleEvery: 8, // re-roll the random tiebreak every N swipes
+    // With no deck goal there's nothing to steer by early on, so lean on what
+    // the sources know about this commander instead of random pulled-in cards.
+    noGoal: { synergyBoost: 1.5, unbackedUpToSpice: 3 },
   },
 
   /* ---------- Commander Brackets (1-5) ----------

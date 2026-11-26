@@ -365,6 +365,17 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (sim > tuning.feed.recentSimilarity) signals.recentSimilar = sim;
   }
 
+  // No goal: prefer cards a source vouches for (EDHREC, Scryfall popularity, your decks)
+  // over cards that only got into the pool by sharing a tag with something.
+  if (!card.isLand && !gf.length) {
+    const N = tuning.feed.noGoal;
+    w['edhrec.synergy'] = (w['edhrec.synergy'] ?? 0) * N.synergyBoost;
+    // A Scryfall text-search hit alone doesn't count: it only means the words matched.
+    const vouched = Object.entries(cand?.signals || {}).some(([k, v]) => v > 0 && /^(edhrec|userDecks|history|spellbook)\./.test(k));
+    const fits = signals.vision || signals.visionPerfect || signals.lookingFor || (signals.steer ?? 0) > 0 || signals.theme || signals.owned;
+    if (!vouched && !fits && spiceLevel(ctx.deck) <= N.unbackedUpToSpice) signals.unbacked = 1;
+  }
+
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
 
   let score = 0;
