@@ -4,7 +4,7 @@ import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags } from './stats';
-import { rank, deckFeatureCounts, type Scored } from './score';
+import { rank, scoreCard, deckFeatureCounts, type Scored } from './score';
 import { comboPieces, comboMode } from './combos';
 
 /** "Finish my deck": fill open slots to 100 with spells (toward role targets), then lands. */
@@ -28,8 +28,12 @@ export interface FinishInput {
   combos: { included: Combo[]; almost: Combo[] };
 }
 
+/** An optional swap the review offers when the finished deck is still short on a core role. */
+export interface BalanceSwap { cut: string; add: string; role: string; reason: string }
+
 export interface FinishPlan {
   adds: FinishAdd[];
+  swaps: BalanceSwap[];
   spellsWanted: number;
   landsWanted: number;
   alternates: Scored[]; // ranked leftover spells, for swaps
@@ -108,12 +112,53 @@ export function planFinish(input: FinishInput): FinishPlan {
     if (n > 0) adds.push({ name: b, qty: n, group: 'Basic lands', reason: c ? `Split by ${c} pips` : '', kind: 'basic' });
   });
 
-  return { adds, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.slice(nonbasicCount) };
+  const swaps = balanceSwaps(deck, input, adds, t.roles);
+  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.slice(nonbasicCount) };
+}
+
+/**
+ * Still short on removal, ramp, draw...? Pair the best cards for that role with
+ * your weakest picks that do none of the short jobs. Never cuts commanders,
+ * your signpost picks or 🎯 cards. Offered in the review, off until tapped.
+ */
+function balanceSwaps(done: Deck, input: FinishInput, adds: FinishAdd[], roleTargets: Record<string, number>): BalanceSwap[] {
+  const F = tuning.finish;
+  const stats = deckStats(done);
+  const short = tuning.balance.roles.filter((r) => (r !== 'counter' || input.identity.includes('U')) && (roleTargets[r] || 0) > 0 && (stats.roles[r] || 0) < roleTargets[r] * F.balanceBelow);
+  if (!short.length) return [];
+  const ctx = { deck: done, stats, baseline: input.baseline, settings: input.settings, deckFeatures: deckFeatureCounts(done, cached) };
+  const isBlocked = blocker(done, input, stats);
+  const keep = new Set([...done.commanders, ...(done.vision?.picks || []), ...(done.vision?.perfect || [])]);
+  const added = new Set(adds.map((a) => a.name));
+  const cuts = done.cards
+    .filter((c) => c.board === 'main' && !keep.has(c.name))
+    .map((c) => cached(c.name))
+    .filter((c): c is Card => !!c && !c.isLand && !isBasic(c.name))
+    .map((c) => scoreCard(c, input.pool.get(c.name), ctx))
+    .filter((x) => !x.roles.some((r) => short.includes(r)))
+    .sort((a, b) => Number(added.has(b.card.name)) - Number(added.has(a.card.name)) || a.score - b.score); // Finish's own picks go first
+  const candidates = rank(input.poolCards.filter((c) => !c.isLand), input.pool, ctx, input.identity).filter((x) => !isBlocked(x.card));
+  const out: BalanceSwap[] = [];
+  const used = new Set<string>();
+  for (const role of short) {
+    const label = tuning.roles.find((r) => r.key === role)!.label.toLowerCase();
+    let need = Math.ceil(roleTargets[role] * F.balanceBelow) - (stats.roles[role] || 0);
+    for (const c of candidates) {
+      if (need <= 0 || out.length >= F.maxSwaps) break;
+      if (!c.roles.includes(role) || used.has(c.card.name)) continue;
+      const cut = cuts.find((x) => !used.has(x.card.name));
+      if (!cut) break;
+      used.add(c.card.name); used.add(cut.card.name);
+      out.push({ cut: cut.card.name, add: c.card.name, role: tuning.roles.find((r) => r.key === role)!.label, reason: `${stats.roles[role] || 0} ${label} of ${roleTargets[role]}` });
+      need--;
+    }
+  }
+  return out;
 }
 
 /** Merge the accepted adds into the deck's card list (basics stack onto existing copies). */
-export function applyAdds(cards: DeckCard[], adds: { name: string; qty: number }[]): DeckCard[] {
-  const out = cards.map((c) => ({ ...c }));
+export function applyAdds(cards: DeckCard[], adds: { name: string; qty: number }[], cuts: string[] = []): DeckCard[] {
+  const out = cards.filter((c) => !(c.board === 'main' && cuts.includes(c.name))).map((c) => ({ ...c }));
   for (const a of adds) {
     const i = out.findIndex((c) => c.name === a.name && c.board === 'main');
     if (i >= 0) out[i].qty += a.qty;

@@ -253,6 +253,21 @@ export const tuning = {
     nonbasicShareMono: 0.2, // share of open land slots given to nonbasic lands
     nonbasicShareMulti: 0.45,
     alternates: 6, // swap options shown per card
+    // Balance swaps: when the finished deck is still short on a core role, offer to swap your weakest
+    // off-role picks for the best cards in that role (shown in the review, off until you tap them).
+    balanceBelow: 0.75, // a role under this share of its target gets swap suggestions
+    maxSwaps: 6,
+  },
+  /* ---------- Balance: keep the basics on track while you swipe ----------
+   * Once staples have started phasing in, every Nth card in the main feed is
+   * the best card for the role you're furthest behind on (removal, ramp...),
+   * judged against the target scaled to how many spells you've picked.
+   */
+  balance: {
+    every: 5, // every Nth card fills your biggest role gap (0 = off)
+    roles: ['removal', 'ramp', 'draw', 'wipe', 'counter'], // counterspells only count in blue decks
+    fullAt: 60, // spells at which the full role targets apply
+    minGap: 0.25, // how far behind (share of the full target) before a gap slot kicks in
   },
   challenge: {
     rollsPerPick: 1, // 1 = plain random commander; more = roll that many and keep the least played
@@ -454,6 +469,7 @@ export const tuning = {
   feed: {
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     lookahead: 3, // images to preload
+    reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,

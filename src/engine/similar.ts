@@ -1,6 +1,6 @@
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
-import { steeringFeatures, otagsOf } from './roles';
+import { steeringFeatures, otagsOf, indexStamp } from './roles';
 
 /**
  * "More like this": how much a card resembles a card you marked 🎯.
@@ -80,11 +80,23 @@ export function cardSimilarity(a: Card, b: Card): number {
 }
 
 /** Best match among your 🎯 cards, and which one it was. */
+/** Similarity of a card to each 🎯 target, remembered (cards and targets don't change between swipes). */
+const simCache = new WeakMap<Card, { v: number; m: Map<Card, number> }>();
+function similarityCached(card: Card, t: Card) {
+  const stamp = indexStamp(); // otags arriving changes similarity: start over
+  let e = simCache.get(card);
+  if (!e || e.v !== stamp) simCache.set(card, (e = { v: stamp, m: new Map() }));
+  const m = e.m;
+  let v = m.get(t);
+  if (v === undefined) m.set(t, (v = cardSimilarity(card, t)));
+  return v;
+}
+
 export function lookingForMatch(card: Card, targets: Card[]): { value: number; target?: Card } {
   let best = 0, target: Card | undefined;
   for (const t of targets) {
     if (t.name === card.name) continue;
-    const v = cardSimilarity(card, t);
+    const v = similarityCached(card, t);
     if (v > best) { best = v; target = t; }
   }
   return { value: best, target };

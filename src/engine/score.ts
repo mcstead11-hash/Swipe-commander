@@ -73,7 +73,16 @@ function hash(s: string) {
   return ((h >>> 0) % 10000) / 10000;
 }
 
+const themeWordCache = new Map<string, string[]>();
 export function themeWords(theme: string): string[] {
+  const hit = themeWordCache.get(theme);
+  if (hit) return hit;
+  const w = themeWordsRaw(theme);
+  if (themeWordCache.size > 50) themeWordCache.clear();
+  themeWordCache.set(theme, w);
+  return w;
+}
+function themeWordsRaw(theme: string): string[] {
   const stop = new Set(['the', 'and', 'with', 'deck', 'for', 'that', 'cards', 'card', 'lots', 'more', 'want', 'like']);
   return theme.toLowerCase().split(/[^a-z0-9+/-]+/).filter((w) => w.length > 2 && !stop.has(w));
 }
@@ -179,7 +188,8 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
   return null;
 }
 
-export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreContext): Scored {
+/** `full` = false skips building the "why" text (rank scores the whole pool that way, then re-scores the top). Scores are identical. */
+export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreContext, full = true): Scored {
   const w = { ...tuning.weights, ...spiceOf(ctx.deck).weights, ...(ctx.weights || {}) };
   const signals: Record<string, number> = { ...(cand?.signals || {}) };
   const reasons: string[] = [];
@@ -197,7 +207,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (gap > 0) {
     signals.roleGap = gap;
     const label = tuning.roles.find((r) => r.key === gapRole)!.label;
-    reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
+    full && reasons.push(`Fills ${label.toLowerCase()} (${ctx.stats.roles[gapRole]} of ${t.roles[gapRole]})`);
   }
   if (!roles.length && !card.isLand) signals.noRole = 1;
 
@@ -216,13 +226,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Learned taste
   const aff = affinityScore(featuresOf(card), ctx.deck, ctx.settings);
   if (aff.value) signals.affinity = aff.value;
-  if (aff.value > 0.15 && aff.top) reasons.push(`You've been picking ${featureLabel(aff.top)}`);
+  if (aff.value > 0.15 && aff.top) full && reasons.push(`You've been picking ${featureLabel(aff.top)}`);
 
   // Steering: your last few swipes pull toward / push away from mechanics, immediately.
   if (ctx.momentum && w.steer && !card.isLand) {
     const st = steerScore(card, ctx.momentum);
     if (st.value) signals.steer = st.value;
-    if (st.because) reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ''}`);
+    if (st.because) full && reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ''}`);
   }
 
   // Mechanic overlap with your picks (what makes spicy picks still fit)
@@ -241,7 +251,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
     if (sum > 0) {
       signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
-      reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(', ')} with your picks`);
+      full && reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(', ')} with your picks`);
     }
   }
 
@@ -260,7 +270,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
         if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
       }
       signals.goal = fade;
-      reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(', ')}`);
+      full && reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(', ')}`);
     }
   }
 
@@ -268,7 +278,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const avoid = ctx.deck.vision?.goalAvoid || [];
   if (avoid.length && !card.isLand) {
     const hits = featuresOf(card).filter((f) => avoid.includes(f));
-    if (hits.length) { signals.goalAvoid = 1; reasons.push(`Your goal says no to ${featureLabel(hits[0])}`); }
+    if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${featureLabel(hits[0])}`); }
   }
 
   // Deck vision
@@ -280,9 +290,9 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const normal = hits.filter((f) => !star.has(f));
     if (normal.length) signals.vision = Math.min(1, normal.length / 2);
     if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
-    if (hits.length) {
+    if (hits.length && full) {
       const label = [...starHits.map((f) => '★ ' + featureLabel(f)), ...normal.map(featureLabel)].slice(0, 3).join(', ');
-      reasons.unshift(`${starHits.length ? 'Perfect fit for' : 'Fits'} your vision: ${label}`);
+      full && reasons.unshift(`${starHits.length ? 'Perfect fit for' : 'Fits'} your vision: ${label}`);
     }
   }
 
@@ -291,13 +301,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const targets = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean) as Card[];
     const m = lookingForMatch(card, targets);
     if (m.value > 0) signals.lookingFor = m.value;
-    if (m.target && m.value >= tuning.lookingFor.minToShow) reasons.unshift(`Like your 🎯 ${m.target.name}`);
+    if (m.target && m.value >= tuning.lookingFor.minToShow) full && reasons.unshift(`Like your 🎯 ${m.target.name}`);
   }
 
   // Deep cut
   if (!card.edhrecRank || card.edhrecRank > tuning.spice.deepCutRank) {
     signals['spice.deepcut'] = 1;
-    if (spiceLevel(ctx.deck) >= 3) reasons.push('Deep cut: rarely played');
+    if (spiceLevel(ctx.deck) >= 3) full && reasons.push('Deep cut: rarely played');
   }
 
   // Theme notes
@@ -307,14 +317,14 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const hits = words.filter((x) => text.includes(x.replace(/s$/, '')));
     if (hits.length) {
       signals.theme = Math.min(1, hits.length / Math.min(2, words.length));
-      reasons.push(`Matches your theme: ${hits.join(', ')}`);
+      full && reasons.push(`Matches your theme: ${hits.join(', ')}`);
     }
   }
 
   // Collection
   if (ctx.settings.collectionOn && ctx.settings.collection.some((n) => norm(n) === norm(card.name))) {
     signals.owned = 1;
-    reasons.push('You own it');
+    full && reasons.push('You own it');
   }
 
   // Budget pressure
@@ -345,7 +355,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const partners = combos[0].cards.filter((n) => n !== card.name).join(' + ');
     if (mode === 'off') { signals.comboOff = 1; delete signals['spellbook.combo']; }
     if (mode === 'seek') signals.comboSeek = 1;
-    reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ''}`);
+    full && reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ''}`);
   }
 
   // Variety: don't serve near-copies of what you just saw
@@ -360,6 +370,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   let score = 0;
   for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
   // At higher spice, lead the "why" with synergy and put popularity last.
+  if (!full) return { card, score, signals, reasons, roles };
   const all = [...(cand?.reasons || []), ...reasons];
   const ordered = spiceLevel(ctx.deck) >= 3
     ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))]
@@ -369,10 +380,14 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
 export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[]): Scored[] {
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
-  return cards
+  // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
+  const ranked = cards
     .filter((c) => !excluded(c, ctx.deck, ctx.stats, identity))
-    .map((c) => scoreCard(c, pool.get(c.name), ctx))
+    .map((c) => scoreCard(c, pool.get(c.name), ctx, false))
     .sort((a, b) => b.score - a.score);
+  const top = Math.min(ranked.length, tuning.feed.reasonsTop);
+  for (let i = 0; i < top; i++) ranked[i] = scoreCard(ranked[i].card, pool.get(ranked[i].card.name), ctx);
+  return ranked;
 }
 
 /**
@@ -399,9 +414,16 @@ export function pickNext(
  * card comes from the strongest theme you're picking outside your deck goal,
  * so a side theme isn't drowned out by the goal boost.
  */
-export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number): Scored | undefined {
+export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string): Scored | undefined {
   const S = tuning.steering;
   const n = deck.swipeCount ?? 0;
+  // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
+  const B = tuning.balance;
+  const sideSlot = S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1;
+  if (gapRole && B.every > 0 && n % B.every === B.every - 1 && !sideSlot) {
+    const pick = ranked.find((r) => r.roles.includes(gapRole));
+    if (pick) return pick;
+  }
   if (S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
     const side = sideTheme(deck, m, S.sideMinAccepts);
     if (side) {

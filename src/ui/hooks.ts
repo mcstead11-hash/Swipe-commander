@@ -9,6 +9,7 @@ import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
 import { comboPieces, comboBadge } from '../engine/combos';
 import { momentum, sideTheme, promptAllowed } from '../engine/steer';
+import { biggestGap } from '../engine/balance';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -70,12 +71,14 @@ function useFeedInner(filter: FeedFilter) {
     if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctxM), ...ranked];
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
+    // Once staples are phasing in, every few cards fills the role you're furthest behind on.
+    const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity)?.role : undefined;
     const feedKey = filter.kind + ':' + ((filter as { role?: string }).role || '');
     const pinKey = deck.id + ':' + feedKey;
     const saved = deck.pinned?.[feedKey];
     const current = filter.kind === 'lands'
       ? pinCurrent(pin.current, pinKey, deck.history.length, ranked.filter((r) => !isBasic(r.card.name)), () => ranked.find((r) => !isBasic(r.card.name)), saved)
-      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickFeed(ranked, deck, ctxM.momentum, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth), saved);
+      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickFeed(ranked, deck, ctxM.momentum, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth, gapRole), saved);
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));

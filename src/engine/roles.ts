@@ -22,8 +22,14 @@ export function addCardOtags(name: string, tags: string[]) {
   if (!cardOtags.has(n)) cardOtags.set(n, new Set());
   for (const t of tags) cardOtags.get(n)!.add(t);
 }
+const otagCache = new WeakMap<Card, { v: number; t: string[] }>();
+/** The card's known otags (shared array: don't mutate). */
 export function otagsOf(card: Card): string[] {
-  return [...(cardOtags.get(norm(card.name)) || [])];
+  const hit = otagCache.get(card);
+  if (hit && hit.v === indexVersion) return hit.t;
+  const t = [...(cardOtags.get(norm(card.name)) || [])];
+  otagCache.set(card, { v: indexVersion, t });
+  return t;
 }
 
 const compiled = tuning.roles.map((r) => ({ key: r.key, res: r.patterns.map((p) => new RegExp(p, 'i')) }));
@@ -60,10 +66,15 @@ export function heuristicRoles(card: Card): string[] {
   return compiled.filter((r) => (r.key === 'draw' ? drawsCards(text, r.res) : r.res.some((re) => re.test(text)))).map((r) => r.key);
 }
 
+const roleCache = new WeakMap<Card, { v: number; r: string[] }>();
+/** The card's roles: Scryfall otags when known, rules text otherwise (shared array: don't mutate). */
 export function rolesOf(card: Card): string[] {
+  const hit = roleCache.get(card);
+  if (hit && hit.v === indexVersion) return hit.r;
   const tagged = otagIndex.get(norm(card.name));
-  if (tagged && tagged.size) return [...tagged];
-  return heuristicRoles(card);
+  const r = tagged && tagged.size ? [...tagged] : heuristicRoles(card);
+  roleCache.set(card, { v: indexVersion, r });
+  return r;
 }
 
 export function roleSource(card: Card): 'otag' | 'text' {
