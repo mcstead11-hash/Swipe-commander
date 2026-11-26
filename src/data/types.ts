@@ -86,6 +86,7 @@ export interface Deck {
   /** Half-finished signpost (direction) rounds, so reopening the deck resumes them. */
   directionDraft?: DirectionDraft;
   dismissedThemes?: string[]; // off-goal themes you said no to adding to the goal
+  themePrompts?: Record<string, { n: number; at: number }>; // "You keep picking X" declined (✕ or timed out) n times, with at = deck cards in that theme then
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;

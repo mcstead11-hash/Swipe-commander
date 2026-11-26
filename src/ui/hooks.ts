@@ -8,7 +8,7 @@ import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
 import { comboPieces, comboBadge } from '../engine/combos';
-import { momentum, sideTheme } from '../engine/steer';
+import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -79,7 +79,8 @@ function useFeedInner(filter: FeedFilter) {
     const rest = ranked.filter((r) => r !== current).slice(0, 3);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));
-    const side = filter.kind === 'main' ? sideTheme(deck, ctxM.momentum, tuning.steering.suggestAt) : undefined;
+    const cand = filter.kind === 'main' ? sideTheme(deck, ctxM.momentum, tuning.steering.suggestAt, true) : undefined;
+    const side = cand && promptAllowed(deck, cand.feature) ? cand : undefined;
     return { ranked, current, next: rest, status, flagsFor, comboFor, feedKey, side };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, (filter as { role?: string }).role]);

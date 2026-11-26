@@ -4,6 +4,7 @@ import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
 import { featureLabel } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
+import { declinePrompt } from '../engine/steer';
 import { SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
@@ -14,14 +15,15 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
   const { swipe, undo, loading, loadMore, superLike, updateDeck } = useStore();
   const { stats } = useStats();
   const deck = useDeck();
-  const [timedOut, setTimedOut] = useState<Set<string>>(new Set()); // suggestions that hid themselves this session
-  const side = feed.side && !timedOut.has(feed.side.feature) ? feed.side : undefined;
-  const addSide = (yes: boolean) => {
+  const side = feed.side;
+  // yes: add to goal. no (✕): stop prioritizing it. undefined: timed out. ✕ and timeout both count against showing it again.
+  const addSide = (yes?: boolean) => {
     if (!deck || !side) return;
     const v = deck.vision || { picks: [], features: [] };
+    const others = (deck.dismissedThemes || []).filter((f) => f !== side.feature);
     updateDeck(yes
-      ? { vision: { ...v, goalFeatures: [...(v.goalFeatures || []), side.feature] } }
-      : { dismissedThemes: [...(deck.dismissedThemes || []), side.feature] });
+      ? { vision: { ...v, goalFeatures: [...(v.goalFeatures || []), side.feature] }, dismissedThemes: others }
+      : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
   };
   const [details, setDetails] = useState(false);
   const cur = feed.current;
@@ -62,7 +64,7 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
           <button className="link" onClick={() => addSide(true)}>Add to Goal</button>
           <button className="link muted" onClick={() => addSide(false)} aria-label="No thanks">✕</button>
           <div key={side.feature} className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }}
-            onAnimationEnd={() => setTimedOut((s) => new Set(s).add(side.feature))} />
+            onAnimationEnd={() => addSide()} />
         </div>
       )}
       <div className="swipe-buttons">
