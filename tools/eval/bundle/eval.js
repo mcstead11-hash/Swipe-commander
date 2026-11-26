@@ -102,10 +102,8 @@ const tuning = {
    * Picks aren't added to the deck; their mechanics steer the feed.
    */
   direction: {
-    targetPicks: 5,
-    // rounds keep coming until you've picked this many cards
-    maxRounds: 12,
-    // ...or this many rounds have gone by (you can also tap Done any time)
+    rounds: 3,
+    // signpost rounds; pick as many of each round's cards as fit (or none)
     skipWeight: 1,
     // a skipped round counts against each shown card's mechanics this much
     passedWeight: 0.3,
@@ -220,8 +218,69 @@ const tuning = {
       politic: ["theme:politics"],
       group: ["theme:politics"]
     },
-    roundBoost: 1.5
+    roundBoost: 1.5,
     // how much the direction rounds favor cards matching your goal
+    // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
+    // Any word that is itself an otag in steering.otags ("bounce", "wheel", "clone") also matches.
+    otags: {
+      "give": ["donate"],
+      "giving": ["donate"],
+      "donat": ["donate"],
+      "gift": ["donate"],
+      "opponents stuff": ["donate"],
+      "opponents things": ["donate"],
+      "hand out": ["donate"],
+      "steal": ["theft", "threaten"],
+      "theft": ["theft"],
+      "borrow": ["threaten"],
+      "take their": ["theft", "threaten"],
+      "sacrific": ["sacrifice-outlet", "death-trigger"],
+      "aristocrat": ["sacrifice-outlet", "death-trigger"],
+      "dies": ["death-trigger"],
+      "death": ["death-trigger"],
+      "landfall": ["landfall", "lands-matter"],
+      "lands": ["lands-matter", "extra-land"],
+      "extra land": ["extra-land"],
+      "bounce": ["bounce"],
+      "return to hand": ["bounce"],
+      "blink": ["blink", "flicker-creature"],
+      "flicker": ["blink", "flicker-creature"],
+      "clone": ["clone"],
+      "copy": ["copy", "copy-spell"],
+      "reanimat": ["reanimate"],
+      "graveyard": ["self-mill", "reanimate"],
+      "self-mill": ["self-mill"],
+      "mill": ["mill"],
+      "wheel": ["wheel"],
+      "discard": ["discard", "discard-matters"],
+      "madness": ["madness"],
+      "group hug": ["group-hug"],
+      "help everyone": ["group-hug"],
+      "punish": ["punisher"],
+      "pillow": ["pillowfort"],
+      "leave me alone": ["pillowfort"],
+      "tax": ["tax"],
+      "extra combat": ["extra-combat"],
+      "counters": ["counters-matter"],
+      "+1/+1": ["counters-matter"],
+      "token": ["synergy-token"],
+      "go wide": ["synergy-token", "anthem"],
+      "anthem": ["anthem"],
+      "lifegain": ["synergy-lifegain", "lifegain-matters"],
+      "gain life": ["synergy-lifegain", "lifegain-matters"],
+      "drain": ["life-drain"],
+      "enchant": ["enchantress", "synergy-enchantment"],
+      "artifact": ["synergy-artifact"],
+      "equipment": ["synergy-equipment"],
+      "voltron": ["synergy-equipment"],
+      "chaos": ["coin-flip"],
+      "coin": ["coin-flip"],
+      "random": ["coin-flip"],
+      "vote": ["voting"],
+      "ping": ["pinger"],
+      "untap": ["untapper"],
+      "lure": ["lure"]
+    }
   },
   /* ---------- Combos (2-3 card infinites, via Commander Spellbook) ----------
    * Per deck: off = push combo-completing cards way down, flag = show an ∞
@@ -1905,12 +1964,16 @@ function goalQueries(features) {
   return features.filter((f) => !f.startsWith("role:")).map((f) => f.startsWith("otag:") ? `otag:${f.slice(5)}` : mechanicQuery(f)).filter((q) => !!q).slice(0, tuning.goal.feed.maxMechanics);
 }
 async function gather(ctx) {
-  var _a;
+  var _a, _b;
   const qs = goalQueries(((_a = ctx.deck.vision) == null ? void 0 : _a.goalFeatures) || []);
   const out = /* @__PURE__ */ new Map();
   for (const q of qs) {
+    const tag2 = (_b = /^otag:([a-z0-9-]+)$/.exec(q)) == null ? void 0 : _b[1];
     const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
-    for (const c of cards) if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
+    for (const c of cards) {
+      if (tag2) addCardOtags(c.name, [tag2]);
+      if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
+    }
   }
   return [...out.values()];
 }
@@ -1922,11 +1985,16 @@ function goalFeatures(text, pool = []) {
   for (const [phrase, feats] of Object.entries(tuning.goal.keywords)) {
     if (t.includes(phrase)) feats.forEach((f) => out.add(f));
   }
+  const tags = /* @__PURE__ */ new Set();
+  const starts = (p) => new RegExp("(^|[^a-z])" + p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).test(t);
+  for (const [phrase, ts] of Object.entries(tuning.goal.otags)) if (starts(phrase)) ts.forEach((x) => tags.add(x));
+  for (const tag2 of tuning.steering.otags) if (starts(tag2.replace(/-/g, " ")) || starts(tag2)) tags.add(tag2);
+  const otagFeats = [...tags].map((x) => "otag:" + x);
   const subs = new Set(pool.flatMap((c) => (c.typeLine.split(" — ")[1] || "").toLowerCase().split(/\s+/).filter(Boolean)));
   for (const raw of t.split(/[^a-z-]+/)) {
     for (const w of singulars(raw)) if (w.length > 2 && subs.has(w)) out.add("sub:" + w);
   }
-  return [...out];
+  return [...otagFeats, ...out];
 }
 function singulars(w) {
   const out = [w];
@@ -2047,11 +2115,11 @@ function clusterer(pool) {
 function rejectedFeatures(log) {
   const D = tuning.direction;
   const out = /* @__PURE__ */ new Map();
-  const liked = new Set(log.flatMap((r) => r.pick ? [...mech(r.pick)] : []));
+  const liked = new Set(log.flatMap((r) => r.picks.flatMap((p) => [...mech(p)])));
   for (const r of log) {
-    const w = r.pick ? D.passedWeight : D.skipWeight;
+    const w = r.picks.length ? D.passedWeight : D.skipWeight;
     for (const c of r.shown) {
-      if (r.pick && c.name === r.pick.name) continue;
+      if (r.picks.some((p) => p.name === c.name)) continue;
       for (const f of mech(c)) if (!liked.has(f)) out.set(f, (out.get(f) || 0) + w);
     }
   }
@@ -2099,7 +2167,18 @@ function nextRound(pool, cands, picks, shown, deck, perfect = /* @__PURE__ */ ne
   };
   const round = Math.floor(shown.size / D.cardsPerRound);
   if (!picks.length || round < D.openRounds) {
-    spread(D.cardsPerRound);
+    if (round === 0 && seed.length) {
+      for (const g of seed) {
+        if (out.length >= D.cardsPerRound - 1) break;
+        const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
+        if (x) out.push(x);
+      }
+      out.forEach((o) => {
+        const k = cluster(o.c);
+        if (k) seen.add(k);
+      });
+    }
+    spread(D.cardsPerRound - out.length);
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
     const picked = new Set(picks.flatMap((p) => [...mech(p)]));
@@ -2325,7 +2404,7 @@ function directionRun(s, persona, rounds, seed) {
     all.push(opts);
     const pick = persona === "pick" ? opts[Math.floor(r() * opts.length)] : null;
     if (pick) picks.push(pick);
-    log.push({ shown: opts, pick });
+    log.push({ shown: opts, picks: pick ? [pick] : [] });
   }
   return { rounds: all, pool };
 }
@@ -2362,9 +2441,9 @@ function rng(seed) {
   let s = seed || 1;
   return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 }
-function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, poolOtags = true, rounds = 5) {
+function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, poolOtags = true, rounds = tuning.direction.rounds, withGoal = false) {
   const lines = [];
-  const all = { n: 0, seen: 0, base: 0, vision: 0, first: [] };
+  const all = { n: 0, seen: 0, seen1: 0, base: 0, vision: 0, first: [], parsed: 0 };
   const byKind = {};
   for (const k of names) {
     const s = snapshots[k];
@@ -2381,19 +2460,37 @@ function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, po
         return ((_a = pool.get(n)) == null ? void 0 : _a.signals["edhrec.inclusion"]) ?? 0;
       });
       const kind = incl.reduce((a, b) => a + b, 0) / incl.length >= 0.15 ? "popular for this commander" : "off the EDHREC path";
-      const agg = byKind[kind] || (byKind[kind] = { n: 0, seen: 0, base: 0, vision: 0, first: [] });
+      const agg = byKind[kind] || (byKind[kind] = { n: 0, seen: 0, seen1: 0, base: 0, vision: 0, first: [], parsed: 0 });
+      const gf = withGoal ? goalFeatures(t.replace(/-/g, " ")) : [];
+      let runCards = cards, runPool = pool;
+      if (gf.length) {
+        runPool = new Map(pool);
+        runCards = [...cards];
+        for (const g of gf.filter((f) => f.startsWith("otag:"))) {
+          const tag2 = g.slice(5);
+          for (const n of s.otagMembers[tag2] || []) {
+            addCardOtags(n, [tag2]);
+            const c = cached(n);
+            if (c && !c.isLand && !runPool.has(n) && c.identity.every((i) => s.identity.includes(i))) {
+              runPool.set(n, { name: n, signals: {}, reasons: [] });
+              runCards.push(c);
+            }
+          }
+        }
+        bumpOtagVersion();
+      }
       for (let seed = 1; seed <= seeds; seed++) {
         const r = rng(seed * 97 + t.length);
         const deck = { commanders: s.commanders };
         const log = [], shown = /* @__PURE__ */ new Set(), picks = [];
         let first = 0;
         for (let i = 1; i <= rounds; i++) {
-          const opts = nextRound(cards, pool, picks, shown, deck, /* @__PURE__ */ new Set(), r, [], rejectedFeatures(log));
+          const opts = nextRound(runCards, runPool, picks, shown, deck, /* @__PURE__ */ new Set(), r, gf, rejectedFeatures(log));
           opts.forEach((c) => shown.add(c.name));
-          const hit = opts.find((c) => mem2.has(c.name)) || null;
-          if (hit && !first) first = i;
-          if (hit) picks.push(hit);
-          log.push({ shown: opts, pick: hit });
+          const hits = opts.filter((c) => mem2.has(c.name));
+          if (hits.length && !first) first = i;
+          picks.push(...hits);
+          log.push({ shown: opts, picks: hits });
         }
         const commanders = s.commanders.map((n) => cached(n)).filter((c) => !!c);
         const vis = visionFeatures(picks, commanders).features;
@@ -2403,6 +2500,8 @@ function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, po
             a.seen++;
             a.first.push(first);
           }
+          if (first === 1) a.seen1++;
+          if (gf.includes("otag:" + t)) a.parsed++;
           if (picks.length >= 2) a.base++;
           if (vis.slice(0, 3).includes("otag:" + t)) a.vision++;
         }
@@ -2414,7 +2513,7 @@ function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, po
     const y = [...x].sort((a, b) => a - b);
     return y.length ? y[Math.floor(y.length / 2)] : NaN;
   };
-  const fmt = (label, a) => `${label}: target shown by round ${rounds} ${Math.round(a.seen / a.n * 100)}% | 2+ on-target picks ${Math.round(a.base / a.n * 100)}% | in the top 3 theme chips ${Math.round(a.vision / a.n * 100)}% | median first round ${med(a.first)} (${a.n} runs)`;
+  const fmt = (label, a) => `${label}: ${withGoal ? `goal understood ${Math.round(a.parsed / a.n * 100)}% | ` : ""}shown in round 1 ${Math.round(a.seen1 / a.n * 100)}% | target shown by round ${rounds} ${Math.round(a.seen / a.n * 100)}% | 2+ on-target picks ${Math.round(a.base / a.n * 100)}% | in the top 3 theme chips ${Math.round(a.vision / a.n * 100)}% | median first round ${med(a.first)} (${a.n} runs)`;
   lines.push(fmt("ALL", all));
   for (const [kind, a] of Object.entries(byKind)) lines.push(fmt(kind, a));
   return lines.join("\n");

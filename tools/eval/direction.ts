@@ -41,7 +41,7 @@ export function directionRun(s: Snapshot, persona: 'skip' | 'pick', rounds: numb
     all.push(opts);
     const pick = persona === 'pick' ? opts[Math.floor(r() * opts.length)] : null;
     if (pick) picks.push(pick);
-    log.push({ shown: opts, pick });
+    log.push({ shown: opts, picks: pick ? [pick] : [] });
   }
   return { rounds: all, pool };
 }

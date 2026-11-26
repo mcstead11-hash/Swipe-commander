@@ -124,7 +124,7 @@ export interface Settings {
 export interface DirectionDraft {
   goal: string;
   goalDone: boolean;
-  log: { shown: string[]; pick: string | null }[];
+  log: { shown: string[]; pick?: string | null; picks?: string[] }[]; // pick: drafts saved before multi-select
   options: string[];
   shown: string[];
   perfect: string[];

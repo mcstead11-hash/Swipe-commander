@@ -62,3 +62,14 @@ describe('side themes', () => {
     expect(pickFeed(r, d, m, () => 0.99)!.card.name.startsWith('Donate')).toBe(true); // swipeCount 3 -> side slot
   });
 });
+
+describe('goal text to otags', () => {
+  it('maps free text to Scryfall mechanics', async () => {
+    const { goalFeatures } = await import('../src/engine/goal');
+    expect(goalFeatures('give my opponents stuff')).toContain('otag:donate');
+    expect(goalFeatures('bounce my lands for value')).toEqual(expect.arrayContaining(['otag:bounce', 'otag:lands-matter']));
+    expect(goalFeatures('keeping islands')).not.toContain('otag:pinger');
+    expect(goalFeatures('keeping islands')).not.toContain('otag:lands-matter');
+    expect(goalFeatures('+1/+1 counters everywhere')).toContain('otag:counters-matter');
+  });
+});

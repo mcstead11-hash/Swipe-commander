@@ -15,6 +15,7 @@ import { swipeDeck } from '../engine/swipe';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
+import { gather as gatherGoal } from '../sources/goal';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw']; // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -66,6 +67,8 @@ interface Actions {
   applyPackage(pkgName: string, names: string[]): Promise<void>;
   applyFinish(adds: { name: string; qty: number }[]): void;
   superLike(name: string, addToDeck: boolean): Promise<void>;
+  /** Pull the deck goal's own cards (Scryfall searches per goal mechanic) into the pool now. */
+  loadGoalCards(features: string[]): Promise<void>;
 }
 
 export type Store = Persisted & Session & Actions;
@@ -192,6 +195,14 @@ export const useStore = create<Store>((set, get) => {
       get().refreshCombos();
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(identity)).then((did) => { if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); } });
+    },
+
+    async loadGoalCards(features) {
+      const ctx = sourceCtx();
+      if (!ctx) return;
+      const cands = await gatherGoal({ ...ctx, deck: { ...ctx.deck, vision: { picks: [], features: [], ...ctx.deck.vision, goalFeatures: features } } });
+      await mergeCandidates(cands);
+      bumpOtagVersion();
     },
 
     updateDeck(patch) {

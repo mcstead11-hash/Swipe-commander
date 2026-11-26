@@ -9,6 +9,8 @@ import { steerFeatures } from './steer';
 /** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
 
 const mech = (c: Card) => new Set(featuresOf(c).filter(isMechanic));
+/** Did a pick match the goal? */
+export const hitsGoal = (c: Card, goal: string[]) => goal.some((g) => mech(c).has(g));
 
 function similarity(a: Set<string>, b: Set<string>) {
   if (!a.size || !b.size) return 0;
@@ -68,7 +70,8 @@ function clusterer(pool: Card[]) {
   };
 }
 
-export interface DirectionRound { shown: Card[]; pick: Card | null }
+/** One signpost round: the options shown and the ones you picked (none = "None of these"). */
+export interface DirectionRound { shown: Card[]; picks: Card[] }
 
 /**
  * Mechanics you've said "not this" to: every card in a skipped round, and
@@ -78,11 +81,11 @@ export interface DirectionRound { shown: Card[]; pick: Card | null }
 export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
   const D = tuning.direction;
   const out = new Map<string, number>();
-  const liked = new Set(log.flatMap((r) => (r.pick ? [...mech(r.pick)] : [])));
+  const liked = new Set(log.flatMap((r) => r.picks.flatMap((p) => [...mech(p)])));
   for (const r of log) {
-    const w = r.pick ? D.passedWeight : D.skipWeight;
+    const w = r.picks.length ? D.passedWeight : D.skipWeight;
     for (const c of r.shown) {
-      if (r.pick && c.name === r.pick.name) continue;
+      if (r.picks.some((p) => p.name === c.name)) continue;
       for (const f of mech(c)) if (!liked.has(f)) out.set(f, (out.get(f) || 0) + w);
     }
   }
@@ -139,7 +142,16 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
   };
   const round = Math.floor(shown.size / D.cardsPerRound); // 0-based
   if (!picks.length || round < D.openRounds) {
-    spread(D.cardsPerRound);
+    // Round 1 always shows your goal: the best card for each goal mechanic (up to all but one slot), then fresh directions.
+    if (round === 0 && seed.length) {
+      for (const g of seed) {
+        if (out.length >= D.cardsPerRound - 1) break;
+        const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
+        if (x) out.push(x);
+      }
+      out.forEach((o) => { const k = cluster(o.c); if (k) seen.add(k); });
+    }
+    spread(D.cardsPerRound - out.length);
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
     const picked = new Set(picks.flatMap((p) => [...mech(p)]));

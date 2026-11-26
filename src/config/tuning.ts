@@ -74,8 +74,7 @@ export const tuning = {
    * Picks aren't added to the deck; their mechanics steer the feed.
    */
   direction: {
-    targetPicks: 5, // rounds keep coming until you've picked this many cards
-    maxRounds: 12, // ...or this many rounds have gone by (you can also tap Done any time)
+    rounds: 3, // signpost rounds; pick as many of each round's cards as fit (or none)
     skipWeight: 1, // a skipped round counts against each shown card's mechanics this much
     passedWeight: 0.3, // the cards you didn't pick in a round you did pick from count a little against too
     rejectPenalty: 1.5, // how hard later rounds steer away from rejected mechanics
@@ -127,6 +126,22 @@ export const tuning = {
       attack: ['theme:attack'], combat: ['theme:attack', 'theme:big'], dragon: ['theme:dragons', 'sub:dragon'], politic: ['theme:politics'], group: ['theme:politics'],
     } as Record<string, string[]>,
     roundBoost: 1.5, // how much the direction rounds favor cards matching your goal
+    // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
+    // Any word that is itself an otag in steering.otags ("bounce", "wheel", "clone") also matches.
+    otags: {
+      'give': ['donate'], 'giving': ['donate'], 'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
+      'steal': ['theft', 'threaten'], 'theft': ['theft'], 'borrow': ['threaten'], 'take their': ['theft', 'threaten'],
+      'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death': ['death-trigger'],
+      'landfall': ['landfall', 'lands-matter'], 'lands': ['lands-matter', 'extra-land'], 'extra land': ['extra-land'],
+      'bounce': ['bounce'], 'return to hand': ['bounce'], 'blink': ['blink', 'flicker-creature'], 'flicker': ['blink', 'flicker-creature'],
+      'clone': ['clone'], 'copy': ['copy', 'copy-spell'], 'reanimat': ['reanimate'], 'graveyard': ['self-mill', 'reanimate'], 'self-mill': ['self-mill'],
+      'mill': ['mill'], 'wheel': ['wheel'], 'discard': ['discard', 'discard-matters'], 'madness': ['madness'],
+      'group hug': ['group-hug'], 'help everyone': ['group-hug'], 'punish': ['punisher'], 'pillow': ['pillowfort'], 'leave me alone': ['pillowfort'],
+      'tax': ['tax'], 'extra combat': ['extra-combat'], 'counters': ['counters-matter'], '+1/+1': ['counters-matter'],
+      'token': ['synergy-token'], 'go wide': ['synergy-token', 'anthem'], 'anthem': ['anthem'], 'lifegain': ['synergy-lifegain', 'lifegain-matters'], 'gain life': ['synergy-lifegain', 'lifegain-matters'],
+      'drain': ['life-drain'], 'enchant': ['enchantress', 'synergy-enchantment'], 'artifact': ['synergy-artifact'], 'equipment': ['synergy-equipment'], 'voltron': ['synergy-equipment'],
+      'chaos': ['coin-flip'], 'coin': ['coin-flip'], 'random': ['coin-flip'], 'vote': ['voting'], 'ping': ['pinger'], 'untap': ['untapper'], 'lure': ['lure'],
+    } as Record<string, string[]>,
   },
 
   /* ---------- Combos (2-3 card infinites, via Commander Spellbook) ----------

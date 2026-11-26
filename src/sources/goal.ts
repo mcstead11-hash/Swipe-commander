@@ -3,6 +3,7 @@ import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
 import { search, identityQuery } from '../data/cards';
 import { mechanicQuery } from './spice';
+import { addCardOtags } from '../engine/roles';
 
 /**
  * Deck goal: "What do you want this deck to do?" becomes mechanics (e.g.
@@ -18,12 +19,16 @@ export function goalQueries(features: string[]): string[] {
     .slice(0, tuning.goal.feed.maxMechanics);
 }
 
-async function gather(ctx: SourceContext): Promise<Candidate[]> {
+export async function gather(ctx: SourceContext): Promise<Candidate[]> {
   const qs = goalQueries(ctx.deck.vision?.goalFeatures || []);
   const out = new Map<string, Candidate>();
   for (const q of qs) {
+    const tag = /^otag:([a-z0-9-]+)$/.exec(q)?.[1];
     const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
-    for (const c of cards) if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
+    for (const c of cards) {
+      if (tag) addCardOtags(c.name, [tag]); // found by an otag search, so it has that otag
+      if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
+    }
   }
   return [...out.values()];
 }

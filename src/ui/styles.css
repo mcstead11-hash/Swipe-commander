@@ -401,3 +401,7 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 /* "You keep picking X. Add to goal" — quiet one-liner above the swipe buttons */
 .side-theme { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); margin: -4px 0 2px; }
 .side-theme .link { font-size: 13px; padding: 4px 6px; }
+/* Signpost multi-select: picked cards get a ring and a small check */
+.direction-hit.selected .card-img { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.direction-hit.selected::after { content: '✓'; position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; display: grid; place-items: center; }
+.perfect-btn.on { background: var(--accent); color: #fff; }

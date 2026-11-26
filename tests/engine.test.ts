@@ -234,14 +234,14 @@ describe('deck direction', () => {
   });
   it('a skipped round steers the next round away from those mechanics', () => {
     const shownR1 = [elves[0], counters[0], lands[0]];
-    const rej = rejectedFeatures([{ shown: [elves[0], counters[0]], pick: null }]);
+    const rej = rejectedFeatures([{ shown: [elves[0], counters[0]], picks: [] }]);
     expect(rej.get('sub:elf')).toBe(1);
     const r = nextRound(all, cands, [], new Set(shownR1.map((c) => c.name)), deck(), new Set(), () => 0, [], rej);
     expect(r[0].typeLine).toContain('Wurm');
     expect(r.filter((c) => c.typeLine.includes('Elf')).length).toBeLessThanOrEqual(1);
   });
   it('passed-over cards count lightly, and anything you picked is forgiven', () => {
-    const rej = rejectedFeatures([{ shown: [elves[0], counters[0], lands[0]], pick: elves[0] }, { shown: [elves[1], counters[1]], pick: null }]);
+    const rej = rejectedFeatures([{ shown: [elves[0], counters[0], lands[0]], picks: [elves[0]] }, { shown: [elves[1], counters[1]], picks: [] }]);
     expect(rej.has('sub:elf')).toBe(false);
     expect(rej.get('sub:hydra')).toBeCloseTo(1.3);
     expect(rej.get('sub:wurm')).toBeCloseTo(0.3);
