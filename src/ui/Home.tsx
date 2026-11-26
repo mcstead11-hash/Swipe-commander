@@ -96,10 +96,6 @@ function SettingsPanel() {
         <button className="btn ghost" onClick={() => { if (confirm('Clear your collection?')) updateSettings({ collection: [] }); }}>Clear</button>
       </div>
 
-      <label className="toggle">
-        <input type="checkbox" checked={settings.goalAI !== false} onChange={(e) => updateSettings({ goalAI: e.target.checked })} />
-        <span>Read my deck goals with Claude (through your worker; off = phrase list only)</span>
-      </label>
       <h5>Link proxy (for Moxfield links)</h5>
       <p className="muted small">Already set up: Moxfield and Archidekt links go through your Cloudflare worker. Leave this blank unless you want to use a different proxy.</p>
       <input className="input" inputMode="url" placeholder={`Using ${tuning.network.corsProxy.replace(/^https:\/\//, '').replace(/\/\?url=$/, '')}`} value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />

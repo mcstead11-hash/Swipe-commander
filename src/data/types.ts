@@ -120,7 +120,6 @@ export interface Settings {
   globalAffinity: Record<string, number>;
   pickCounts: Record<string, number>; // name -> times picked across decks
   gistId?: string;
-  goalAI?: boolean; // read the deck goal with Claude (default on)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;

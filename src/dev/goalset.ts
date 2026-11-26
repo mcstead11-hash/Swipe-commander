@@ -8,7 +8,7 @@ export interface GoalCase { text: string; steps: string[][]; not?: string[] }
 
 const TOKENS = ['otag:synergy-token', 'theme:tokens'];
 const SAC = ['otag:sacrifice-outlet', 'otag:death-trigger', 'theme:sacrifice'];
-const DRAIN = ['otag:life-drain', 'theme:burn'];
+const DRAIN = ['otag:life-drain', 'theme:burn', 'otag:punisher'];
 const PUMP = ['otag:anthem', 'theme:overrun'];
 const ATTACK = ['theme:attack', 'theme:overrun', 'otag:anthem', 'otag:extra-combat'];
 

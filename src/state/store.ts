@@ -16,7 +16,6 @@ import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
-import { setGoalAI } from '../engine/goalAI';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw']; // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -146,7 +145,6 @@ export const useStore = create<Store>((set, get) => {
     async hydrate() {
       const saved = await kvGet<Persisted>('app', 'state');
       if (saved) set({ ...saved, packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
-      setGoalAI(get().settings.goalAI !== false);
       // Warm the card cache for deck tiles on the home screen.
       getCards(get().decks.flatMap((d) => d.commanders)).then(() => set({ poolVersion: get().poolVersion + 1 }));
     },
@@ -389,7 +387,6 @@ export const useStore = create<Store>((set, get) => {
 
     updateSettings(patch) {
       set({ settings: { ...get().settings, ...patch } });
-      if ('goalAI' in patch) setGoalAI(patch.goalAI !== false);
       persist();
     },
 
