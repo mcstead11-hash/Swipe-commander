@@ -87,9 +87,12 @@ export function planFinish(input: FinishInput): FinishPlan {
     leftovers = ranked.slice(1);
   }
 
-  // Lands: up to the land target (never pad with lands when spells ran out),
-  // some nonbasics, the rest basics split by pips.
-  const landCap = () => Math.min(Math.max(0, 100 - stats.size), Math.max(0, Math.ceil(t.lands - stats.lands)));
+  // Lands: the rest of the 100 (only up to the land target when spells ran out,
+  // so a thin pool isn't padded with lands), some nonbasics, the rest basics split by pips.
+  // Filling to 100 matters when a spell we just added was a spell // land card: it moves
+  // the land count by half, and capping at the target again would leave the deck at 99.
+  const spellsRanOut = adds.length < spellsWanted;
+  const landCap = () => Math.max(0, spellsRanOut ? Math.min(100 - stats.size, Math.ceil(t.lands - stats.lands)) : 100 - stats.size);
   let landSlots = landCap();
   const share = identity.length <= 1 ? tuning.finish.nonbasicShareMono : tuning.finish.nonbasicShareMulti;
   const nonbasicCount = Math.round(landSlots * share);
