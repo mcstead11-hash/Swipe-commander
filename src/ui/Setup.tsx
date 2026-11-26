@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
+import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm, fold } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { featureLabel } from '../engine/score';
@@ -10,17 +10,26 @@ import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
 
+/** How many card images to show in a picker's results. Fewer, bigger results read better than a long name list. */
+const PICK_RESULTS = 6;
+
 function CardPicker({ label, value, onPick, query }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<string[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
   useEffect(() => {
     const t = setTimeout(async () => {
-      if (q.trim().length < 2) return setHits([]);
-      if (query) setHits((await search(`${query} ${nameQuery(q)}`, 1, 'edhrec')).map((c) => c.name).slice(0, 10));
-      else setHits(await autocomplete(q));
+      if (q.trim().length < 2) { setHits([]); setCards([]); return; }
+      if (query) {
+        // Names that start with what was typed first, then by popularity.
+        const f = fold(q);
+        const res = await search(`${query} ${nameQuery(q)}`, 1, 'edhrec');
+        setCards(res.sort((a, b) => Number(!fold(a.name).startsWith(f)) - Number(!fold(b.name).startsWith(f))).slice(0, PICK_RESULTS));
+      } else setHits(await autocomplete(q));
     }, 220);
     return () => clearTimeout(t);
   }, [q, query]);
+  const pick = (c: Card) => { onPick(c); setQ(''); setHits([]); setCards([]); };
   if (value) {
     return (
       <div className="picked">
@@ -34,10 +43,19 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
     <div className="field">
       <span>{label}</span>
       <input className="input" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {hits.length > 0 && (
+      {query && q.trim().length >= 2 && cards.length > 0 && (
+        <div className="pick-grid">
+          {cards.map((c) => (
+            <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
+              {c.images[0] ? <img src={c.images[0]} alt={c.name} loading="lazy" draggable={false} /> : <span className="pick-fallback">{c.name}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {!query && hits.length > 0 && (
         <ul className="list">
           {hits.slice(0, 8).map((h) => (
-            <li key={h} onClick={async () => { const c = await getCard(h); if (c) { onPick(c); setQ(''); setHits([]); } }}>{h}</li>
+            <li key={h} onClick={async () => { const c = await getCard(h); if (c) pick(c); }}>{h}</li>
           ))}
         </ul>
       )}
