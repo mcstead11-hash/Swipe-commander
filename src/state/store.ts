@@ -9,16 +9,14 @@ import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
-import { featuresOf, steeringFeatures, otagsOf } from '../engine/roles';
-import { isMechanic } from '../engine/score';
+import { featuresOf, otagsOf } from '../engine/roles';
 import { learn } from '../engine/score';
-import { swipeDeck } from '../engine/swipe';
+import { swipeDeck, swipeSignal, starVision } from '../engine/swipe';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 
-const ORDER = ['otag', 'theme', 'sub', 'kw'];
 /** Basics and "any number of cards named …" cards can have several copies. */
 const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -51,7 +49,8 @@ interface Actions {
   deleteDeck(id: string): void;
   openDeck(id?: string): Promise<void>;
   updateDeck(patch: Partial<Deck>): void;
-  swipe(name: string, dir: SwipeDir): void;
+  /** `strong`: definitely yes (right) / definitely not (left). */
+  swipe(name: string, dir: SwipeDir, strong?: boolean): void;
   addCard(name: string, by: AddSource, board?: 'main' | 'maybe'): Promise<void>;
   removeCard(name: string): void;
   setQty(name: string, qty: number): void;
@@ -109,6 +108,19 @@ export const useStore = create<Store>((set, get) => {
     persist();
     clearTimeout(comboTimer);
     comboTimer = setTimeout(() => get().refreshCombos(), 1500);
+  };
+
+  /** Scryfall otags arrive a moment later; for a perfect-fit card they become the lead (starred) themes. */
+  const starOtags = (card: Card) => {
+    lookupOtags(card).then((tags) => {
+      const cur = deck();
+      if (!cur?.vision || !tags.length || !cur.vision.perfect?.includes(card.name)) return;
+      const tf = tags.map((t) => 'otag:' + t);
+      const v2 = cur.vision;
+      set({ decks: get().decks.map((x) => (x.id === cur.id ? { ...x, vision: { ...v2, features: [...new Set([...tf, ...v2.features])], starred: [...new Set([...tf, ...(v2.starred || [])])] } } : x)) });
+      persist();
+      get().refreshCombos(); // re-runs sources, including the 🎯 otag searches
+    }).catch(() => undefined);
   };
 
   const applyLearning = (features: string[], signal: number) => {
@@ -231,10 +243,11 @@ export const useStore = create<Store>((set, get) => {
       mutateDeck((d) => ({ ...d, ...patch }));
     },
 
-    swipe(name, dir) {
-      const r = swipeDeck(deck()!, get().settings, name, dir);
+    swipe(name, dir, strong = false) {
+      const r = swipeDeck(deck()!, get().settings, name, dir, strong);
       set({ settings: r.settings });
       mutateDeck(() => r.deck);
+      if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }
       // Steering pulls in more cards: accepting a card brings its mechanics' other cards into the pool.
       if (dir !== 'left') {
         const c = cached(name);
@@ -318,7 +331,8 @@ export const useStore = create<Store>((set, get) => {
       let vision = d.vision;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
-        ({ affinity, global } = reverse(last.features, { right: L.right, left: L.left, up: L.maybe }[last.dir]));
+        ({ affinity, global } = reverse(last.features, swipeSignal(last.dir, last.strong)));
+        if (last.strong && last.dir === 'right') vision = last.prevVision;
         swipeCount = Math.max(0, swipeCount - 1);
         if (last.dir === 'left') {
           const rest = { ...skips };
@@ -445,34 +459,16 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       if (!card || !d) return;
       const features = featuresOf(card);
-      const mech = steeringFeatures(card).filter((f) => isMechanic(f) && !f.startsWith('type:')).sort((a, b) => ORDER.indexOf(a.split(':')[0]) - ORDER.indexOf(b.split(':')[0])).slice(0, tuning.direction.superLikeFeatures);
       const { affinity, global } = applyLearning(features, tuning.learning.superLike);
       set({ settings: { ...get().settings, globalAffinity: global } });
-      const v = d.vision || { picks: [], features: [] };
-      const vision = {
-        ...v,
-        picks: v.picks.includes(card.name) ? v.picks : [...v.picks, card.name],
-        perfect: [...new Set([...(v.perfect || []), card.name])],
-        features: [...new Set([...v.features, ...mech])],
-        starred: [...new Set([...(v.starred || []), ...mech])],
-        offThemes: v.offThemes?.filter((f) => !mech.includes(f)),
-      };
+      const vision = starVision(d.vision, card);
       mutateDeck((x) => {
         const inMain = x.cards.some((c) => c.name === card.name && c.board === 'main');
         const add = addToDeck && !inMain;
         const cards = add ? [...x.cards.filter((c) => c.name !== card.name), { name: card.name, qty: 1, board: 'main' as const, addedBy: 'search' as const }] : x.cards;
         return { ...x, cards, vision, affinity, history: [...x.history, { kind: 'superLike', name: card.name, prevVision: d.vision, added: add, features }] };
       });
-      // Scryfall otags arrive a moment later; they become the lead themes.
-      lookupOtags(card).then((tags) => {
-        const cur = deck();
-        if (!cur?.vision || !tags.length || !cur.vision.perfect?.includes(card.name)) return;
-        const tf = tags.map((t) => 'otag:' + t);
-        const v2 = cur.vision;
-        set({ decks: get().decks.map((x) => (x.id === cur.id ? { ...x, vision: { ...v2, features: [...new Set([...tf, ...v2.features])], starred: [...new Set([...tf, ...(v2.starred || [])])] } } : x)) });
-        persist();
-        get().refreshCombos(); // re-runs sources, including the 🎯 otag searches
-      }).catch(() => undefined);
+      starOtags(card);
     },
 
     applyFinish(adds, cuts = []) {

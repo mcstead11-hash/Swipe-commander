@@ -54,7 +54,7 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   for (let i = deck.history.length - 1; i >= 0 && age < S.window; i--) {
     const a = deck.history[i];
     let sign = 0;
-    if (a.kind === 'swipe') sign = a.dir === 'right' ? S.accept : a.dir === 'up' ? S.maybe : S.skip;
+    if (a.kind === 'swipe') sign = a.dir === 'right' ? (a.strong ? S.strongYes : S.accept) : a.dir === 'up' ? S.maybe : a.strong ? S.strongNo : S.skip;
     else if (a.kind === 'add') sign = S.add;
     else if (a.kind === 'superLike') sign = S.superLike;
     else continue;

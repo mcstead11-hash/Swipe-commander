@@ -36,7 +36,7 @@ export interface DeckCard {
 export type SwipeDir = 'right' | 'left' | 'up';
 
 export type DeckAction =
-  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[]; prevSkip?: { n: number; at: number } }
+  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[]; prevSkip?: { n: number; at: number }; strong?: boolean; prevVision?: DeckVision }
   | { kind: 'add'; name: string; features: string[] }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }

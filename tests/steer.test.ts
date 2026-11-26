@@ -94,3 +94,40 @@ describe('side-theme prompt gating', () => {
     expect(promptAllowed(withN(30, d), f)).toBe(false);
   });
 });
+
+describe('definitely yes / definitely not', () => {
+  it('definitely yes adds the card, stars its mechanics, and steers harder than a plain add', async () => {
+    const { skipState } = await import('../src/engine/score');
+    const { cards, cands } = pool();
+    const plain = swipeDeck(deck({ spice: 2 }), settings, 'Donate 0', 'right').deck;
+    const strong = swipeDeck(deck({ spice: 2 }), settings, 'Donate 0', 'right', true).deck;
+    expect(strong.cards.some((c) => c.name === 'Donate 0' && c.board === 'main')).toBe(true);
+    expect(strong.vision?.perfect).toContain('Donate 0');
+    expect(strong.vision?.starred).toContain('otag:donate');
+    const last = strong.history[strong.history.length - 1];
+    expect(last.kind === 'swipe' && last.strong).toBe(true);
+    const score = (d: typeof plain) => rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []).find((x) => x.card.name === 'Donate 7')!.score;
+    expect(score(strong)).toBeGreaterThan(score(plain));
+    expect(skipState(strong, 'Donate 0')).toBeNull();
+  });
+
+  it('definitely not blacklists at once and pushes its mechanics down harder than a skip', async () => {
+    const { skipState } = await import('../src/engine/score');
+    const { cards, cands } = pool();
+    const plain = swipeDeck(deck({ spice: 2 }), settings, 'Sac 0', 'left').deck;
+    const strong = swipeDeck(deck({ spice: 2 }), settings, 'Sac 0', 'left', true).deck;
+    expect(skipState(plain, 'Sac 0')).toBe('skipped');
+    expect(skipState(strong, 'Sac 0')).toBe('blacklisted');
+    const score = (d: typeof plain) => rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []).find((x) => x.card.name === 'Sac 7')!.score;
+    expect(score(strong)).toBeLessThan(score(plain));
+    // other cards with the theme still show (pushed down, never hidden)
+    expect(rank(cards, cands, { deck: strong, stats: deckStats(strong), baseline, settings }, []).some((x) => x.card.name === 'Sac 7')).toBe(true);
+  });
+
+  it('swipe-up maybe is never strong', () => {
+    const d = swipeDeck(deck({ spice: 2 }), settings, 'Donate 0', 'up', true).deck;
+    const last = d.history[d.history.length - 1];
+    expect(last.kind === 'swipe' && last.strong).toBeFalsy();
+    expect(d.cards.find((c) => c.name === 'Donate 0')?.board).toBe('maybe');
+  });
+});
