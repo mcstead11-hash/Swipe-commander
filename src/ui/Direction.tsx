@@ -3,10 +3,10 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from '../engine/direction';
+import { nextRound, visionFeatures, cardThemes, rejectedFeatures, type DirectionRound } from '../engine/direction';
 import { goalFeatures, goalPlan, rankChips } from '../engine/goal';
 import { steeringFeatures } from '../engine/roles';
-import { featureLabel } from '../engine/score';
+import { featureLabel, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
@@ -86,7 +86,10 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
 
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
   const inferred = useMemo(() => visionFeatures(picks, commanders, perfect), [picks, commanders, perfect]);
-  const chips = [...new Set([...goalFeats, ...inferred.features])].filter((f) => !dropped.has(f));
+  const chips = (() => {
+    const seen = new Set<string>();
+    return [...goalFeats, ...inferred.features].filter((f) => !dropped.has(f) && !seen.has(chipKey(f)) && !!seen.add(chipKey(f)));
+  })();
   const rankedChips = useMemo(() => rankChips(tuning.goal.chips, commanders, poolCards, steeringFeatures), [commanders, poolCards]);
   const [moreChips, setMoreChips] = useState(false);
   const isStar = (f: string) => starToggle.get(f) ?? inferred.starred.includes(f);
@@ -219,7 +222,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
             <div className="chips">
               {chips.map((f) => (
                 <span key={f} className={'chip on' + (isStar(f) ? ' star' : '')}>
-                  <button onClick={() => setStarToggle(new Map(starToggle).set(f, !isStar(f)))}>{isStar(f) ? '★ ' : ''}{featureLabel(f)}</button>
+                  <button onClick={() => setStarToggle(new Map(starToggle).set(f, !isStar(f)))}>{isStar(f) ? '★ ' : ''}{chipLabel(f)}</button>
                   <button onClick={() => setDropped(new Set([...dropped, f]))}>×</button>
                 </span>
               ))}
@@ -251,6 +254,7 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
                 <CardImage card={c} />
                 {c.gameChanger && <GcStamp />}
               </button>
+              {(() => { const t = cardThemes(c, poolCards); return t.length > 0 && <div className="card-themes">{t.map(chipLabel).join(' · ')}</div>; })()}
               <button className={'perfect-btn' + (perfect.has(c.name) && selected.has(c.name) ? ' on' : '')} onClick={() => toggle(c, true)}>★ Perfect Fit</button>
             </div>
           ))}
@@ -317,7 +321,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
           <div className="chips">
             {v.features.map((f) => (
               <span key={f} className={'chip on' + (starred.has(f) ? ' star' : '')}>
-                <button onClick={() => updateDeck({ vision: { ...v, starred: starred.has(f) ? [...starred].filter((x) => x !== f) : [...starred, f] } })}>{starred.has(f) ? '★ ' : ''}{featureLabel(f)}</button>
+                <button onClick={() => updateDeck({ vision: { ...v, starred: starred.has(f) ? [...starred].filter((x) => x !== f) : [...starred, f] } })}>{starred.has(f) ? '★ ' : ''}{chipLabel(f)}</button>
                 <button onClick={() => updateDeck({ vision: { ...v, features: v.features.filter((x) => x !== f), starred: [...starred].filter((x) => x !== f) } })}>×</button>
               </span>
             ))}

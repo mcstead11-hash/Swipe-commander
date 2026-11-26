@@ -91,7 +91,7 @@ export function affinityScore(features: string[], deck: Deck, settings: Settings
 const THEME_LABELS: Record<string, string> = {
   gifts: 'giving opponents things', theft: 'stealing', sacrifice: 'sacrifice', transform: 'flip/transform cards',
   cheat: 'cheating creatures into play', animate: 'animating noncreatures', overrun: 'team pump finishers', 'artifact-tokens': 'artifact tokens (treasure, clues, food)',
-  sagas: 'sagas', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
+  sagas: 'sagas', superfriends: 'superfriends', vehicles: 'vehicles', equipment: 'equipment', auras: 'auras', historic: 'legendaries & historic', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const tutorCache = new WeakMap<Deck, number>();
@@ -120,6 +120,10 @@ function goalCardCount(deck: Deck, gf: string[]): number {
 }
 
 export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
+/** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
+export const chipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase());
+/** Key that treats near-identical themes as one chip (theme:mill, kw:mill, otag:mill). */
+export const chipKey = (f: string) => chipLabel(f).toLowerCase().replace(/s matter$/, '').replace(/s$/, '');
 const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;

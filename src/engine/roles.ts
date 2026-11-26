@@ -144,15 +144,24 @@ function computeFeatures(card: Card): string[] {
   f.push('mv:' + Math.min(6, Math.round(card.mv)));
   for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
   for (const [label, re] of THEME_HINTS) if (re.test(card.oracle)) f.push('theme:' + label);
-  for (const t of otagsOf(card)) f.push('otag:' + t);
+  const tl = card.typeLine.toLowerCase();
+  for (const [label, re] of TYPE_THEMES) if (re.test(tl) && !f.includes('theme:' + label)) f.push('theme:' + label);
+  const selfMillWrong = /mills?\b/i.test(card.oracle) && !SELF_MILL.test(card.oracle);
+  for (const t of otagsOf(card)) if (!(t === 'self-mill' && selfMillWrong)) f.push('otag:' + t);
   return f;
 }
+
+/** A card whose own type is a deck direction (a planeswalker reads as Superfriends). */
+const TYPE_THEMES: [string, RegExp][] = [['superfriends', /\bplaneswalker\b/], ['vehicles', /\bvehicle\b/], ['equipment', /\bequipment\b/], ['auras', /\baura\b/], ['sagas', /\bsaga\b/]];
+/** Mill text that hits you (not "target player mills" / "each opponent mills"). */
+const SELF_MILL = /(^|\n|[.:,] )(you )?mills? (a|an|one|two|three|four|five|six|seven|x|\d+|that many|cards)\b|\byou mill\b|into your graveyard/i;
 
 const THEME_HINTS: [string, RegExp][] = [
   ['counters', /\+1\/\+1 counter/i],
   ['tokens', /create .* token/i],
   ['sacrifice', /sacrifice (a|another)/i],
-  ['graveyard', /graveyard/i],
+  // Your own graveyard as a resource (not "exile each opponent's graveyard").
+  ['graveyard', /your graveyard|cards? in graveyards|from (a|any) graveyard|graveyards? (to|onto) the battlefield/i],
   ['lifegain', /gain .* life|lifelink/i],
   ['spells', /instant or sorcery/i],
   ['artifacts', /artifact/i],
@@ -175,6 +184,12 @@ const THEME_HINTS: [string, RegExp][] = [
   ['dragons', /\bdragon\b/i],
   ['politics', /each player|each opponent may|vote|goad/i],
   ['gifts', /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
+  // Card types that are deck directions in their own right.
+  ['superfriends', /\bplaneswalkers?\b|loyalty (counter|abilit)/i],
+  ['vehicles', /\bvehicles?\b|\bcrew(ed)?\b/i],
+  ['equipment', /\bequipment\b|equipped creature|\bequip\b/i],
+  ['auras', /\bauras?\b|enchanted creature/i],
+  ['historic', /\bhistoric\b|legendary (creatures?|spells?|permanents?)\b/i],
   ['ninjutsu', /ninjutsu|unblocked/i],
   ['sagas', /\bsagas?\b|lore counter|chapter/i],
   // Turning noncreatures into creatures (Tezzeret, March of the Machines, manlands of artifacts)
