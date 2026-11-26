@@ -49,3 +49,36 @@ describe('themes ignore passing mentions', () => {
     expect(themes(card('Flicker', { typeLine: 'Instant', oracle: "Exile target creature you control, then return that card to the battlefield under its owner's control." }))).toContain('theme:blink');
   });
 });
+
+import { isSideTheme } from '../src/engine/steer';
+import { chipLabel } from '../src/engine/score';
+describe('"You keep picking X" only offers real themes', () => {
+  it('blocks roles and broad tags', () => {
+    for (const f of ['otag:card-advantage', 'otag:draw', 'otag:ramp', 'otag:mana-rock', 'otag:spot-removal', 'otag:creature-removal', 'otag:board-wipe',
+      'otag:tutor', 'otag:counterspell', 'otag:protects-permanent', 'theme:draw', 'theme:etb', 'theme:artifacts', 'role:draw', 'kw:flying', 'type:creature'])
+      expect(isSideTheme(f), f).toBe(false);
+  });
+  it('allows deck directions', () => {
+    for (const f of ['otag:landfall', 'otag:synergy-token', 'otag:counters-matter', 'otag:sacrifice-outlet', 'otag:reanimate', 'otag:recursion',
+      'theme:tokens', 'theme:counters', 'theme:landfall', 'theme:superfriends', 'otag:blink'])
+      expect(isSideTheme(f), f).toBe(true);
+  });
+  it('names themes in Title Case', () => {
+    expect(chipLabel('otag:synergy-token')).toBe('Tokens Matter');
+    expect(chipLabel('otag:sacrifice-outlet')).toBe('Sacrifice Outlet');
+  });
+});
+
+describe('evergreen keywords are not themes unless the card cares', () => {
+  it('a flyer is not a Flying card; a flyers lord is', () => {
+    const bird = card('Bird', { typeLine: 'Creature — Bird', keywords: ['Flying'], oracle: 'Flying, vigilance\nWhen this enters, draw a card.' });
+    expect(themes(bird)).not.toContain('theme:flying');
+    expect(themeFeaturesOf(bird).some((f) => f.includes('flying') || f.includes('vigilance'))).toBe(false);
+    expect(themes(card('Lord', { typeLine: 'Creature', oracle: 'Flying\nOther creatures you control with flying get +1/+1.' }))).toContain('theme:flying');
+    expect(themes(card('Wall', { typeLine: 'Creature', oracle: "This can't be blocked except by creatures with flying." }))).not.toContain('theme:flying');
+  });
+  it('lifelink on the card itself is not lifegain; granting it is', () => {
+    expect(themes(card('Vamp', { typeLine: 'Creature', keywords: ['Lifelink'], oracle: 'Lifelink' }))).not.toContain('theme:lifegain');
+    expect(themes(card('Banner', { typeLine: 'Enchantment', oracle: 'Creatures you control have lifelink.' }))).toContain('theme:lifegain');
+  });
+});

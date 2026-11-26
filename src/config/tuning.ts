@@ -300,7 +300,7 @@ export const tuning = {
       'theme:counters': 'o:"+1/+1 counter"', 'theme:tokens': 'o:create o:token',
       'theme:graveyard': 'o:graveyard', 'theme:lifegain': '(o:"gain" o:"life" or keyword:lifelink)', 'theme:spells': 'o:"instant or sorcery"',
       'theme:superfriends': '(t:planeswalker or o:"loyalty" or o:proliferate or o:"planeswalkers you control" or o:"planeswalker spell")', 'theme:vehicles': '(t:vehicle or o:vehicle or o:crew)', 'theme:equipment': '(t:equipment or o:equipped)', 'theme:auras': '(t:aura or o:aura)', 'theme:historic': '(o:historic or o:legendary)', 'theme:artifacts': 'o:artifact', 'theme:enchantments': 'o:enchantment', 'theme:etb': 'o:enters', 'theme:attack': 'o:attacks',
-      'theme:discard': 'o:discard', 'theme:flying': 'keyword:flying', 'theme:blink': 'o:exile o:return o:battlefield',
+      'theme:discard': 'o:discard', 'theme:flying': '(o:"with flying" or o:"flying creatures")', 'theme:blink': 'o:exile o:return o:battlefield',
       'theme:landfall': '(keyword:landfall or o:"land you control enters" or o:"land enters" or o:"lands you control enter" or o:"additional land" or o:"land cards from your graveyard" or o:"for each land you control")',
       'theme:gifts': '(o:"opponent creates" or o:"opponent gains control" or o:"target player creates")',
       'theme:theft': '(o:"gain control of" or o:"you don\'t own")', 'theme:sacrifice': 'o:"sacrifice another"',
@@ -363,6 +363,13 @@ export const tuning = {
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
+    // Never offered as a side theme ("You keep picking X") or given side slots: roles every deck runs
+    // (draw, ramp, removal, tutors...) and tags too broad to be a deck direction. Role otags in `roles` are blocked too.
+    notThemes: ['card-advantage', 'card-selection', 'draw', 'impulse-draw', 'cantrip', 'loot', 'rummage', 'ramp', 'land-ramp', 'mana-rock', 'mana-dork',
+      'mana-source', 'fixing', 'cost-reducer', 'ritual', 'untapper', 'removal', 'spot-removal', 'creature-removal', 'artifact-removal', 'enchantment-removal',
+      'bounce', 'pacifism', 'edict', 'board-wipe', 'sweeper', 'counterspell', 'tutor', 'tutor-land', 'protects-permanent', 'hexproof-granter',
+      'indestructible-granter', 'protection', 'interaction', 'fog', 'graveyard-hate', 'hand-disruption', 'symmetrical', 'cast-trigger',
+      'etb', 'transform', 'artifacts', 'enchantments', 'attack', 'discard'] as string[],
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',
