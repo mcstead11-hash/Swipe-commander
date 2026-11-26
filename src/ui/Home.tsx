@@ -23,11 +23,9 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
       <div className="home-actions">
         <button className="action-card primary" onClick={onNew}>
           <b>New Deck</b>
-          <span>Start from a commander</span>
         </button>
         <button className="action-card" onClick={onUpgrade}>
           <b>Upgrade / Finish</b>
-          <span>Import a list and improve it</span>
         </button>
       </div>
       {decks.length > 0 && <h5>Your Decks</h5>}
@@ -58,14 +56,14 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
       </ul>
       <button className="challenge-tile" onClick={onChallenge}>
         <span className="challenge-dice">🎲</span>
-        <span><b>Challenge</b><span className="muted small"> Roll a surprising commander and a theme to build around</span></span>
+        <span><b>Challenge</b><span className="muted small">Feeling lucky? Spin for a commander and a theme.</span></span>
         <span className="chev" aria-hidden>›</span>
       </button>
-      <h5>Library</h5>
+      <h5>More</h5>
       <div className="tool-list">
-        {([['baseline', 'Favorite Decks', 'Decks the app learns your habits from'], ['packages', 'Packages', 'Card bundles you add in one tap'], ['settings', 'Collection & Sync', 'Your cards, link proxy and backups']] as const).map(([k, label, sub]) => (
+        {([['baseline', 'Favorite Decks'], ['packages', 'Packages'], ['settings', 'Collection & Sync']] as const).map(([k, label]) => (
           <button key={k} className={'tab-link' + (panel === k ? ' on' : '')} onClick={() => setPanel(panel === k ? '' : k)} aria-expanded={panel === k}>
-            <span><b>{label}</b><span className="muted small">{sub}</span></span>
+            <span><b>{label}</b></span>
             <span className="chev" aria-hidden>›</span>
           </button>
         ))}
