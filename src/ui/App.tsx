@@ -28,6 +28,9 @@ export function App() {
   const { stats } = useStats();
 
   useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
+  // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
+  const quiet = screen === 'deck' && !!deck && tab === 'swipe';
+  useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
   if (!ready) return <div className="loading">Loading…</div>;
 

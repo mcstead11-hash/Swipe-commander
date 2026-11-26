@@ -612,10 +612,10 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 #root { overflow-x: clip; }
 
 /* Open-forge sparks behind Home (canvas) */
-.forge-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.home > *:not(.forge-embers) { position: relative; z-index: 1; }
-/* Sparks fly in front of the content (they never block taps) */
-.forge-embers { z-index: 2; mix-blend-mode: screen; }
+.forge-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity .4s; }
+/* Sparks live behind every screen: everything in the app sits above the canvas. */
+#root > :not(.forge-embers) { position: relative; z-index: 1; }
+body[data-embers='off'] .forge-embers { opacity: 0; }
 
 /* Hammer strike when a card is added. The hammer follows the drag and lands at the Add point. */
 .strike { position: absolute; inset: 0; z-index: 6; pointer-events: none; --hx: 90px; }

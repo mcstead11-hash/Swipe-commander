@@ -50,6 +50,8 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     };
     const frame = (now: number) => {
       if (!running) return;
+      // Quiet screens (the swipe stack) get no sparks; skip drawing until we leave.
+      if (document.body.dataset.embers === 'off') { if (ps.length) { ctx.clearRect(0, 0, w, h); ps.length = 0; } last = now; raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(.05, (now - last) / 1000); last = now;
       ctx.clearRect(0, 0, w, h);
       // Forge mouth glow along the bottom, breathing slowly.
