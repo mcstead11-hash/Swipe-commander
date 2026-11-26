@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { deckNotes, bracketStatus } from '../engine/stats';
-import { exportText } from '../engine/importExport';
+import { exportText, SITE_INFO } from '../engine/importExport';
 import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { VisionSummary } from './Direction';
@@ -11,18 +11,18 @@ import { relevantCombos, comboMode } from '../engine/combos';
 
 export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
   const { deck, stats } = useStats();
-  const { baseline, combos, updateDeck, identity } = useStore();
+  const { baseline, combos, updateDeck, identity, settings } = useStore();
+  const site = settings.deckSite ?? 'moxfield';
   const [copied, setCopied] = useState('');
   if (!deck || !stats) return null;
   const notes = deckNotes(stats, baseline, identity);
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
 
-  const doExport = async (style: 'moxfield' | 'archidekt' | 'plain') => {
-    const text = exportText(deck.commanders, deck.cards, style, deck.companion);
+  const doExport = async (style: 'site' | 'plain') => {
+    const text = exportText(deck.commanders, deck.cards, style === 'site' ? site : 'plain', deck.companion);
     try { await navigator.clipboard.writeText(text); setCopied(style); } catch { setCopied(''); window.prompt('Copy your list', text); }
-    if (style === 'moxfield') window.open('https://moxfield.com/decks/personal', '_blank');
-    if (style === 'archidekt') window.open('https://archidekt.com/sandbox', '_blank');
+    if (style === 'site') window.open(SITE_INFO[site].open, '_blank');
     setTimeout(() => setCopied(''), 2500);
   };
 
@@ -64,11 +64,10 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
 
       <h5>Export</h5>
       <div className="row wrap">
-        <button className="btn ghost" onClick={() => doExport('moxfield')}>{copied === 'moxfield' ? 'Copied' : 'Moxfield'}</button>
-        <button className="btn ghost" onClick={() => doExport('archidekt')}>{copied === 'archidekt' ? 'Copied' : 'Archidekt'}</button>
-        <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Text'}</button>
+        <button className="btn ghost" onClick={() => doExport('site')}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
+        <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
       </div>
-      <p className="muted small">Copies the list and opens the site so you can paste it into its import box.</p>
+      <p className="muted small">Copies the list and opens {SITE_INFO[site].label} so you can paste it in. You can switch sites under Home &gt; Collection &amp; Sync.</p>
 
       <h5>Deck settings</h5>
       <label className="field">Spice: {deck.spice ?? tuning.spice.default} ({tuning.spice.levels[deck.spice ?? tuning.spice.default].label})

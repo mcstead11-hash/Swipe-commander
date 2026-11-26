@@ -5,7 +5,7 @@ import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { featureLabel } from '../engine/score';
-import { parseText, importUrl, isDeckLink, type ParsedDeck } from '../engine/importExport';
+import { parseText, importUrl, isDeckLink, SITE_INFO, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
@@ -109,6 +109,7 @@ function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; va
 
 export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) {
   const proxy = useStore((s) => s.settings.corsProxy || tuning.network.corsProxy);
+  const site = useStore((s) => s.settings.deckSite ?? 'moxfield');
   const [link, setLink] = useState('');
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
@@ -122,7 +123,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
     setErr('');
     const t = link.trim();
     if (!t) return;
-    if (!isDeckLink(t)) return setErr("That doesn't look like a Moxfield or Archidekt deck link.");
+    if (!isDeckLink(t)) return setErr(`That doesn't look like a deck link. Try a ${SITE_INFO[site].label} link or paste the list below.`);
     setBusy(true);
     const res = await importUrl(t, proxy);
     setBusy(false);
@@ -139,11 +140,11 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
     <div className="field">
       <span className="small">Deck link</span>
       <div className="link-import">
-        <input className="input" inputMode="url" placeholder="moxfield.com/decks/… or archidekt.com/decks/…" value={link}
+        <input className="input" inputMode="url" placeholder={SITE_INFO[site].linkHint} value={link}
           onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goLink()} />
         <button className="btn" disabled={busy || !link.trim()} onClick={goLink}>{busy ? '…' : 'Import'}</button>
       </div>
-      {!proxy && <span className="muted small">Archidekt links may work as is. Moxfield links need a link proxy, set under Home &gt; Collection &amp; sync.</span>}
+      {!proxy && site === 'moxfield' && <span className="muted small">Moxfield links need a link proxy, set under Home &gt; Collection &amp; Sync.</span>}
       {err && <div className="error">{err}</div>}
       <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
       <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />

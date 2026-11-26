@@ -5,7 +5,7 @@ import { useStore, useDeck } from '../state/store';
 import { chipLabel, chipKey } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
 import { declinePrompt } from '../engine/steer';
-import { SwipeStack, swipeVia } from './SwipeStack';
+import { SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
 import { useStats } from './hooks';
@@ -26,6 +26,9 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
       : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
   };
   const [details, setDetails] = useState(false);
+  // Hidden extras: hold Skip = definitely not, hold Add (or swipe up) = definitely yes.
+  const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left', true));
+  const addPress = useLongPress(() => swipeVia('right'), () => swipeVia('right', true));
   const cur = feed.current;
   const flags = cur ? feed.flagsFor(cur.card) : [];
   const comboText = cur ? feed.comboFor(cur.card) : '';
@@ -50,7 +53,8 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
         flags={pillFlags}
         combo={combo}
         onTap={() => setDetails(true)}
-        onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
+        upStrong
+        onSwipe={(dir, strong) => cur && swipe(cur.card.name, dir, strong)}
         overlay={
           loading ? <Loader /> : <div className="empty-note">
             {'Nothing left in this feed.'}
@@ -69,9 +73,9 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
       )}
       <div className="swipe-buttons">
         <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo last swipe" title="Undo last swipe">↺</button></Cap>
-        <Cap label="Skip"><button className="round" onClick={() => swipeVia('left')} aria-label="Skip" title="Skip this card (swipe left)" disabled={!cur}>✕</button></Cap>
-        <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile (swipe up)" disabled={!cur}>?</button></Cap>
-        <Cap label="Add"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" title="Add to deck (swipe right)" disabled={!cur}>✓</button></Cap>
+        <Cap label="Skip"><button className="round" {...skipPress} aria-label="Skip" title="Skip this card (swipe left). Hold: never show it again" disabled={!cur}>✕</button></Cap>
+        <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile" disabled={!cur}>?</button></Cap>
+        <Cap label="Add"><button className="round yes" {...addPress} aria-label="Add" title="Add to deck (swipe right). Hold or swipe up: definitely yes, more like this" disabled={!cur}>✓</button></Cap>
       </div>
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>

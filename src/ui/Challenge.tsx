@@ -9,6 +9,7 @@ import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
 import { CardZoom } from './Sheets';
 import { getCard, partnerKind } from '../data/cards';
+import { ManaSymbol } from './Mana';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
 
@@ -115,7 +116,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       {showFilters && (
         <div className="panel">
           <div className="chips">
-            {COLORS.map((c) => <button key={c} className={'chip pip pip-' + c + (filters.colors.includes(c) ? ' on' : '')} onClick={() => toggleColor(c)}>{c}</button>)}
+            {COLORS.map((c) => <button key={c} className={'chip pip pip-' + c + (filters.colors.includes(c) ? ' on' : '')} onClick={() => toggleColor(c)} aria-label={c}><ManaSymbol s={c} /></button>)}
           </div>
           <label className="toggle small"><input type="checkbox" checked={filters.exactColors} onChange={(e) => setFilters({ ...filters, exactColors: e.target.checked })} />Exactly these colors (otherwise within them)</label>
           <label className="field">Max commander price $<input className="input" inputMode="decimal" value={filters.maxPrice ?? ''} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value ? Number(e.target.value) : undefined })} /></label>

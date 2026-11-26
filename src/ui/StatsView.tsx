@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { analyze, type Level } from '../engine/analytics';
 import { fmt, colorName } from '../engine/stats';
+import { ManaCost, ManaSymbol } from './Mana';
 import { tuning } from '../config/tuning';
 import { cached } from '../data/cards';
 import type { Card } from '../data/types';
@@ -29,7 +30,7 @@ function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen
       {cards.map((c) => (
         <li key={c.name} className="deck-row" onClick={() => onOpen(c.name)}>
           <span className="name">{c.name}</span>
-          <span className="muted small">{c.manaCost.split(' // ')[0].replace(/[{}]/g, '')}</span>
+          <ManaCost cost={c.manaCost} />
         </li>
       ))}
     </ul>
@@ -127,7 +128,7 @@ export function StatsView() {
       <h5>Colors: pips vs. sources</h5>
       {a.colors.map((c) => (
         <div key={c.color}>
-          <Bar overOk have={c.sources} want={Math.max(c.want, 1)} label={<>{colorName(c.color)} {c.low && <span className="level light">Low</span>}</>} right={`${fmt(c.sources)} sources · ${c.pips} pips`} />
+          <Bar overOk have={c.sources} want={Math.max(c.want, 1)} label={<><ManaSymbol s={c.color} className="inline" /> {colorName(c.color)} {c.low && <span className="level light">Low</span>}</>} right={`${fmt(c.sources)} sources · ${c.pips} pips`} />
           {c.low && <p className="muted small stats-note">Aim for about {c.want} {colorName(c.color).toLowerCase()} sources{c.heaviest ? `; ${c.heaviest.name} needs ${c.heaviest.pips} pips` : ''}.</p>}
         </div>
       ))}

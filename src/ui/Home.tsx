@@ -5,7 +5,7 @@ import { cached } from '../data/cards';
 import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
-import { parseText } from '../engine/importExport';
+import { parseText, SITE_INFO } from '../engine/importExport';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
 
@@ -133,10 +133,18 @@ function SettingsPanel() {
         <button className="btn ghost" onClick={() => { if (confirm('Clear your collection?')) updateSettings({ collection: [] }); }}>Clear</button>
       </div>
 
-      <h5>Link proxy (for Moxfield links)</h5>
-      <p className="muted small">Already set up: Moxfield and Archidekt links go through your Cloudflare worker. Leave this blank unless you want to use a different proxy.</p>
+      <h5>Deck Site</h5>
+      <p className="muted small">Where you keep your decks. Import and export use this site's format.</p>
+      <div className="chips">
+        {(['moxfield', 'archidekt'] as const).map((k) => (
+          <button key={k} className={'chip' + ((settings.deckSite ?? 'moxfield') === k ? ' on' : '')} onClick={() => updateSettings({ deckSite: k })}>{SITE_INFO[k].label}</button>
+        ))}
+      </div>
+
+      <h5>Link Proxy</h5>
+      <p className="muted small">Already set up: deck links go through your Cloudflare worker. Leave this blank unless you want to use a different proxy.</p>
       <input className="input" inputMode="url" placeholder={`Using ${tuning.network.corsProxy.replace(/^https:\/\//, '').replace(/\/\?url=$/, '')}`} value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
-      <h5>Sync with desktop</h5>
+      <h5>Sync With Desktop</h5>
       <p className="muted small">Uses a private GitHub Gist. Make a token at github.com/settings/tokens with only the “gist” scope, paste it on both devices, then tap Sync.</p>
       <input className="input" type="password" placeholder="GitHub token (gist scope)" value={settings.gistToken || ''} onChange={(e) => updateSettings({ gistToken: e.target.value.trim() })} />
       <input className="input" placeholder="Gist ID (filled in after first sync; paste it on your other device)" value={settings.gistId || ''} onChange={(e) => updateSettings({ gistId: e.target.value.trim() || undefined })} />

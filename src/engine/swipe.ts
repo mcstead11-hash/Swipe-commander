@@ -1,27 +1,70 @@
 import { tuning } from '../config/tuning';
-import type { Deck, DeckAction, Settings, SwipeDir } from '../data/types';
+import type { Card, Deck, DeckAction, DeckVision, Settings, SwipeDir } from '../data/types';
 import { cached } from '../data/cards';
-import { featuresOf } from './roles';
-import { learn } from './score';
+import { featuresOf, steeringFeatures } from './roles';
+import { isMechanic, learn } from './score';
 
-/** A swipe's effect on the deck and your cross-deck taste (pure; the store and the eval harness share it). */
-export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeDir): { deck: Deck; settings: Settings } {
+const ORDER = ['otag', 'theme', 'sub', 'kw'];
+
+/** A card's lead mechanics (otags first) for starring in the deck vision. */
+export function starFeatures(card: Card): string[] {
+  return steeringFeatures(card)
+    .filter((f) => isMechanic(f) && !f.startsWith('type:'))
+    .sort((a, b) => ORDER.indexOf(a.split(':')[0]) - ORDER.indexOf(b.split(':')[0]))
+    .slice(0, tuning.direction.superLikeFeatures);
+}
+
+/** The vision after marking a card a perfect fit: its mechanics become starred themes. */
+export function starVision(v: DeckVision | undefined, card: Card): DeckVision {
+  const base = v || { picks: [], features: [] };
+  const mech = starFeatures(card);
+  return {
+    ...base,
+    picks: base.picks.includes(card.name) ? base.picks : [...base.picks, card.name],
+    perfect: [...new Set([...(base.perfect || []), card.name])],
+    features: [...new Set([...base.features, ...mech])],
+    starred: [...new Set([...(base.starred || []), ...mech])],
+    offThemes: base.offThemes?.filter((f) => !mech.includes(f)),
+  };
+}
+
+/** Learning signal for a swipe ("strong" = definitely yes / definitely not). */
+export function swipeSignal(dir: SwipeDir, strong = false): number {
+  const L = tuning.learning;
+  if (strong && dir === 'right') return L.strongYes;
+  if (strong && dir === 'left') return L.strongNo;
+  return { right: L.right, left: L.left, up: L.maybe }[dir];
+}
+
+/**
+ * A swipe's effect on the deck and your cross-deck taste (pure; the store and the eval harness share it).
+ * `strong` right = definitely yes: adds it and stars its mechanics like a 🎯 perfect fit.
+ * `strong` left = definitely not: blacklisted for this deck at once, and its mechanics pushed down hard.
+ */
+export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeDir, strong = false): { deck: Deck; settings: Settings } {
   const card = cached(name);
+  strong = strong && dir !== 'up';
   const features = card ? featuresOf(card) : [];
-  const sig = { right: tuning.learning.right, left: tuning.learning.left, up: tuning.learning.maybe }[dir];
-  const r = learn(d.affinity, settings.globalAffinity, features, sig);
+  const r = learn(d.affinity, settings.globalAffinity, features, swipeSignal(dir, strong));
   const prevSkip = d.skips?.[name] ?? (d.skipped.includes(name) ? { n: 1, at: 0 } : undefined);
-  const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip };
+  const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip, ...(strong ? { strong } : {}) };
   const nextSettings = { ...settings, globalAffinity: r.global };
   if (dir === 'right') nextSettings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
   const cards = [...d.cards];
   const swipeCount = (d.swipeCount ?? 0) + 1;
-  const skips = dir === 'left' ? { ...(d.skips || {}), [name]: { n: (prevSkip?.n ?? 0) + 1, at: swipeCount } } : d.skips;
+  // A second skip blacklists; "definitely not" goes straight there.
+  const skipN = strong ? Math.max(2, (prevSkip?.n ?? 0) + 1) : (prevSkip?.n ?? 0) + 1;
+  const skips = dir === 'left' ? { ...(d.skips || {}), [name]: { n: skipN, at: swipeCount } } : d.skips;
   if (dir !== 'left') {
     const existing = cards.findIndex((c) => c.name === name);
     if (existing >= 0) cards.splice(existing, 1);
     cards.push({ name, qty: 1, board: dir === 'right' ? 'main' : 'maybe', addedBy: 'swipe' });
   }
+  let vision = d.vision;
+  if (strong && dir === 'right' && card) {
+    if (action.kind === 'swipe') action.prevVision = d.vision;
+    vision = starVision(d.vision, card);
+  }
   const skipped = dir === 'left' && !d.skipped.includes(name) ? [...d.skipped, name] : d.skipped;
-  return { deck: { ...d, cards, affinity: r.deck, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) }, settings: nextSettings };
+  return { deck: { ...d, cards, vision, affinity: r.deck, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) }, settings: nextSettings };
 }
