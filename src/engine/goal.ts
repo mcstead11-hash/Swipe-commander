@@ -58,3 +58,18 @@ function singulars(w: string): string[] {
   if (w === 'men') out.push('man');
   return out;
 }
+
+/**
+ * Goal chips ordered by fit: chips the commander's own text fits come first,
+ * then by how many pool cards share the chip's mechanics. Ties keep config order.
+ */
+export function rankChips(chips: string[], commanders: Card[], pool: Card[], featuresOf: (c: Card) => string[]): string[] {
+  const cmd = commanders.map((c) => new Set(featuresOf(c)));
+  const poolF = pool.map((c) => new Set(featuresOf(c)));
+  const score = (chip: string) => {
+    const fs = goalFeatures(chip);
+    const fits = (set: Set<string>) => fs.some((f) => set.has(f));
+    return cmd.filter(fits).length * tuning.goal.chipCommanderWeight + poolF.filter(fits).length;
+  };
+  return chips.map((c, i) => ({ c, i, s: score(c) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.c);
+}

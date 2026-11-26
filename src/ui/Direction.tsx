@@ -4,7 +4,8 @@ import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, rejectedFeatures, type DirectionRound } from '../engine/direction';
-import { goalFeatures, goalPlan } from '../engine/goal';
+import { goalFeatures, goalPlan, rankChips } from '../engine/goal';
+import { steeringFeatures } from '../engine/roles';
 import { featureLabel } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
@@ -86,6 +87,8 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
   const inferred = useMemo(() => visionFeatures(picks, commanders, perfect), [picks, commanders, perfect]);
   const chips = [...new Set([...goalFeats, ...inferred.features])].filter((f) => !dropped.has(f));
+  const rankedChips = useMemo(() => rankChips(tuning.goal.chips, commanders, poolCards, steeringFeatures), [commanders, poolCards]);
+  const [moreChips, setMoreChips] = useState(false);
   const isStar = (f: string) => starToggle.get(f) ?? inferred.starred.includes(f);
 
   // Hold the round until every option's image has loaded, so the three appear together.
@@ -154,9 +157,15 @@ export function DirectionScreen({ onDone }: { onDone: () => void }) {
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
         <div className="chips goal-chips">
-          {tuning.goal.chips.map((c) => (
-            <button key={c} className={'chip' + (goal.toLowerCase().includes(c.toLowerCase()) ? ' on' : '')} onClick={() => toggleChip(c)}>{c}</button>
-          ))}
+          {(() => {
+            const parts = new Set(goal.split(/\s*,\s*/).map((p) => p.toLowerCase()));
+            const on = (c: string) => parts.has(c.toLowerCase());
+            const shown = moreChips ? rankedChips : rankedChips.filter((c, i) => i < tuning.goal.chipsShown || on(c));
+            return <>
+              {shown.map((c) => <button key={c} className={'chip' + (on(c) ? ' on' : '')} onClick={() => toggleChip(c)}>{c}</button>)}
+              {rankedChips.length > shown.length && <button className="chip more" onClick={() => setMoreChips(true)}>More…</button>}
+            </>;
+          })()}
         </div>
         {goalFeats.length > 0 && (() => {
           const plan = goalPlan(goal);
