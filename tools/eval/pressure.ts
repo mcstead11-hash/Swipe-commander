@@ -133,7 +133,7 @@ function recent(deck: Deck): string[][] {
   return out;
 }
 
-export interface SwipeLog { name: string; liked: boolean; goal: boolean; incl: number; syn: number; flagged: boolean; inAvg: boolean; rankMs: number; poolSize: number; staple: boolean }
+export interface SwipeLog { name: string; liked: boolean; goal: boolean; vision: boolean; incl: number; syn: number; flagged: boolean; inAvg: boolean; rankMs: number; poolSize: number; staple: boolean }
 
 /**
  * The player: takes on-goal cards (90%), strong EDHREC cards (60%), decent ones (25%),
@@ -142,6 +142,7 @@ export interface SwipeLog { name: string; liked: boolean; goal: boolean; incl: n
 function swipeUntil(w: World, r: () => number, maxSwipes: number, wantSpells: number, combos: { included: Combo[]; almost: Combo[] }) {
   const log: SwipeLog[] = [];
   const goal = w.deck.vision?.goalFeatures || [];
+  const visionF = w.deck.vision?.features || [];
   const avg = new Set(w.avg);
   const pulled = new Set<string>();
   let settings = settings0;
@@ -162,11 +163,12 @@ function swipeUntil(w: World, r: () => number, maxSwipes: number, wantSpells: nu
     const sig = w.pool.get(c.name)?.signals || {};
     const incl = sig['edhrec.inclusion'] ?? 0, syn = sig['edhrec.synergy'] ?? 0;
     const g = goal.length > 0 && hitsGoal(c, goal);
+    const v = !goal.length && visionF.length > 0 && hitsGoal(c, visionF); // no goal: the player wants the themes they picked in signposts
     const status = bracketStatus(deck, stats, combos.included);
     const flagged = bracketFlags(c, deck, stats, status, combos.almost).length > 0;
-    const p = flagged ? 0 : g ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
+    const p = flagged ? 0 : g || v ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
     const liked = r() < p;
-    log.push({ name: c.name, liked, goal: g, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
+    log.push({ name: c.name, liked, goal: g, vision: v, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
     w.deck = swipeDeck(deck, settings, c.name, liked ? 'right' : 'left').deck;
     if (liked) {
       const extra = otagsOf(c).filter((t2) => !pulled.has(t2) && (pulled.add(t2), true)).flatMap(membersOf);
@@ -253,7 +255,7 @@ export async function pressure(cfg: Config, seed = 1) {
   const at = (n: number) => { let k = 0; for (let i = 0; i < log.length; i++) if (log[i].liked && ++k >= n) return i + 1; return null; };
   const first = log.slice(0, 50);
   const share = (xs: SwipeLog[], f: (x: SwipeLog) => boolean) => +(xs.filter(f).length / Math.max(1, xs.length)).toFixed(2);
-  const defensible = (x: SwipeLog) => x.goal || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
+  const defensible = (x: SwipeLog) => x.goal || x.vision || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
   const ms = log.map((x) => x.rankMs).sort((a, b) => a - b);
   return {
     cfg, errors: w.errors, gatherMs: Math.round(w.gatherMs), tagMs: Math.round(w.tagMs), avgDeckCards: w.avg.length, poolAtStart, poolAtEnd: w.poolCards.length,
@@ -261,7 +263,7 @@ export async function pressure(cfg: Config, seed = 1) {
     swipes: {
       total: log.length, accepted: accepted.length, acceptRate: share(log, (x) => x.liked),
       to20: at(20), to40: at(40), toFull: at(wantSpells),
-      first50: { goal: share(first, (x) => x.goal), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
+      first50: { goal: share(first, (x) => x.goal), vision: share(first, (x) => x.vision), edhrec: share(first, (x) => x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
       all: { goal: share(log, (x) => x.goal), defensible: share(log, defensible), inAvg: share(log, (x) => x.inAvg) },
       rankMsMedian: +(ms[Math.floor(ms.length / 2)] || 0).toFixed(1), rankMsP95: +(ms[Math.floor(ms.length * 0.95)] || 0).toFixed(1),
       firstTen: log.slice(0, 10).map((x) => x.name),

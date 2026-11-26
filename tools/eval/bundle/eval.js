@@ -4474,9 +4474,10 @@ function recent(deck) {
   return out;
 }
 function swipeUntil(w, r, maxSwipes, wantSpells, combos) {
-  var _a, _b, _c;
+  var _a, _b, _c, _d;
   const log = [];
   const goal = ((_a = w.deck.vision) == null ? void 0 : _a.goalFeatures) || [];
+  const visionF = ((_b = w.deck.vision) == null ? void 0 : _b.features) || [];
   const avg = new Set(w.avg);
   const pulled = /* @__PURE__ */ new Set();
   let settings = settings0;
@@ -4489,19 +4490,20 @@ function swipeUntil(w, r, maxSwipes, wantSpells, combos) {
     const m = momentum(deck, w.poolCards) ?? null;
     const ranked = rank(w.poolCards, w.pool, { ...ctx, momentum: m }, w.identity);
     const sp = spiceOf(deck);
-    const gapRole = (ctx.phase ?? 0) > 0 ? (_b = biggestGap(stats, baseline, w.identity)) == null ? void 0 : _b.role : void 0;
+    const gapRole = (ctx.phase ?? 0) > 0 ? (_c = biggestGap(stats, baseline, w.identity)) == null ? void 0 : _c.role : void 0;
     const next = pickFeed(ranked, deck, m, r, sp.explore, sp.exploreDepth, gapRole);
     const rankMs = now() - t;
     if (!next) break;
     const c = next.card;
-    const sig = ((_c = w.pool.get(c.name)) == null ? void 0 : _c.signals) || {};
+    const sig = ((_d = w.pool.get(c.name)) == null ? void 0 : _d.signals) || {};
     const incl = sig["edhrec.inclusion"] ?? 0, syn = sig["edhrec.synergy"] ?? 0;
     const g = goal.length > 0 && hitsGoal(c, goal);
+    const v = !goal.length && visionF.length > 0 && hitsGoal(c, visionF);
     const status = bracketStatus(deck, stats, combos.included);
     const flagged = bracketFlags(c, deck, stats, status, combos.almost).length > 0;
-    const p = flagged ? 0 : g ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
+    const p = flagged ? 0 : g || v ? 0.9 : incl >= 0.3 || syn >= 0.25 ? 0.6 : incl >= 0.12 ? 0.25 : 0.08;
     const liked = r() < p;
-    log.push({ name: c.name, liked, goal: g, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
+    log.push({ name: c.name, liked, goal: g, vision: v, incl, syn, flagged, inAvg: avg.has(c.name), rankMs, poolSize: w.poolCards.length, staple: !!next.signals.staple });
     w.deck = swipeDeck(deck, settings, c.name, liked ? "right" : "left").deck;
     if (liked) {
       const extra = otagsOf(c).filter((t2) => !pulled.has(t2) && (pulled.add(t2), true)).flatMap(membersOf);
@@ -4619,7 +4621,7 @@ async function pressure(cfg, seed = 1) {
   };
   const first = log.slice(0, 50);
   const share = (xs, f) => +(xs.filter(f).length / Math.max(1, xs.length)).toFixed(2);
-  const defensible = (x) => x.goal || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
+  const defensible = (x) => x.goal || x.vision || x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg;
   const ms = log.map((x) => x.rankMs).sort((a, b) => a - b);
   return {
     cfg,
@@ -4637,7 +4639,7 @@ async function pressure(cfg, seed = 1) {
       to20: at(20),
       to40: at(40),
       toFull: at(wantSpells),
-      first50: { goal: share(first, (x) => x.goal), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
+      first50: { goal: share(first, (x) => x.goal), vision: share(first, (x) => x.vision), edhrec: share(first, (x) => x.incl >= 0.1 || x.syn >= 0.15 || x.inAvg), defensible: share(first, defensible), inAvg: share(first, (x) => x.inAvg), flagged: share(first, (x) => x.flagged), lowSignal: share(first, (x) => !defensible(x)) },
       all: { goal: share(log, (x) => x.goal), defensible: share(log, defensible), inAvg: share(log, (x) => x.inAvg) },
       rankMsMedian: +(ms[Math.floor(ms.length / 2)] || 0).toFixed(1),
       rankMsP95: +(ms[Math.floor(ms.length * 0.95)] || 0).toFixed(1),
