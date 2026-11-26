@@ -32,7 +32,8 @@ describe('🎯 steering reads mechanics, not creature types', () => {
   });
   it('Tribute to Horobi steers to gifts, stealing, sacrifice, sagas and flip cards, not rats', () => {
     const f = steeringFeatures(horobi);
-    for (const x of ['theme:gifts', 'theme:theft', 'theme:sacrifice', 'theme:sagas', 'theme:transform']) expect(f).toContain(x);
+    for (const x of ['theme:gifts', 'theme:theft', 'theme:sacrifice', 'theme:sagas']) expect(f).toContain(x);
+    expect(f).not.toContain('theme:transform'); // a card layout isn't a deck direction
     expect(f).not.toContain('sub:spirit');
     expect(cardSimilarity(thief, horobi)).toBeGreaterThan(cardSimilarity(rats, horobi));
     expect(lookingForQueries(horobi).join(' ')).not.toMatch(/t:rat|t:spirit/);

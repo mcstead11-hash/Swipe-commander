@@ -3,6 +3,7 @@ import type { Card } from '../data/types';
 import { search } from '../data/cards';
 import { kvGet, kvSet } from '../data/cache';
 import { addCardOtags, otagsOf } from './roles';
+import { themeOtags } from './themes';
 
 /**
  * Which Scryfall oracle tags (otags) a card has. Scryfall's API doesn't list a
@@ -22,7 +23,7 @@ async function run(card: Card, key: string): Promise<string[]> {
   const hit = await kvGet<{ at: number; tags: string[] }>('meta', key);
   if (hit && Date.now() - hit.at < 30 * 86400e3) { addCardOtags(card.name, hit.tags); return hit.tags; }
   const id = `oracleid:${card.oracleId}`;
-  const all = tuning.lookingFor.otags;
+  const all = [...new Set([...tuning.lookingFor.otags, ...themeOtags()])];
   const size = tuning.lookingFor.otagGroupSize;
   const found: string[] = [];
   let ok = false;
@@ -53,7 +54,7 @@ export async function tagPool(identityQ: string): Promise<boolean> {
   if (taggedIdentities.has(identityQ)) return false;
   taggedIdentities.add(identityQ);
   const S = tuning.steering;
-  for (const t of S.otags) {
+  for (const t of new Set([...S.otags, ...themeOtags()])) {
     try {
       const cards = await search(`otag:${t} id<=${identityQ} f:commander -t:land`, S.tagPages);
       for (const c of cards) addCardOtags(c.name, [t]);

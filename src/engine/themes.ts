@@ -1,0 +1,97 @@
+import { THEMES, themeTuning as T, type ThemeDef } from '../config/themes';
+import type { Card } from '../data/types';
+import { caringText, otagsOf, spellText, indexStamp } from './roles';
+
+/**
+ * Card themes from the curated taxonomy (src/config/themes.ts). Every place
+ * that shows a theme (signpost labels, theme chips, "You keep picking X",
+ * Stats, Challenge) goes through here, so a card is only ever called
+ * something on that list.
+ */
+
+interface Compiled { def: ThemeDef; text: RegExp[]; not: RegExp[]; types?: RegExp; cost?: RegExp; otags: Set<string>; weak: Set<string>; kws: Set<string> }
+const compiled: Compiled[] = THEMES.map((def) => ({
+  def,
+  text: (def.text || []).map((p) => new RegExp(p, 'im')),
+  not: (def.not || []).map((p) => new RegExp(p, 'im')),
+  types: def.types ? new RegExp(def.types, 'i') : undefined,
+  cost: def.cost ? new RegExp(def.cost, 'i') : undefined,
+  otags: new Set(def.otags || []),
+  weak: new Set(def.weakOtags || []),
+  kws: new Set((def.keywords || []).map((k) => k.toLowerCase())),
+}));
+const byKey = new Map(THEMES.map((d) => [d.key, d]));
+const byOtag = new Map<string, string>();
+const byKeyword = new Map<string, string>();
+for (const c of compiled) {
+  for (const t of [...c.otags, ...c.weak]) if (!byOtag.has(t)) byOtag.set(t, c.def.key);
+  for (const k of c.kws) if (!byKeyword.has(k)) byKeyword.set(k, c.def.key);
+}
+
+export const themeDef = (key: string) => byKey.get(key);
+export const isThemeKey = (key: string) => byKey.has(key);
+export const themeLabel = (key: string) => byKey.get(key)?.label ?? key;
+/** Every Scryfall tag the taxonomy reads, so the pool gets tagged with them. */
+export const themeOtags = (): string[] => [...byOtag.keys()];
+
+/** The theme a feature stands for: theme:tokens, otag:synergy-token and kw:populate are all Tokens. */
+export function themeOfFeature(f: string): string | undefined {
+  const i = f.indexOf(':');
+  const kind = f.slice(0, i), v = f.slice(i + 1);
+  if (kind === 'theme') return byKey.has(v) ? v : undefined;
+  if (kind === 'otag') return byOtag.get(v);
+  if (kind === 'kw') return byKeyword.get(v);
+  return undefined;
+}
+
+/** The card's rules text that can say what it's about (no reminder text, no passing mentions, no land face of an MDFC). */
+const themeText = (card: Card) => caringText(spellText(card));
+
+export interface ThemeScore { key: string; score: number; why: string[] }
+
+const cache = new WeakMap<Card, { v: number; s: ThemeScore[] }>();
+/** Every theme the card qualifies for, strongest first, with what earned it. */
+export function themeScores(card: Card): ThemeScore[] {
+  const v = indexStamp();
+  const hit = cache.get(card);
+  if (hit && hit.v === v) return hit.s;
+  const s = compute(card);
+  cache.set(card, { v, s });
+  return s;
+}
+
+function compute(card: Card): ThemeScore[] {
+  if (card.isLand) return [];
+  const text = themeText(card);
+  const tags = new Set(otagsOf(card));
+  const kws = new Set(card.keywords.map((k) => k.toLowerCase()));
+  const frontTypes = card.isMdfcLand ? card.typeLine.split(' // ')[0] : card.typeLine;
+  const out: ThemeScore[] = [];
+  compiled.forEach((c, order) => {
+    let score = 0;
+    const why: string[] = [];
+    const tag = [...c.otags].find((t) => tags.has(t));
+    if (tag) { score += T.otag; why.push('otag:' + tag); }
+    else { const w = [...c.weak].find((t) => tags.has(t)); if (w) { score += T.weakOtag; why.push('otag:' + w); } }
+    const kw = [...c.kws].find((k) => kws.has(k));
+    if (kw) { score += T.keyword; why.push('kw:' + kw); }
+    if (!c.not.some((re) => re.test(text))) {
+      const hits = c.text.filter((re) => re.test(text));
+      if (hits.length) { score += T.text + (hits.length > 1 ? T.textMore : 0); why.push('text'); }
+    }
+    if (c.types && c.types.test(frontTypes)) { score += T.type; why.push('type'); }
+    if (c.cost && c.cost.test(card.manaCost.split(' // ')[0])) { score += T.cost; why.push('cost'); }
+    if (score >= T.min) out.push({ key: c.def.key, score: score - order * 1e-4, why });
+  });
+  return out.sort((a, b) => b.score - a.score);
+}
+
+/** Keys of every theme the card has (all of them steer). */
+export const themesOf = (card: Card): string[] => themeScores(card).map((t) => t.key);
+
+/** The card's 2-3 most defining themes: a third only when it's nearly as strong as the top one. */
+export function definingThemes(card: Card, n = T.shown): string[] {
+  const s = themeScores(card);
+  const top = s[0]?.score || 0;
+  return s.filter((t, i) => i < 2 || t.score >= top * T.thirdAt).slice(0, n).map((t) => t.key);
+}

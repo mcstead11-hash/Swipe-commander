@@ -1,8 +1,7 @@
+import { definingThemes, themeLabel } from './themes';
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { randomCard, search, partnerKind } from '../data/cards';
-import { featuresOf } from './roles';
-import { featureLabel } from './score';
 
 export interface ChallengeFilters {
   colors: Color[]; // empty = any
@@ -40,9 +39,9 @@ export function pickLeastPlayed(cards: Card[]): Card | undefined {
 
 /** A theme: sometimes drawn from the commander's own mechanics, otherwise from the list. */
 export function rollTheme(commander: Card | undefined, rng = Math.random, avoid = ''): string {
-  const own = commander ? featuresOf(commander).filter((x) => x.startsWith('theme:') && x !== 'theme:etb' && x !== 'theme:draw') : [];
+  const own = commander ? definingThemes(commander) : [];
   if (own.length && rng() < tuning.challenge.themeFromCommander) {
-    const t = featureLabel(own[Math.floor(rng() * own.length)]).replace(/ cards$/, '');
+    const t = themeLabel(own[Math.floor(rng() * own.length)]);
     if (t !== avoid) return t;
   }
   const list = tuning.challenge.themes.filter((t) => t !== avoid);

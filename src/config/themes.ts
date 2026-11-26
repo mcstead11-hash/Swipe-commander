@@ -1,0 +1,209 @@
+/**
+ * The theme taxonomy: the only deck directions the app ever shows as a theme
+ * (signpost labels, theme chips, "You keep picking X", Stats themes, Challenge).
+ *
+ * Roles every deck runs (ramp, draw, removal, wipes, tutors, counterspells,
+ * protection) live in tuning.roles and are never themes.
+ *
+ * How a card earns a theme (engine/themes.ts):
+ *   - a Scryfall oracle tag in `otags` (strongest signal; tagger.scryfall.com),
+ *   - a `text` rule matching the card's own rules text, with reminder text,
+ *     evergreen keyword lines and passing mentions ("player or planeswalker",
+ *     "destroy target artifact") taken out first,
+ *   - a `keywords` ability the card has that IS the mechanic (Landfall, Storm),
+ *   - its own type (`types`, a weaker hint: an Equipment is an Equipment card).
+ * `not` rules veto text matches. A card keeps its 2-3 strongest themes.
+ *
+ * Patterns are case-insensitive regex source strings. Order matters only for
+ * ties: earlier = more specific, wins.
+ */
+export interface ThemeDef {
+  key: string;
+  label: string; // Title Case, as shown on chips
+  otags?: string[];
+  weakOtags?: string[]; // broad tags: only count alongside another signal
+  text?: string[];
+  keywords?: string[]; // keyword abilities that are this mechanic
+  types?: string; // regex on the type line
+  cost?: string; // regex on the mana cost
+  not?: string[]; // text that vetoes the text rules (not otags)
+  query: string; // Scryfall search for cards of this theme (deep cuts, 🎯 more like this)
+}
+
+const N = '(?:a|an|one|two|three|four|five|x|that many|\\d+)';
+
+export const THEMES: ThemeDef[] = [
+  { key: 'gifts', label: 'Donate', otags: ['donate'],
+    text: ['(?:an?|target|each) (?:opponent|player) gains control of', '(?:each|target) opponent creates', 'under (?:an|target) opponent\'s control', 'exchange control of'],
+    query: '(otag:donate or o:"opponent gains control" or o:"opponent creates")' },
+  { key: 'theft', label: 'Theft', otags: ['theft', 'threaten'],
+    text: ['gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)', 'spells? you don\'t own', 'cards? you don\'t own', 'cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don\'t|you don\'t own)', 'an opponent\'s library[^.]*(?:you may (?:cast|play)|onto the battlefield under your control)'],
+    query: '(otag:theft or otag:threaten or o:"gain control of" or o:"you don\'t own")' },
+  { key: 'group-hug', label: 'Group Hug', otags: ['group-hug'],
+    text: ['each player (?:draws|may draw|may put a land|puts? a land|adds|gains)', 'each other player (?:draws|may draw)', 'target player draws (?:two|three|\\d+|x)'],
+    query: '(otag:group-hug or o:"each player draws" or o:"each player may")' },
+  { key: 'goad', label: 'Goad', otags: ['synergy-goad'], keywords: ['Goad'],
+    text: ['\\bgoad', 'attacks? each (?:combat|turn) if able', 'must attack', 'attacks? a player other than you'],
+    query: '(keyword:goad or o:goad or o:"attacks each combat if able")' },
+  { key: 'politics', label: 'Politics', otags: ['voting', 'synergy-vote'], keywords: ['Council\'s dilemma', 'Will of the council', 'Monarch', 'The initiative', 'Initiative'],
+    text: ['\\bvotes?\\b', 'become the monarch', 'the monarch', 'take the initiative', 'each opponent may', 'any player may pay'],
+    query: '(o:vote or o:monarch or o:initiative or o:"each opponent may")' },
+  { key: 'pillowfort', label: 'Pillowfort', otags: ['pillowfort'],
+    text: ['can\'t attack you (?:or |unless)', 'creatures can\'t attack you', 'damage that would be dealt to you[^.]*prevent', 'attacks? you[^.]*pays? \\{'],
+    query: '(otag:pillowfort or o:"can\'t attack you")' },
+  { key: 'stax', label: 'Stax', otags: ['tax'],
+    text: ['(?:spells?|abilities) (?:your opponents cast |each opponent casts |players cast )?costs? \\{\\d\\} more', 'cost \\{\\d\\} more to (?:cast|activate)', 'don\'t untap during', 'can\'t untap', 'players can\'t (?:cast|search|draw|gain)', 'each player can\'t cast more than', 'your opponents can\'t (?:cast|search|draw|gain|untap)', 'can\'t cast more than one spell', 'enters? (?:the battlefield )?tapped(?=[^.]*(?:opponent|each player|creatures your opponents control|nonbasic))'],
+    query: '(otag:tax or o:"costs {1} more" or o:"don\'t untap" or o:"can\'t cast more than")' },
+  { key: 'extra-turns', label: 'Extra Turns', otags: ['extra-turn'],
+    text: ['take an extra turn', 'takes? an extra turn', 'extra turn after this one'],
+    query: '(otag:extra-turn or o:"extra turn")' },
+  { key: 'extra-combat', label: 'Extra Combats', otags: ['extra-combat'],
+    text: ['additional combat phase', 'extra combat'],
+    query: '(otag:extra-combat or o:"additional combat phase")' },
+  { key: 'poison', label: 'Poison & Infect', otags: ['synergy-poison'], keywords: ['Infect', 'Toxic', 'Poisonous'],
+    text: ['poison counters?', '\\binfect\\b', '\\btoxic\\b', '\\bcorrupted\\b'],
+    query: '(keyword:infect or keyword:toxic or o:"poison counter")' },
+  { key: 'superfriends', label: 'Superfriends', otags: ['synergy-planeswalker'], types: '\\bPlaneswalker\\b',
+    text: ['loyalty (?:counters?|abilit)', '\\bproliferate\\b', 'planeswalkers? (?:you control|spells?|cards?)', 'planeswalker (?:you control|spell|card)', 'for each planeswalker', 'planeswalkers? (?:get|have|gain)', 'another planeswalker'],
+    query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")' },
+  { key: 'landfall', label: 'Landfall', otags: ['landfall', 'lands-matter', 'extra-land'], keywords: ['Landfall'],
+    text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'lands? enters? (?:the battlefield )?under your control', 'play an additional land', 'play (?:lands|land cards|any number of lands) from', 'land cards? from your graveyard', 'lands you control (?:have|are|become)', 'for each land you control', 'number of lands you control', 'sacrifice a land'],
+    query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")' },
+  { key: 'reanimator', label: 'Reanimator', otags: ['reanimate', 'mass-reanimation'],
+    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', 'from your graveyard to the battlefield'],
+    query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")' },
+  { key: 'graveyard', label: 'Graveyard', otags: ['self-mill'], weakOtags: ['recursion'], keywords: ['Flashback', 'Escape', 'Delve', 'Dredge', 'Unearth', 'Embalm', 'Eternalize', 'Disturb', 'Threshold', 'Delirium', 'Jump-start', 'Retrace', 'Aftermath', 'Scavenge', 'Encore'],
+    text: ['cards? in your graveyard', 'from your graveyard', 'your graveyard (?:has|contains)', '(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? ' + N + ' cards?', 'put the top [^.]* cards? of your library into your graveyard', '\\bsurveil\\b', 'whenever [^.]*cards? (?:are|is) put into your graveyard', 'leaves? your graveyard'],
+    not: ['exile (?:target|each) (?:player|opponent)\'s graveyard'],
+    query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")' },
+  { key: 'mill', label: 'Mill', otags: ['synergy-mill'], weakOtags: ['mill'],
+    text: ['(?:target|each) (?:player|opponent) mills', 'each opponent mills', 'target opponent mills', 'puts? the top [^.]* cards? of (?:target|each) (?:player|opponent)\'s library into', 'into (?:their|his or her) graveyard', 'whenever an opponent mills', 'cards? in (?:each|an) opponent\'s graveyard'],
+    query: '(otag:mill or o:"opponent mills" or o:"target player mills")' },
+  { key: 'discard', label: 'Discard & Wheels', otags: ['wheel', 'discard-matters', 'synergy-discard', 'madness'], keywords: ['Madness'],
+    text: ['each player discards (?:their|his or her) hand', 'discards? (?:your|their) hand(?:,)? then draws?', 'whenever you discard', 'whenever (?:a player|an opponent|one or more players?) discards', 'whenever you cycle or discard', 'for each card discarded'],
+    query: '(otag:wheel or otag:discard-matters or keyword:madness or o:"whenever you discard")' },
+  { key: 'sacrifice', label: 'Sacrifice', otags: ['free-sacrifice-outlet', 'synergy-sacrifice', 'sacrifice-outlet'], weakOtags: ['death-trigger'],
+    text: ['sacrifice (?:a|another|one or more|x|an?) (?:other )?(?:nontoken )?(?:creatures?|artifacts?|permanents?)[^.]*:', 'whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)', 'whenever you sacrifice', 'you may sacrifice (?:a|another) (?:other )?(?:nontoken )?creature', 'sacrifices? another creature', 'as an additional cost to cast this spell, sacrifice an? (?:creature|artifact|permanent)', 'whenever a creature dies', 'whenever another creature dies', 'creatures? (?:you control )?(?:dies|die) this turn', '\\bexploit\\b', '\\bcasualty\\b'],
+    query: '(otag:sacrifice-outlet or otag:death-trigger or o:"whenever you sacrifice")' },
+  { key: 'tokens', label: 'Tokens', otags: ['synergy-token', 'token-doubler'], keywords: ['Populate', 'Amass', 'Myriad', 'Fabricate', 'Squad', 'Incubate'],
+    text: ['create (?:' + N + '|a number of|that many|x)? ?[^.]*creature tokens?', 'create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?', 'creature tokens? you control', 'tokens? you control', 'whenever (?:you create|one or more) [^.]*tokens?', '\\bpopulate\\b', 'twice that many [^.]*tokens', 'for each token'],
+    not: ['opponent creates'],
+    query: '(otag:synergy-token or o:"create" o:"creature token")' },
+  { key: 'artifact-tokens', label: 'Treasure & Clues', otags: ['synergy-treasure', 'synergy-food', 'synergy-clue'],
+    text: ['create[^.]*\\b(?:treasure|clue|food|blood|map|powerstone|gold|junk|incubator)\\b[^.]*tokens?', '\\b(?:treasures?|clues?|foods?) you control', 'sacrifice an? (?:treasure|clue|food)', 'whenever you sacrifice (?:a|an)? ?(?:treasure|clue|food|artifact)', '\\binvestigate\\b'],
+    keywords: ['Investigate'],
+    query: '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone))' },
+  { key: 'counters', label: '+1/+1 Counters', otags: ['counter-doubler', 'synergy-proliferate'], weakOtags: ['counters-matter'], keywords: ['Proliferate', 'Adapt', 'Evolve', 'Outlast', 'Training', 'Backup', 'Bolster', 'Support', 'Modular', 'Graft', 'Riot'],
+    text: ['\\+1/\\+1 counters?', 'double the number of [^.]*counters', 'twice that many [^.]*counters', '\\bproliferate\\b', 'counters? on (?:each|target|another) creature you control', 'with (?:one or more |a )?counters on (?:it|them)'],
+    not: ['loyalty counter', 'lore counter'],
+    query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)' },
+  { key: 'lifegain', label: 'Lifegain', otags: ['lifegain-matters', 'synergy-lifegain'],
+    text: ['whenever you gain life', 'if you would gain life', 'you\'ve gained [^.]*life this turn', '(?:have|has|gains?) lifelink', 'with lifelink you control', '(?:whenever|at the beginning of)[^.]*you gain \\d+ life', 'life total[^.]*(?:greater|more) than your starting', 'for each 1 life you gained'],
+    query: '(otag:lifegain-matters or o:"whenever you gain life")' },
+  { key: 'drain', label: 'Drain', otags: ['life-drain'],
+    text: ['each opponent loses \\d+ life', 'each opponent loses x life', 'target opponent loses \\d+ life and you gain', 'whenever an opponent loses life', 'each opponent loses life equal'],
+    query: '(otag:life-drain or o:"each opponent loses")' },
+  { key: 'burn', label: 'Burn', weakOtags: ['pinger', 'punisher'],
+    text: ['deals? \\d+ damage to each opponent', 'damage to each opponent', 'deals? x damage to each opponent', 'whenever a source you control deals noncombat damage', 'if a source you control would deal (?:noncombat )?damage', 'deals damage to an opponent, that source'],
+    query: '(o:"damage to each opponent" or otag:pinger)' },
+  { key: 'spells', label: 'Spellslinger', otags: ['synergy-instant', 'synergy-sorcery'], keywords: ['Magecraft', 'Prowess', 'Storm', 'Cascade', 'Rebound', 'Replicate'],
+    text: ['whenever you cast (?:or copy )?an instant or sorcery', 'whenever you cast an? (?:instant|sorcery)', 'instant (?:or|and) sorcery spells? (?:you cast )?costs?', 'instant (?:and|or) sorcery cards? (?:in|from) your', 'whenever you cast a noncreature spell', 'noncreature spells? you cast', '\\bmagecraft\\b', '\\bstorm\\b', 'for each instant (?:and|or) sorcery'],
+    query: '(otag:synergy-spellslinger or o:"whenever you cast an instant or sorcery" or keyword:magecraft)' },
+  { key: 'copy', label: 'Copy Spells', otags: ['copy-spell'],
+    text: ['copy (?:target|that|it|the next|each) [^.]*(?:instant|sorcery|spell)', 'copy that spell', 'copies? of (?:that|target) spell', 'copy it[^.]*(?:spell)'],
+    query: '(otag:copy-spell or o:"copy target instant" or o:"copy that spell")' },
+  { key: 'clones', label: 'Clones', otags: ['clone', 'copy-permanent'], weakOtags: ['copy-creature'],
+    text: ['enter (?:the battlefield )?as a copy of', 'becomes? a copy of', 'create a token that\'s a copy of', 'tokens? that are copies of'],
+    query: '(otag:clone or o:"as a copy of" or o:"token that\'s a copy")' },
+  { key: 'blink', label: 'Blink', otags: ['blink', 'flicker', 'flicker-creature'],
+    text: ['exile (?:up to (?:one|two|x) )?(?:another )?(?:target )?(?:creatures?|permanents?|nonland permanents?|artifacts?) you (?:control|own)[^.]*,? then return (?:it|them|that card|those cards)', 'exile [^.]* you control[^.]*\\. return (?:it|that card|those cards|them) to the battlefield', 'return (?:it|that card|them|those cards) to the battlefield under (?:its|their) owner\'s control'],
+    query: '(otag:blink or otag:flicker-creature)' },
+  { key: 'bounce', label: 'Bounce & Replay',
+    text: ['return (?:target |another target |up to (?:one|two) target |a |an |another )?(?:\\w+ )?(?:nonland )?(?:permanents?|creatures?|lands?|artifacts?|enchantments?) you (?:control|own) to (?:its|their) owner\'s hand', 'return [^.]* you control to (?:its owner\'s|your) hand', 'return (?:a|an|another) (?:\\w+ )?(?:land|creature|permanent) you control to its owner\'s hand'],
+    query: '(o:"you control to its owner\'s hand" or o:"you control to your hand")' },
+  { key: 'creature-etb', label: 'Creatures Entering',
+    text: ['whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b', 'whenever (?:another|a) creature enters (?:the battlefield )?under your control', 'creatures? entering (?:the battlefield )?(?:causes|cause) a triggered ability', 'triggers? an additional time'],
+    query: '(o:"another creature you control enters" or o:"creature you control enters" or o:"triggers an additional time")' },
+  { key: 'artifacts', label: 'Artifacts', otags: ['synergy-artifact'], keywords: ['Affinity', 'Improvise', 'Metalcraft', 'Fabricate', 'Modular'],
+    text: ['artifacts? you control', 'whenever (?:you cast )?an? (?:other )?artifact (?:spell|you control enters|enters)', 'artifact spells? (?:you cast )?costs?', 'for each artifact', 'number of artifacts', 'artifact (?:creature )?cards? (?:from|in) your', '\\bmetalcraft\\b', '\\baffinity for artifacts\\b', '\\bimprovise\\b'],
+    query: '(otag:synergy-artifact or o:"artifacts you control" or o:"artifact spell")' },
+  { key: 'enchantments', label: 'Enchantress', otags: ['enchantress', 'synergy-enchantment'], keywords: ['Constellation'],
+    text: ['whenever you cast an? (?:aura|enchantment)', 'enchantments? you control', 'whenever an? (?:other )?enchantment (?:you control )?enters', 'enchantment spells? (?:you cast )?costs?', 'for each enchantment', '\\bconstellation\\b', 'enchantment cards? (?:from|in) your'],
+    query: '(otag:enchantress or o:"enchantments you control" or o:"enchantment spell")' },
+  { key: 'equipment', label: 'Equipment', otags: ['synergy-equipment'], types: '\\bEquipment\\b',
+    text: ['equipment (?:you control|spells?|cards?)', 'whenever an equipment', 'attach (?:target|an|any number of) equipment', 'for each equipment', 'equipped creatures? you control', '\\bequipment\\b[^.]*\\bcosts?\\b'],
+    query: '(t:equipment or otag:synergy-equipment or o:"equipment you control")' },
+  { key: 'auras', label: 'Auras', otags: ['synergy-aura'], types: '\\bAura\\b',
+    text: ['auras? (?:you control|spells?|cards?)', 'whenever an aura', 'enchanted by an aura', 'for each aura', 'aura spells?'],
+    query: '(t:aura or o:"aura spell" or o:"auras you control")' },
+  { key: 'voltron', label: 'Voltron',
+    text: ['(?:equipped|enchanted) creature gets \\+\\d+/\\+\\d+', '(?:equipped|enchanted) creature (?:has|gains?) (?:double strike|hexproof|indestructible|shroud|protection|trample)', 'commander damage', 'for each (?:aura|equipment) attached', 'attached to (?:it|a creature you control)'],
+    not: ['gets -\\d+/-\\d+', 'enchant creature an opponent controls', 'can\'t attack or block'],
+    query: '(o:"equipped creature gets" or o:"enchanted creature gets +")' },
+  { key: 'vehicles', label: 'Vehicles', otags: ['synergy-vehicle'], types: '\\bVehicle\\b', keywords: ['Crew'],
+    text: ['\\bvehicles?\\b', '\\bcrews?\\b', '\\bcrewed\\b'],
+    query: '(t:vehicle or o:vehicle or o:crew)' },
+  { key: 'historic', label: 'Legends & Historic', otags: ['synergy-legendary', 'synergy-historic'],
+    text: ['\\bhistoric\\b', 'legendary (?:creatures?|spells?|permanents?|cards?)(?! named)', 'for each legendary'],
+    query: '(o:historic or o:"legendary spell" or o:"legendary creature you control")' },
+  { key: 'sagas', label: 'Sagas', otags: ['synergy-saga'], types: '\\bSaga\\b',
+    text: ['\\bsagas?\\b', 'lore counters?', 'chapter abilit'],
+    query: '(t:saga or o:"lore counter")' },
+  { key: 'cheat', label: 'Cheat Into Play', otags: ['cheat-into-play'],
+    text: ['put (?:a|an|that|any number of|up to \\w+) [^.]*(?:creature|permanent) cards? [^.]*from your hand onto the battlefield', 'from your hand onto the battlefield', 'from among them onto the battlefield', 'reveal cards from the top of your library until you reveal [^.]*(?:creature|permanent) card[^.]*onto the battlefield'],
+    query: '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")' },
+  { key: 'big', label: 'Big X Spells', cost: '\\{X\\}',
+    text: ['spells? with \\{x\\} in (?:its|their) mana costs?', 'x is (?:twice|equal to)'],
+    query: '(m:{X} -t:land)' },
+  { key: 'big-creatures', label: 'Big Creatures', weakOtags: ['power-matters'], keywords: ['Ferocious'],
+    text: ['creatures? (?:spells? )?with (?:power|mana value) [4-9] or greater', 'power [4-9] or greater', 'greatest power among', 'creature spells? (?:you cast )?with power', 'ferocious'],
+    query: '(o:"power 4 or greater" or o:"greatest power" or o:ferocious)' },
+  { key: 'toughness', label: 'Toughness Matters', otags: ['toughness-matters', 'synergy-defender'],
+    text: ['damage equal to its toughness', 'combat damage equal to (?:its|their) toughness', 'assigns combat damage equal to its toughness', 'creatures? (?:you control )?with defender', 'greatest toughness', 'toughness greater than its power'],
+    query: '(o:"equal to its toughness" or o:"with defender")' },
+  { key: 'overrun', label: 'Team Pump', otags: ['anthem'],
+    text: ['creatures you control get \\+\\d+/\\+\\d+', 'other creatures you control get \\+', 'creatures you control gain trample', 'creatures you control get \\+x/\\+x'],
+    query: '(otag:anthem or o:"creatures you control get +")' },
+  { key: 'attack', label: 'Attack Triggers', weakOtags: ['attack-trigger'], keywords: ['Myriad', 'Battle cry', 'Melee', 'Raid', 'Mentor'],
+    text: ['whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)', 'whenever (?:one or more )?(?:creatures you control|tokens you control) attack', '\\braid\\b', 'attacking creatures you control get'],
+    query: '(o:"whenever you attack" or o:"creatures you control attack")' },
+  { key: 'ninjutsu', label: 'Ninjutsu', keywords: ['Ninjutsu', 'Commander ninjutsu', 'Sneak'],
+    text: ['\\bninjutsu\\b', 'unblocked (?:attacking )?creature', 'whenever (?:one or more )?(?:creatures you control|a creature you control) deals? combat damage to a player'],
+    query: '(keyword:ninjutsu or o:unblocked)' },
+  { key: 'flying', label: 'Flyers', otags: ['synergy-flying'],
+    text: ['(?:creatures?|permanents?|spells?|cards?) (?:you control )?with flying', 'flying creatures', '(?:other )?creatures you control (?:have|gain)[^.]*\\bflying', '\\bflyers?\\b'],
+    query: '(o:"creatures you control with flying" or o:"flying creatures you control")' },
+  { key: 'animate', label: 'Animate Noncreatures', weakOtags: ['animate'],
+    text: ['becomes? an? (?:\\d+/\\d+ )?(?:artifact |enchantment )?creature', '(?:artifacts|noncreature artifacts|enchantments|lands) you control (?:are|become)[^.]*creatures', 'is an? (?:\\d+/\\d+ )?(?:artifact )?creature in addition'],
+    not: ['^\\{t\\}: .*becomes? an? .*creature until end of turn'],
+    query: '(o:"becomes an artifact creature" or o:"becomes a creature" or o:"are artifact creatures")' },
+  { key: 'exile-cast', label: 'Cast From Exile', weakOtags: ['cast-from-exile'], keywords: ['Foretell', 'Plot', 'Suspend', 'Discover'],
+    text: ['whenever you cast a spell from (?:exile|anywhere other than your hand)', 'cast (?:spells?|cards?) from exile', 'play (?:lands and )?cast spells from among cards? exiled', '\\bforetell\\b', '\\bplot\\b', 'cards? you own in exile'],
+    query: '(o:"cast a spell from exile" or o:"spells from exile" or keyword:foretell)' },
+  { key: 'chaos', label: 'Chaos', otags: ['coin-flip', 'dice-roll', 'synergy-dice'],
+    text: ['flip a coin', 'roll (?:a|two|one or more) (?:d\\d+|dice|die)', 'whenever you roll', 'chosen at random', 'at random'],
+    query: '(otag:coin-flip or o:"flip a coin" or o:"roll a")' },
+  { key: 'face-down', label: 'Face-Down', otags: ['synergy-face-down'], keywords: ['Morph', 'Megamorph', 'Disguise', 'Manifest', 'Cloak', 'Manifest dread'],
+    text: ['face-down', 'turned face up', '\\bmanifest\\b', '\\bcloak\\b'],
+    query: '(o:face-down or keyword:morph or keyword:disguise)' },
+  { key: 'cycling', label: 'Cycling', otags: ['synergy-cycling'],
+    text: ['whenever you cycle', 'cycle or discard', 'cycling abilities'],
+    query: '(o:"whenever you cycle")' },
+];
+
+/** Keyword lines a card can have without caring about anything (Flying, vigilance). */
+export const EVERGREEN_KEYWORDS = ['flying', 'haste', 'vigilance', 'trample', 'reach', 'defender', 'deathtouch', 'lifelink', 'menace',
+  'first strike', 'double strike', 'hexproof', 'indestructible', 'flash', 'shroud', 'fear', 'intimidate', 'skulk', 'horsemanship', 'prowess'];
+
+export const themeTuning = {
+  otag: 3, // a strong Scryfall tag
+  weakOtag: 1, // a broad tag (needs another signal)
+  text: 2, // first text rule that matches
+  textMore: 1, // a second, different text rule
+  keyword: 2.5, // the card has the mechanic's keyword
+  type: 2, // the card's own type (an Equipment is an Equipment card, a planeswalker a Superfriends card)
+  cost: 2, // its mana cost (an {X} spell)
+  min: 2, // score needed to have the theme
+  shown: 3, // most themes named for a card
+  thirdAt: 0.6, // a 3rd theme only if it scores this share of the card's top theme
+};

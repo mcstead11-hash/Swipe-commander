@@ -1,3 +1,4 @@
+import { mechanicQuery } from '../src/sources/spice';
 import { describe, it, expect } from 'vitest';
 import { goalFeatures, goalPlan } from '../src/engine/goal';
 
@@ -85,7 +86,7 @@ describe('goal chips', () => {
     const { tuning } = await import('../src/config/tuning');
     for (const c of tuning.goal.chips) {
       const fs = goalFeatures(c);
-      const searchable = (f: string) => f.startsWith('otag:') || f.startsWith('kw:') || !!tuning.spice.mechanicQueries[f];
+      const searchable = (f: string) => f.startsWith('otag:') || f.startsWith('kw:') || !!mechanicQuery(f);
       expect(fs.some(searchable), c + ' -> ' + fs.join(' ')).toBe(true);
     }
   });

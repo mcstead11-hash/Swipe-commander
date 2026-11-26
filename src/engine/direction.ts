@@ -2,9 +2,10 @@ import { tuning } from '../config/tuning';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
+import { themesOf, definingThemes, themeOfFeature } from './themes';
 import { isMechanic, chipKey, chipLabel } from './score';
 import { isGenericStaple } from './phase';
-import { steerFeatures, isSideTheme } from './steer';
+import { steerFeatures } from './steer';
 
 /** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
 
@@ -42,8 +43,8 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
   for (const c of picks) {
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
     const seen = new Set<string>();
-    for (const f of mech(c)) {
-      if (f === 'theme:etb' || f === 'theme:draw' || f === 'theme:transform' || !themeWorthy(f) || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
+    const defining = new Set(cardThemes(c));
+    for (const f of themeFeaturesOf(c)) { // taxonomy themes and cared-about tribes only
       const k = chipKey(f);
       if (!all.has(k)) all.set(k, new Set());
       all.get(k)!.add(f);
@@ -51,7 +52,7 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
       if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) rep.set(k, f);
       if (seen.has(k)) continue;
       seen.add(k);
-      counts.set(k, (counts.get(k) || 0) + w * (cmdr.has(f) ? 1.5 : 1));
+      counts.set(k, (counts.get(k) || 0) + w * (cmdr.has(f) ? 1.5 : 1) * (defining.has(f) ? 1 : tuning.direction.secondaryThemeWeight));
       if (w > 1) starred.add(k);
     }
   }
@@ -83,7 +84,7 @@ export function themeOptions(goalFeats: string[], picks: Card[], commanders: Car
     const l = chipLabel(f);
     if (!g.label || l.length < g.label.length) g.label = l; // "Blink" over "Flicker Creature"
   };
-  goalFeats.forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); });
+  goalFeats.filter(isChipFeature).forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); });
   for (const v of visionFeatures(picks, commanders, perfect).groups) {
     const g = get(v.key);
     v.features.forEach((f) => addF(g, f));
@@ -134,29 +135,21 @@ export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
   return new Set(opts.filter((o, i) => o.starred || i < D.themesOn || (i < D.themesOnMax && o.weight >= top * D.extraThemeAt)).map((o) => o.key));
 }
 
-const dfCache = new WeakMap<Card[], Map<string, number>>();
 /**
  * The 2-3 themes a signpost card stands for, as shown under it: its most
- * specific mechanics that enough pool cards share (rarer first), deduped like the vision chips.
- * Roles every deck runs (draw, ramp, removal) and broad tags aren't themes.
+ * defining themes from the taxonomy, then a tribe its text cares about.
+ * Roles every deck runs (draw, ramp, removal) are never themes.
  */
-export function cardThemes(c: Card, pool: Card[], n = 3): string[] {
-  let df = dfCache.get(pool);
-  if (!df) {
-    df = new Map();
-    for (const p of pool) for (const f of new Set(featuresOf(p).filter(isMechanic).map(chipKey))) df.set(f, (df.get(f) || 0) + 1);
-    dfCache.set(pool, df);
-  }
-  const best = new Map<string, string>();
-  for (const f of directionFeatures(c)) {
-    if (!isMechanic(f) || !caresAbout(c, f) || ((f.startsWith('otag:') || f.startsWith('theme:')) && !isSideTheme(f))) continue;
-    const k = chipKey(f), r = best.get(k);
-    if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) best.set(k, f);
-  }
-  const min = tuning.direction.minClusterSize;
-  const rank = (k: string) => { const d = df!.get(k) || 0; return d >= min ? d : 1e6 - d; }; // shared-but-rare first, one-offs last
-  return [...best].sort((a, b) => rank(a[0]) - rank(b[0])).slice(0, n).map(([, f]) => f);
+export function cardThemes(c: Card, _pool?: Card[], n = 3): string[] {
+  const out = definingThemes(c, n).map((k) => 'theme:' + k);
+  for (const f of tribesOf(c)) if (out.length < n && out.length < 2) out.push(f);
+  return out;
 }
+
+/** Creature types the card's text cares about (an Elf lord, not an Elf). */
+const tribesOf = (c: Card) => [...new Set(featuresOf(c).filter((f) => f.startsWith('sub:') && caresAbout(c, f)))];
+/** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
+export const isChipFeature = (f: string) => f.startsWith('sub:') || !!themeOfFeature(f);
 
 const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);
 /** Mechanics that can stand for a deck direction (otags, themes, cared-about tribes, non-evergreen keywords). */
@@ -164,8 +157,8 @@ const KW_THEMES = new Set(tuning.direction.keywordThemes.map((k) => 'kw:' + k));
 /** A keyword is a theme only if it's a known deck direction (Proliferate yes, Compleated no). */
 const themeWorthy = (f: string) => !f.startsWith('kw:') || KW_THEMES.has(f);
 const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f) && themeWorthy(f));
-/** Mechanics on a card that read as a deck direction (same rules as the signpost theme chips). */
-export const themeFeaturesOf = (c: Card) => directionFeatures(c).filter((f) => isMechanic(f) && caresAbout(c, f));
+/** Themes a card reads as (taxonomy themes plus tribes its text cares about): chips, Stats themes. */
+export const themeFeaturesOf = (c: Card) => [...themesOf(c).map((k) => 'theme:' + k), ...tribesOf(c)];
 
 /**
  * Each card's "direction": its most specific mechanic that at least
