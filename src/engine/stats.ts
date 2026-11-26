@@ -58,7 +58,7 @@ export function deckStats(deck: Deck): DeckStats {
       mdfcs += qty;
       for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.lands.mdfcLandValue;
     } else if (card.producedMana.length && rolesOf(card).includes('ramp')) {
-      for (const m of card.producedMana) if (m in sources) sources[m] += qty * 0.5; // rocks/dorks count half
+      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.analytics.rockSourceValue; // rocks/dorks count partly
     }
     if (deck.commanders.includes(card.name)) continue;
     nonland.push(card);

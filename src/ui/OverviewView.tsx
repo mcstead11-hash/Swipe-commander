@@ -1,25 +1,22 @@
 import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { targets, deckNotes, bracketStatus, fmt, colorName } from '../engine/stats';
+import { deckNotes, bracketStatus } from '../engine/stats';
 import { exportText } from '../engine/importExport';
 import { cached } from '../data/cards';
 import { useStats } from './hooks';
-import { Bar } from './RolesView';
 import { VisionSummary } from './Direction';
 import { ComboChips } from './Setup';
 import { relevantCombos, comboMode } from '../engine/combos';
 
-export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
+export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
   const { deck, stats } = useStats();
-  const { baseline, combos, updateDeck, identity } = useStore();
+  const { baseline, combos, updateDeck } = useStore();
   const [copied, setCopied] = useState('');
   if (!deck || !stats) return null;
-  const t = targets(baseline);
   const notes = deckNotes(stats, baseline);
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
-  const maxCurve = Math.max(...stats.curve, ...t.curve, 1);
 
   const doExport = async (style: 'moxfield' | 'archidekt' | 'plain') => {
     const text = exportText(deck.commanders, deck.cards, style, deck.companion);
@@ -56,29 +53,7 @@ export function OverviewView({ onEditVision }: { onEditVision: () => void }) {
         <div className="muted small">Game Changers: {stats.gameChangers.length}{stats.gameChangers.length ? ` (${stats.gameChangers.join(', ')})` : ''}</div>
       </div>
 
-      <h5>Roles vs. {baseline.deckCount ? 'your baseline' : 'defaults'}</h5>
-      {tuning.roles.map((r) => <Bar key={r.key} have={stats.roles[r.key]} want={t.roles[r.key]} label={r.label} />)}
-      <Bar have={stats.lands} want={t.lands} label="Lands" right={`${fmt(stats.lands)} / ${t.lands}${stats.mdfcs ? ` (${stats.mdfcs} MDFC)` : ''}`} />
-
-      <h5>Mana curve</h5>
-      <div className="curve">
-        {stats.curve.map((n, mv) => (
-          <div key={mv} className="curve-col">
-            <div className="curve-bars">
-              <div className="curve-target" style={{ height: `${((t.curve[mv] || 0) / maxCurve) * 100}%` }} />
-              <div className="curve-bar" style={{ height: `${(n / maxCurve) * 100}%` }} />
-            </div>
-            <div className="small">{n}</div>
-            <div className="muted small">{mv === 6 ? '6+' : mv}</div>
-          </div>
-        ))}
-      </div>
-      <div className="muted small">Outline = target curve</div>
-
-      <h5>Colors: pips vs. sources</h5>
-      {identity.map((c) => (
-        <Bar key={c} have={stats.sources[c]} want={Math.max(1, Math.round(stats.pips[c] / 2.5))} label={colorName(c)} right={`${fmt(stats.sources[c])} sources · ${stats.pips[c]} pips`} />
-      ))}
+      <button className="btn ghost wide" onClick={onOpenStats}>See Full Stats<span className="muted small"> roles, curve, colors, themes</span></button>
 
       {relevantCombos(combos.included).length > 0 && (
         <>

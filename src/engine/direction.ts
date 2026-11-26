@@ -86,6 +86,8 @@ const KW_THEMES = new Set(tuning.direction.keywordThemes.map((k) => 'kw:' + k));
 /** A keyword is a theme only if it's a known deck direction (Proliferate yes, Compleated no). */
 const themeWorthy = (f: string) => !f.startsWith('kw:') || KW_THEMES.has(f);
 const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f) && themeWorthy(f));
+/** Mechanics on a card that read as a deck direction (same rules as the signpost theme chips). */
+export const themeFeaturesOf = (c: Card) => directionFeatures(c).filter((f) => isMechanic(f) && caresAbout(c, f));
 
 /**
  * Each card's "direction": its most specific mechanic that at least

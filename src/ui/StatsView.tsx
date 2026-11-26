@@ -1,0 +1,165 @@
+import { useMemo, useState } from 'react';
+import { useStore } from '../state/store';
+import { analyze, type Level } from '../engine/analytics';
+import { fmt, colorName } from '../engine/stats';
+import { cached } from '../data/cards';
+import type { Card } from '../data/types';
+import { useStats } from './hooks';
+import { SwipeView } from './SwipeView';
+import { Sheet, CardDetails } from './Sheets';
+
+export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
+  const pct = want ? Math.min(100, (have / want) * 100) : 0;
+  const over = !overOk && want > 0 && have > want;
+  return (
+    <div className="bar-row">
+      <div className="bar-label"><span>{label}</span><span className="muted">{right ?? `${have} / ${want}`}</span></div>
+      <div className="bar"><div className={'bar-fill' + (over ? ' over' : '')} style={{ width: pct + '%' }} /></div>
+    </div>
+  );
+}
+
+const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
+
+function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen: (n: string) => void; empty?: string }) {
+  if (!cards.length) return <p className="muted small stats-empty">{empty}</p>;
+  return (
+    <ul className="deck-list stats-list">
+      {cards.map((c) => (
+        <li key={c.name} className="deck-row" onClick={() => onOpen(c.name)}>
+          <span className="name">{c.name}</span>
+          <span className="muted small">{c.manaCost.split(' // ')[0].replace(/[{}]/g, '')}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Stats tab: role counts vs. your typical decks, curve, colors, types and themes. Tap anything to see its cards. */
+export function StatsView() {
+  const { deck, stats } = useStats();
+  const { baseline, identity } = useStore();
+  const [open, setOpen] = useState<string | null>(null);
+  const [card, setCard] = useState<string | null>(null);
+  const [swipeRole, setSwipeRole] = useState<string | null>(null);
+  const a = useMemo(() => (deck && stats ? analyze(deck, baseline, identity, stats) : null), [deck, stats, baseline, identity]);
+  if (!deck || !a) return null;
+  const toggle = (k: string) => setOpen(open === k ? null : k);
+
+  if (swipeRole) {
+    const r = a.roles.find((x) => x.key === swipeRole)!;
+    return (
+      <SwipeView
+        filter={{ kind: 'role', role: swipeRole }}
+        header={
+          <div className="subhead">
+            <button className="link" onClick={() => setSwipeRole(null)}>‹ Stats</button>
+            <span>{r.label}: {r.count} / {r.target}</span>
+          </div>
+        }
+      />
+    );
+  }
+
+  const t = a.curve.target;
+  const maxCurve = Math.max(...a.curve.counts, ...t, 1);
+  const openCard = card ? cached(card) : undefined;
+  const tag = (l: Level) => (LEVEL[l] ? <span className={'level ' + l}>{LEVEL[l]}</span> : null);
+
+  return (
+    <div className="pad">
+      <p className="muted small">{baseline.deckCount ? `Compared with your ${baseline.deckCount} favorite decks.` : 'Compared with typical Commander decks. Import favorite decks on the home screen to use your own.'} Tap a row to see its cards.{a.stats.size < 100 ? ' Light allows for how far along the deck is.' : ''}</p>
+
+      <h5>Roles</h5>
+      {a.roles.map((r) => (
+        <div key={r.key}>
+          <button className={'bar-button' + (open === 'role:' + r.key ? ' on' : '')} onClick={() => toggle('role:' + r.key)}>
+            <Bar have={r.count} want={r.target} label={<>{r.label} {tag(r.level)}</>} />
+          </button>
+          {open === 'role:' + r.key && (
+            <div className="stats-drawer">
+              <CardList cards={r.cards} onOpen={setCard} />
+              <div className="row">
+                <button className="btn ghost wide" onClick={() => setSwipeRole(r.key)}>Swipe More {r.label}</button>
+              </div>
+              {r.cards.length > 0 && <p className="muted small">{r.fromOtags} of {r.cards.length} tagged by Scryfall, the rest read from card text.</p>}
+            </div>
+          )}
+        </div>
+      ))}
+      <button className={'bar-button' + (open === 'interaction' ? ' on' : '')} onClick={() => toggle('interaction')}>
+        <div className="bar-label"><span>Interaction <span className="muted small">removal, wipes, counters</span></span><span className="muted">{a.interaction.count}</span></div>
+      </button>
+      {open === 'interaction' && <div className="stats-drawer"><CardList cards={a.interaction.cards} onOpen={setCard} /></div>}
+
+      <button className={'bar-button' + (open === 'lands' ? ' on' : '')} onClick={() => toggle('lands')}>
+        <Bar have={a.lands.effective} want={a.lands.target} label={<>Lands {a.stats.size >= 60 && tag(a.lands.level)}</>} right={`${fmt(a.lands.effective)} / ${a.lands.target}`} />
+      </button>
+      {open === 'lands' && (
+        <div className="stats-drawer">
+          <p className="small">{a.lands.basics} basic, {a.lands.nonbasics} nonbasic{a.lands.mdfcs.length ? `, ${a.lands.mdfcs.length} spell/land MDFC (half a land each)` : ''}.</p>
+          {a.lands.mdfcs.length > 0 && <CardList cards={a.lands.mdfcs} onOpen={setCard} />}
+        </div>
+      )}
+
+      <h5>Mana curve</h5>
+      <div className="curve">
+        {a.curve.counts.map((n, mv) => (
+          <button key={mv} className={'curve-col' + (open === 'mv:' + mv ? ' on' : '')} onClick={() => toggle('mv:' + mv)} aria-label={`${n} cards at ${mv === 6 ? '6 or more' : mv}`}>
+            <div className="curve-bars">
+              <div className="curve-target" style={{ height: `${((t[mv] || 0) / maxCurve) * 100}%` }} />
+              <div className="curve-bar" style={{ height: `${(n / maxCurve) * 100}%` }} />
+            </div>
+            <div className="small">{n}</div>
+            <div className="muted small">{mv === 6 ? '6+' : mv}</div>
+          </button>
+        ))}
+      </div>
+      <div className="muted small">Average mana value {a.stats.avgMv.toFixed(2)}. Outline = typical curve. Tap a column for its cards.</div>
+      {open?.startsWith('mv:') && (
+        <div className="stats-drawer">
+          <CardList cards={a.curve.cards[Number(open.slice(3))]} onOpen={setCard} empty="No cards at this mana value" />
+        </div>
+      )}
+
+      <h5>Colors: pips vs. sources</h5>
+      {a.colors.map((c) => (
+        <div key={c.color}>
+          <Bar overOk have={c.sources} want={Math.max(c.want, 1)} label={<>{colorName(c.color)} {c.low && <span className="level light">Low</span>}</>} right={`${fmt(c.sources)} sources · ${c.pips} pips`} />
+          {c.low && <p className="muted small stats-note">Aim for about {c.want} {colorName(c.color).toLowerCase()} sources{c.heaviest ? `; ${c.heaviest.name} needs ${c.heaviest.pips} pips` : ''}.</p>}
+        </div>
+      ))}
+      <div className="muted small">Lands count fully, spell/land MDFCs and mana rocks or dorks count half.</div>
+
+      {a.types.length > 0 && (
+        <>
+          <h5>Card types</h5>
+          <div className="chips">
+            {a.types.map((x) => (
+              <button key={x.label} className={'chip' + (open === 'type:' + x.label ? ' on' : '')} onClick={() => toggle('type:' + x.label)}>{x.label} {x.count}</button>
+            ))}
+          </div>
+          {open?.startsWith('type:') && <div className="stats-drawer"><CardList cards={a.types.find((x) => 'type:' + x.label === open)?.cards || []} onOpen={setCard} /></div>}
+        </>
+      )}
+
+      <h5>Top themes</h5>
+      {a.themes.length ? (
+        <>
+          <div className="chips">
+            {a.themes.map((x) => (
+              <button key={x.key} className={'chip' + (open === 'theme:' + x.key ? ' on' : '')} onClick={() => toggle('theme:' + x.key)}>{x.label} {x.count}</button>
+            ))}
+          </div>
+          {open?.startsWith('theme:') && <div className="stats-drawer"><CardList cards={a.themes.find((x) => 'theme:' + x.key === open)?.cards || []} onOpen={setCard} /></div>}
+        </>
+      ) : <p className="muted small">Themes show up once a few cards share one.</p>}
+
+      {openCard && (
+        <Sheet onClose={() => setCard(null)}>
+          <CardDetails card={openCard} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
