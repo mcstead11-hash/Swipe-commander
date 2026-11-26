@@ -616,10 +616,10 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 
 /* Hammer strike when a card is added. The hammer follows the drag and lands at the Add point. */
 .strike { position: absolute; inset: 0; z-index: 6; pointer-events: none; --hx: 90px; }
-/* Face center (26,62 of 120) sits on the impact point; pivot is the end of the handle. */
-.hammer { position: absolute; width: 200px; height: 200px; left: calc(50% + var(--hx) - 43px); top: calc(50% - 103px);
-  transform-origin: 93.3% 29.2%; fill: #000; opacity: 0; transform: rotate(70deg);
-  filter: drop-shadow(0 0 1px rgba(255,150,80,.55)) drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
+/* Sledge, drawn at 2.4x (viewBox 200x70). Face center (20,66) sits on the impact point; pivot is the end of the handle. */
+.hammer { position: absolute; width: 480px; height: 168px; left: calc(50% + var(--hx) - 48px); top: calc(50% - 158.4px);
+  transform-origin: 98.5% 50%; fill: #000; opacity: 0; transform: rotate(40deg);
+  filter: drop-shadow(0 0 1px rgba(255,150,80,.55)) drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
 .strike-burst { position: absolute; inset: 0; transform: translateX(var(--hx)); }
 .strike-flash { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,240,210,.95) 0%, rgba(255,150,60,.6) 30%, rgba(255,90,30,0) 70%);
