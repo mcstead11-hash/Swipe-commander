@@ -77,9 +77,29 @@ const OWN_FLICKER = /exile (?:up to \w+ )?(?:another )?(?:target )?(?:[\w-]+ )*?
 const HITS_THEIRS = /(?:destroy|exile|return) (?:target|each|all|up to \w+ target)? ?(?:\w+ )*?(?:creatures?|permanents?|artifacts?|enchantments?|planeswalkers?)(?! you control)(?! you own)[^.]*?(?:an opponent controls|you don't control|your opponents control|(?:to|in)to (?:its|their) owner's (?:hand|library))|destroy target|deals? \d+ damage to (?:any )?target/i;
 const LAND_BACK = /\bland cards?\b[^.]*\bgraveyard|play (?:lands?|land cards?) from your graveyard|graveyard[^.]*\bland cards?\b/i;
 const OTHER_BACK = /(?<!\bland )\b(?:(?:creature|artifact|enchantment|instant|sorcery|permanent|nonland|historic|legendary|planeswalker|target) )?cards?\b(?! named)[^.]*?\bfrom (?:your|a|any|their) graveyards?|(?:cast|play) (?!lands?\b)[^.]*from your graveyard|return (?:it|this card) from your graveyard/i;
+/**
+ * Board wipes mean creature wipes (Matt): destroy, exile, bounce, sacrifice, -X/-X or
+ * damage to all/each creature, one-sided ones included. Artifact- or enchantment-only
+ * sweepers (Fade from History, Multani's Decree) aren't board wipes.
+ */
+const WIPES_CREATURES = [
+  /\b(?:destroy|exile|return)s?\s+(?:all|each)\b[^.]*?\b(?:creatures?|permanents?)\b(?!\s+cards?)/i,
+  /\b(?:all|each)\b[^.]*?\bcreatures?\b[^.]*?\bgets?\s+[-−]/i,
+  /\bcreatures (?:your opponents control|you don't control)\b[^.]*?\bgets?\s+[-−]/i,
+  /\bdamage to each (?:other )?(?:[\w-]+ )?creature|\beach (?:other )?creature deals\b/i,
+  /\bsacrifices? all\b[^.]*?\bcreatures?\b/i,
+];
+export function wipesCreatures(card: Card): boolean {
+  const text = spellText(card).replace(/\([^)]*\)/g, '');
+  if (WIPES_CREATURES.some((re) => re.test(text))) return true;
+  // Overload (Cyclonic Rift, Vandalblast): "target" becomes "each" when overloaded.
+  return /\boverload\b/i.test(card.oracle) && /\b(?:destroy|exile|return|damage to)\b[^.]*?\btarget (?:[\w-]+ )*?(?:creature|permanent)\b(?!\s+cards?)/i.test(text);
+}
+
 function notReally(card: Card, roles: string[]): string[] {
   const text = spellText(card).replace(/\([^)]*\)/g, '');
   return roles.filter((r) => {
+    if (r === 'wipe') return wipesCreatures(card);
     if (r === 'removal') return !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
     if (r === 'recursion') return !(LAND_BACK.test(text) && !OTHER_BACK.test(text));
     return true;
