@@ -88,6 +88,13 @@ export const tuning = {
     superLikeFeatures: 4, // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
     poolSize: 300, // how many top candidates the rounds draw from
+    // Keyword abilities that are deck directions. Any other keyword (Compleated, Ward, Flash...) is never a theme chip or signpost label.
+    keywordThemes: ['landfall', 'proliferate', 'infect', 'toxic', 'poisonous', 'storm', 'cascade', 'mill', 'convoke', 'delirium', 'flashback',
+      'madness', 'cycling', 'ninjutsu', 'populate', 'amass', 'morph', 'foretell', 'mutate', 'exploit', 'dredge', 'affinity', 'improvise',
+      'prowess', 'magecraft', 'constellation', 'heroic', 'raid', 'threshold', 'escape', 'unearth', 'persist', 'undying', 'myriad', 'goad',
+      'venture into the dungeon', 'initiative', 'monarch', 'connive', 'discover', 'explore', 'surveil', 'blitz', 'casualty', 'encore',
+      'eternalize', 'embalm', 'adapt', 'evolve', 'outlast', 'training', 'backup', 'squad', 'party', 'energy', 'devotion', 'treasure',
+      'investigate', 'food', 'learn', 'crew', 'equip', 'reconfigure', 'aftermath', 'suspend', 'rebound', 'retrace', 'jump-start'] as string[],
     minClusterSize: 3, // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
   },
