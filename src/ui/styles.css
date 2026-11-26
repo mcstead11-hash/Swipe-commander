@@ -421,3 +421,15 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .deck-jump b { color: var(--accent); font-weight: 700; }
 .find-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 10px 0 4px; }
 .find-btn .muted { font-weight: 400; color: rgba(26,20,6,.7); }
+
+/* Stats */
+.bar-button.on { background: var(--panel-2); }
+.stats-drawer { margin: 0 4px 10px; padding: 4px 10px 8px; border-left: 2px solid var(--line); }
+.stats-drawer .row { margin-top: 8px; }
+.stats-list .deck-row { padding: 7px 2px; cursor: pointer; }
+.stats-empty, .stats-note { margin: 2px 0 8px; }
+.level { font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 4px; vertical-align: 1px; }
+.level.light { background: rgba(229,97,107,.15); color: var(--no); }
+.level.heavy { background: rgba(106,168,255,.15); color: var(--maybe); }
+button.curve-col { padding: 0; border-radius: 6px; }
+button.curve-col.on { background: var(--panel); }

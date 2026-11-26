@@ -1,0 +1,143 @@
+import { tuning } from '../config/tuning';
+import type { Baseline, Card, Color, Deck } from '../data/types';
+import { cached, isBasic } from '../data/cards';
+import { rolesOf, roleSource } from './roles';
+import { deckStats, targets, type DeckStats } from './stats';
+import { themeFeaturesOf } from './direction';
+import { chipKey, chipLabel } from './score';
+
+/** Everything the Stats tab shows, computed from the deck alone (pure). */
+
+export type Level = 'light' | 'ok' | 'heavy';
+export interface RoleRow {
+  key: string;
+  label: string;
+  count: number;
+  target: number;
+  level: Level;
+  cards: Card[];
+  fromOtags: number; // how many were tagged by Scryfall otags (the rest by rules text)
+}
+export interface ColorRow { color: Color; pips: number; sources: number; want: number; low: boolean; heaviest?: { name: string; pips: number } }
+export interface ThemeRow { key: string; label: string; count: number; cards: Card[] }
+export interface Analytics {
+  stats: DeckStats;
+  roles: RoleRow[];
+  interaction: { count: number; cards: Card[] };
+  lands: { effective: number; real: number; basics: number; nonbasics: number; mdfcs: Card[]; target: number; level: Level };
+  curve: { counts: number[]; target: number[]; cards: Card[][] };
+  colors: ColorRow[];
+  types: { label: string; count: number; cards: Card[] }[];
+  themes: ThemeRow[];
+}
+
+const TYPES = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'];
+/** Roles where having few isn't a problem: tutors (bracket-limited), and counterspells outside blue. */
+const neverLight = (key: string, identity: Color[]) => tuning.analytics.neverLight.includes(key) || (key === 'counter' && !identity.includes('U'));
+const byMv = (a: Card, b: Card) => a.mv - b.mv || a.name.localeCompare(b.name);
+/** Light is judged against the target pro-rated to how built the deck is; Heavy against the full target. */
+const level = (have: number, want: number, progress = 1): Level => {
+  if (!want) return 'ok';
+  if (have / (want * progress) < tuning.analytics.roleLight) return 'light';
+  return have / want > tuning.analytics.roleHeavy ? 'heavy' : 'ok';
+};
+
+/** Nonland, non-commander cards in the main deck (MDFCs included: their role comes from the spell face). */
+function spells(deck: Deck): Card[] {
+  const out: Card[] = [];
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main' || deck.commanders.includes(dc.name)) continue;
+    const c = cached(dc.name);
+    if (c && !c.isLand) for (let i = 0; i < dc.qty; i++) out.push(c);
+  }
+  return out;
+}
+
+export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats: DeckStats = deckStats(deck)): Analytics {
+  const t = targets(baseline);
+  const nonland = spells(deck);
+  const unique = [...new Map(nonland.map((c) => [c.name, c])).values()].sort(byMv);
+  const rolesBy = new Map(unique.map((c) => [c.name, rolesOf(c)]));
+  // While the deck is unfinished, judge "light" against a pro-rated target so a 30-card deck isn't all red.
+  const progress = Math.max(0.25, Math.min(1, stats.size / 100));
+
+  const roles: RoleRow[] = tuning.roles.map((r) => {
+    const cards = unique.filter((c) => rolesBy.get(c.name)!.includes(r.key));
+    const count = stats.roles[r.key] ?? cards.length;
+    return { key: r.key, label: r.label, count, target: t.roles[r.key], level: neverLight(r.key, identity) && count < t.roles[r.key] ? 'ok' : level(count, t.roles[r.key], progress), cards, fromOtags: cards.filter((c) => roleSource(c) === 'otag').length };
+  });
+  const inter = unique.filter((c) => rolesBy.get(c.name)!.some((r) => tuning.analytics.interaction.includes(r)));
+
+  // Lands
+  const main = deck.cards.filter((d) => d.board === 'main');
+  let basics = 0, nonbasics = 0;
+  const mdfcs: Card[] = [];
+  for (const dc of main) {
+    const c = cached(dc.name);
+    if (!c) continue;
+    if (c.isLand) { if (isBasic(c.name)) basics += dc.qty; else nonbasics += dc.qty; }
+    else if (c.isMdfcLand) mdfcs.push(c);
+  }
+
+  // Curve
+  const curveCards: Card[][] = Array.from({ length: 7 }, () => []);
+  for (const c of unique) curveCards[Math.min(6, Math.round(c.mv))].push(c);
+
+  // Colors: pips vs sources, each color wants its share of pips times total sources.
+  const totalPips = identity.reduce((s, c) => s + (stats.pips[c] || 0), 0);
+  const totalSources = Math.max(stats.lands, t.lands * Math.min(1, stats.size / 100));
+  const colors: ColorRow[] = identity.map((c) => {
+    const pips = stats.pips[c] || 0;
+    const share = totalPips ? pips / totalPips : 0;
+    const want = pips ? Math.max(tuning.analytics.minSources * Math.min(1, stats.size / 100), Math.round(totalSources * share)) : 0;
+    let heaviest: ColorRow['heaviest'];
+    for (const card of unique) {
+      const n = (card.manaCost.split(' // ')[0].match(/\{[^}]+\}/g) || []).filter((s) => s.includes(c)).length;
+      if (n >= 2 && (!heaviest || n > heaviest.pips)) heaviest = { name: card.name, pips: n };
+    }
+    const sources = stats.sources[c] || 0;
+    return { color: c, pips, sources, want: Math.round(want), low: want > 0 && sources / want < tuning.analytics.sourcesLowBelow, heaviest };
+  });
+
+  // Card types (front face)
+  const types = TYPES.map((label) => {
+    const cards = unique.filter((c) => c.typeLine.split(' // ')[0].includes(label));
+    return { label, count: cards.reduce((s, c) => s + nonland.filter((x) => x === c).length, 0), cards };
+  }).filter((x) => x.count);
+
+  return {
+    stats,
+    roles,
+    interaction: { count: inter.length, cards: inter },
+    lands: { effective: stats.lands, real: stats.realLands, basics, nonbasics, mdfcs, target: t.lands, level: level(stats.lands, t.lands) },
+    curve: { counts: stats.curve, target: t.curve, cards: curveCards },
+    colors,
+    types,
+    themes: deckThemes(deck),
+  };
+}
+
+/** The deck's top themes from the cards actually in it (commanders count extra), deduped like the vision chips. */
+export function deckThemes(deck: Deck): ThemeRow[] {
+  const groups = new Map<string, { label: string; cards: Map<string, Card>; weight: number }>();
+  const add = (c: Card, w: number) => {
+    const seen = new Set<string>();
+    for (const f of themeFeaturesOf(c)) {
+      const k = chipKey(f);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (!groups.has(k)) groups.set(k, { label: chipLabel(f), cards: new Map(), weight: 0 });
+      const g = groups.get(k)!;
+      g.cards.set(c.name, c);
+      g.weight += w;
+    }
+  };
+  for (const n of deck.commanders) { const c = cached(n); if (c) add(c, 2); }
+  for (const c of new Map(spells(deck).map((c) => [c.name, c])).values()) add(c, 1);
+  return [...groups.entries()]
+    .map(([key, g]) => ({ key, label: g.label, count: [...g.cards.values()].filter((c) => !deck.commanders.includes(c.name)).length, cards: [...g.cards.values()].sort(byMv), weight: g.weight }))
+    .filter((g) => g.count >= tuning.analytics.themeMinCards)
+    .sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label))
+    .slice(0, tuning.analytics.themes)
+    .map(({ weight: _w, ...g }) => g);
+}

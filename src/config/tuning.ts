@@ -363,6 +363,22 @@ export const tuning = {
     mdfcLandValue: 0.5, // a spell // land double-faced card counts as this much of a land
   },
 
+  /* ---------- Stats tab ---------- */
+  analytics: {
+    // Roles that count as interaction (a card in several counts once).
+    interaction: ['removal', 'wipe', 'counter'],
+    roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
+    neverLight: ['tutor'], // roles never marked Light (counterspells are also skipped outside blue)
+    roleHeavy: 1.4, // above this shows as "Heavy"
+    // Color sources: each color should have at least its share of pips times your
+    // total sources, and never fewer than this many once it has pips.
+    minSources: 8,
+    sourcesLowBelow: 0.85, // sources / wanted below this reads as "Low"
+    rockSourceValue: 0.5, // a mana rock or dork counts as this much of a source
+    themes: 6, // top themes shown
+    themeMinCards: 3, // a theme needs this many cards to show
+  },
+
   /* ---------- Deck notes on the overview ("light on draw") ---------- */
   notes: {
     lightBelow: 0.7, // count / target below this = "light"

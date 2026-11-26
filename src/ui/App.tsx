@@ -4,7 +4,7 @@ import { useStats } from './hooks';
 import { Home } from './Home';
 import { NewDeck } from './Setup';
 import { SwipeView } from './SwipeView';
-import { RolesView } from './RolesView';
+import { StatsView } from './StatsView';
 import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
 import { OverviewView } from './OverviewView';
@@ -15,7 +15,7 @@ import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
-type Tab = 'swipe' | 'roles' | 'lands' | 'deck' | 'overview';
+type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 export function App() {
   const { hydrate, openDeck, loading } = useStore();
@@ -42,7 +42,7 @@ export function App() {
   if (screen === 'home' || !deck)
     return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); setScreen(useStore.getState().decks.find((d) => d.id === id)?.directionDraft ? 'direction' : 'deck'); openDeck(id); }} />;
 
-  const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['roles', 'Roles'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
+  const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
     <div className="app">
       <header className="topbar">
@@ -55,10 +55,10 @@ export function App() {
       </header>
       <main className="content">
         {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} />)}
-        {tab === 'roles' && <RolesView />}
+        {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView />}
         {tab === 'deck' && <DeckView />}
-        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} />}
+        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} />}
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
