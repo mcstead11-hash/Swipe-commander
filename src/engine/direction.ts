@@ -42,7 +42,7 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
     const seen = new Set<string>();
     for (const f of mech(c)) {
-      if (f === 'theme:etb' || f === 'theme:draw' || !themeWorthy(f) || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
+      if (f === 'theme:etb' || f === 'theme:draw' || f === 'theme:transform' || !themeWorthy(f) || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
       const k = chipKey(f);
       const r = rep.get(k);
       if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) rep.set(k, f);

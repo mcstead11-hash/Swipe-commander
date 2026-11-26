@@ -13,7 +13,7 @@ import { steeringFeatures } from './roles';
 
 /** Mechanic features a card is "about" for steering: otags, themes, keywords, cared-about tribes. */
 export function steerFeatures(card: Card): string[] {
-  return steeringFeatures(card).filter((f) => !f.startsWith('role:') && !f.startsWith('type:'));
+  return steeringFeatures(card).filter((f) => !f.startsWith('role:') && !f.startsWith('type:') && f !== 'theme:transform'); // card layout (DFC) isn't a deck direction
 }
 
 const dfCache = new WeakMap<Card[], { n: number; df: Map<string, number>; otagKey: number }>();
