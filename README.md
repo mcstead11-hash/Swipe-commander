@@ -71,6 +71,16 @@ Archidekt links are tried directly. Moxfield doesn't let other sites read its de
 
 The worker only forwards to Moxfield and Archidekt. If Moxfield still refuses, export the deck as text there and paste it.
 
+## Goal reader (Claude)
+
+The same worker can read "What do you want this deck to do?" with Claude Haiku 5.5 (`POST /goal`). The API key stays in the worker as a secret, never in the app.
+
+1. Get an API key at console.anthropic.com (set a monthly spend limit there too; each goal costs a fraction of a cent).
+2. In the Cloudflare dashboard open the worker, Settings > Variables and Secrets > Add, type Secret, name `ANTHROPIC_API_KEY`, paste the key.
+3. Edit code, replace everything with `proxy/worker.js` again, Deploy.
+
+Limits built into the worker: only the app's own site may call it, goals up to 600 characters, answers locked to the app's mechanic list, 20 requests per 10 minutes per IP and 400 per hour per worker instance. Without the secret the app quietly uses its phrase list. Turn it off under Home > Collection & sync. To check it, open the app with `?goal-eval` and tap Run.
+
 ## Challenge
 
 A Home tile, off the main flow. It rolls a random legal commander (Scryfall `/cards/random`; set `tuning.challenge.rollsPerPick` above 1 to keep the least played of several), then pairs it with a theme: sometimes one of the commander's own mechanics, otherwise from `tuning.challenge.themes`. Two prize wheels peek in from each side (commander left, theme right); each has a button that respins just that half, or spin both. Filter by colors (exact or within) and max price. Accepting creates a deck with the theme as its goal and goes straight to deck direction.

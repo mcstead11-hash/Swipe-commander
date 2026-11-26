@@ -63,6 +63,7 @@ export interface DeckVision {
   goalFeatures?: string[]; // mechanics parsed from the goal
   passed?: string[]; // signpost cards shown but not picked: kept out of the feed for a while
   passedAt?: number; // deck.swipeCount when they were passed
+  goalAvoid?: string[]; // mechanics the goal says no to
 }
 
 export interface Deck {
@@ -118,6 +119,7 @@ export interface Settings {
   globalAffinity: Record<string, number>;
   pickCounts: Record<string, number>; // name -> times picked across decks
   gistId?: string;
+  goalAI?: boolean; // read the deck goal with Claude (default on)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;
