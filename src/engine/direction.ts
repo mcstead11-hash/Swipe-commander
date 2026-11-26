@@ -1,8 +1,8 @@
 import { tuning } from '../config/tuning';
-import type { Card, Deck } from '../data/types';
+import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
-import { isMechanic, chipKey } from './score';
+import { isMechanic, chipKey, chipLabel } from './score';
 import { isGenericStaple } from './phase';
 import { steerFeatures } from './steer';
 
@@ -32,10 +32,11 @@ export function directionScore(c: Card, cand?: Candidate) {
 const caresAbout = (c: Card, f: string) => !f.startsWith('sub:') || new RegExp('\\b' + f.slice(4).replace(/[^a-z]/g, '.').replace(/f$/, '') + '(f|fs|ves|s|es)?\\b', 'i').test(c.oracle.replace(new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''));
 const PREFER = ['otag:', 'theme:', 'kw:', 'sub:'];
 
-export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): { features: string[]; starred: string[] } {
+export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): { features: string[]; starred: string[]; groups: { key: string; features: string[]; weight: number; starred: boolean }[] } {
   // Near-identical themes (theme:mill, kw:mill, otag:mill) are one chip: counts merge under one key.
   const counts = new Map<string, number>();
   const rep = new Map<string, string>();
+  const all = new Map<string, Set<string>>();
   const starred = new Set<string>();
   const cmdr = new Set(commanders.flatMap((c) => [...mech(c)]));
   for (const c of picks) {
@@ -44,6 +45,8 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
     for (const f of mech(c)) {
       if (f === 'theme:etb' || f === 'theme:draw' || f === 'theme:transform' || !themeWorthy(f) || !caresAbout(c, f)) continue; // too generic, or just the card's own subtype
       const k = chipKey(f);
+      if (!all.has(k)) all.set(k, new Set());
+      all.get(k)!.add(f);
       const r = rep.get(k);
       if (!r || PREFER.findIndex((p) => f.startsWith(p)) < PREFER.findIndex((p) => r.startsWith(p))) rep.set(k, f);
       if (seen.has(k)) continue;
@@ -52,9 +55,83 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
       if (w > 1) starred.add(k);
     }
   }
-  const keys = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, tuning.direction.visionFeatures).map(([k]) => k);
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const keys = sorted.slice(0, tuning.direction.visionFeatures).map(([k]) => k);
   const features = keys.map((k) => rep.get(k)!);
-  return { features, starred: keys.filter((k) => starred.has(k)).map((k) => rep.get(k)!) };
+  const groups = sorted.map(([k, w]) => ({ key: k, features: [rep.get(k)!, ...[...all.get(k)!].filter((f) => f !== rep.get(k))], weight: w, starred: starred.has(k) }));
+  return { features, starred: keys.filter((k) => starred.has(k)).map((k) => rep.get(k)!), groups };
+}
+
+/** One theme chip on the deck vision screen: near-duplicate mechanics merged under one label. */
+export interface ThemeOption { key: string; label: string; features: string[]; weight: number; starred: boolean }
+
+/**
+ * The theme chips offered after the signpost rounds: goal mechanics plus the
+ * ones inferred from your picks, merged by chipKey and strongest first.
+ * Goal mechanics count by how early the goal names them; picks by how many share it.
+ */
+export function themeOptions(goalFeats: string[], picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): ThemeOption[] {
+  const D = tuning.direction;
+  const groups = new Map<string, ThemeOption & { goalW: number }>();
+  const get = (k: string) => {
+    let g = groups.get(k);
+    if (!g) groups.set(k, (g = { key: k, label: '', features: [], weight: 0, goalW: 0, starred: false }));
+    return g;
+  };
+  const addF = (g: ThemeOption, f: string) => {
+    if (!g.features.includes(f)) g.features.push(f);
+    const l = chipLabel(f);
+    if (!g.label || l.length < g.label.length) g.label = l; // "Blink" over "Flicker Creature"
+  };
+  goalFeats.forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); });
+  for (const v of visionFeatures(picks, commanders, perfect).groups) {
+    const g = get(v.key);
+    v.features.forEach((f) => addF(g, f));
+    g.weight += v.weight;
+    g.starred ||= v.starred;
+  }
+  return [...groups.values()]
+    .map(({ goalW, ...g }) => ({ ...g, weight: g.weight + goalW }))
+    .sort((a, b) => Number(b.starred) - Number(a.starred) || b.weight - a.weight)
+    .slice(0, D.themeOptions);
+}
+
+/** A saved vision's theme chips, on and off, merged the same way as on the vision screen. */
+export function visionThemeGroups(v: DeckVision): { key: string; label: string; features: string[]; on: boolean; starred: boolean }[] {
+  const star = new Set(v.starred || []);
+  const groups = new Map<string, { key: string; label: string; features: string[]; on: boolean; starred: boolean }>();
+  const add = (f: string, on: boolean) => {
+    const k = chipKey(f);
+    let g = groups.get(k);
+    if (!g) groups.set(k, (g = { key: k, label: chipLabel(f), features: [], on: false, starred: false }));
+    if (!g.features.includes(f)) g.features.push(f);
+    if (chipLabel(f).length < g.label.length) g.label = chipLabel(f);
+    g.on ||= on;
+    g.starred ||= on && star.has(f);
+  };
+  v.features.forEach((f) => add(f, true));
+  (v.offThemes || []).forEach((f) => add(f, false));
+  return [...groups.values()];
+}
+
+/** Turn a saved theme chip on or off. Off themes stop steering (goal included) but stay offered, greyed out. */
+export function setThemeOn(v: DeckVision, features: string[], on: boolean): DeckVision {
+  const fs = new Set(features);
+  const drop = (xs?: string[]) => (xs || []).filter((f) => !fs.has(f));
+  return on
+    ? { ...v, features: [...new Set([...v.features, ...features])], offThemes: drop(v.offThemes) }
+    : { ...v, features: drop(v.features), starred: drop(v.starred), goalFeatures: v.goalFeatures && drop(v.goalFeatures), offThemes: [...new Set([...(v.offThemes || []), ...features])] };
+}
+
+/**
+ * Which theme chips start on: the strongest two, a third only if it's nearly
+ * as strong as the top one, plus anything you starred. Fewer is better: the rest
+ * are a tap away and an unselected theme never hides cards.
+ */
+export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
+  const D = tuning.direction;
+  const top = opts[0]?.weight || 0;
+  return new Set(opts.filter((o, i) => o.starred || i < D.themesOn || (i < D.themesOnMax && o.weight >= top * D.extraThemeAt)).map((o) => o.key));
 }
 
 const dfCache = new WeakMap<Card[], Map<string, number>>();

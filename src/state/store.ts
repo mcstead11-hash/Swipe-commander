@@ -431,6 +431,7 @@ export const useStore = create<Store>((set, get) => {
         perfect: [...new Set([...(v.perfect || []), card.name])],
         features: [...new Set([...v.features, ...mech])],
         starred: [...new Set([...(v.starred || []), ...mech])],
+        offThemes: v.offThemes?.filter((f) => !mech.includes(f)),
       };
       mutateDeck((x) => {
         const inMain = x.cards.some((c) => c.name === card.name && c.board === 'main');

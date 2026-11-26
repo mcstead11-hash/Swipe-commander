@@ -85,6 +85,11 @@ export const tuning = {
     diversity: 2.5, // how hard round 1 pushes the options apart
     buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
     visionFeatures: 6, // mechanic chips inferred from your picks
+    themeOptions: 8, // theme chips offered on the deck vision screen (near-duplicates merged)
+    themesOn: 2, // how many of the strongest start selected; the rest start greyed out
+    themesOnMax: 3, // ...up to this many when the next one is nearly as strong
+    extraThemeAt: 0.75, // "nearly as strong": at least this share of the top theme's weight
+    goalThemeWeight: 3, // a theme your goal names first counts like this many picks (later ones less)
     seedCount: 3, // each vision mechanic counts like this many picked cards for mechanic overlap
     superLikeFeatures: 4, // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)

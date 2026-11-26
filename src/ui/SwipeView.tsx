@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
-import { featureLabel } from '../engine/score';
+import { featureLabel, chipKey } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
 import { declinePrompt } from '../engine/steer';
 import { SwipeStack, swipeVia } from './SwipeStack';
@@ -22,7 +22,7 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
     const v = deck.vision || { picks: [], features: [] };
     const others = (deck.dismissedThemes || []).filter((f) => f !== side.feature);
     updateDeck(yes
-      ? { vision: { ...v, goalFeatures: [...(v.goalFeatures || []), side.feature] }, dismissedThemes: others }
+      ? { vision: { ...v, goalFeatures: [...(v.goalFeatures || []), side.feature], offThemes: v.offThemes?.filter((f) => chipKey(f) !== chipKey(side.feature)) }, dismissedThemes: others }
       : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
   };
   const [details, setDetails] = useState(false);

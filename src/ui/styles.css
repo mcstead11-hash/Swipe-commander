@@ -656,3 +656,10 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .crash h2 { margin: 0; }
 .crash .row { flex-wrap: wrap; }
 .crash code { display: block; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+
+/* Deck vision theme chips: on = filled, off = greyed until tapped */
+.theme-hint { margin: -4px 0 8px; }
+.theme-chips .chip.off { background: transparent; color: var(--muted); border-color: rgba(255,255,255,.12); font-weight: 500; opacity: .75; }
+.theme-chips .chip.off:hover { opacity: 1; }
+.theme-chips .theme-star { margin-left: 6px; opacity: .55; font-size: 13px; }
+.theme-chips .chip.star .theme-star { opacity: 1; }

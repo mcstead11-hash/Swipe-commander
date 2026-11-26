@@ -59,6 +59,7 @@ export interface DeckVision {
   features: string[]; // e.g. 'sub:elf', 'theme:tokens' (editable as chips)
   perfect?: string[]; // picks marked "perfect fit"
   starred?: string[]; // features that carry perfect-fit weight
+  offThemes?: string[]; // theme chips offered but left off: shown greyed, never steer (and never hide cards)
   goal?: string; // "what do you want this deck to do?"
   goalFeatures?: string[]; // mechanics parsed from the goal
   passed?: string[]; // signpost cards shown but not picked: kept out of the feed for a while
