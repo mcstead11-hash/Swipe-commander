@@ -53,12 +53,34 @@ export function roleSource(card: Card): 'otag' | 'text' {
   return tagged && tagged.size ? 'otag' : 'text';
 }
 
+/**
+ * Text that counts for Mass land denial. Planeswalker ultimates (loyalty cost
+ * of −6 or more) are dropped: Liliana, Dreadhorde General's −9 makes players
+ * sacrifice lands, but nobody treats her as an MLD card.
+ */
+function mldText(oracle: string): string {
+  return oracle.split('\n').filter((l) => {
+    const m = /^[−-](\d+):/.exec(l.trim());
+    return !(m && Number(m[1]) >= tuning.bracketMld.ignoreUltimatesFrom);
+  }).join('\n');
+}
+
+/** True when the card itself mass-hits lands (not just "permanents"). */
+export function isMassLandDenial(card: Card): boolean {
+  const text = mldText(card.oracle);
+  return tuning.bracketMld.confirm.some((p) => new RegExp(p, 'i').test(text));
+}
+
 export function bracketFlagsOf(card: Card): string[] {
   const out = new Set(flagIndex.get(norm(card.name)) || []);
   const text = card.oracle;
   for (const [flag, pats] of Object.entries(tuning.bracketPatterns)) {
-    if (pats.some((p) => new RegExp(p, 'i').test(text))) out.add(flag);
+    if (pats.some((p) => new RegExp(p, 'i').test(flag === 'massLandDenial' ? mldText(text) : text))) out.add(flag);
   }
+  // Scryfall's community "mass-land-denial" tag is broad (it includes
+  // ultimates and "sacrifice the rest" effects). Only keep it when the card's
+  // own text, minus ultimates, actually wipes, bounces or locks lands.
+  if (out.has('massLandDenial') && !isMassLandDenial(card)) out.delete('massLandDenial');
   return [...out];
 }
 

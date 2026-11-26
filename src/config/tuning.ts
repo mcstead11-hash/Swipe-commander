@@ -434,8 +434,27 @@ export const tuning = {
   } as Record<number, BracketRule>,
   bracketOtags: { massLandDenial: ['mass-land-denial'], extraTurn: ['extra-turn'] },
   bracketPatterns: {
-    massLandDenial: ['destroy all lands', 'each player sacrifices .* lands', 'lands don\'t untap'],
+    massLandDenial: ['destroy all lands', 'destroy all (?:[a-z]+, )*(?:[a-z]+,? )?and lands', 'each player sacrifices .* lands', 'lands don\'t untap', 'return all lands', 'exile all lands', 'destroy all nonbasic lands'],
     extraTurn: ['take an extra turn', 'takes an extra turn'],
+  },
+
+  // Mass land denial (Commander Brackets: cards that destroy, exile, bounce or
+  // keep tapped many lands per player). A flag must be confirmed by the card's
+  // own text; loyalty abilities costing −6 or more (ultimates) don't count.
+  bracketMld: {
+    ignoreUltimatesFrom: 6,
+    confirm: [
+      '(destroy|exile|return) all (?:[a-z]+, )*(?:[a-z]+ )?(?:and )?(?:non[a-z]+ )?lands',
+      '(each|that) player (sacrifices|destroys) .*lands?',
+      'sacrifices? (?:all|half|x|two|three|four|five) .*lands',
+      "lands? (?:don't|doesn't|do not) untap",
+      'lands? (?:players|opponents) control (?:don.t untap|are|become)',
+      'each land (?:is|becomes|loses)',
+      'nonbasic lands are mountains',
+      'destroy .*(?:all|each) .*lands?',
+      'tap all lands',
+      "can't untap more than (?:one|two) lands?",
+    ],
   },
 
   /* ---------- Upgrade mode: weight overrides per goal ---------- */
