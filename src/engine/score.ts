@@ -121,9 +121,20 @@ function goalCardCount(deck: Deck, gf: string[]): number {
 
 export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
-export const chipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase());
-/** Key that treats near-identical themes as one chip (theme:mill, kw:mill, otag:mill). */
-export const chipKey = (f: string) => chipLabel(f).toLowerCase().replace(/s matter$/, '').replace(/s$/, '');
+export const chipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
+  .replace(/\b(Etb|Ltb|Mv)\b/g, (m) => m.toUpperCase());
+/** Themes that read as the same idea on a chip ("Flicker Creature" is Blink, "Sacrifice Outlet" is Sacrifice). */
+const CHIP_SYNONYMS: Record<string, string> = {
+  'flicker creature': 'blink', flicker: 'blink', 'flicker permanent': 'blink',
+  'sacrifice outlet': 'sacrifice', 'free sacrifice outlet': 'sacrifice',
+  'life gain': 'lifegain', 'lifegain matter': 'lifegain', 'lifegains matter': 'lifegain',
+  reanimation: 'reanimate',
+};
+/** Key that treats near-identical themes as one chip (theme:mill, kw:mill, otag:mill; Blink and Flicker Creature). */
+export const chipKey = (f: string) => {
+  const k = chipLabel(f).toLowerCase().replace(/s matter$/, '').replace(/s$/, '');
+  return CHIP_SYNONYMS[k] ?? k;
+};
 const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;

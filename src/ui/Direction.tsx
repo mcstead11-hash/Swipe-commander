@@ -3,7 +3,7 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { nextRound, visionFeatures, cardThemes, rejectedFeatures, type DirectionRound } from '../engine/direction';
+import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips } from '../engine/goal';
 import { steeringFeatures } from '../engine/roles';
 import { featureLabel, chipLabel, chipKey } from '../engine/score';
@@ -35,7 +35,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
   const [perfect, setPerfect] = useState<Set<string>>(new Set());
-  const [dropped, setDropped] = useState<Set<string>>(new Set());
+  const [themeToggle, setThemeToggle] = useState<Map<string, boolean>>(new Map());
   const [starToggle, setStarToggle] = useState<Map<string, boolean>>(new Map());
   const D = tuning.direction;
   const [done, setDone] = useState(false);
@@ -87,14 +87,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }, [q]);
 
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
-  const inferred = useMemo(() => visionFeatures(picks, commanders, perfect), [picks, commanders, perfect]);
-  const chips = (() => {
-    const seen = new Set<string>();
-    return [...goalFeats, ...inferred.features].filter((f) => !dropped.has(f) && !seen.has(chipKey(f)) && !!seen.add(chipKey(f)));
-  })();
+  const themeOpts = useMemo(() => themeOptions(goalFeats, picks, commanders, perfect), [goalFeats, picks, commanders, perfect]);
+  const themesOn = useMemo(() => defaultThemesOn(themeOpts), [themeOpts]);
+  const isOn = (o: ThemeOption) => themeToggle.get(o.key) ?? themesOn.has(o.key);
   const rankedChips = useMemo(() => rankChips(tuning.goal.chips, commanders, poolCards, steeringFeatures), [commanders, poolCards]);
   const [moreChips, setMoreChips] = useState(false);
-  const isStar = (f: string) => starToggle.get(f) ?? inferred.starred.includes(f);
+  const isStar = (o: ThemeOption) => isOn(o) && (starToggle.get(o.key) ?? o.starred);
 
   // Hold the round until every option's image has loaded, so the three appear together.
   const optKey = options.map((o) => o.name).join('|');
@@ -142,7 +140,11 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
-    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: chips, perfect: [...perfect], starred: chips.filter(isStar), ...goalVision(goal, poolCards),
+    const on = themeOpts.filter(isOn);
+    const off = new Set(themeOpts.filter((o) => !isOn(o)).flatMap((o) => o.features));
+    const gv = goalVision(goal, poolCards);
+    updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: on.flatMap((o) => o.features), perfect: [...perfect], starred: on.filter(isStar).flatMap((o) => o.features),
+      ...gv, goalFeatures: gv.goalFeatures.filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
@@ -225,17 +227,13 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         </div>
         {picks.length === 0 && <div className="muted">You skipped every round, so there's no vision yet. That's fine.</div>}
         {goal.trim() && <div className="goal-line">“{goal.trim()}”</div>}
-        {chips.length > 0 && (
+        {themeOpts.length > 0 && (
           <>
-            <h5>Themes (tap to star, × to drop)</h5>
-            <div className="chips">
-              {chips.map((f) => (
-                <span key={f} className={'chip on' + (isStar(f) ? ' star' : '')}>
-                  <button onClick={() => setStarToggle(new Map(starToggle).set(f, !isStar(f)))}>{isStar(f) ? '★ ' : ''}{chipLabel(f)}</button>
-                  <button onClick={() => setDropped(new Set([...dropped, f]))}>×</button>
-                </span>
-              ))}
-            </div>
+            <h5>Themes</h5>
+            <p className="muted small theme-hint">We picked the strongest. Tap others to add them, ☆ for extra weight.</p>
+            <ThemeChips items={themeOpts.map((o) => ({ key: o.key, label: o.label, on: isOn(o), starred: isStar(o) }))}
+              onToggle={(k, on) => setThemeToggle(new Map(themeToggle).set(k, on))}
+              onStar={(k, star) => setStarToggle(new Map(starToggle).set(k, star))} />
           </>
         )}
         <button className="btn wide" onClick={finish}>Start Swiping</button>
@@ -325,18 +323,41 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
               );
             })}
           </div>
-          <div className="muted small">Tap a card or theme to star it as a perfect fit.</div>
+          <div className="muted small">Tap a card to star it as a perfect fit. Tap a theme to turn it on or off.</div>
           <GoalEditor />
-          <div className="chips">
-            {v.features.map((f) => (
-              <span key={f} className={'chip on' + (starred.has(f) ? ' star' : '')}>
-                <button onClick={() => updateDeck({ vision: { ...v, starred: starred.has(f) ? [...starred].filter((x) => x !== f) : [...starred, f] } })}>{starred.has(f) ? '★ ' : ''}{chipLabel(f)}</button>
-                <button onClick={() => updateDeck({ vision: { ...v, features: v.features.filter((x) => x !== f), starred: [...starred].filter((x) => x !== f) } })}>×</button>
-              </span>
-            ))}
-          </div>
+          {(() => {
+            const groups = visionThemeGroups(v);
+            const byKey = new Map(groups.map((g) => [g.key, g]));
+            return <ThemeChips items={groups}
+              onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })}
+              onStar={(k, star) => {
+                const fs = byKey.get(k)!.features;
+                updateDeck({ vision: { ...v, starred: star ? [...new Set([...starred, ...fs])] : [...starred].filter((x) => !fs.includes(x)) } });
+              }} />;
+          })()}
         </>
       ) : <><div className="muted small">No direction set. Pick a few cards to steer suggestions.</div><GoalEditor /></>}
+    </div>
+  );
+}
+
+/**
+ * Theme chips: on ones are filled with a ☆ for extra weight, off ones are greyed
+ * and a tap turns them on. Off just means "don't prioritize": it never hides cards.
+ */
+function ThemeChips({ items, onToggle, onStar }: {
+  items: { key: string; label: string; on: boolean; starred: boolean }[];
+  onToggle: (key: string, on: boolean) => void;
+  onStar: (key: string, star: boolean) => void;
+}) {
+  return (
+    <div className="chips theme-chips">
+      {items.map((t) => (
+        <span key={t.key} className={'chip theme-chip' + (t.on ? ' on' : ' off') + (t.starred ? ' star' : '')}>
+          <button aria-pressed={t.on} onClick={() => onToggle(t.key, !t.on)}>{t.label}</button>
+          {t.on && <button className="theme-star" aria-label={t.starred ? `Remove extra weight from ${t.label}` : `Give ${t.label} extra weight`} onClick={() => onStar(t.key, !t.starred)}>{t.starred ? '★' : '☆'}</button>}
+        </span>
+      ))}
     </div>
   );
 }
@@ -347,8 +368,11 @@ function GoalEditor() {
   const [text, setText] = useState(deck?.vision?.goal || '');
   if (!deck) return null;
   const save = () => {
+    if (text.trim() === (deck.vision?.goal || '')) return; // unchanged: keep themes you turned off
     const v = deck.vision || { picks: [], features: [] };
-    updateDeck({ vision: { ...v, ...goalVision(text, poolCards) } });
+    const gv = goalVision(text, poolCards);
+    const named = new Set(gv.goalFeatures.map(chipKey));
+    updateDeck({ vision: { ...v, ...gv, offThemes: v.offThemes?.filter((f) => !named.has(chipKey(f))) } });
   };
   return (
     <label className="field">What this deck should do
