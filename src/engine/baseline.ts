@@ -4,7 +4,7 @@ import { getCards, norm } from '../data/cards';
 import { rolesOf, loadRoleIndex } from './roles';
 
 /** Bump when role tagging or counting changes, so saved baselines are recomputed. */
-export const BASELINE_VERSION = 3;
+export const BASELINE_VERSION = 4;
 
 /** Learns your typical counts (per-deck averages) from favorite decks. */
 export async function computeBaseline(favorites: FavoriteDeck[]): Promise<Baseline> {
