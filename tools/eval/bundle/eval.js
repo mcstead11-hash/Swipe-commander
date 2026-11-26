@@ -2012,6 +2012,20 @@ function directionScore(c, cand) {
   if (isGenericStaple(c, cand)) v -= 3;
   return v;
 }
+function visionFeatures(picks, commanders, perfect = /* @__PURE__ */ new Set()) {
+  const counts = /* @__PURE__ */ new Map();
+  const starred = /* @__PURE__ */ new Set();
+  const cmdr = new Set(commanders.flatMap((c) => [...mech(c)]));
+  for (const c of picks) {
+    const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
+    for (const f of mech(c)) {
+      counts.set(f, (counts.get(f) || 0) + w * (cmdr.has(f) ? 1.5 : 1));
+      if (w > 1) starred.add(f);
+    }
+  }
+  const features = [...counts.entries()].filter(([f]) => f !== "theme:etb" && f !== "theme:draw").sort((a, b) => b[1] - a[1]).slice(0, tuning.direction.visionFeatures).map(([f]) => f);
+  return { features, starred: features.filter((f) => starred.has(f)) };
+}
 const EVERGREEN = /* @__PURE__ */ new Set(["kw:flying", "kw:haste", "kw:vigilance", "kw:trample", "kw:reach", "kw:defender", "kw:deathtouch", "kw:lifelink", "kw:menace", "kw:first strike", "kw:double strike", "kw:hexproof", "kw:indestructible", "kw:flash", "kw:ward", "kw:enchant", "kw:equip", "theme:etb", "theme:draw", "theme:transform"]);
 const directionFeatures = (c) => steerFeatures(c).filter((f) => !EVERGREEN.has(f));
 function clusterer(pool) {
@@ -2144,7 +2158,7 @@ function install(s, poolOtags) {
 const simOpts = { seeds: 8, pullIn: true, poolOtags: true };
 const settings0 = { collectionOn: false, collection: [], globalAffinity: {}, pickCounts: {} };
 const baseline = { deckCount: 0, roles: {}, curve: tuning.defaults.curve, lands: 36, cardFrequency: {} };
-function rng$1(seed) {
+function rng$2(seed) {
   let s = seed || 1;
   return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 }
@@ -2168,7 +2182,7 @@ function run(s, persona, n, seed, onShow) {
     vision: { picks: [], features: [], goal: s.goal, goalFeatures: s.goalFeatures }
   };
   let settings = settings0;
-  const r = rng$1(seed);
+  const r = rng$2(seed);
   const pulled = /* @__PURE__ */ new Set();
   const pullIn = simOpts.pullIn && simOpts.poolOtags;
   const shown = [];
@@ -2285,22 +2299,22 @@ function report(poolOtags, only) {
   }
   return lines.join("\n");
 }
-const GENERIC = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption"]);
-function rng(seed) {
+const GENERIC$1 = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption"]);
+function rng$1(seed) {
   let s = seed || 1;
   return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 }
 function themeOf(s) {
   const size = new Map(Object.entries(s.otagMembers).map(([t, n]) => [t, n.length]));
   const tagsOf = /* @__PURE__ */ new Map();
-  for (const [t, names] of Object.entries(s.otagMembers)) if (!GENERIC.has(t)) for (const n of names) tagsOf.set(n, [...tagsOf.get(n) || [], t]);
+  for (const [t, names] of Object.entries(s.otagMembers)) if (!GENERIC$1.has(t)) for (const n of names) tagsOf.set(n, [...tagsOf.get(n) || [], t]);
   return (name) => (tagsOf.get(name) || []).sort((a, b) => size.get(a) - size.get(b))[0];
 }
 function directionRun(s, persona, rounds, seed) {
   const pool = new Map(s.candidates.map((c) => [c.name, c]));
   const cards = [...pool.keys()].map((n) => cached(n)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
   const deck = { commanders: s.commanders };
-  const r = rng(seed);
+  const r = rng$1(seed);
   const log = [];
   const shown = /* @__PURE__ */ new Set();
   const picks = [];
@@ -2343,6 +2357,68 @@ function directionReport(names = ["tatyova", "teysa", "zedruu", "teysa-goal"], s
   }
   return out.join("\n");
 }
+const GENERIC = /* @__PURE__ */ new Set(["tutor", "board-wipe", "counterspell", "spot-removal", "mana-rock", "mana-dork", "cantrip", "land-ramp", "recursion", "ritual", "cost-reducer", "impulse-draw", "loot", "rummage", "cast-trigger", "attack-trigger", "symmetrical", "fog", "pacifism", "graveyard-hate", "hand-disruption", "lifegain"]);
+function rng(seed) {
+  let s = seed || 1;
+  return () => ((s = Math.imul(s ^ s >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
+}
+function confidenceReport(names = ["tatyova", "teysa", "zedruu"], seeds = 10, poolOtags = true, rounds = 5) {
+  const lines = [];
+  const all = { n: 0, seen: 0, base: 0, vision: 0, first: [] };
+  const byKind = {};
+  for (const k of names) {
+    const s = snapshots[k];
+    if (!s) continue;
+    install(s, poolOtags);
+    const pool = new Map(s.candidates.map((c) => [c.name, c]));
+    const cards = [...pool.keys()].map((n) => cached(n)).filter((c) => !!c && !c.isLand && c.identity.every((i) => s.identity.includes(i)));
+    const inPool = new Set(cards.map((c) => c.name));
+    const targets2 = Object.entries(s.otagMembers).filter(([t, m]) => !GENERIC.has(t) && m.filter((n) => inPool.has(n)).length >= 8);
+    for (const [t, members] of targets2) {
+      const mem2 = new Set(members);
+      const incl = members.filter((n) => inPool.has(n)).map((n) => {
+        var _a;
+        return ((_a = pool.get(n)) == null ? void 0 : _a.signals["edhrec.inclusion"]) ?? 0;
+      });
+      const kind = incl.reduce((a, b) => a + b, 0) / incl.length >= 0.15 ? "popular for this commander" : "off the EDHREC path";
+      const agg = byKind[kind] || (byKind[kind] = { n: 0, seen: 0, base: 0, vision: 0, first: [] });
+      for (let seed = 1; seed <= seeds; seed++) {
+        const r = rng(seed * 97 + t.length);
+        const deck = { commanders: s.commanders };
+        const log = [], shown = /* @__PURE__ */ new Set(), picks = [];
+        let first = 0;
+        for (let i = 1; i <= rounds; i++) {
+          const opts = nextRound(cards, pool, picks, shown, deck, /* @__PURE__ */ new Set(), r, [], rejectedFeatures(log));
+          opts.forEach((c) => shown.add(c.name));
+          const hit = opts.find((c) => mem2.has(c.name)) || null;
+          if (hit && !first) first = i;
+          if (hit) picks.push(hit);
+          log.push({ shown: opts, pick: hit });
+        }
+        const commanders = s.commanders.map((n) => cached(n)).filter((c) => !!c);
+        const vis = visionFeatures(picks, commanders).features;
+        for (const a of [all, agg]) {
+          a.n++;
+          if (first) {
+            a.seen++;
+            a.first.push(first);
+          }
+          if (picks.length >= 2) a.base++;
+          if (vis.slice(0, 3).includes("otag:" + t)) a.vision++;
+        }
+      }
+    }
+    lines.push(`${k}: ${targets2.length} target themes`);
+  }
+  const med = (x) => {
+    const y = [...x].sort((a, b) => a - b);
+    return y.length ? y[Math.floor(y.length / 2)] : NaN;
+  };
+  const fmt = (label, a) => `${label}: target shown by round ${rounds} ${Math.round(a.seen / a.n * 100)}% | 2+ on-target picks ${Math.round(a.base / a.n * 100)}% | in the top 3 theme chips ${Math.round(a.vision / a.n * 100)}% | median first round ${med(a.first)} (${a.n} runs)`;
+  lines.push(fmt("ALL", all));
+  for (const [kind, a] of Object.entries(byKind)) lines.push(fmt(kind, a));
+  return lines.join("\n");
+}
 async function unpack(b64) {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -2359,6 +2435,7 @@ export {
   PIVOTS,
   SCENARIOS,
   collect,
+  confidenceReport,
   directionReport,
   install,
   pack,
