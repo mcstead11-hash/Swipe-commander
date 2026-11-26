@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
-import { planFinish, applyAdds } from '../src/engine/finish';
-import { deckStats } from '../src/engine/stats';
+import { planFinish, applyAdds, stapleRoles, stapleOptions } from '../src/engine/finish';
+import { deckStats, landTarget } from '../src/engine/stats';
 import { importUrl, isDeckLink } from '../src/engine/importExport';
 import { withProxy } from '../src/data/http';
 import type { Card } from '../src/data/types';
@@ -32,7 +32,7 @@ describe('finish my deck', () => {
     const after = { ...inp.deck, cards: applyAdds(inp.deck.cards, plan.adds) };
     const st = deckStats(after);
     expect(st.size).toBe(100);
-    expect(st.lands).toBe(36);
+    expect(st.lands).toBe(38);
     expect(plan.adds.some((a) => a.kind === 'land')).toBe(true);
     expect(plan.adds.find((a) => a.kind === 'basic')?.name).toBe('Forest');
     expect(new Set(plan.adds.map((a) => a.name)).size).toBe(plan.adds.length);
@@ -87,7 +87,51 @@ describe('finish with a thin pool', () => {
     const inp = input();
     const plan = planFinish({ ...inp, poolCards: spells.slice(0, 5) });
     const st = deckStats({ ...inp.deck, cards: applyAdds(inp.deck.cards, plan.adds) });
-    expect(st.lands).toBe(36);
+    expect(st.lands).toBe(38);
     expect(st.size).toBeLessThan(100);
+  });
+});
+
+describe('finish pick rounds', () => {
+  it('offers a round per short role, 3 cards of that role each', () => {
+    const inp = input();
+    const roles = stapleRoles(inp).map((r) => r.role);
+    expect(roles).toContain('ramp');
+    expect(roles).toContain('draw');
+    expect(roles).not.toContain('counter'); // not a blue control deck
+    const opts = stapleOptions(inp, 'ramp');
+    expect(opts).toHaveLength(3);
+    expect(opts.every((s) => s.card.name.startsWith('Ramp'))).toBe(true);
+    const next = stapleOptions(inp, 'ramp', [opts[0].card.name], opts.map((s) => s.card.name));
+    expect(next.some((s) => opts.some((o) => o.card.name === s.card.name))).toBe(false);
+  });
+  it('respects bracket and budget in the rounds too', () => {
+    const opts = stapleOptions(input({ bracket: 2, budgetCard: 20 }), 'draw', [], spells.filter((c) => c.name.startsWith('Draw')).map((c) => c.name));
+    expect(opts.map((s) => s.card.name)).not.toContain('Big GC');
+    expect(opts.map((s) => s.card.name)).not.toContain('Pricey Draw');
+  });
+  it('adds your picks first and never the cards you passed on', () => {
+    const inp = input();
+    const passed = ['Ramp 0', 'Ramp 1', 'Ramp 2'];
+    const plan = planFinish({ ...inp, picked: [{ name: 'Draw 7', role: 'draw' }], passed });
+    expect(plan.adds[0]).toMatchObject({ name: 'Draw 7', group: 'Card Draw', picked: true });
+    expect(plan.adds.some((a) => passed.includes(a.name))).toBe(false);
+    expect(deckStats({ ...inp.deck, cards: applyAdds(inp.deck.cards, plan.adds) }).size).toBe(100);
+  });
+  it('no rounds once the deck is full', () => {
+    const full = input({ cards: [...spells.slice(0, 61).map((c) => ({ name: c.name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const })), { name: 'Forest', qty: 38, board: 'main', addedBy: 'lands' }] });
+    expect(stapleRoles(full)).toEqual([]);
+  });
+});
+
+describe('land target', () => {
+  const sp = (n: number, avgMv: number) => ({ nonland: Array(n).fill(cmdr), avgMv });
+  it('is 38 unless the curve is very low', () => {
+    expect(landTarget()).toBe(38);
+    expect(landTarget(sp(60, 3.1))).toBe(38);
+    expect(landTarget(sp(60, 2.4))).toBe(38);
+    expect(landTarget(sp(60, 2.0))).toBe(36);
+    expect(landTarget(sp(60, 1.2))).toBe(34);
+    expect(landTarget(sp(10, 1.2))).toBe(38); // too few spells to judge
   });
 });

@@ -54,7 +54,7 @@ function spells(deck: Deck): Card[] {
 }
 
 export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats: DeckStats = deckStats(deck)): Analytics {
-  const t = targets(baseline);
+  const t = targets(baseline, stats);
   const nonland = spells(deck);
   const unique = [...new Map(nonland.map((c) => [c.name, c])).values()].sort(byMv);
   const rolesBy = new Map(unique.map((c) => [c.name, rolesOf(c)]));

@@ -193,7 +193,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const w = { ...tuning.weights, ...spiceOf(ctx.deck).weights, ...(ctx.weights || {}) };
   const signals: Record<string, number> = { ...(cand?.signals || {}) };
   const reasons: string[] = [];
-  const t = targets(ctx.baseline);
+  const t = targets(ctx.baseline, ctx.stats);
   const roles = rolesOf(card);
 
   // Role gaps

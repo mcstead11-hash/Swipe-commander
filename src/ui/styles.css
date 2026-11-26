@@ -779,3 +779,8 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .load-warning { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 900; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); box-shadow: var(--shadow-2); font-size: 13px; }
 .load-warning span { flex: 1; }
 .load-warning .link { white-space: nowrap; }
+/* Finish: staple pick rounds (all 3 cards side by side; hold for details) */
+.staple-head { justify-content: space-between; padding: 0 0 4px; }
+.staple-title { text-align: center; margin: 4px 0 2px; font-size: 20px; }
+.staple-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 0 12px; overflow: visible; }
+.staple-row .direction-card { width: auto; max-width: 220px; justify-self: center; }

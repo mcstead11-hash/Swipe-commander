@@ -6,6 +6,7 @@ import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck } from './stats';
 import { rank, scoreCard, deckFeatureCounts, type Scored } from './score';
 import { comboPieces, comboMode } from './combos';
+import { rolesOf } from './roles';
 
 /** "Finish my deck": fill open slots to 100 with spells (toward role targets), then lands. */
 
@@ -15,6 +16,7 @@ export interface FinishAdd {
   group: string; // role label, "Synergy", "Lands" or "Basic lands"
   reason: string;
   kind: 'spell' | 'land' | 'basic';
+  picked?: boolean; // you chose it in a pick round
 }
 
 export interface FinishInput {
@@ -26,6 +28,10 @@ export interface FinishInput {
   landCards: Card[];
   identity: Color[];
   combos: { included: Combo[]; almost: Combo[] };
+  /** Staples you chose in the pick rounds: added first, then Finish fills around them. */
+  picked?: { name: string; role: string }[];
+  /** Cards you passed on in the pick rounds ("None of These" or left unticked): Finish won't add them. */
+  passed?: string[];
 }
 
 /** An optional swap the review offers when the finished deck is still short on a core role. */
@@ -65,17 +71,26 @@ export function planFinish(input: FinishInput): FinishPlan {
   const { baseline, settings, pool, identity } = input;
   let deck = input.deck;
   let stats = deckStats(deck);
-  const t = targets(baseline);
+  const t = targets(baseline, stats);
   const landsWanted = Math.max(0, Math.ceil(t.lands - stats.lands));
   const open = Math.max(0, 100 - stats.size);
   const spellsWanted = Math.max(0, open - Math.min(open, landsWanted));
   const adds: FinishAdd[] = [];
+  // Your pick-round staples go in first, so the fill re-ranks around them.
+  for (const p of input.picked || []) {
+    if (adds.length >= spellsWanted || deck.cards.some((c) => c.name === p.name)) continue;
+    const label = tuning.roles.find((r) => r.key === p.role)?.label || 'Synergy';
+    adds.push({ name: p.name, qty: 1, group: label, reason: 'Your pick', kind: 'spell', picked: true });
+    deck = withCards(deck, [...deck.cards, { name: p.name, qty: 1, board: 'main', addedBy: 'finish' }]);
+  }
+  stats = deckStats(deck);
+  const passed = new Set(input.passed || []);
   const mk = (d: Deck) => ({ deck: d, stats: deckStats(d), baseline, settings, deckFeatures: deckFeatureCounts(d, cached) });
 
   // Spells: greedy, re-ranking after each pick so role gaps and curve update.
-  let shortlist = rank(input.poolCards.filter((c) => !c.isLand), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
+  let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
   let leftovers: Scored[] = [];
-  for (let i = 0; i < spellsWanted; i++) {
+  for (let i = adds.length; i < spellsWanted; i++) {
     const isBlocked = blocker(deck, input, stats);
     const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
     const best = ranked[0];
@@ -157,6 +172,47 @@ function balanceSwaps(done: Deck, input: FinishInput, adds: FinishAdd[], roleTar
     }
   }
   return out;
+}
+
+/* ---------- Staple pick rounds ----------
+ * Before Finish fills the deck, it asks: for each core role the deck is short on
+ * (removal, board wipes, card draw, ramp; counterspells only in blue control decks),
+ * one round of 3 cards that fit your colors, bracket and budget, best synergy first.
+ * Pick any (or none); Finish adds them and fills the rest. "Just Build It" skips this.
+ */
+
+export interface StapleRole { role: string; label: string; have: number; want: number }
+
+/** The deck with your pick-round staples added (for re-scoring the next round). */
+function withPicked(deck: Deck, picked: string[]): Deck {
+  return withCards(deck, [...deck.cards, ...picked.filter((n) => !deck.cards.some((c) => c.name === n)).map((name) => ({ name, qty: 1, board: 'main' as const, addedBy: 'finish' as const }))]);
+}
+
+/** Roles still short of their full target once your picks so far are in, in round order. Empty when no spell slots are left. */
+export function stapleRoles(input: FinishInput, picked: string[] = []): StapleRole[] {
+  const R = tuning.finish.rounds;
+  const deck = withPicked(input.deck, picked);
+  const stats = deckStats(deck);
+  const t = targets(input.baseline, stats);
+  const open = Math.max(0, 100 - stats.size);
+  const spellSlots = open - Math.min(open, Math.max(0, Math.ceil(t.lands - stats.lands)));
+  if (spellSlots <= 0) return [];
+  const blueControl = input.identity.includes('U') && isControlDeck(input.deck);
+  return R.roles
+    .filter((r) => r !== 'counter' || blueControl) // outside control, blue decks lean on real removal
+    .map((role) => ({ role, label: tuning.roles.find((x) => x.key === role)?.label || role, have: +(stats.roles[role] || 0).toFixed(1), want: t.roles[role] || 0 }))
+    .filter((r) => r.want > 0 && r.want - r.have >= R.minShort);
+}
+
+/** The cards for one pick round: the best-scoring cards for `role` that Finish could add. */
+export function stapleOptions(input: FinishInput, role: string, picked: string[] = [], seen: Iterable<string> = []): Scored[] {
+  const deck = withPicked(input.deck, picked);
+  const stats = deckStats(deck);
+  const skip = new Set([...seen, ...picked]);
+  const isBlocked = blocker(deck, input, stats);
+  const ctx = { deck, stats, baseline: input.baseline, settings: input.settings, deckFeatures: deckFeatureCounts(deck, cached) };
+  const fits = input.poolCards.filter((c) => !c.isLand && !skip.has(c.name) && rolesOf(c).includes(role));
+  return rank(fits, input.pool, ctx, input.identity).filter((s) => !isBlocked(s.card)).slice(0, tuning.finish.rounds.options);
 }
 
 /** Merge the accepted adds into the deck's card list (basics stack onto existing copies). */

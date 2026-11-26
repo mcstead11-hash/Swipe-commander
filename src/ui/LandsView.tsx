@@ -15,7 +15,7 @@ export function LandsView() {
   const feed = useFeed({ kind: 'lands' });
   const [details, setDetails] = useState(false);
   if (!deck || !stats) return null;
-  const want = targets(baseline).lands;
+  const want = targets(baseline, stats).lands;
   const ranked = feed.ranked.filter((s) => !isBasic(s.card.name));
   const cur = feed.current;
   const basics = identity.length ? identity.map((c) => BASICS[c]) : ['Wastes'];
