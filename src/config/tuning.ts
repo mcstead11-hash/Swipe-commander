@@ -256,8 +256,10 @@ export const tuning = {
   challenge: {
     rollsPerPick: 1, // 1 = plain random commander; more = roll that many and keep the least played
     themeFromCommander: 0.4, // chance the theme comes from the commander's own mechanics instead of the list
-    spinMs: { commander: 3200, theme: 2600 }, // how long each wheel takes to land
+    spinMs: { commander: 3200, theme: 2600, partner: 2400 }, // how long each wheel takes to land
     wheel: { turns: 3, freeSpeed: 0.5, flickSpeed: 0.8 }, // flickSpeed: degrees per ms; a faster release counts as a real spin // full turns before landing; degrees per ms while waiting for a roll
+    // The partner wheel that pops out under the commander wheel when the roll has Partner, a Background, etc.
+    partnerWheel: { scale: 0.8 }, // size relative to the commander wheel (keep in sync with .wheel.small in styles.css)
     reelLength: 18, // decoy rows that fly past before the result
     // Shown flying past on the commander reel until real rolls fill it in.
     reelDecoys: ['Atraxa, Praetors\' Voice', 'Krenko, Mob Boss', 'Meren of Clan Nel Toth', 'Edgar Markov', 'The Ur-Dragon', 'Kenrith, the Returned King',

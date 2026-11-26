@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card, Color } from '../data/types';
-import { rollCommanders, rollTheme, type ChallengeFilters } from '../engine/challenge';
+import { rollCommanders, rollTheme, partnerPool, pickPartner, type ChallengeFilters } from '../engine/challenge';
 import { Wheel } from './Wheel';
 import { goalFeatures } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
-import { getCard } from '../data/cards';
+import { getCard, partnerKind } from '../data/cards';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
 
@@ -26,6 +26,39 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   const [seen, setSeen] = useState<string[]>([]);
   const [spinningTheme, setSpinningTheme] = useState(false);
   const [cheated, setCheated] = useState(0); // >0 = picked by dragging a wheel; the number restarts the stamp animation
+  // Partner wheel: pops out under the commander wheel when the commander can have a second one.
+  const [partner, setPartner] = useState<Card>();
+  const [pool, setPool] = useState<{ for: string; label: string; cards: Card[] }>();
+  const [partnerOpen, setPartnerOpen] = useState(false);
+  const [partnerSpin, setPartnerSpin] = useState(0);
+  const [partnerLanded, setPartnerLanded] = useState(true);
+  const [partnerCheated, setPartnerCheated] = useState(0);
+  const partnerFor = useRef(''); // the commander the partner wheel is loading for (drops stale results)
+
+  /** After a commander lands: pop out the partner wheel if it can have one, and spin it. */
+  const openPartner = async (c: Card) => {
+    partnerFor.current = c.name;
+    setPartner(undefined);
+    if (!partnerKind(c)) { setPartnerOpen(false); setPartnerLanded(true); return; }
+    setPartnerLanded(false);
+    const cards = await partnerPool(c, filters);
+    if (partnerFor.current !== c.name) return;
+    const pick = pickPartner(cards);
+    if (!pick) { setPartnerOpen(false); setPartnerLanded(true); return setErr(`Couldn't find a ${partnerKind(c)!.label.toLowerCase()} for ${c.name}.`); }
+    setPool({ for: c.name, label: partnerKind(c)!.label, cards });
+    setPartner(pick);
+    setPartnerCheated(0);
+    setPartnerSpin(1); // the wheel remounts per commander, so this is its first spin
+    setPartnerOpen(true);
+  };
+  const tuckPartner = () => { partnerFor.current = ''; setPartnerOpen(false); setPartner(undefined); setPartnerLanded(true); };
+  const rerollPartner = () => {
+    if (!pool || !partnerLanded || pool.cards.length < 2) return;
+    setPartnerCheated(0);
+    setPartnerLanded(false);
+    setPartner(pickPartner(pool.cards, Math.random, partner?.name));
+    setPartnerSpin((n) => n + 1);
+  };
 
   const spinTheme = (c: Card | undefined, avoid: string) => {
     setCheated(0);
@@ -35,7 +68,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   };
   const rerollCommander = async (alsoTheme: boolean) => {
     if (busy) return;
-    setBusy(true); setErr(''); setRevealed(false); setCheated(0);
+    setBusy(true); setErr(''); setRevealed(false); setCheated(0); tuckPartner();
     if (alsoTheme) setSpinningTheme(true);
     const { pick, rolls } = await rollCommanders(filters);
     setBusy(false);
@@ -48,12 +81,15 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   useEffect(() => { rerollCommander(true); /* first roll */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const decoys = [...new Set([...seen, ...tuning.challenge.reelDecoys])];
-  const spinning = busy || !revealed || spinningTheme;
+  const spinning = busy || !revealed || spinningTheme || !partnerLanded;
+  const duo = partnerOpen && !!partner && pool?.for === cmdr?.name;
 
   const accept = async () => {
     if (!cmdr) return;
     createDeck({
-      commanders: [cmdr.name], name: `${cmdr.name}: ${theme}`, theme,
+      // A rolled Background goes second, behind the creature that chooses it.
+      commanders: !duo ? [cmdr.name] : /\bBackground\b/.test(cmdr.typeLine) ? [partner!.name, cmdr.name] : [cmdr.name, partner!.name],
+      name: `${duo ? `${cmdr.name} + ${partner!.name}` : cmdr.name}: ${theme}`, theme,
       vision: { picks: [], features: [], goal: `Build around ${theme}`, goalFeatures: goalFeatures(theme) },
     });
     onAccept();
@@ -81,18 +117,32 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       )}
       <div className="wheels-stage">
         <Wheel side="left" label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
-          duration={tuning.challenge.spinMs.commander} onSpin={() => rerollCommander(false)} onLanded={() => setRevealed(true)}
-          onPick={async (name) => { if (name === cmdr?.name) return; const c = await getCard(name); if (c) { setCmdr(c); setRevealed(true); setCheated((n) => n + 1); } else setErr(`Couldn't load ${name}.`); }} />
+          duration={tuning.challenge.spinMs.commander} onSpin={() => rerollCommander(false)} onLanded={() => { setRevealed(true); if (cmdr) openPartner(cmdr); }}
+          className={partnerOpen ? 'lifted' : ''}
+          onPick={async (name) => { if (name === cmdr?.name) return; tuckPartner(); const c = await getCard(name); if (c) { setCmdr(c); setRevealed(true); setCheated((n) => n + 1); openPartner(c); } else setErr(`Couldn't load ${name}.`); }} />
+        {pool && (
+          <Wheel key={pool.for} side="left" small label="Partner" value={partner?.name || ''} decoys={pool.cards.map((c) => c.name)}
+            spinId={partnerSpin} waiting={false} duration={tuning.challenge.spinMs.partner} canSpin={pool.cards.length > 1}
+            className={'partner ' + (partnerOpen && pool.for === cmdr?.name ? 'out' : 'tucked')}
+            onSpin={rerollPartner} onLanded={() => setPartnerLanded(true)}
+            onPick={(name) => { const p = pool.cards.find((c) => c.name === name); if (!p || p.name === partner?.name) return; setPartner(p); setPartnerLanded(true); setPartnerCheated((n) => n + 1); }} />
+        )}
         <Wheel side="right" label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
           duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)}
           onPick={(t) => { if (t === theme) return; setTheme(t); setSpinningTheme(false); setCheated((n) => n + 1); }} />
-        <div className="wheels-center">
+        <div className={'wheels-center' + (duo ? ' duo' : '')}>
           <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')}>
             {cmdr && <CardImage card={cmdr} />}
             {cheated > 0 && <div key={cheated} className="cheater-stamp">Cheater</div>}
           </div>
+          {duo && (
+            <div className={'challenge-card partner-card' + (partnerLanded ? ' shown' : '')}>
+              <CardImage card={partner!} />
+              {partnerCheated > 0 && <div key={partnerCheated} className="cheater-stamp">Cheater</div>}
+            </div>
+          )}
           <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>
-            {cmdr && <>Build <b>{cmdr.name}</b> around <b className="accent">{theme}</b></>}
+            {cmdr && <>Build <b>{cmdr.name}</b>{duo && <> + <b>{partner!.name}</b></>} around <b className="accent">{theme}</b></>}
           </div>
         </div>
       </div>

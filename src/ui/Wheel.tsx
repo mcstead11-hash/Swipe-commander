@@ -13,11 +13,17 @@ const mod = (a: number, m: number) => ((a % m) + m) % m;
  * on the inner edge; `spinId` changes spin it (free-spinning while `waiting`)
  * and it eases out to land `value` under the pointer, ticking past each segment.
  */
-export function Wheel({ side, label, value, decoys, spinId, waiting, duration, onSpin, onLanded, onPick }: {
+export function Wheel({ side, label, value, decoys, spinId, waiting, duration, onSpin, onLanded, onPick, className = '', small = false, canSpin = true }: {
   side: 'left' | 'right'; label: string; value: string; decoys: string[]; spinId: number; waiting: boolean;
   duration: number; onSpin: () => void; onLanded?: () => void;
   /** Dragged (not spun) onto an option. */
   onPick?: (value: string) => void;
+  /** Extra classes on the wrapper (e.g. stacking/pop-out state). */
+  className?: string;
+  /** A smaller wheel (the partner wheel); fits fewer characters. */
+  small?: boolean;
+  /** False disables the reroll button (e.g. only one legal option). */
+  canSpin?: boolean;
 }) {
   const pointer = side === 'left' ? 0 : 180; // degrees, SVG frame (0 = pointing right)
   const [items, setItems] = useState<string[]>(() => fill(decoys, value));
@@ -134,16 +140,19 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
       const d = Math.min(window.innerHeight * 0.64, 560);
       const narrow = window.innerWidth < 700;
       const peek = Math.min(300, Math.max(narrow ? 118 : 96, window.innerWidth * (narrow ? 0.3 : 0.24)));
-      const units = (100 * peek) / (d / 2) - 9;
-      setMaxChars(Math.max(8, Math.min(28, Math.floor(units / ((narrow ? 4.2 : 5.2) * 0.56)))));
+      const k = small ? tuning.challenge.partnerWheel.scale : 1;
+      const units = (100 * peek * (small ? 0.94 : 1)) / ((d * k) / 2) - 9; // in the wheel's own SVG units
+      const font = small ? (narrow ? 4.8 : 5.6) : narrow ? 4.2 : 5.2; // mirrors .wheel-text sizes
+      setMaxChars(Math.max(8, Math.min(28, Math.floor(units / (font * 0.56)))));
     };
     calc();
     window.addEventListener('resize', calc);
     return () => window.removeEventListener('resize', calc);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const win = landed ? under() : -1;
   return (
-    <div className={'wheel ' + side + (landed ? ' landed' : '')}>
+    <div className={'wheel ' + side + (small ? ' small' : '') + (landed ? ' landed' : '') + (className ? ' ' + className : '')}>
       <svg ref={svgRef} viewBox="-100 -100 200 200" className="wheel-svg" aria-hidden
         onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <g transform={`rotate(${angle})`}>
@@ -164,7 +173,7 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
         <circle r={14} className="wheel-hub" />
       </svg>
       <div key={tick} className="wheel-pointer" />
-      <button className="wheel-btn" onClick={onSpin} disabled={waiting} aria-label={`Spin ${label}`} title={`Reroll the ${label.toLowerCase()}`}>
+      <button className="wheel-btn" onClick={onSpin} disabled={waiting || !canSpin} aria-label={`Spin ${label}`} title={`Reroll the ${label.toLowerCase()}`}>
         <span>↻</span>{label}
       </button>
     </div>
@@ -172,7 +181,9 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
 }
 
 function fill(decoys: string[], value: string): string[] {
+  // With nothing else to show (e.g. Partner with), every slot carries the one legal option.
   const pool = [...new Set(decoys.filter((d) => d && d !== value))];
+  if (!pool.length && value) pool.push(value);
   const out = [value || pool[0] || ''];
   for (let i = 1; i < N; i++) out.push(pool.length ? pool[(i * 7) % pool.length] : '');
   return out;
