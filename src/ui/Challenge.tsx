@@ -7,6 +7,7 @@ import { goalFeatures } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
+import { CardZoom } from './Sheets';
 import { getCard, partnerKind } from '../data/cards';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
@@ -33,6 +34,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
   const [partnerSpin, setPartnerSpin] = useState(0);
   const [partnerLanded, setPartnerLanded] = useState(true);
   const [partnerCheated, setPartnerCheated] = useState(0);
+  const [zoom, setZoom] = useState<Card>(); // tapped card shown full screen
   const partnerFor = useRef(''); // the commander the partner wheel is loading for (drops stale results)
 
   /** After a commander lands: pop out the partner wheel if it can have one, and spin it. */
@@ -131,12 +133,14 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
           duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)}
           onPick={(t) => { if (t === theme) return; setTheme(t); setSpinningTheme(false); setCheated((n) => n + 1); }} />
         <div className={'wheels-center' + (duo ? ' duo' : '')}>
-          <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')}>
+          <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')} onClick={() => revealed && cmdr && setZoom(cmdr)}
+            role="button" aria-label={cmdr ? `Magnify ${cmdr.name}` : undefined}>
             {cmdr && <CardImage card={cmdr} />}
             {cheated > 0 && <div key={cheated} className="cheater-stamp">Cheater</div>}
           </div>
           {duo && (
-            <div className={'challenge-card partner-card' + (partnerLanded ? ' shown' : '')}>
+            <div className={'challenge-card partner-card' + (partnerLanded ? ' shown' : '')} onClick={() => partnerLanded && setZoom(partner)}
+              role="button" aria-label={`Magnify ${partner!.name}`}>
               <CardImage card={partner!} />
               {partnerCheated > 0 && <div key={partnerCheated} className="cheater-stamp">Cheater</div>}
             </div>
@@ -146,6 +150,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
           </div>
         </div>
       </div>
+      {zoom && <CardZoom card={zoom} onClose={() => setZoom(undefined)} />}
       {err && <div className="error">{err}</div>}
       <div className="row" style={{ alignItems: 'center' }}>
         <button className="btn ghost" disabled={busy} onClick={() => rerollCommander(true)}>🎲 Both</button>
