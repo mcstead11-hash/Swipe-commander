@@ -110,6 +110,11 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
   return { error: 'That link doesn\'t look like a Moxfield or Archidekt deck.' };
 }
 
+export const SITE_INFO = {
+  moxfield: { label: 'Moxfield', open: 'https://moxfield.com/decks/personal', linkHint: 'moxfield.com/decks/…' },
+  archidekt: { label: 'Archidekt', open: 'https://archidekt.com/sandbox', linkHint: 'archidekt.com/decks/…' },
+} as const;
+
 export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string): string {
   const main = cards.filter((c) => (c.board ?? 'main') === 'main');
   const maybe = cards.filter((c) => c.board === 'maybe');
