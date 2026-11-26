@@ -137,7 +137,8 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
     const ranked = [...champs.values()];
     diversePick(ranked, n, D.diversity);
   };
-  if (!picks.length) {
+  const round = Math.floor(shown.size / D.cardsPerRound); // 0-based
+  if (!picks.length || round < D.openRounds) {
     spread(D.cardsPerRound);
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {

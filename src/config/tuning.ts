@@ -80,7 +80,8 @@ export const tuning = {
     passedWeight: 0.3, // the cards you didn't pick in a round you did pick from count a little against too
     rejectPenalty: 1.5, // how hard later rounds steer away from rejected mechanics
     cardsPerRound: 3,
-    contrastPerRound: 1, // from round 2 on
+    openRounds: 2, // the first rounds show 3 different, not-yet-seen directions even after a pick...
+    contrastPerRound: 1, // ...then each round builds on your picks plus this many new direction(s)
     diversity: 2.5, // how hard round 1 pushes the options apart
     buildDiversity: 0.5, // how different the build-on options are from each other in later rounds
     visionFeatures: 6, // mechanic chips inferred from your picks

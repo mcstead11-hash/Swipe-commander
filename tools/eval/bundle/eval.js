@@ -113,8 +113,10 @@ const tuning = {
     rejectPenalty: 1.5,
     // how hard later rounds steer away from rejected mechanics
     cardsPerRound: 3,
+    openRounds: 2,
+    // the first rounds show 3 different, not-yet-seen directions even after a pick...
     contrastPerRound: 1,
-    // from round 2 on
+    // ...then each round builds on your picks plus this many new direction(s)
     diversity: 2.5,
     // how hard round 1 pushes the options apart
     buildDiversity: 0.5,
@@ -2081,7 +2083,8 @@ function nextRound(pool, cands, picks, shown, deck, perfect = /* @__PURE__ */ ne
     const ranked = [...champs.values()];
     diversePick(ranked, n, D.diversity);
   };
-  if (!picks.length) {
+  const round = Math.floor(shown.size / D.cardsPerRound);
+  if (!picks.length || round < D.openRounds) {
     spread(D.cardsPerRound);
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
