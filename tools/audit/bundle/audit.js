@@ -68,7 +68,13 @@ const tuning = {
       target: 3,
       patterns: ["return target .* from your graveyard", "from your graveyard to (the battlefield|your hand)"]
     }
-  ]
+  ],
+  // Mass land denial (Commander Brackets: cards that destroy, exile, bounce or
+  // keep tapped many lands per player). A flag must be confirmed by the card's
+  // own text; loyalty abilities costing −6 or more (ultimates) don't count.
+  bracketMld: {
+    ignoreUltimatesFrom: 6
+  }
 };
 Promise.resolve();
 function promisifyRequest(request) {
@@ -212,9 +218,9 @@ const THEMES = [
   {
     key: "superfriends",
     label: "Superfriends",
-    otags: ["synergy-planeswalker"],
+    weakOtags: ["synergy-planeswalker"],
     types: "\\bPlaneswalker\\b",
-    text: ["loyalty (?:counters?|abilit)", "\\bproliferate\\b", "(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)", "(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)", "for each planeswalker", "planeswalkers? (?:get|have|gain)", "another planeswalker"],
+    text: ["loyalty (?:counters?|abilit)", "(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)", "(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)", "for each planeswalker", "planeswalkers? (?:get|have|gain)", "another planeswalker"],
     query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")'
   },
   {
@@ -222,7 +228,7 @@ const THEMES = [
     label: "Landfall",
     otags: ["landfall", "lands-matter", "extra-land"],
     keywords: ["Landfall"],
-    text: ["\\blandfall\\b", "whenever (?:a|one or more) lands? (?:you control )?enters?", "lands? enters? (?:the battlefield )?under your control", "play an additional land", "play (?:lands|land cards|any number of lands) from", "land cards? from your graveyard", "for each land you control", "number of lands you control", "sacrifice a land"],
+    text: ["\\blandfall\\b", "whenever (?:a|one or more) lands? (?:you control )?enters?", "lands? enters? (?:the battlefield )?under your control", "play an additional land", "play (?:lands|land cards|any number of lands) from", "land cards? from your graveyard", "for each land you control", "number of lands you control", "sacrifice a land:"],
     query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")'
   },
   {
@@ -230,7 +236,7 @@ const THEMES = [
     label: "Reanimator",
     otags: ["mass-reanimation"],
     weakOtags: ["reanimate"],
-    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "from your graveyard to the battlefield", "returns? all creature cards", "creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield"],
+    text: ["return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield", "put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield", "from your graveyard to the battlefield", "returns? all creature cards[^.]*to the battlefield", "creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield"],
     query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")'
   },
   {
@@ -386,6 +392,8 @@ const THEMES = [
     label: "Auras",
     otags: ["synergy-aura"],
     types: "\\bAura\\b",
+    typeIf: "enchanted creature (?:gets \\+|has|gains|can't be blocked)|on enchanted creature",
+    // a removal or ramp Aura (Imprisoned in the Moon, Utopia Sprawl) isn't an Auras card
     text: ["auras? (?:you control|spells?|cards?)", "whenever an aura", "cast an aura", "enchanted by an aura", "for each aura", "aura spells?"],
     query: '(t:aura or o:"aura spell" or o:"auras you control")'
   },
@@ -431,6 +439,7 @@ const THEMES = [
     key: "big",
     label: "Big X Spells",
     cost: "\\{X\\}",
+    needsCost: true,
     // X in the cost (1) plus X doing something big (2); an X tutor (Green Sun's Zenith) isn't a big spell.
     text: ["spells? with \\{x\\} in (?:its|their) mana costs?", "deals? x damage", "draws? x cards", "half x", "creates? x ", "\\bx \\+1/\\+1 counters", "(?:gains?|loses?) x life", "\\bx target", "x/x", "put x ", "x is (?:twice|equal to)", "mills? x"],
     query: "(m:{X} -t:land)"
@@ -459,17 +468,17 @@ const THEMES = [
   },
   {
     key: "attack",
-    label: "Attack Triggers",
+    label: "Combat Triggers",
     weakOtags: ["attack-trigger"],
     keywords: ["Myriad", "Battle cry", "Melee", "Raid", "Mentor"],
-    text: ["whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)", "whenever (?:one or more )?(?:creatures you control|tokens you control) attack", "\\braid\\b", "attacking creatures you control get"],
+    text: ["whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)", "whenever (?:one or more )?(?:creatures you control|tokens you control) attack", "\\braid\\b", "attacking creatures you control get", "whenever (?:one or more )?(?:other )?(?:creatures you control|a creature you control|another creature you control) deals? combat damage to (?:a player|an opponent)"],
     query: '(o:"whenever you attack" or o:"creatures you control attack")'
   },
   {
     key: "ninjutsu",
     label: "Ninjutsu",
     keywords: ["Ninjutsu", "Commander ninjutsu", "Sneak"],
-    text: ["\\bninjutsu\\b", "unblocked (?:attacking )?creature", "whenever (?:one or more )?(?:creatures you control|a creature you control) deals? combat damage to a player"],
+    text: ["\\bninjutsu\\b", "unblocked (?:attacking )?creature"],
     query: "(keyword:ninjutsu or o:unblocked)"
   },
   {
@@ -574,6 +583,7 @@ const compiled = THEMES.map((def) => ({
   not: (def.not || []).map((p) => new RegExp(p, "im")),
   types: def.types ? new RegExp(def.types, "i") : void 0,
   cost: def.cost ? new RegExp(def.cost, "i") : void 0,
+  typeIf: def.typeIf ? new RegExp(def.typeIf, "im") : void 0,
   otags: new Set(def.otags || []),
   weak: new Set(def.weakOtags || []),
   kws: new Set((def.keywords || []).map((k) => k.toLowerCase()))
@@ -586,7 +596,11 @@ for (const c of compiled) {
   for (const k of c.kws) if (!byKeyword.has(k)) byKeyword.set(k, c.def.key);
 }
 const themeOtags = () => [...byOtag.keys()];
-const themeText = (card) => caringText(spellText(card));
+const themeText = (card) => caringText(withoutUltimates(spellText(card)));
+const withoutUltimates = (t) => t.split("\n").filter((l) => {
+  const m = /^[−-](\d+):/.exec(l.trim());
+  return !(m && Number(m[1]) >= tuning.bracketMld.ignoreUltimatesFrom);
+}).join("\n");
 const cache = /* @__PURE__ */ new WeakMap();
 function themeScores(card) {
   const v = indexStamp();
@@ -604,6 +618,8 @@ function compute(card) {
   const frontTypes = card.isMdfcLand ? card.typeLine.split(" // ")[0] : card.typeLine;
   const out = [];
   compiled.forEach((c, order) => {
+    const costHit = !!c.cost && c.cost.test(card.manaCost.split(" // ")[0]);
+    if (c.def.needsCost && !costHit) return;
     let score = 0;
     const why = [];
     const tag = [...c.otags].find((t) => tags.has(t));
@@ -629,11 +645,11 @@ function compute(card) {
         why.push("text");
       }
     }
-    if (c.types && c.types.test(frontTypes)) {
+    if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) {
       score += themeTuning.type;
       why.push("type");
     }
-    if (c.cost && c.cost.test(card.manaCost.split(" // ")[0])) {
+    if (costHit) {
       score += themeTuning.cost;
       why.push("cost");
     }

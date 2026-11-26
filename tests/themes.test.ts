@@ -24,12 +24,12 @@ describe('themes ignore passing mentions', () => {
   });
   it('cards that care about walkers still read as Superfriends', () => {
     for (const oracle of [
-      'Proliferate.',
       'Planeswalker spells you cast cost {1} less to cast.',
       'You may activate loyalty abilities of planeswalkers you control twice each turn.',
       'Whenever a planeswalker you control becomes the target of a spell, draw a card.',
       'Put a loyalty counter on each planeswalker you control.',
     ]) expect(themes(card('X', { oracle, typeLine: 'Enchantment' }))).toContain('theme:superfriends');
+    expect(themes(card('Inexorable Tide', { typeLine: 'Enchantment', keywords: ['Proliferate'], oracle: 'Whenever you cast a spell, proliferate.' }))).toEqual(['theme:counters']); // proliferate alone is counters
     expect(themes(card('Jace', { typeLine: 'Legendary Planeswalker — Jace', oracle: '+1: Draw a card.' }))).toContain('theme:superfriends');
   });
   it('artifact/enchantment removal is not an artifacts or enchantments theme', () => {

@@ -26,6 +26,8 @@ export interface ThemeDef {
   keywords?: string[]; // keyword abilities that are this mechanic
   types?: string; // regex on the type line
   cost?: string; // regex on the mana cost
+  needsCost?: boolean; // no theme without a cost match (Big X needs an X to pay)
+  typeIf?: string; // the type only counts when the text also matches this
   not?: string[]; // text that vetoes the text rules (not otags)
   query: string; // Scryfall search for cards of this theme (deep cuts, 🎯 more like this)
 }
@@ -63,14 +65,14 @@ export const THEMES: ThemeDef[] = [
   { key: 'poison', label: 'Poison & Infect', otags: ['synergy-poison'], keywords: ['Infect', 'Toxic', 'Poisonous'],
     text: ['poison counters?', '\\binfect\\b', '\\btoxic\\b', '\\bcorrupted\\b'],
     query: '(keyword:infect or keyword:toxic or o:"poison counter")' },
-  { key: 'superfriends', label: 'Superfriends', otags: ['synergy-planeswalker'], types: '\\bPlaneswalker\\b',
-    text: ['loyalty (?:counters?|abilit)', '\\bproliferate\\b', '(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)', '(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)', 'for each planeswalker', 'planeswalkers? (?:get|have|gain)', 'another planeswalker'],
+  { key: 'superfriends', label: 'Superfriends', weakOtags: ['synergy-planeswalker'], types: '\\bPlaneswalker\\b',
+    text: ['loyalty (?:counters?|abilit)', '(?<!creature or |creature and/or |artifact or )planeswalkers? (?:you control|spells?|cards?)', '(?<!creature or |creature and/or |artifact or )planeswalker (?:you control|spell|card)', 'for each planeswalker', 'planeswalkers? (?:get|have|gain)', 'another planeswalker'],
     query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")' },
   { key: 'landfall', label: 'Landfall', otags: ['landfall', 'lands-matter', 'extra-land'], keywords: ['Landfall'],
-    text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'lands? enters? (?:the battlefield )?under your control', 'play an additional land', 'play (?:lands|land cards|any number of lands) from', 'land cards? from your graveyard', 'for each land you control', 'number of lands you control', 'sacrifice a land'],
+    text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'lands? enters? (?:the battlefield )?under your control', 'play an additional land', 'play (?:lands|land cards|any number of lands) from', 'land cards? from your graveyard', 'for each land you control', 'number of lands you control', 'sacrifice a land:'],
     query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")' },
   { key: 'reanimator', label: 'Reanimator', otags: ['mass-reanimation'], weakOtags: ['reanimate'],
-    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', 'from your graveyard to the battlefield', 'returns? all creature cards', 'creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield'],
+    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', 'from your graveyard to the battlefield', 'returns? all creature cards[^.]*to the battlefield', 'creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield'],
     query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")' },
   { key: 'graveyard', label: 'Graveyard', weakOtags: ['self-mill', 'recursion'], keywords: ['Dredge', 'Threshold', 'Delirium'], // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
     text: ['for each [^.]*cards? in your graveyard', '(?:seven|\\w+|\\d+) or more cards in your graveyard', 'number of [^.]*cards? in your graveyard', '(?:cast|play) [^.]*from your graveyard', 'exile [^.]*cards? from your graveyard:', 'your graveyard (?:has|contains)', '(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? ' + N + ' cards?', 'put the top [^.]* cards? of your library into your graveyard', 'whenever [^.]*cards? (?:are|is) put into your graveyard', 'leaves? your graveyard'],
@@ -135,6 +137,7 @@ export const THEMES: ThemeDef[] = [
     text: ['equipment (?:you control|spells?|cards?)', 'whenever an equipment', 'attach (?:target|an|any number of) equipment', 'for each equipment', 'equipped creatures? you control', '\\bequipment\\b[^.]*\\bcosts?\\b'],
     query: '(t:equipment or otag:synergy-equipment or o:"equipment you control")' },
   { key: 'auras', label: 'Auras', otags: ['synergy-aura'], types: '\\bAura\\b',
+    typeIf: 'enchanted creature (?:gets \\+|has|gains|can\'t be blocked)|on enchanted creature', // a removal or ramp Aura (Imprisoned in the Moon, Utopia Sprawl) isn't an Auras card
     text: ['auras? (?:you control|spells?|cards?)', 'whenever an aura', 'cast an aura', 'enchanted by an aura', 'for each aura', 'aura spells?'],
     query: '(t:aura or o:"aura spell" or o:"auras you control")' },
   { key: 'voltron', label: 'Voltron',
@@ -153,7 +156,7 @@ export const THEMES: ThemeDef[] = [
   { key: 'cheat', label: 'Cheat Into Play', weakOtags: ['cheat-into-play'],
     text: ['put (?:a|an|that|any number of|up to \\w+) [^.]*(?:creature|permanent|artifact|enchantment|nonland) cards? [^.]*from your hand onto the battlefield', '(?:creature|permanent|nonland) cards? from among them onto the battlefield', 'reveal cards from the top of your library until you reveal [^.]*(?:creature|permanent) card[^.]*onto the battlefield'],
     query: '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")' },
-  { key: 'big', label: 'Big X Spells', cost: '\\{X\\}',
+  { key: 'big', label: 'Big X Spells', cost: '\\{X\\}', needsCost: true,
     // X in the cost (1) plus X doing something big (2); an X tutor (Green Sun's Zenith) isn't a big spell.
     text: ['spells? with \\{x\\} in (?:its|their) mana costs?', 'deals? x damage', 'draws? x cards', 'half x', 'creates? x ', '\\bx \\+1/\\+1 counters', '(?:gains?|loses?) x life', '\\bx target', 'x/x', 'put x ', 'x is (?:twice|equal to)', 'mills? x'],
     query: '(m:{X} -t:land)' },
@@ -166,11 +169,11 @@ export const THEMES: ThemeDef[] = [
   { key: 'overrun', label: 'Team Pump', otags: ['anthem'],
     text: ['creatures you control get \\+\\d+/\\+\\d+', 'other creatures you control get \\+', 'creatures you control gain trample', 'creatures you control gain [^.]*double strike', 'creatures you control get \\+x/\\+x'],
     query: '(otag:anthem or o:"creatures you control get +")' },
-  { key: 'attack', label: 'Attack Triggers', weakOtags: ['attack-trigger'], keywords: ['Myriad', 'Battle cry', 'Melee', 'Raid', 'Mentor'],
-    text: ['whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)', 'whenever (?:one or more )?(?:creatures you control|tokens you control) attack', '\\braid\\b', 'attacking creatures you control get'],
+  { key: 'attack', label: 'Combat Triggers', weakOtags: ['attack-trigger'], keywords: ['Myriad', 'Battle cry', 'Melee', 'Raid', 'Mentor'],
+    text: ['whenever (?:you attack|one or more (?:other )?creatures you control attack|a creature you control attacks|another creature you control attacks)', 'whenever (?:one or more )?(?:creatures you control|tokens you control) attack', '\\braid\\b', 'attacking creatures you control get', 'whenever (?:one or more )?(?:other )?(?:creatures you control|a creature you control|another creature you control) deals? combat damage to (?:a player|an opponent)'],
     query: '(o:"whenever you attack" or o:"creatures you control attack")' },
   { key: 'ninjutsu', label: 'Ninjutsu', keywords: ['Ninjutsu', 'Commander ninjutsu', 'Sneak'],
-    text: ['\\bninjutsu\\b', 'unblocked (?:attacking )?creature', 'whenever (?:one or more )?(?:creatures you control|a creature you control) deals? combat damage to a player'],
+    text: ['\\bninjutsu\\b', 'unblocked (?:attacking )?creature'],
     query: '(keyword:ninjutsu or o:unblocked)' },
   { key: 'flying', label: 'Flyers', otags: ['synergy-flying'],
     text: ['(?:creatures?|permanents?|spells?|cards?) (?:you control )?with flying', 'flying creatures', '\\bflyers?\\b'],

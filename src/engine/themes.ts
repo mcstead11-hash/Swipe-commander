@@ -1,5 +1,6 @@
 import { THEMES, themeTuning as T, type ThemeDef } from '../config/themes';
 import type { Card } from '../data/types';
+import { tuning } from '../config/tuning';
 import { caringText, otagsOf, spellText, indexStamp } from './roles';
 
 /**
@@ -9,13 +10,14 @@ import { caringText, otagsOf, spellText, indexStamp } from './roles';
  * something on that list.
  */
 
-interface Compiled { def: ThemeDef; text: RegExp[]; not: RegExp[]; types?: RegExp; cost?: RegExp; otags: Set<string>; weak: Set<string>; kws: Set<string> }
+interface Compiled { def: ThemeDef; text: RegExp[]; not: RegExp[]; types?: RegExp; typeIf?: RegExp; cost?: RegExp; otags: Set<string>; weak: Set<string>; kws: Set<string> }
 const compiled: Compiled[] = THEMES.map((def) => ({
   def,
   text: (def.text || []).map((p) => new RegExp(p, 'im')),
   not: (def.not || []).map((p) => new RegExp(p, 'im')),
   types: def.types ? new RegExp(def.types, 'i') : undefined,
   cost: def.cost ? new RegExp(def.cost, 'i') : undefined,
+  typeIf: def.typeIf ? new RegExp(def.typeIf, 'im') : undefined,
   otags: new Set(def.otags || []),
   weak: new Set(def.weakOtags || []),
   kws: new Set((def.keywords || []).map((k) => k.toLowerCase())),
@@ -45,7 +47,12 @@ export function themeOfFeature(f: string): string | undefined {
 }
 
 /** The card's rules text that can say what it's about (no reminder text, no passing mentions, no land face of an MDFC). */
-const themeText = (card: Card) => caringText(spellText(card));
+const themeText = (card: Card) => caringText(withoutUltimates(spellText(card)));
+/** A planeswalker's ultimate (−6 or more) isn't what the card is about (Vraska's poison −9). */
+const withoutUltimates = (t: string) => t.split('\n').filter((l) => {
+  const m = /^[−-](\d+):/.exec(l.trim());
+  return !(m && Number(m[1]) >= tuning.bracketMld.ignoreUltimatesFrom);
+}).join('\n');
 
 export interface ThemeScore { key: string; score: number; why: string[] }
 
@@ -68,6 +75,8 @@ function compute(card: Card): ThemeScore[] {
   const frontTypes = card.isMdfcLand ? card.typeLine.split(' // ')[0] : card.typeLine;
   const out: ThemeScore[] = [];
   compiled.forEach((c, order) => {
+    const costHit = !!c.cost && c.cost.test(card.manaCost.split(' // ')[0]);
+    if (c.def.needsCost && !costHit) return;
     let score = 0;
     const why: string[] = [];
     const tag = [...c.otags].find((t) => tags.has(t));
@@ -79,8 +88,8 @@ function compute(card: Card): ThemeScore[] {
       const hits = c.text.filter((re) => re.test(text));
       if (hits.length) { score += T.text + (hits.length > 1 ? T.textMore : 0); why.push('text'); }
     }
-    if (c.types && c.types.test(frontTypes)) { score += T.type; why.push('type'); }
-    if (c.cost && c.cost.test(card.manaCost.split(' // ')[0])) { score += T.cost; why.push('cost'); }
+    if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) { score += T.type; why.push('type'); }
+    if (costHit) { score += T.cost; why.push('cost'); }
     if (score >= T.min) out.push({ key: c.def.key, score: score - order * 1e-4, why });
   });
   return out.sort((a, b) => b.score - a.score);
