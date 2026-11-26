@@ -617,3 +617,25 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 .hero-fan { right: 0; }
 .home { overflow-x: visible; }
 #root { overflow-x: clip; }
+
+/* Ember sparks drifting up the whole Home background (fixed, sparse, dim) */
+.embers { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+.home > *:not(.embers) { position: relative; z-index: 1; }
+.embers i { bottom: -10px; opacity: 0; animation: ember-rise 14s linear infinite; box-shadow: 0 0 6px 1px rgba(255,120,60,.55); }
+@keyframes ember-rise { 0% { transform: translate(0, 0); opacity: 0; } 8% { opacity: .7; } 60% { opacity: .45; } 100% { transform: translate(var(--drift, 0), -105vh); opacity: 0; } }
+.embers i:nth-child(1) { left: 44%; width: 2px; height: 2px; animation-delay: -13.3s; animation-duration: 13.8s; --drift: -31px; }
+.embers i:nth-child(2) { left: 71%; width: 3px; height: 3px; animation-delay: -1.3s; animation-duration: 15.1s; --drift: -13px; }
+.embers i:nth-child(3) { left: 7%; width: 2px; height: 2px; animation-delay: -1.2s; animation-duration: 13.9s; --drift: -29px; }
+.embers i:nth-child(4) { left: 73%; width: 2px; height: 2px; animation-delay: -5.9s; animation-duration: 16.8s; --drift: -12px; }
+.embers i:nth-child(5) { left: 83%; width: 3px; height: 3px; animation-delay: -8.8s; animation-duration: 17.6s; --drift: 34px; }
+.embers i:nth-child(6) { left: 53%; width: 3px; height: 3px; animation-delay: -0.7s; animation-duration: 12.5s; --drift: -23px; }
+.embers i:nth-child(7) { left: 40%; width: 3px; height: 3px; animation-delay: -5.9s; animation-duration: 14.8s; --drift: -1px; }
+.embers i:nth-child(8) { left: 74%; width: 3px; height: 3px; animation-delay: -11.4s; animation-duration: 12.3s; --drift: 33px; }
+.embers i:nth-child(9) { left: 84%; width: 4px; height: 4px; animation-delay: -2.6s; animation-duration: 11.7s; --drift: -32px; }
+.embers i:nth-child(10) { left: 75%; width: 4px; height: 4px; animation-delay: -0.8s; animation-duration: 12.4s; --drift: 28px; }
+.embers i:nth-child(11) { left: 57%; width: 3px; height: 3px; animation-delay: -10.9s; animation-duration: 14.3s; --drift: 6px; }
+.embers i:nth-child(12) { left: 41%; width: 2px; height: 2px; animation-delay: -3.5s; animation-duration: 12.3s; --drift: -30px; }
+.embers i:nth-child(13) { left: 76%; width: 2px; height: 2px; animation-delay: -4.2s; animation-duration: 14.5s; --drift: 17px; }
+.embers i:nth-child(14) { left: 39%; width: 3px; height: 3px; animation-delay: -8.5s; animation-duration: 11.5s; --drift: 13px; }
+.embers i:nth-child(15) { left: 24%; width: 3px; height: 3px; animation-delay: -10.6s; animation-duration: 12.1s; --drift: 13px; }
+.embers i:nth-child(16) { left: 8%; width: 3px; height: 3px; animation-delay: -13.5s; animation-duration: 11.5s; --drift: 33px; }

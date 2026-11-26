@@ -14,8 +14,8 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
   const [panel, setPanel] = useState<'' | 'baseline' | 'packages' | 'settings'>('');
   return (
     <div className="pad home">
+      <div className="embers" aria-hidden>{Array.from({ length: 16 }, (_, i) => <i key={i} />)}</div>
       <section className="hero">
-        <div className="embers" aria-hidden>{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div>
         <header className="home-head">
           <img className="home-mark" src={BRAND.mark} alt="" width={40} height={40} />
           <h1 className="logo" aria-label={BRAND.name}>{BRAND.wordmark[0]}<span className="accent">{BRAND.wordmark[1]}</span></h1>
