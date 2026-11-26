@@ -536,10 +536,13 @@ h5 { font-size: 12px; letter-spacing: .09em; }
 .challenge-tile .muted.small { display: block; line-height: 1.35; margin-top: 2px; }
 .seo-intro { max-width: 600px; margin: 0 auto; padding: 24px 16px; } .seo-intro h1 { color: var(--text); }
 /* Deck tiles: commander art fills the tile; partners split it side by side */
-.deck-art { position: absolute; inset: 0; display: flex; }
-.deck-art > span { flex: 1; background: center 22% / cover no-repeat; }
+/* The art sits on the right and fades into the tile, so it is barely zoomed (stays sharp) and the name sits on clean panel color. */
+.deck-art { position: absolute; top: 0; bottom: 0; right: 0; width: 72%; max-width: 340px; display: flex;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%); mask-image: linear-gradient(90deg, transparent 0%, #000 40%); }
+.deck-art > span { flex: 1; background: center / cover no-repeat; }
+.deck-art:has(> span + span) { max-width: 460px; }
 .deck-art > span + span { box-shadow: -1px 0 0 rgba(0,0,0,.6); }
-.deck-cards li .deck-card-body { background: linear-gradient(100deg, rgba(12,8,6,.82) 0%, rgba(12,8,6,.35) 45%, transparent 75%), linear-gradient(transparent 50%, rgba(0,0,0,.5)); }
+.deck-cards li .deck-card-body { background: linear-gradient(90deg, rgba(12,8,6,.35) 0%, transparent 55%); }
 .deck-cards li { height: 116px; }
 /* Section labels: quiet sentence-style headings instead of tracked all-caps */
 h5 { text-transform: none; letter-spacing: -.005em; font-size: 15px; font-weight: 600; color: var(--muted); }
