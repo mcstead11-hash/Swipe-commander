@@ -259,6 +259,12 @@ export const tuning = {
     // off-role picks for the best cards in that role (shown in the review, off until you tap them).
     balanceBelow: 0.75, // a role under this share of its target gets swap suggestions
     maxSwaps: 6,
+    // Pick rounds before the fill: one round per core role the deck is short on. "Just Build It" skips them.
+    rounds: {
+      roles: ['removal', 'wipe', 'draw', 'ramp', 'counter'], // in this order; counterspells only in blue control decks
+      options: 3, // cards per round
+      minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
+    },
   },
   /* ---------- Balance: keep the basics on track while you swipe ----------
    * Once staples have started phasing in, every Nth card in the main feed is
@@ -431,7 +437,7 @@ export const tuning = {
 
   /* ---------- Deck shape defaults (used before you import favorite decks) ---------- */
   defaults: {
-    lands: 36,
+    lands: 38, // see lands.target, which is what the targets use
     // Target count of nonland cards at each mana value. Index = MV (6 means 6+).
     curve: [1, 11, 14, 13, 9, 6, 7],
   },
@@ -439,6 +445,14 @@ export const tuning = {
   /* ---------- Lands ---------- */
   lands: {
     mdfcLandValue: 0.5, // a spell // land double-faced card counts as this much of a land
+    // Land target for every deck (Matt: 38, counting MDFCs and other land sources toward it).
+    // Favorite Decks don't change it. Only a very low curve goes lower: once a deck has `lowCurveMinSpells`
+    // spells, each `lowCurveStep` of average mana value under `lowCurveBelow` drops one land, down to `minTarget`.
+    target: 38,
+    lowCurveBelow: 2.4,
+    lowCurveStep: 0.2,
+    lowCurveMinSpells: 30,
+    minTarget: 34,
   },
 
   /* ---------- Stats tab ---------- */

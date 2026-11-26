@@ -97,20 +97,27 @@ export function deckStats(deck: Deck): DeckStats {
 
 /* ---------- Targets ---------- */
 
-export function targets(baseline: Baseline) {
+/** 38 lands (tuning.lands.target), MDFCs counting toward it; only a very low curve trims it. */
+export function landTarget(stats?: Pick<DeckStats, 'avgMv' | 'nonland'>): number {
+  const L = tuning.lands;
+  if (!stats || stats.nonland.length < L.lowCurveMinSpells || stats.avgMv >= L.lowCurveBelow) return L.target;
+  return Math.max(L.minTarget, L.target - Math.ceil((L.lowCurveBelow - stats.avgMv) / L.lowCurveStep - 1e-9));
+}
+
+export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland'>) {
   const roles: Record<string, number> = {};
   for (const r of tuning.roles) roles[r.key] = baseline.deckCount ? baseline.roles[r.key] ?? r.target : r.target;
   return {
     roles,
     curve: baseline.deckCount ? baseline.curve : tuning.defaults.curve,
-    lands: baseline.deckCount ? baseline.lands : tuning.defaults.lands,
+    lands: landTarget(stats),
   };
 }
 
 /* ---------- Notes ("light on draw", "heavy on 3-drops") ---------- */
 
 export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: string[]): string[] {
-  const t = targets(baseline);
+  const t = targets(baseline, stats);
   const notes: string[] = [];
   const progress = Math.min(1, stats.size / 100);
   // Same rule as the Stats tab: few tutors is fine, and so is no counterspells outside blue.
