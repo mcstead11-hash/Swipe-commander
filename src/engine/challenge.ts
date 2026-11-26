@@ -1,6 +1,6 @@
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
-import { randomCard } from '../data/cards';
+import { randomCard, search, partnerKind } from '../data/cards';
 import { featuresOf } from './roles';
 import { featureLabel } from './score';
 
@@ -11,7 +11,8 @@ export interface ChallengeFilters {
 }
 
 export function commanderQuery(f: ChallengeFilters): string {
-  const parts = ['is:commander', 'legal:commander', '-t:background'];
+  // Backgrounds can roll too: the partner wheel then finds a creature that chooses one.
+  const parts = ['is:commander', 'legal:commander'];
   if (f.colors.length) parts.push(`id${f.exactColors ? '=' : '<='}${f.colors.join('').toLowerCase()}`);
   if (f.maxPrice) parts.push(`usd<=${f.maxPrice}`);
   return parts.join(' ');
@@ -45,5 +46,36 @@ export function rollTheme(commander: Card | undefined, rng = Math.random, avoid 
     if (t !== avoid) return t;
   }
   const list = tuning.challenge.themes.filter((t) => t !== avoid);
+  return list[Math.floor(rng() * list.length)];
+}
+
+/**
+ * Scryfall query for the legal second commanders of `c`, or null if it has no
+ * partner-style mechanic. Color and price filters apply, except to Partner with
+ * (the named card is the only legal match).
+ */
+export function partnerQuery(c: Card, f: ChallengeFilters, withFilters = true): string | null {
+  const pk = partnerKind(c);
+  if (!pk) return null;
+  const parts = [pk.query, 'legal:commander', `-!"${c.name}"`];
+  if (withFilters && pk.kind !== 'partnerWith') {
+    if (f.colors.length) parts.push(`id<=${f.colors.join('').toLowerCase()}`);
+    if (f.maxPrice) parts.push(`usd<=${f.maxPrice}`);
+  }
+  return parts.join(' ');
+}
+
+/** Every legal partner for `c` (falls back to ignoring filters when they leave none). */
+export async function partnerPool(c: Card, f: ChallengeFilters): Promise<Card[]> {
+  const q = partnerQuery(c, f);
+  if (!q) return [];
+  const pool = await search(q);
+  if (pool.length) return pool;
+  return search(partnerQuery(c, f, false)!);
+}
+
+/** A random partner from the pool, avoiding the current one when there's a choice. */
+export function pickPartner(pool: Card[], rng = Math.random, avoid = ''): Card | undefined {
+  const list = pool.length > 1 ? pool.filter((p) => p.name !== avoid) : pool;
   return list[Math.floor(rng() * list.length)];
 }

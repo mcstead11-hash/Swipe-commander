@@ -672,3 +672,32 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .cmdr-sheet .cmdr-full { width: 100%; max-width: 300px; display: block; margin: 0 auto 6px; border-radius: 4.75% / 3.5%; }
 .cmdr-sheet .cmdr-full img { width: 100%; display: block; border-radius: inherit; }
 .cmdr-loading { aspect-ratio: 488 / 680; display: grid; place-items: center; background: var(--panel-2); padding: 12px; font-weight: 600; }
+
+/* Partner wheel: a smaller wheel that pops out under the commander wheel when the roll can have a second commander. */
+.wheels-stage { --stage: min(68vh, 600px); }
+.wheel.left { z-index: 2; transition: transform .5s cubic-bezier(.3, 1.2, .4, 1); }
+.wheel.left.lifted { transform: translateY(calc(var(--stage) * -0.2)); }
+.wheel.left.lifted:not(.small) .wheel-btn { top: calc(50% + var(--d) * .11); transition: top .5s; }
+.wheel.small { --d: calc(min(64vh, 560px) * .8); --peek: calc(clamp(96px, 24vw, 300px) * .94); z-index: 1; top: calc(50% + var(--stage) * .27); }
+.wheel.small .wheel-text { font-size: 5.6px; }
+.wheel.small .wheel-btn { top: calc(50% + var(--d) * .1); }
+.wheel.small .wheel-pointer { border-top-width: 7px; border-bottom-width: 7px; margin-top: -7px; border-right-width: 13px; }
+.wheel.partner { transform-origin: 0 50%; transition: transform .4s ease, opacity .3s ease; }
+.wheel.partner.out { animation: partner-pop .6s cubic-bezier(.25, 1.35, .45, 1) both; }
+.wheel.partner.tucked { transform: translate(-45%, -18%) scale(.7); opacity: 0; pointer-events: none; }
+@keyframes partner-pop { from { transform: translate(-45%, -18%) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.wheels-center .partner-card { transform: translateY(-14px) scale(.9); }
+.wheels-center .partner-card.shown { transform: none; }
+/* Two cards share the middle column: size them so both fit the stage height. */
+.wheels-center.duo { gap: 8px; }
+.wheels-center.duo .challenge-card { width: min(100%, 230px, calc((var(--stage) - 72px) / 2 / 1.395)); }
+.wheels-center.duo .challenge-prompt { font-size: 14px; min-height: 2.4em; }
+@media (max-width: 699px) {
+  .wheel.small { --peek: calc(clamp(118px, 30vw, 300px) * .94); }
+  .wheel.small .wheel-text { font-size: 4.8px; }
+  .wheels-center.duo .challenge-prompt { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel.left, .wheel.partner { transition: none; }
+  .wheel.partner.out { animation: none; }
+}

@@ -176,14 +176,22 @@ export function canBeCommander(c: Card) {
     /can be your commander/i.test(c.oracle) || /Background/.test(c.typeLine);
 }
 
-/** What kind of second commander this card allows, if any. */
+/**
+ * What kind of second commander this card allows, if any, and a Scryfall query
+ * for its legal matches. Covers Partner, Partner with X, Partner—<group>
+ * (Survivors, Character select, …), Friends forever, Choose a Background and
+ * Backgrounds themselves, and Doctor's companion and Time Lord Doctors.
+ */
 export function partnerKind(c: Card): null | { kind: string; query: string; label: string; name?: string } {
   const o = c.oracle;
   const pw = o.match(/Partner with ([^\n(]+)/);
   if (pw) return { kind: 'partnerWith', query: `!"${pw[1].trim()}"`, label: `Partner with ${pw[1].trim()}`, name: pw[1].trim() };
-  if (/\bPartner\b/.test(o) || c.keywords.includes('Partner')) return { kind: 'partner', query: 'keyword:partner -o:"partner with"', label: 'Partner' };
+  const group = o.match(/Partner\s*[—-]\s*([^\n(]+)/);
+  if (group) { const g = group[1].trim(); return { kind: 'partnerGroup', query: `o:"Partner—${g}"`, label: `Partner—${g}` }; }
+  if (/\bPartner\b/.test(o) || c.keywords.includes('Partner')) return { kind: 'partner', query: 'keyword:partner -o:"partner with" -o:"partner—"', label: 'Partner' };
   if (/Friends forever/i.test(o)) return { kind: 'friends', query: 'o:"friends forever"', label: 'Friends forever' };
   if (/Choose a Background/i.test(o)) return { kind: 'background', query: 't:background', label: 'Background' };
+  if (/\bBackground\b/.test(c.typeLine)) return { kind: 'chooser', query: 'o:"choose a background"', label: 'Chooses a Background' };
   if (/Doctor's companion/i.test(o)) return { kind: 'doctor', query: 't:"time lord" t:doctor', label: 'Doctor' };
   if (/Time Lord Doctor/.test(c.typeLine)) return { kind: 'companionOfDoctor', query: `o:"doctor's companion"`, label: "Doctor's companion" };
   return null;
