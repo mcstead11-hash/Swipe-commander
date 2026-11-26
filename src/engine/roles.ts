@@ -68,11 +68,29 @@ export function heuristicRoles(card: Card): string[] {
 
 const roleCache = new WeakMap<Card, { v: number; r: string[] }>();
 /** The card's roles: Scryfall otags when known, rules text otherwise (shared array: don't mutate). */
+/**
+ * Scryfall's removal and recursion tags are broad, and so is role text:
+ * flickering your own creature (Ephemerate, Cloudshift) isn't removal, and
+ * getting lands back (Crucible, Life from the Loam) isn't Recursion.
+ */
+const OWN_FLICKER = /exile (?:up to \w+ )?(?:another )?(?:target )?(?:[\w-]+ )*?(?:creatures?|permanents?|artifacts?)[^.]*? you (?:control|own)[^.]*?(?:then return|return (?:it|them|that card|those cards) to the battlefield)|exile [^.]* you control\. (?:at the beginning of the next end step, )?return (?:it|that card|them|those cards) to the battlefield/i;
+const HITS_THEIRS = /(?:destroy|exile|return) (?:target|each|all|up to \w+ target)? ?(?:\w+ )*?(?:creatures?|permanents?|artifacts?|enchantments?|planeswalkers?)(?! you control)(?! you own)[^.]*?(?:an opponent controls|you don't control|your opponents control|(?:to|in)to (?:its|their) owner's (?:hand|library))|destroy target|deals? \d+ damage to (?:any )?target/i;
+const LAND_BACK = /\bland cards?\b[^.]*\bgraveyard|play (?:lands?|land cards?) from your graveyard|graveyard[^.]*\bland cards?\b/i;
+const OTHER_BACK = /(?<!\bland )\b(?:(?:creature|artifact|enchantment|instant|sorcery|permanent|nonland|historic|legendary|planeswalker|target) )?cards?\b(?! named)[^.]*?\bfrom (?:your|a|any|their) graveyards?|(?:cast|play) (?!lands?\b)[^.]*from your graveyard|return (?:it|this card) from your graveyard/i;
+function notReally(card: Card, roles: string[]): string[] {
+  const text = spellText(card).replace(/\([^)]*\)/g, '');
+  return roles.filter((r) => {
+    if (r === 'removal') return !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
+    if (r === 'recursion') return !(LAND_BACK.test(text) && !OTHER_BACK.test(text));
+    return true;
+  });
+}
+
 export function rolesOf(card: Card): string[] {
   const hit = roleCache.get(card);
   if (hit && hit.v === indexVersion) return hit.r;
   const tagged = otagIndex.get(norm(card.name));
-  const r = tagged && tagged.size ? [...tagged] : heuristicRoles(card);
+  const r = notReally(card, tagged && tagged.size ? [...tagged] : heuristicRoles(card));
   roleCache.set(card, { v: indexVersion, r });
   return r;
 }
