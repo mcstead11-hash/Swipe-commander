@@ -183,6 +183,7 @@ function computeFeatures(card: Card): string[] {
   for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
   const themeText = caringText(card.oracle);
   for (const [label, re] of THEME_HINTS) if (re.test(themeText)) f.push('theme:' + label);
+  if (/\{X\}/.test(card.manaCost) && !f.includes('theme:big')) f.push('theme:big');
   const tl = card.typeLine.toLowerCase();
   for (const [label, re] of TYPE_THEMES) if (re.test(tl) && !f.includes('theme:' + label)) f.push('theme:' + label);
   const selfMillWrong = /mills?\b/i.test(card.oracle) && !SELF_MILL.test(card.oracle);
@@ -222,7 +223,9 @@ export function caringText(oracle: string): string {
 }
 
 const THEME_HINTS: [string, RegExp][] = [
-  ['counters', /\+1\/\+1 counter/i],
+  ['counters', /\+1\/\+1 counter|double the number of [^.]*counters|twice that many [^.]*counters/i],
+  // Soul Warden / Impact Tremors style: payoffs for creatures entering (go-wide, tokens, blink).
+  ['creature-etb', /whenever (another|a|one or more)( other)?( nontoken)? creatures?( tokens?)? (you control )?enters?\b|whenever (another|a) creature enters (the battlefield )?under your control/i],
   ['tokens', /create .* token/i],
   ['sacrifice', /sacrifice (a|another)/i],
   // Your own graveyard as a resource (not "exile each opponent's graveyard").
@@ -246,7 +249,8 @@ const THEME_HINTS: [string, RegExp][] = [
   ['burn', /damage to each opponent|deals? \d+ damage to (each|any|target) (player|opponent)/i],
   ['stax', /can't (cast|attack|untap)|don't untap|cost \{\d\} more|costs? \{\d\} more/i],
   ['copy', /\bcop(y|ies)\b/i],
-  ['big', /\{X\}|double (the|its)|extra combat/i],
+  // Big X spells need an X; doubling counters or power isn't one (that's counters/voltron).
+  ['big', /\{X\}/],
   ['dragons', /\bdragon\b/i],
   ['politics', /each player|each opponent may|vote|goad/i],
   ['gifts', /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],

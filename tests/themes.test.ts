@@ -82,3 +82,27 @@ describe('evergreen keywords are not themes unless the card cares', () => {
     expect(themes(card('Banner', { typeLine: 'Enchantment', oracle: 'Creatures you control have lifelink.' }))).toContain('theme:lifegain');
   });
 });
+
+import { cardThemes } from '../src/engine/direction';
+describe('signpost card themes', () => {
+  const growth = card("Hydra's Growth", { typeLine: 'Enchantment — Aura', manaCost: '{2}{G}', keywords: ['Enchant'],
+    oracle: "Enchant creature\nWhen Hydra's Growth enters the battlefield, put a +1/+1 counter on enchanted creature.\nAt the beginning of your upkeep, double the number of +1/+1 counters on enchanted creature." });
+  const propagator = card('Greenhouse Propagator', { typeLine: 'Creature — Cat Druid', manaCost: '{2}{G}',
+    oracle: 'Whenever another creature you control enters, you gain 1 life.\n{T}: Add {G}.' });
+  it("doubling counters is +1/+1 counters, not Big X", () => {
+    expect(themes(growth)).not.toContain('theme:big');
+    expect(cardThemes(growth, [growth, propagator]).map(chipLabel)).toEqual(expect.arrayContaining(['Counters', 'Auras']));
+  });
+  it('Big X needs an X', () => {
+    expect(themes(card('Fireball', { manaCost: '{X}{R}', typeLine: 'Sorcery', oracle: 'This spell deals X damage divided as you choose.' }))).toContain('theme:big');
+    expect(themes(card('Hunter', { typeLine: 'Creature', oracle: 'Double the power of target creature.' }))).not.toContain('theme:big');
+  });
+  it('soul-warden style cards read as creatures entering and lifegain', () => {
+    const t = cardThemes(propagator, [growth, propagator]).map(chipLabel);
+    expect(t).toEqual(expect.arrayContaining(['Creatures Entering', 'Lifegain']));
+  });
+  it('roles are never shown as a card theme', () => {
+    const t = cardThemes(propagator, [growth, propagator]);
+    expect(t.some((f) => /ramp|mana-dork|draw|removal/.test(f))).toBe(false);
+  });
+});
