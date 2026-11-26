@@ -90,6 +90,7 @@ export function affinityScore(features: string[], deck: Deck, settings: Settings
 
 const THEME_LABELS: Record<string, string> = {
   gifts: 'giving opponents things', theft: 'stealing', sacrifice: 'sacrifice', transform: 'flip/transform cards',
+  cheat: 'cheating creatures into play', animate: 'animating noncreatures', overrun: 'team pump finishers', 'artifact-tokens': 'artifact tokens (treasure, clues, food)',
   sagas: 'sagas', ninjutsu: 'ninjutsu & sneaking in', big: 'big X spells', politics: 'politics', stax: 'stax', burn: 'burn',
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -123,7 +124,7 @@ const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
   if (kind === 'mv') return `${v}-drops`;
-  if (kind === 'otag') return v.replace(/-/g, ' ');
+  if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
   if (kind === 'theme') return THEME_LABELS[v] || `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');

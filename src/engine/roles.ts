@@ -177,6 +177,12 @@ const THEME_HINTS: [string, RegExp][] = [
   ['gifts', /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
   ['ninjutsu', /ninjutsu|unblocked/i],
   ['sagas', /\bsagas?\b|lore counter|chapter/i],
+  // Turning noncreatures into creatures (Tezzeret, March of the Machines, manlands of artifacts)
+  ['animate', /becomes? an? (\d+\/\d+ )?(artifact )?creature|(artifacts|noncreature artifacts|enchantments|lands) you control (are|become)[^.]*creatures|is an? (\d+\/\d+ )?(artifact )?creature in addition/i],
+  // Team pump finishers: Overrun, Craterhoof-style
+  ['cheat', /from your hand onto the battlefield|put (a|an|that|any number of) [^.]*creature cards?[^.]* onto the battlefield/i],
+  ['overrun', /creatures you control get \+\d+\/\+\d+[^.]*(until end of turn|trample)|creatures you control gain trample/i],
+  ['artifact-tokens', /create[^.]*\b(treasure|clue|food|blood|map|powerstone|gold|junk|incubator|artifact)\b[^.]*tokens?/i],
 ];
 
 /** Snapshot / restore of the otag-derived indexes (used by the steering evaluation harness). */

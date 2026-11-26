@@ -144,8 +144,8 @@ const tuning = {
     feed: {
       searchPages: 2,
       // pages (175 cards each, most-played first) per goal mechanic
-      maxMechanics: 4,
-      // goal mechanics searched
+      maxMechanics: 6,
+      // goal mechanics searched (a plan with several steps gets one or two per step)
       fadeFrom: 20,
       // goal cards in the deck before the goal boost starts fading...
       fadeTo: 45,
@@ -200,7 +200,43 @@ const tuning = {
       blink: ["theme:blink", "theme:etb"],
       flicker: ["theme:blink"],
       etb: ["theme:etb"],
-      counter: ["theme:counters"],
+      animate: ["theme:animate"],
+      "into creatures": ["theme:animate"],
+      "become creatures": ["theme:animate"],
+      "turn them into": ["theme:animate"],
+      "swing out": ["theme:overrun", "theme:attack"],
+      swing: ["theme:attack"],
+      "alpha strike": ["theme:overrun"],
+      "attack with everything": ["theme:overrun"],
+      overrun: ["theme:overrun"],
+      pump: ["theme:overrun"],
+      "artifact token": ["theme:artifact-tokens"],
+      treasure: ["theme:artifact-tokens"],
+      clue: ["theme:artifact-tokens"],
+      food: ["theme:artifact-tokens"],
+      "x spell": ["theme:big"],
+      stomp: ["theme:big"],
+      "huge creature": ["theme:big"],
+      "big creature": ["theme:big"],
+      "one hit": ["theme:voltron"],
+      "one shot": ["theme:voltron"],
+      "beat them": ["theme:attack"],
+      "+1/+1 counter": ["theme:counters"],
+      "counters on": ["theme:counters"],
+      "flood the board": ["theme:tokens"],
+      "board of": ["theme:tokens"],
+      army: ["theme:tokens"],
+      "make them huge": ["theme:overrun"],
+      "make them bigger": ["theme:overrun"],
+      "giant spell": ["theme:big"],
+      "huge spell": ["theme:big"],
+      "big spell": ["theme:big"],
+      cheat: ["theme:cheat"],
+      "into play": ["theme:cheat"],
+      "attack each other": ["kw:goad", "theme:politics"],
+      "fight each other": ["kw:goad", "theme:politics"],
+      goad: ["kw:goad"],
+      "commander damage": ["theme:voltron"],
       "+1/+1": ["theme:counters"],
       landfall: ["theme:landfall"],
       lands: ["theme:landfall"],
@@ -273,6 +309,40 @@ const tuning = {
       "artifact": ["synergy-artifact"],
       "equipment": ["synergy-equipment"],
       "voltron": ["synergy-equipment"],
+      "for value": ["sacrifice-outlet"],
+      "cash in": ["sacrifice-outlet"],
+      "cash it": ["sacrifice-outlet"],
+      "cash them": ["sacrifice-outlet"],
+      "lots of life": ["synergy-lifegain", "lifegain-matters"],
+      "into damage": ["life-drain"],
+      "graveyard hate": ["graveyard-hate"],
+      "exile my opponents": ["graveyard-hate"],
+      "stop their recursion": ["graveyard-hate"],
+      "hate their graveyard": ["graveyard-hate"],
+      "when they die": ["death-trigger"],
+      "die": ["death-trigger"],
+      "counter everything": ["counterspell"],
+      "counter spells": ["counterspell"],
+      "counter their": ["counterspell"],
+      counterspell: ["counterspell"],
+      "protect my commander": ["protects-permanent"],
+      "new hand": ["wheel"],
+      unblockable: ["gives-evasion"],
+      evasion: ["gives-evasion"],
+      "can't be blocked": ["gives-evasion"],
+      recur: ["recursion"],
+      "over and over": ["recursion"],
+      fodder: ["sacrifice-outlet"],
+      "sac ": ["sacrifice-outlet"],
+      "bring back": ["reanimate"],
+      "bring it all back": ["reanimate"],
+      "fill my graveyard": ["self-mill"],
+      "swing out": ["anthem", "extra-combat"],
+      "alpha strike": ["anthem", "extra-combat"],
+      "attack with everything": ["anthem", "extra-combat"],
+      pump: ["anthem"],
+      "ramp into": ["land-ramp"],
+      ramp: ["land-ramp", "mana-rock"],
       "everyone draw": ["group-hug"],
       "each player draw": ["group-hug"],
       "instant": ["cast-trigger"],
@@ -434,6 +504,10 @@ const tuning = {
       "theme:sagas": "t:saga",
       "theme:ninjutsu": "(keyword:ninjutsu or o:unblocked)",
       "theme:mill": "o:mill",
+      "theme:cheat": '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")',
+      "theme:animate": '(o:"becomes an artifact creature" or o:"become artifact creatures" or o:"are artifact creatures" or o:"becomes a creature" or o:"is an artifact creature in addition")',
+      "theme:overrun": '(o:"creatures you control get +" o:"until end of turn")',
+      "theme:artifact-tokens": '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone or o:"artifact token"))',
       "theme:copy": "o:copy",
       "theme:stax": `(o:"can't" o:"each opponent")`
     }
@@ -1324,7 +1398,13 @@ const THEME_HINTS = [
   ["politics", /each player|each opponent may|vote|goad/i],
   ["gifts", /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
   ["ninjutsu", /ninjutsu|unblocked/i],
-  ["sagas", /\bsagas?\b|lore counter|chapter/i]
+  ["sagas", /\bsagas?\b|lore counter|chapter/i],
+  // Turning noncreatures into creatures (Tezzeret, March of the Machines, manlands of artifacts)
+  ["animate", /becomes? an? (\d+\/\d+ )?(artifact )?creature|(artifacts|noncreature artifacts|enchantments|lands) you control (are|become)[^.]*creatures|is an? (\d+\/\d+ )?(artifact )?creature in addition/i],
+  // Team pump finishers: Overrun, Craterhoof-style
+  ["cheat", /from your hand onto the battlefield|put (a|an|that|any number of) [^.]*creature cards?[^.]* onto the battlefield/i],
+  ["overrun", /creatures you control get \+\d+\/\+\d+[^.]*(until end of turn|trample)|creatures you control gain trample/i],
+  ["artifact-tokens", /create[^.]*\b(treasure|clue|food|blood|map|powerstone|gold|junk|incubator|artifact)\b[^.]*tokens?/i]
 ];
 function dumpIndexes() {
   const ser = (m) => Object.fromEntries([...m].map(([k, v]) => [k, [...v]]));
@@ -1685,6 +1765,10 @@ const THEME_LABELS = {
   theft: "stealing",
   sacrifice: "sacrifice",
   transform: "flip/transform cards",
+  cheat: "cheating creatures into play",
+  animate: "animating noncreatures",
+  overrun: "team pump finishers",
+  "artifact-tokens": "artifact tokens (treasure, clues, food)",
   sagas: "sagas",
   ninjutsu: "ninjutsu & sneaking in",
   big: "big X spells",
@@ -1984,23 +2068,40 @@ async function gather(ctx) {
   return [...out.values()];
 }
 const goalSource = { id: "goal", label: "Your goal", gather, refresh: gather };
+const FINISH = /\b(swing|win|kill|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/;
+function phraseFeatures(t) {
+  const starts = (p) => new RegExp("(^|[^a-z])" + p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).test(t);
+  const found = /* @__PURE__ */ new Map();
+  const hit = (f, len) => found.set(f, Math.max(found.get(f) || 0, len));
+  for (const [phrase, ts] of Object.entries(tuning.goal.otags)) if (starts(phrase)) ts.forEach((x) => hit("otag:" + x, phrase.length));
+  for (const tag2 of tuning.steering.otags) if (starts(tag2.replace(/-/g, " ")) || starts(tag2)) hit("otag:" + tag2, tag2.length);
+  for (const [phrase, feats] of Object.entries(tuning.goal.keywords)) if (starts(phrase)) feats.forEach((f) => hit(f, phrase.length));
+  return [...found].sort((a, b) => b[1] - a[1] || Number(b[0].startsWith("otag:")) - Number(a[0].startsWith("otag:"))).map(([f]) => f);
+}
+function goalPlan(text) {
+  const t = text.toLowerCase().replace(/\b(i want to|i'd like to|i wanna|my deck should|the deck should|want to)\b/g, " ");
+  const parts = t.split(/[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b/).map((x) => x == null ? void 0 : x.trim()).filter((x) => !!x && x.length > 1);
+  const steps = parts.map((p) => ({ text: p, features: phraseFeatures(p), role: "engine" })).filter((x) => x.features.length);
+  steps.forEach((x, i) => {
+    if (FINISH.test(x.text) || i === steps.length - 1 && steps.length > 1) x.role = "finisher";
+  });
+  return steps;
+}
 function goalFeatures(text, pool = []) {
   const t = text.toLowerCase();
   if (!t.trim()) return [];
-  const out = /* @__PURE__ */ new Set();
-  for (const [phrase, feats] of Object.entries(tuning.goal.keywords)) {
-    if (t.includes(phrase)) feats.forEach((f) => out.add(f));
-  }
-  const tags = /* @__PURE__ */ new Set();
-  const starts = (p) => new RegExp("(^|[^a-z])" + p.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")).test(t);
-  for (const [phrase, ts] of Object.entries(tuning.goal.otags)) if (starts(phrase)) ts.forEach((x) => tags.add(x));
-  for (const tag2 of tuning.steering.otags) if (starts(tag2.replace(/-/g, " ")) || starts(tag2)) tags.add(tag2);
-  const otagFeats = [...tags].map((x) => "otag:" + x);
+  const out = [];
+  const add = (f) => {
+    if (!out.includes(f)) out.push(f);
+  };
+  const steps = goalPlan(text).map((x) => x.features);
+  for (let i = 0; steps.some((f) => f[i]); i++) for (const f of steps) if (f[i]) add(f[i]);
+  phraseFeatures(t).forEach(add);
   const subs = new Set(pool.flatMap((c) => (c.typeLine.split(" — ")[1] || "").toLowerCase().split(/\s+/).filter(Boolean)));
   for (const raw of t.split(/[^a-z-]+/)) {
-    for (const w of singulars(raw)) if (w.length > 2 && subs.has(w)) out.add("sub:" + w);
+    for (const w of singulars(raw)) if (w.length > 2 && subs.has(w)) add("sub:" + w);
   }
-  return [...otagFeats, ...out];
+  return out;
 }
 function singulars(w) {
   const out = [w];
@@ -2172,18 +2273,25 @@ function nextRound(pool, cands, picks, shown, deck, perfect = /* @__PURE__ */ ne
     diversePick(ranked, n, D.diversity);
   };
   const round = Math.floor(shown.size / D.cardsPerRound);
-  if (!picks.length || round < D.openRounds) {
-    if (round === 0 && seed.length) {
-      for (const g of seed) {
-        if (out.length >= D.cardsPerRound - 1) break;
-        const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
-        if (x) out.push(x);
+  if (seed.length) {
+    const shownCards = [...shown].map((n) => pool.find((c) => c.name === n)).filter((c) => !!c);
+    const covered = new Set(shownCards.flatMap((c) => [...mech(c)]));
+    const want = round === 0 ? D.cardsPerRound - 1 : 1;
+    for (const g of seed) {
+      if (out.length >= want) break;
+      if (covered.has(g)) continue;
+      const x = eligible.find((e) => e.f.has(g) && !out.includes(e) && !out.some((o) => o.f.has(g) || cluster(o.c) === cluster(e.c)));
+      if (x) {
+        out.push(x);
+        x.f.forEach((f) => covered.add(f));
       }
-      out.forEach((o) => {
-        const k = cluster(o.c);
-        if (k) seen.add(k);
-      });
     }
+    out.forEach((o) => {
+      const k = cluster(o.c);
+      if (k) seen.add(k);
+    });
+  }
+  if (!picks.length || round < D.openRounds) {
     spread(D.cardsPerRound - out.length);
     if (out.length < D.cardsPerRound) diversePick(eligible, D.cardsPerRound - out.length);
   } else {
@@ -2194,7 +2302,7 @@ function nextRound(pool, cands, picks, shown, deck, perfect = /* @__PURE__ */ ne
       fit: similarity(x.f, picked) + [...x.f].filter((f) => picked.has(f)).length * 0.15 + [...x.f].filter((f) => star.has(f)).length * 0.15 * (D.perfectMultiplier - 1)
     }));
     const building = [...withFit].sort((a, b) => b.fit * 2 + b.base - (a.fit * 2 + a.base));
-    const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound);
+    const nBuild = Math.max(0, D.cardsPerRound - D.contrastPerRound - out.length);
     diversePick(building.slice(0, 40).map((x) => ({ ...x, base: x.base + x.fit * 2 })), nBuild, D.buildDiversity);
     const before = out.length;
     spread(D.cardsPerRound - out.length);
