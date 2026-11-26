@@ -7,7 +7,7 @@ import { kvGet, kvSet } from '../data/cache';
 import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type Combo } from '../sources/spellbook';
-import { computeBaseline } from '../engine/baseline';
+import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, steeringFeatures, otagsOf } from '../engine/roles';
 import { isMechanic } from '../engine/score';
 import { learn } from '../engine/score';
@@ -145,6 +145,10 @@ export const useStore = create<Store>((set, get) => {
     async hydrate() {
       const saved = await kvGet<Persisted>('app', 'state');
       if (saved) set({ ...saved, packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      // Role counting has changed since this baseline was learned: relearn it quietly.
+      if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
+        computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
+      }
       // Warm the card cache for deck tiles on the home screen.
       getCards(get().decks.flatMap((d) => d.commanders)).then(() => set({ poolVersion: get().poolVersion + 1 }));
     },
