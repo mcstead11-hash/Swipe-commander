@@ -6,18 +6,31 @@ import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { parseText } from '../engine/importExport';
+import { BRAND } from '../config/brand';
 
 export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
   const [panel, setPanel] = useState<'' | 'baseline' | 'packages' | 'settings'>('');
   return (
     <div className="pad home">
-      <h1 className="logo">Swipe Commander</h1>
-      <div className="row">
-        <button className="btn wide" onClick={onNew}>New Deck</button>
-        <button className="btn ghost wide" onClick={onUpgrade}>Upgrade / Finish a Deck</button>
+      <header className="home-head">
+        <img className="home-mark" src={BRAND.mark} alt="" width={40} height={40} />
+        <div>
+          <h1 className="logo">{BRAND.name}</h1>
+          <div className="home-tagline">{BRAND.tagline}</div>
+        </div>
+      </header>
+      <div className="home-actions">
+        <button className="action-card primary" onClick={onNew}>
+          <b>New Deck</b>
+          <span>Start from a commander</span>
+        </button>
+        <button className="action-card" onClick={onUpgrade}>
+          <b>Upgrade / Finish</b>
+          <span>Import a list and improve it</span>
+        </button>
       </div>
-      {decks.length > 0 && <h5>Your decks</h5>}
+      {decks.length > 0 && <h5>Your Decks</h5>}
       <ul className="deck-cards">
         {decks.map((d) => {
           const c = cached(d.commanders[0]);
@@ -26,7 +39,12 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
             <li key={d.id} onClick={() => onOpen(d.id)} style={c?.images[0] ? { backgroundImage: `url(${c.images[0].replace('/normal/', '/art_crop/')})` } : undefined}>
               <div className="deck-card-body">
                 <b>{d.name}</b>
-                <span className="small">{size}/100 · Bracket {d.bracket}{d.mode === 'upgrade' ? ' · Upgrade' : ''}</span>
+                <span className="deck-meta">
+                  <span className="deck-count">{size}/100</span>
+                  <span className="deck-pill">Bracket {d.bracket}</span>
+                  {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
+                </span>
+                <span className="deck-progress"><span style={{ width: `${Math.min(100, size)}%` }} /></span>
               </div>
               <button className="x" onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label="Delete">×</button>
             </li>
@@ -36,11 +54,16 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
       <button className="challenge-tile" onClick={onChallenge}>
         <span className="challenge-dice">🎲</span>
         <span><b>Challenge</b><span className="muted small"> Roll a surprising commander and a theme to build around</span></span>
+        <span className="chev" aria-hidden>›</span>
       </button>
-      <div className="row">
-        <button className={'tab-link' + (panel === 'baseline' ? ' on' : '')} onClick={() => setPanel(panel === 'baseline' ? '' : 'baseline')}>Favorite Decks</button>
-        <button className={'tab-link' + (panel === 'packages' ? ' on' : '')} onClick={() => setPanel(panel === 'packages' ? '' : 'packages')}>Packages</button>
-        <button className={'tab-link' + (panel === 'settings' ? ' on' : '')} onClick={() => setPanel(panel === 'settings' ? '' : 'settings')}>Collection & Sync</button>
+      <h5>Library</h5>
+      <div className="tool-list">
+        {([['baseline', 'Favorite Decks', 'Decks the app learns your habits from'], ['packages', 'Packages', 'Card bundles you add in one tap'], ['settings', 'Collection & Sync', 'Your cards, link proxy and backups']] as const).map(([k, label, sub]) => (
+          <button key={k} className={'tab-link' + (panel === k ? ' on' : '')} onClick={() => setPanel(panel === k ? '' : k)} aria-expanded={panel === k}>
+            <span><b>{label}</b><span className="muted small">{sub}</span></span>
+            <span className="chev" aria-hidden>›</span>
+          </button>
+        ))}
       </div>
       {panel === 'baseline' && <Baseline />}
       {panel === 'packages' && <PackagesPanel />}
