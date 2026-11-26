@@ -447,12 +447,12 @@ export const tuning = {
     mdfcLandValue: 0.5, // a spell // land double-faced card counts as this much of a land
     // Land target for every deck (Matt: 38, counting MDFCs and other land sources toward it).
     // Favorite Decks don't change it. Only a very low curve goes lower: once a deck has `lowCurveMinSpells`
-    // spells, each `lowCurveStep` of average mana value under `lowCurveBelow` drops one land, down to `minTarget`.
+    // spells, each `lowCurveStep` of average mana value under `lowCurveBelow` drops one land, down to `minTarget` (Matt: 36 is the low end).
     target: 38,
     lowCurveBelow: 2.4,
     lowCurveStep: 0.2,
     lowCurveMinSpells: 30,
-    minTarget: 34,
+    minTarget: 36,
   },
 
   /* ---------- Stats tab ---------- */

@@ -130,8 +130,9 @@ describe('land target', () => {
     expect(landTarget()).toBe(38);
     expect(landTarget(sp(60, 3.1))).toBe(38);
     expect(landTarget(sp(60, 2.4))).toBe(38);
+    expect(landTarget(sp(60, 2.2))).toBe(37);
     expect(landTarget(sp(60, 2.0))).toBe(36);
-    expect(landTarget(sp(60, 1.2))).toBe(34);
+    expect(landTarget(sp(60, 1.2))).toBe(36); // never below 36
     expect(landTarget(sp(10, 1.2))).toBe(38); // too few spells to judge
   });
 });
