@@ -1,4 +1,4 @@
-# Swipe Commander
+# Swipeforge
 
 Build and tune Commander decks one card at a time by swiping. Phone-first web app, single user, data stays on your device.
 

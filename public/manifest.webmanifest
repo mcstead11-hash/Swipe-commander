@@ -1,6 +1,6 @@
 {
-  "name": "Swipe Commander",
-  "short_name": "Swipe Cmdr",
+  "name": "Swipeforge",
+  "short_name": "Swipeforge",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#110c0a",
