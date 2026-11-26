@@ -145,15 +145,16 @@ const THEMES = [
   {
     key: "theft",
     label: "Theft",
-    otags: ["theft", "threaten"],
-    text: ["gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)", "spells? you don't own", "cards? you don't own", "cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don't|you don't own)", "an opponent's library[^.]*(?:you may (?:cast|play)|onto the battlefield under your control)"],
+    otags: ["threaten"],
+    weakOtags: ["theft"],
+    text: ["gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)", "spells? you don't own", "cards? you don't own", "cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don't|you don't own)", "an opponent's library[^.]*(?:you may (?:cast|play)|onto the battlefield under your control)", "exile the top card of each (?:player|opponent)'s library", "(?:from|in) (?:an opponent's|each opponent's|their) graveyards?[^.]*(?:under your control|you may cast)"],
     query: `(otag:theft or otag:threaten or o:"gain control of" or o:"you don't own")`
   },
   {
     key: "group-hug",
     label: "Group Hug",
     otags: ["group-hug"],
-    text: ["each player (?:draws|may draw|may put a land|puts? a land|adds|gains)", "each other player (?:draws|may draw)", "target player draws (?:two|three|\\d+|x)"],
+    text: ["each player (?:draws|may draw|may put a land|puts? a land|adds|gains)", "each other player (?:draws|may draw)"],
     query: '(otag:group-hug or o:"each player draws" or o:"each player may")'
   },
   {
@@ -182,7 +183,7 @@ const THEMES = [
   {
     key: "stax",
     label: "Stax",
-    otags: ["tax"],
+    weakOtags: ["tax"],
     text: ["(?:spells?|abilities) (?:your opponents cast |each opponent casts |players cast )?costs? \\{\\d\\} more", "cost \\{\\d\\} more to (?:cast|activate)", "don't untap during", "can't untap", "players can't (?:cast|search|draw|gain)", "each player can't cast more than", "your opponents can't (?:cast|search|draw|gain|untap)", "can't cast more than one spell", "enters? (?:the battlefield )?tapped(?=[^.]*(?:opponent|each player|creatures your opponents control|nonbasic))"],
     query: `(otag:tax or o:"costs {1} more" or o:"don't untap" or o:"can't cast more than")`
   },
@@ -221,7 +222,7 @@ const THEMES = [
     label: "Landfall",
     otags: ["landfall", "lands-matter", "extra-land"],
     keywords: ["Landfall"],
-    text: ["\\blandfall\\b", "whenever (?:a|one or more) lands? (?:you control )?enters?", "lands? enters? (?:the battlefield )?under your control", "play an additional land", "play (?:lands|land cards|any number of lands) from", "land cards? from your graveyard", "lands you control (?:have|are|become)", "for each land you control", "number of lands you control", "sacrifice a land"],
+    text: ["\\blandfall\\b", "whenever (?:a|one or more) lands? (?:you control )?enters?", "lands? enters? (?:the battlefield )?under your control", "play an additional land", "play (?:lands|land cards|any number of lands) from", "land cards? from your graveyard", "for each land you control", "number of lands you control", "sacrifice a land"],
     query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")'
   },
   {
@@ -236,8 +237,9 @@ const THEMES = [
     label: "Graveyard",
     otags: ["self-mill"],
     weakOtags: ["recursion"],
-    keywords: ["Flashback", "Escape", "Delve", "Dredge", "Unearth", "Embalm", "Eternalize", "Disturb", "Threshold", "Delirium", "Jump-start", "Retrace", "Aftermath", "Scavenge", "Encore"],
-    text: ["cards? in your graveyard", "from your graveyard", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? " + N + " cards?", "put the top [^.]* cards? of your library into your graveyard", "\\bsurveil\\b", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
+    keywords: ["Escape", "Delve", "Dredge", "Threshold", "Delirium"],
+    // casting itself from the graveyard (Flashback) isn't caring about it
+    text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who) )\\bmills? " + N + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
     not: ["exile (?:target|each) (?:player|opponent)'s graveyard"],
     query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")'
   },
@@ -260,8 +262,8 @@ const THEMES = [
   {
     key: "sacrifice",
     label: "Sacrifice",
-    otags: ["free-sacrifice-outlet", "synergy-sacrifice", "sacrifice-outlet"],
-    weakOtags: ["death-trigger"],
+    otags: ["free-sacrifice-outlet", "synergy-sacrifice"],
+    weakOtags: ["sacrifice-outlet", "death-trigger"],
     text: ["sacrifice (?:a|another|one or more|x|an?) (?:other )?(?:nontoken )?(?:creatures?|artifacts?|permanents?)[^.]*:", "whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)", "whenever you sacrifice", "you may sacrifice (?:a|another) (?:other )?(?:nontoken )?creature", "sacrifices? another creature", "as an additional cost to cast this spell, sacrifice an? (?:creature|artifact|permanent)", "whenever a creature dies", "whenever another creature dies", "creatures? (?:you control )?(?:dies|die) this turn", "\\bexploit\\b", "\\bcasualty\\b"],
     query: '(otag:sacrifice-outlet or otag:death-trigger or o:"whenever you sacrifice")'
   },
@@ -280,6 +282,7 @@ const THEMES = [
     otags: ["synergy-treasure", "synergy-food", "synergy-clue"],
     text: ["create[^.]*\\b(?:treasure|clue|food|blood|map|powerstone|gold|junk|incubator)\\b[^.]*tokens?", "\\b(?:treasures?|clues?|foods?) you control", "sacrifice an? (?:treasure|clue|food)", "whenever you sacrifice (?:a|an)? ?(?:treasure|clue|food|artifact)", "\\binvestigate\\b"],
     keywords: ["Investigate"],
+    not: ["its controller creates", "opponent creates"],
     query: '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone))'
   },
   {
@@ -296,7 +299,7 @@ const THEMES = [
     key: "lifegain",
     label: "Lifegain",
     otags: ["lifegain-matters", "synergy-lifegain"],
-    text: ["whenever you gain life", "if you would gain life", "you've gained [^.]*life this turn", "(?:have|has|gains?) lifelink", "with lifelink you control", "(?:whenever|at the beginning of)[^.]*you gain \\d+ life", "life total[^.]*(?:greater|more) than your starting", "for each 1 life you gained"],
+    text: ["whenever you gain life", "if you would gain life", "you've gained [^.]*life this turn", "(?:creatures|other creatures|creature tokens|\\w+s) you control (?:have|has) lifelink", "with lifelink you control", "(?:whenever|at the beginning of)[^.]*you gain \\d+ life", "life total[^.]*(?:greater|more) than your starting", "for each 1 life you gained"],
     query: '(otag:lifegain-matters or o:"whenever you gain life")'
   },
   {
@@ -390,7 +393,7 @@ const THEMES = [
   {
     key: "voltron",
     label: "Voltron",
-    text: ["(?:equipped|enchanted) creature gets \\+\\d+/\\+\\d+", "(?:equipped|enchanted) creature (?:has|gains?) (?:double strike|hexproof|indestructible|shroud|protection|trample)", "commander damage", "for each (?:aura|equipment) attached", "attached to (?:it|a creature you control)"],
+    text: ["(?:equipped|enchanted) creature gets \\+\\d+/\\+\\d+", "(?:equipped|enchanted) creature (?:has|gains?) double strike", "commander damage", "for each (?:aura|equipment) attached", "attached to (?:it|a creature you control)"],
     not: ["gets -\\d+/-\\d+", "enchant creature an opponent controls", "can't attack or block"],
     query: '(o:"equipped creature gets" or o:"enchanted creature gets +")'
   },
@@ -421,8 +424,8 @@ const THEMES = [
   {
     key: "cheat",
     label: "Cheat Into Play",
-    otags: ["cheat-into-play"],
-    text: ["put (?:a|an|that|any number of|up to \\w+) [^.]*(?:creature|permanent) cards? [^.]*from your hand onto the battlefield", "from your hand onto the battlefield", "from among them onto the battlefield", "reveal cards from the top of your library until you reveal [^.]*(?:creature|permanent) card[^.]*onto the battlefield"],
+    weakOtags: ["cheat-into-play"],
+    text: ["put (?:a|an|that|any number of|up to \\w+) [^.]*(?:creature|permanent|artifact|enchantment|nonland) cards? [^.]*from your hand onto the battlefield", "(?:creature|permanent|nonland) cards? from among them onto the battlefield", "reveal cards from the top of your library until you reveal [^.]*(?:creature|permanent) card[^.]*onto the battlefield"],
     query: '(o:"from your hand onto the battlefield" or o:"from among them onto the battlefield")'
   },
   {
@@ -451,7 +454,7 @@ const THEMES = [
     key: "overrun",
     label: "Team Pump",
     otags: ["anthem"],
-    text: ["creatures you control get \\+\\d+/\\+\\d+", "other creatures you control get \\+", "creatures you control gain trample", "creatures you control get \\+x/\\+x"],
+    text: ["creatures you control get \\+\\d+/\\+\\d+", "other creatures you control get \\+", "creatures you control gain trample", "creatures you control gain [^.]*double strike", "creatures you control get \\+x/\\+x"],
     query: '(otag:anthem or o:"creatures you control get +")'
   },
   {
@@ -473,7 +476,7 @@ const THEMES = [
     key: "flying",
     label: "Flyers",
     otags: ["synergy-flying"],
-    text: ["(?:creatures?|permanents?|spells?|cards?) (?:you control )?with flying", "flying creatures", "(?:other )?creatures you control (?:have|gain)[^.]*\\bflying", "\\bflyers?\\b"],
+    text: ["(?:creatures?|permanents?|spells?|cards?) (?:you control )?with flying", "flying creatures", "\\bflyers?\\b"],
     query: '(o:"creatures you control with flying" or o:"flying creatures you control")'
   },
   {
@@ -491,6 +494,12 @@ const THEMES = [
     keywords: ["Foretell", "Plot", "Suspend", "Discover"],
     text: ["whenever you cast a spell from (?:exile|anywhere other than your hand)", "cast (?:spells?|cards?) from exile", "play (?:lands and )?cast spells from among cards? exiled", "\\bforetell\\b", "\\bplot\\b", "cards? you own in exile"],
     query: '(o:"cast a spell from exile" or o:"spells from exile" or keyword:foretell)'
+  },
+  {
+    key: "tribal",
+    label: "Tribal",
+    text: ["creature type of your choice", "the chosen (?:creature )?type", "chosen creature type", "share a creature type", "creatures? of the chosen type", "each creature type"],
+    query: '(o:"chosen type" or o:"creature type of your choice")'
   },
   {
     key: "chaos",

@@ -13,6 +13,7 @@ import { staplePhase } from '../../src/engine/phase';
 import { swipeDeck } from '../../src/engine/swipe';
 import { bumpOtagVersion } from '../../src/engine/steer';
 import { tuning } from '../../src/config/tuning';
+import { themeOtags } from '../../src/engine/themes';
 import type { Card, Deck, Settings } from '../../src/data/types';
 import type { Candidate } from '../../src/sources/types';
 import type { Snapshot } from './collect';
@@ -28,7 +29,8 @@ export function install(s: Snapshot, poolOtags: boolean) {
   installed.add(s);
   seedCards(s.cards.map((c) => ({ ...c, images: [], scryfallUri: '' }) as Card));
   loadIndexes(s.indexes);
-  if (poolOtags) for (const [t, names] of Object.entries(s.otagMembers)) for (const n of names.slice(0, 175 * tuning.steering.tagPages)) if (tuning.steering.otags.includes(t)) addCardOtags(n, [t]);
+  const tagged = new Set([...tuning.steering.otags, ...themeOtags()]); // what tagPool looks up
+  if (poolOtags) for (const [t, names] of Object.entries(s.otagMembers)) for (const n of names.slice(0, 175 * tuning.steering.tagPages)) if (tagged.has(t)) addCardOtags(n, [t]);
   bumpOtagVersion();
 }
 
