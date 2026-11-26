@@ -1,4 +1,4 @@
-# Swipeforge
+# SwipeForge
 
 > A free web app for building Magic: The Gathering Commander (EDH) decks one card at a time by swiping: right to add, left to skip, up for maybe.
 
