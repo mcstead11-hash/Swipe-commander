@@ -3,8 +3,8 @@
   "short_name": "Swipe Cmdr",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#121216",
-  "theme_color": "#121216",
+  "background_color": "#110c0a",
+  "theme_color": "#110c0a",
   "icons": [
     {
       "src": "icon.svg",
