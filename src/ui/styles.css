@@ -534,3 +534,9 @@ h5 { font-size: 12px; letter-spacing: .09em; }
 }
 .challenge-tile .muted.small { display: block; line-height: 1.35; margin-top: 2px; }
 .seo-intro { max-width: 600px; margin: 0 auto; padding: 24px 16px; } .seo-intro h1 { color: #ececf1; }
+/* Deck tiles: commander art fills the tile; partners split it side by side */
+.deck-art { position: absolute; inset: 0; display: flex; }
+.deck-art > span { flex: 1; background: center 22% / cover no-repeat; }
+.deck-art > span + span { box-shadow: -1px 0 0 rgba(0,0,0,.6); }
+.deck-cards li .deck-card-body { background: linear-gradient(100deg, rgba(10,10,14,.82) 0%, rgba(10,10,14,.35) 45%, transparent 75%), linear-gradient(transparent 50%, rgba(0,0,0,.5)); }
+.deck-cards li { height: 116px; }
