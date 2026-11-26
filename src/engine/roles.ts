@@ -165,7 +165,8 @@ function computeFeatures(card: Card): string[] {
   if (faces.length > 1 || /\btransform/i.test(card.oracle)) f.push('theme:transform');
   f.push('mv:' + Math.min(6, Math.round(card.mv)));
   for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
-  for (const [label, re] of THEME_HINTS) if (re.test(card.oracle)) f.push('theme:' + label);
+  const themeText = caringText(card.oracle);
+  for (const [label, re] of THEME_HINTS) if (re.test(themeText)) f.push('theme:' + label);
   const tl = card.typeLine.toLowerCase();
   for (const [label, re] of TYPE_THEMES) if (re.test(tl) && !f.includes('theme:' + label)) f.push('theme:' + label);
   const selfMillWrong = /mills?\b/i.test(card.oracle) && !SELF_MILL.test(card.oracle);
@@ -177,6 +178,29 @@ function computeFeatures(card: Card): string[] {
 const TYPE_THEMES: [string, RegExp][] = [['superfriends', /\bplaneswalker\b/], ['vehicles', /\bvehicle\b/], ['equipment', /\bequipment\b/], ['auras', /\baura\b/], ['sagas', /\bsaga\b/]];
 /** Mill text that hits you (not "target player mills" / "each opponent mills"). */
 const SELF_MILL = /(^|\n|[.:,] )(you )?mills? (a|an|one|two|three|four|five|six|seven|x|\d+|that many|cards)\b|\byou mill\b|into your graveyard/i;
+
+/**
+ * Oracle text with passing mentions taken out, so a theme hint only fires when
+ * the card actually cares about the thing: reminder text, "a player or
+ * planeswalker" damage/attack wording, and removal clauses ("destroy target
+ * artifact or enchantment" is hate, not an artifacts deck).
+ */
+const RECIPIENT = '(?:player|opponent|creature|battle|permanent)s?';
+const INCIDENTAL: [RegExp, string][] = [
+  [/\([^)]*\)/g, ''],
+  // "you or a planeswalker you control" (attack restrictions, pillowfort)
+  [/\byou(?:,| or|, or) (?:an? |one or more )?planeswalkers? you control\b/gi, 'you'],
+  // "player or planeswalker", "creature, player, or planeswalker", "planeswalker or player"
+  [new RegExp(`\\b${RECIPIENT}(?:,? (?:or|and) |, )(?:${RECIPIENT}(?:,? (?:or|and) |, ))*planeswalkers?\\b`, 'gi'), 'player'],
+  [new RegExp(`\\bplaneswalkers?(?:,? (?:or|and) |, )${RECIPIENT}\\b`, 'gi'), 'player'],
+  // Removal / counter clauses that don't target your own stuff
+  [/\b(?:destroy|exile|counter)s? (?:up to (?:one|two|three|x|\d+) )?(?:another )?(?:target|all|each|any number of target)\b(?![^.;\n]*\byou (?:control|own)\b)[^.;\n]*/gi, 'remove'],
+];
+export function caringText(oracle: string): string {
+  let t = oracle;
+  for (const [re, to] of INCIDENTAL) t = t.replace(re, to);
+  return t;
+}
 
 const THEME_HINTS: [string, RegExp][] = [
   ['counters', /\+1\/\+1 counter/i],
@@ -198,7 +222,7 @@ const THEME_HINTS: [string, RegExp][] = [
   ['landfall', /landfall|lands? (you control )?enters?\b|lands? enter (the battlefield )?under your control|play an additional land|play (lands|land cards) from|land cards? from your graveyard|sacrifice a land|lands you control (have|are)|for each land you control/i],
   ['theft', /gain control of|you don't own|cast .* spells? (from among|exiled with)|an opponent's library/i],
   ['mill', /mills?\b|puts? the top .* cards? of (their|his or her) library into/i],
-  ['voltron', /\bequip\b|equipped creature|enchanted creature gets/i],
+  ['voltron', /\bequip\b|equipped creature|enchanted creature gets \+/i],
   ['burn', /damage to each opponent|deals? \d+ damage to (each|any|target) (player|opponent)/i],
   ['stax', /can't (cast|attack|untap)|don't untap|cost \{\d\} more|costs? \{\d\} more/i],
   ['copy', /\bcop(y|ies)\b/i],
@@ -207,7 +231,8 @@ const THEME_HINTS: [string, RegExp][] = [
   ['politics', /each player|each opponent may|vote|goad/i],
   ['gifts', /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
   // Card types that are deck directions in their own right.
-  ['superfriends', /\bplaneswalkers?\b|loyalty (counter|abilit)/i],
+  // Cares about walkers: loyalty, proliferate, walkers you control / cast / find. Not "damage to a player or planeswalker".
+  ['superfriends', /loyalty (counters?|abilit)|\bproliferate\b|planeswalkers? (you control|spells?|cards?)|planeswalker (you control|spell|card)|for each planeswalker|planeswalkers? (get|have|gain)|another planeswalker/i],
   ['vehicles', /\bvehicles?\b|\bcrew(ed)?\b/i],
   ['equipment', /\bequipment\b|equipped creature|\bequip\b/i],
   ['auras', /\bauras?\b|enchanted creature/i],
