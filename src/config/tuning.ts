@@ -259,6 +259,9 @@ export const tuning = {
     // off-role picks for the best cards in that role (shown in the review, off until you tap them).
     balanceBelow: 0.75, // a role under this share of its target gets swap suggestions
     maxSwaps: 6,
+    // Nonbasic lands in multicolor decks: the usual ranking (top `considerTop`, scored 1..0 by position)
+    // plus a nudge toward lands making the colors your pips need most (need = pip share minus source share, x needScale, capped at 1), and toward duals/tri-lands.
+    fixing: { considerTop: 60, needScale: 2, needWeight: 0.6, multiWeight: 0.3, colorlessPenalty: 0.25 },
     // Pick rounds before the fill: one round per core role the deck is short on. "Just Build It" skips them.
     rounds: {
       roles: ['removal', 'wipe', 'draw', 'ramp', 'counter'], // in this order; counterspells only in blue control decks

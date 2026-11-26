@@ -113,25 +113,91 @@ export function planFinish(input: FinishInput): FinishPlan {
   const nonbasicCount = Math.round(landSlots * share);
   const landBlocked = blocker(deck, input, stats);
   const landRank = rank(input.landCards.filter((c) => !isBasic(c.name)), pool, mk(deck), identity).filter((s) => !landBlocked(s.card));
-  for (const s of landRank.slice(0, nonbasicCount)) {
-    adds.push({ name: s.card.name, qty: 1, group: 'Lands', reason: s.reasons[0] || '', kind: 'land' });
+  const picks = pickFixingLands(landRank, nonbasicCount, identity, stats);
+  for (const { s, why } of picks) {
+    adds.push({ name: s.card.name, qty: 1, group: 'Lands', reason: why || s.reasons[0] || '', kind: 'land' });
     deck = withCards(deck, [...deck.cards, { name: s.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
   }
+  const pickedLands = new Set(picks.map((p) => p.s.card.name));
   stats = deckStats(deck);
   landSlots = landCap();
-  const basics = identity.length ? identity.map((c) => BASICS[c]) : ['Wastes'];
-  const totalPips = identity.reduce((s, c) => s + stats.pips[c], 0);
-  let left = landSlots;
-  basics.forEach((b, i) => {
-    const c = identity[i];
-    const share = totalPips ? (stats.pips[c] || 0) / totalPips : 1 / basics.length;
-    const n = i === basics.length - 1 ? left : Math.min(left, Math.round(landSlots * share));
-    left -= n;
-    if (n > 0) adds.push({ name: b, qty: n, group: 'Basic lands', reason: c ? `Split by ${c} pips` : '', kind: 'basic' });
-  });
+  for (const b of splitBasics(landSlots, identity, stats)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
 
   const swaps = balanceSwaps(deck, input, adds, t.roles);
-  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.slice(nonbasicCount) };
+  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)) };
+}
+
+/* ---------- Color fixing ---------- */
+
+const BASIC_TYPES: Record<string, string> = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
+
+/** The deck colors a land helps cast: what it taps for, or what a fetch land can find. */
+export function landColors(card: Card, identity: Color[]): Color[] {
+  const made = card.producedMana.filter((m): m is Color => identity.includes(m as Color));
+  if (made.length) return [...new Set(made)];
+  const o = card.oracle;
+  if (!/search your library for/i.test(o)) return [];
+  const typed = Object.entries(BASIC_TYPES).filter(([t]) => new RegExp(`\\b${t}\\b`).test(o)).map(([, c]) => c as Color).filter((c) => identity.includes(c));
+  if (typed.length) return typed;
+  return /basic land card/i.test(o) ? [...identity] : [];
+}
+
+/** How short each color is: its share of your pips minus its share of your mana sources (0 when covered). */
+function colorNeed(identity: Color[], pips: Record<string, number>, sources: Record<string, number>): Record<string, number> {
+  const p = identity.reduce((s, c) => s + (pips[c] || 0), 0);
+  const q = identity.reduce((s, c) => s + (sources[c] || 0), 0);
+  return Object.fromEntries(identity.map((c) => [c, Math.max(0, (p ? (pips[c] || 0) / p : 1 / identity.length) - (q ? (sources[c] || 0) / q : 0))]));
+}
+
+/**
+ * Nonbasics: mostly the usual ranking, nudged toward lands that make the colors you're
+ * short on (and toward duals over colorless utility lands) in multicolor decks. Greedy,
+ * so each pick updates what's still short. Not perfect, just skews the right way.
+ */
+function pickFixingLands(ranked: Scored[], n: number, identity: Color[], stats: ReturnType<typeof deckStats>): { s: Scored; why?: string }[] {
+  if (n <= 0) return [];
+  if (identity.length <= 1) return ranked.slice(0, n).map((s) => ({ s }));
+  const F = tuning.finish.fixing;
+  const top = ranked.slice(0, F.considerTop);
+  const sources = { ...stats.sources };
+  const out: { s: Scored; why?: string }[] = [];
+  const used = new Set<number>();
+  for (let k = 0; k < n && used.size < top.length; k++) {
+    const need = colorNeed(identity, stats.pips, sources);
+    let best = -1, bestV = -Infinity;
+    top.forEach((s, i) => {
+      if (used.has(i)) return;
+      const cols = landColors(s.card, identity);
+      const fix = Math.min(1, cols.reduce((a, c) => a + need[c], 0) * F.needScale) * F.needWeight
+        + Math.min(1, Math.max(0, cols.length - 1) / 2) * F.multiWeight
+        - (cols.length === 0 ? F.colorlessPenalty : 0);
+      const v = 1 - i / top.length + fix;
+      if (v > bestV) { bestV = v; best = i; }
+    });
+    used.add(best);
+    const s = top[best];
+    const cols = landColors(s.card, identity);
+    for (const c of cols) sources[c] = (sources[c] || 0) + 1;
+    out.push({ s, why: cols.length >= 2 ? `Fixes ${cols.join('')}` : undefined });
+  }
+  return out;
+}
+
+/** Basics: aim each color's share of mana sources at its share of pips, counting the nonbasics already in. */
+function splitBasics(slots: number, identity: Color[], stats: ReturnType<typeof deckStats>): { name: string; qty: number; reason: string }[] {
+  if (slots <= 0) return [];
+  if (!identity.length) return [{ name: 'Wastes', qty: slots, reason: '' }];
+  const totalPips = identity.reduce((s, c) => s + stats.pips[c], 0);
+  const share = (c: Color) => (totalPips ? (stats.pips[c] || 0) / totalPips : 1 / identity.length);
+  const totalSources = identity.reduce((s, c) => s + (stats.sources[c] || 0), 0) + slots;
+  // What each color still needs to reach its share, then hand out the basics in proportion (largest remainder).
+  const want = identity.map((c) => Math.max(0, share(c) * totalSources - (stats.sources[c] || 0)));
+  const sum = want.reduce((a, b) => a + b, 0);
+  const raw = identity.map((c, i) => (sum > 0 ? (want[i] / sum) * slots : share(c) * slots));
+  const qty = raw.map(Math.floor);
+  let left = slots - qty.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { qty[i]++; left--; } });
+  return identity.map((c, i) => ({ name: BASICS[c], qty: qty[i], reason: `Split by ${c} pips and sources` })).filter((b) => b.qty > 0);
 }
 
 /**
