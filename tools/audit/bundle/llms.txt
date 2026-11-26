@@ -1,0 +1,14 @@
+# SwipeForge
+
+> A free web app for building Magic: The Gathering Commander (EDH) decks one card at a time by swiping: right to add, left to skip, up for maybe.
+
+- App: https://mcstead11-hash.github.io/Swipe-commander/
+- Source: https://github.com/mcstead11-hash/Swipe-commander
+
+## What it does
+- Pick a commander and describe the deck's goal; the feed starts with cards that make the deck unique, then phases in staples (ramp, removal, draw).
+- Suggestions blend EDHREC, Scryfall tags (otags) and Commander Spellbook, and every swipe re-ranks what comes next.
+- Stats: role counts vs typical decks, interaction, lands, mana curve, color pips vs sources, themes.
+- Commander Brackets 1-5 with Game Changer flags; infinite combos can be off, flagged or sought.
+- Upgrade mode for existing Moxfield or Archidekt decks; Finish My Deck fills to 100.
+- Runs in the browser, phone-first, decks saved on device with optional GitHub Gist sync.

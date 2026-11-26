@@ -2,6 +2,7 @@ import { companionQuery } from '../engine/companion';
 import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
 import { search, identityQuery, cached } from '../data/cards';
+import { themeOfFeature, themeDef } from '../engine/themes';
 import { deckFeatureCounts, spiceOf } from '../engine/score';
 
 /**
@@ -13,7 +14,8 @@ export function mechanicQuery(f: string): string | null {
   const [kind, v] = f.split(':');
   if (kind === 'sub') return `t:${v}`;
   if (kind === 'kw') return `keyword:"${v}"`;
-  return tuning.spice.mechanicQueries[f] || null;
+  const t = themeOfFeature(f);
+  return t ? themeDef(t)!.query : null;
 }
 
 async function deepCuts(ctx: SourceContext): Promise<Candidate[]> {

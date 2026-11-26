@@ -24,12 +24,12 @@ describe('themes ignore passing mentions', () => {
   });
   it('cards that care about walkers still read as Superfriends', () => {
     for (const oracle of [
-      'Proliferate.',
       'Planeswalker spells you cast cost {1} less to cast.',
       'You may activate loyalty abilities of planeswalkers you control twice each turn.',
       'Whenever a planeswalker you control becomes the target of a spell, draw a card.',
       'Put a loyalty counter on each planeswalker you control.',
     ]) expect(themes(card('X', { oracle, typeLine: 'Enchantment' }))).toContain('theme:superfriends');
+    expect(themes(card('Inexorable Tide', { typeLine: 'Enchantment', keywords: ['Proliferate'], oracle: 'Whenever you cast a spell, proliferate.' }))).toEqual(['theme:counters']); // proliferate alone is counters
     expect(themes(card('Jace', { typeLine: 'Legendary Planeswalker — Jace', oracle: '+1: Draw a card.' }))).toContain('theme:superfriends');
   });
   it('artifact/enchantment removal is not an artifacts or enchantments theme', () => {
@@ -55,17 +55,18 @@ import { chipLabel } from '../src/engine/score';
 describe('"You keep picking X" only offers real themes', () => {
   it('blocks roles and broad tags', () => {
     for (const f of ['otag:card-advantage', 'otag:draw', 'otag:ramp', 'otag:mana-rock', 'otag:spot-removal', 'otag:creature-removal', 'otag:board-wipe',
-      'otag:tutor', 'otag:counterspell', 'otag:protects-permanent', 'theme:draw', 'theme:etb', 'theme:artifacts', 'role:draw', 'kw:flying', 'type:creature'])
+      'otag:tutor', 'otag:counterspell', 'otag:protects-permanent', 'theme:draw', 'theme:etb', 'theme:transform', 'role:draw', 'kw:flying', 'type:creature',
+      'otag:landfall', 'otag:synergy-token'])  // raw tags show up as their taxonomy theme instead
       expect(isSideTheme(f), f).toBe(false);
   });
   it('allows deck directions', () => {
-    for (const f of ['otag:landfall', 'otag:synergy-token', 'otag:counters-matter', 'otag:sacrifice-outlet', 'otag:reanimate', 'otag:recursion',
-      'theme:tokens', 'theme:counters', 'theme:landfall', 'theme:superfriends', 'otag:blink'])
+    for (const f of ['theme:tokens', 'theme:counters', 'theme:landfall', 'theme:superfriends', 'theme:sacrifice', 'theme:reanimator', 'theme:blink', 'theme:gifts', 'theme:artifacts'])
       expect(isSideTheme(f), f).toBe(true);
   });
   it('names themes in Title Case', () => {
-    expect(chipLabel('otag:synergy-token')).toBe('Tokens Matter');
-    expect(chipLabel('otag:sacrifice-outlet')).toBe('Sacrifice Outlet');
+    expect(chipLabel('otag:synergy-token')).toBe('Tokens');
+    expect(chipLabel('otag:sacrifice-outlet')).toBe('Sacrifice');
+    expect(chipLabel('theme:counters')).toBe('+1/+1 Counters');
   });
 });
 
@@ -91,7 +92,7 @@ describe('signpost card themes', () => {
     oracle: 'Whenever another creature you control enters, you gain 1 life.\n{T}: Add {G}.' });
   it("doubling counters is +1/+1 counters, not Big X", () => {
     expect(themes(growth)).not.toContain('theme:big');
-    expect(cardThemes(growth, [growth, propagator]).map(chipLabel)).toEqual(expect.arrayContaining(['Counters', 'Auras']));
+    expect(cardThemes(growth, [growth, propagator]).map(chipLabel)).toEqual(expect.arrayContaining(['+1/+1 Counters', 'Auras']));
   });
   it('Big X needs an X', () => {
     expect(themes(card('Fireball', { manaCost: '{X}{R}', typeLine: 'Sorcery', oracle: 'This spell deals X damage divided as you choose.' }))).toContain('theme:big');

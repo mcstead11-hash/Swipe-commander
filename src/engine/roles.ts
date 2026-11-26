@@ -1,6 +1,8 @@
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { search, identityQuery, norm } from '../data/cards';
+import { themesOf } from './themes';
+import { EVERGREEN_KEYWORDS } from '../config/themes';
 
 /**
  * Role tagging. Scryfall oracle tags (otags) are the primary source;
@@ -155,12 +157,16 @@ export function steeringFeatures(card: Card): string[] {
   const hit = featureCache.get(card)!;
   if (hit.s) return hit.s;
   hit.s = all.filter((f) =>
-    !f.startsWith('mv:') && f !== 'theme:etb' && f !== 'theme:draw' && (!f.startsWith('sub:') || caresAboutType(card, f)));
+    !f.startsWith('mv:') && !EVERGREEN_KW.has(f) && (!f.startsWith('sub:') || caresAboutType(card, f)));
   return hit.s;
 }
 
+const EVERGREEN_KW = new Set(EVERGREEN_KEYWORDS.map((k) => 'kw:' + k));
+
 /** Coarse features used to learn your taste from swipes (cached per card until the otag indexes change). */
 let indexVersion = 0;
+/** Changes whenever otag knowledge changes (caches keyed on it rebuild). */
+export const indexStamp = () => indexVersion;
 const featureCache = new WeakMap<Card, { v: number; f: string[]; s?: string[] }>();
 export function featuresOf(card: Card): string[] {
   const hit = featureCache.get(card);
@@ -178,23 +184,13 @@ function computeFeatures(card: Card): string[] {
     for (const t of (types[0] || '').split(' ')) if (t && t !== 'Legendary' && t !== 'Basic' && (i === 0 || t !== 'Land')) f.push('type:' + t.toLowerCase());
     for (const t of (types[1] || '').split(' ')) if (t) f.push('sub:' + t.toLowerCase());
   });
-  if (faces.length > 1 || /\btransform/i.test(card.oracle)) f.push('theme:transform');
   f.push('mv:' + Math.min(6, Math.round(card.mv)));
   for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
-  const themeText = caringText(card.oracle);
-  for (const [label, re] of THEME_HINTS) if (re.test(themeText)) f.push('theme:' + label);
-  if (/\{X\}/.test(card.manaCost) && !f.includes('theme:big')) f.push('theme:big');
-  const tl = card.typeLine.toLowerCase();
-  for (const [label, re] of TYPE_THEMES) if (re.test(tl) && !f.includes('theme:' + label)) f.push('theme:' + label);
-  const selfMillWrong = /mills?\b/i.test(card.oracle) && !SELF_MILL.test(card.oracle);
-  for (const t of otagsOf(card)) if (!(t === 'self-mill' && selfMillWrong)) f.push('otag:' + t);
+  // Themes come only from the curated taxonomy (config/themes.ts).
+  for (const t of themesOf(card)) f.push('theme:' + t);
+  for (const t of otagsOf(card)) f.push('otag:' + t);
   return f;
 }
-
-/** A card whose own type is a deck direction (a planeswalker reads as Superfriends). */
-const TYPE_THEMES: [string, RegExp][] = [['superfriends', /\bplaneswalker\b/], ['vehicles', /\bvehicle\b/], ['equipment', /\bequipment\b/], ['auras', /\baura\b/], ['sagas', /\bsaga\b/]];
-/** Mill text that hits you (not "target player mills" / "each opponent mills"). */
-const SELF_MILL = /(^|\n|[.:,] )(you )?mills? (a|an|one|two|three|four|five|six|seven|x|\d+|that many|cards)\b|\byou mill\b|into your graveyard/i;
 
 /**
  * Oracle text with passing mentions taken out, so a theme hint only fires when
@@ -221,55 +217,6 @@ export function caringText(oracle: string): string {
   for (const [re, to] of INCIDENTAL) t = t.replace(re, to);
   return t;
 }
-
-const THEME_HINTS: [string, RegExp][] = [
-  ['counters', /\+1\/\+1 counter|double the number of [^.]*counters|twice that many [^.]*counters/i],
-  // Soul Warden / Impact Tremors style: payoffs for creatures entering (go-wide, tokens, blink).
-  ['creature-etb', /whenever (another|a|one or more)( other)?( nontoken)? creatures?( tokens?)? (you control )?enters?\b|whenever (another|a) creature enters (the battlefield )?under your control/i],
-  ['tokens', /create .* token/i],
-  ['sacrifice', /sacrifice (a|another)/i],
-  // Your own graveyard as a resource (not "exile each opponent's graveyard").
-  ['graveyard', /your graveyard|cards? in graveyards|from (a|any) graveyard|graveyards? (to|onto) the battlefield/i],
-  ['lifegain', /gain .* life|(have|has|gains?) lifelink|with lifelink/i],
-  ['spells', /instant or sorcery/i],
-  ['artifacts', /artifact/i],
-  ['enchantments', /enchantment/i],
-  ['etb', /enters( the battlefield)?/i],
-  ['attack', /whenever .* attacks/i],
-  ['draw', /draw/i],
-  ['discard', /discard/i],
-  // Cares about flyers (a flyers lord, "for each creature with flying"), not just has flying.
-  ['flying', /(creatures?|permanents?|spells?|cards?) (you control )?with flying|flying creatures|(you control|creatures) (have|gain)[^.]*\bflying|\bflyers?\b/i],
-  ['blink', /exile .* return .* to the battlefield/i],
-  // Oracle text now reads "Whenever a land you control enters", so match that too.
-  ['landfall', /landfall|lands? (you control )?enters?\b|lands? enter (the battlefield )?under your control|play an additional land|play (lands|land cards) from|land cards? from your graveyard|sacrifice a land|lands you control (have|are)|for each land you control/i],
-  ['theft', /gain control of|you don't own|cast .* spells? (from among|exiled with)|an opponent's library/i],
-  ['mill', /mills?\b|puts? the top .* cards? of (their|his or her) library into/i],
-  ['voltron', /\bequip\b|equipped creature|enchanted creature gets \+/i],
-  ['burn', /damage to each opponent|deals? \d+ damage to (each|any|target) (player|opponent)/i],
-  ['stax', /can't (cast|attack|untap)|don't untap|cost \{\d\} more|costs? \{\d\} more/i],
-  ['copy', /\bcop(y|ies)\b/i],
-  // Big X spells need an X; doubling counters or power isn't one (that's counters/voltron).
-  ['big', /\{X\}/],
-  ['dragons', /\bdragon\b/i],
-  ['politics', /each player|each opponent may|vote|goad/i],
-  ['gifts', /(each|target) opponent creates|(target|an|each) (player|opponent) gains control|(target|each) (player|opponent) (draws|creates|puts)|under (an|target) opponent's control/i],
-  // Card types that are deck directions in their own right.
-  // Cares about walkers: loyalty, proliferate, walkers you control / cast / find. Not "damage to a player or planeswalker".
-  ['superfriends', /loyalty (counters?|abilit)|\bproliferate\b|planeswalkers? (you control|spells?|cards?)|planeswalker (you control|spell|card)|for each planeswalker|planeswalkers? (get|have|gain)|another planeswalker/i],
-  ['vehicles', /\bvehicles?\b|\bcrew(ed)?\b/i],
-  ['equipment', /\bequipment\b|equipped creature|\bequip\b/i],
-  ['auras', /\bauras?\b|enchanted creature/i],
-  ['historic', /\bhistoric\b|legendary (creatures?|spells?|permanents?)\b/i],
-  ['ninjutsu', /ninjutsu|unblocked/i],
-  ['sagas', /\bsagas?\b|lore counter|chapter/i],
-  // Turning noncreatures into creatures (Tezzeret, March of the Machines, manlands of artifacts)
-  ['animate', /becomes? an? (\d+\/\d+ )?(artifact )?creature|(artifacts|noncreature artifacts|enchantments|lands) you control (are|become)[^.]*creatures|is an? (\d+\/\d+ )?(artifact )?creature in addition/i],
-  // Team pump finishers: Overrun, Craterhoof-style
-  ['cheat', /from your hand onto the battlefield|put (a|an|that|any number of) [^.]*creature cards?[^.]* onto the battlefield/i],
-  ['overrun', /creatures you control get \+\d+\/\+\d+[^.]*(until end of turn|trample)|creatures you control gain trample/i],
-  ['artifact-tokens', /create[^.]*\b(treasure|clue|food|blood|map|powerstone|gold|junk|incubator|artifact)\b[^.]*tokens?/i],
-];
 
 /** Snapshot / restore of the otag-derived indexes (used by the steering evaluation harness). */
 export function dumpIndexes() {

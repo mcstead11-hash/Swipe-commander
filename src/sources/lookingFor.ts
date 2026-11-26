@@ -14,7 +14,7 @@ import { addCardOtags } from '../engine/roles';
  * search Scryfall for cards sharing its distinctive mechanics and phrases.
  */
 const EVERGREEN = new Set(['flying', 'haste', 'vigilance', 'trample', 'reach', 'defender', 'deathtouch', 'lifelink', 'menace', 'first strike', 'hexproof', 'indestructible', 'flash', 'transform']);
-const GENERIC = new Set(['theme:etb', 'theme:draw', 'theme:attack', 'theme:graveyard', 'theme:tokens', 'theme:artifacts', 'theme:enchantments', 'theme:flying']);
+const GENERIC = new Set(['theme:attack', 'theme:graveyard', 'theme:tokens', 'theme:artifacts', 'theme:enchantments', 'theme:flying']); // broad themes: other searches first
 
 export function lookingForQueries(card: Card): string[] {
   const f = steeringFeatures(card);
