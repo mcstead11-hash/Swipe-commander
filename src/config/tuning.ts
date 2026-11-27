@@ -271,7 +271,8 @@ export const tuning = {
       // popularity = max(EDHREC inclusion for this commander / inclusionFull, overall EDHREC rank on a log scale to rankFloor).
       // minPopularity: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
       // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
-      staple: { popularity: 2, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
+      // themeFit: boost for staples that also fit your vision/goal/mechanics (only among cards that clear the bar).
+      staple: { popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
         mvFrom: { ramp: 3, default: 4 } as Record<string, number>, mvOverMax: 2, minPopularity: 0.35 },
     },
   },
