@@ -1,4 +1,4 @@
-import { overBudget, priceOf } from './budget';
+import { overBudget, priceOf, slotsAfter } from './budget';
 import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
@@ -205,7 +205,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     if (why) return 'companion';
   }
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
-  return overBudget(card, deck, stats.price, credit);
+  return overBudget(card, deck, stats.price, credit, slotsAfter(stats.size, credit > 0));
   return null;
 }
 

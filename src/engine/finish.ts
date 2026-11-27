@@ -1,4 +1,4 @@
-import { fitsReserve } from './budget';
+import { overBudget, slotsAfter } from './budget';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -100,12 +100,8 @@ export function planFinish(input: FinishInput): FinishPlan {
   let leftovers: Scored[] = [];
   for (let i = adds.length; i < spellsWanted; i++) {
     const isBlocked = blocker(deck, input, stats);
-    const all = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    // With a deck budget, keep a little back for every slot still to fill (spells and lands),
-    // so the first picks can't spend it all. If nothing fits that, the plain cap still applies.
-    const slotsAfter = 100 - stats.size - 1;
-    const reserved = all.filter((s) => fitsReserve(s.card, deck, stats.price, slotsAfter));
-    const ranked = reserved.length ? reserved : all;
+    // The deck cap (in rank's exclusions) keeps money back for every slot still to fill.
+    const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
     const choice = chooseSpell(ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats) });
     if (!choice) break;
     const best = choice.s;
@@ -134,7 +130,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   const picks = pickFixingLands(landRank, nonbasicCount, identity, stats).filter(({ s }) => {
     if (!deck.budgetDeck) return true;
     const st = deckStats(trial);
-    if (!fitsReserve(s.card, trial, st.price, 100 - st.size - 1)) return false;
+    if (overBudget(s.card, trial, st.price, 0, slotsAfter(st.size))) return false;
     trial = withCards(trial, [...trial.cards, { name: s.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
     return true;
   });

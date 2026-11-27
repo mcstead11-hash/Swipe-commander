@@ -66,17 +66,44 @@ export const priceSum = (cards: { card: Card; qty: number }[]) =>
   cards.reduce((sum, { card, qty }) => sum + (priceOf(card) || 0) * qty, 0);
 
 /**
+ * The most one card can cost right now under the deck cap. Money is kept back for the slots still
+ * empty after this card (tuning.budget.reservePerSlot each, or an even share of what's left when
+ * that's less), so a $100 deck can still take a $40 key card early, but not one that would leave
+ * nothing for the other 60 slots. Pricier cards that fit are shown, just ranked lower (nearBudget).
+ */
+export function maxCardPrice(deck: Deck, deckPrice: number, slotsAfter: number, credit = 0): number {
+  if (!deck.budgetDeck) return Infinity;
+  const left = deck.budgetDeck - deckPrice + credit;
+  const after = Math.max(0, slotsAfter);
+  const perSlot = Math.max(0, Math.min(tuning.budget.reservePerSlot, left / (after + 1)));
+  return left - after * perSlot;
+}
+
+/**
  * Why a card breaks the deck's budget caps, or null.
  * `credit` = money freed by a card leaving in the same move (a swap or an upgrade cut),
  * so a deck that's at or over its cap can still swap to cheaper cards.
+ * `slotsAfter` = deck slots still empty after this move (money is kept back for them).
  */
-export function overBudget(card: Card, deck: Deck, deckPrice: number, credit = 0): string | null {
+export function overBudget(card: Card, deck: Deck, deckPrice: number, credit = 0, slotsAfter = 0): string | null {
   const p = priceOf(card);
   if (p == null) return null;
   if (deck.budgetCard && p > deck.budgetCard + 1e-9) return 'over card budget';
   // A swap that doesn't raise the total is always fine, even in a deck that's already over.
-  if (deck.budgetDeck && p > credit && deckPrice - credit + p > deck.budgetDeck + 1e-9) return 'over deck budget';
+  if (deck.budgetDeck && p > credit && p > maxCardPrice(deck, deckPrice, slotsAfter, credit) + 1e-9) return 'over deck budget';
   return null;
+}
+
+/** Slots still empty after adding one card (or swapping, which fills none). */
+export const slotsAfter = (deckSize: number, swap = false) => Math.max(0, 100 - deckSize - (swap ? 0 : 1));
+
+/** How a card's price sits in the deck budget, for the swipe screen's price pill. */
+export function priceTone(card: Card, deck: Deck, deckPrice: number, deckSize: number): 'pricey' | null {
+  const p = priceOf(card);
+  if (p == null || !deck.budgetDeck) return null;
+  const left = deck.budgetDeck - deckPrice;
+  const open = Math.max(1, 100 - deckSize);
+  return p > Math.max(tuning.budget.priceyShare * left, (left / open) * tuning.budget.priceyEvenShares) ? 'pricey' : null;
 }
 
 /** A short warning for adding a card by hand (search, packages): adds are allowed, just flagged. */
@@ -86,16 +113,6 @@ export function budgetWarning(card: Card, deck: Deck, deckPrice: number): string
   return why === 'over card budget'
     ? `Over your ${money(deck.budgetCard!, current, 0)} per-card cap`
     : `Puts the deck over your ${money(deck.budgetDeck!, current, 0)} budget`;
-}
-
-/**
- * Finish fills many slots in a row: keep a little money back for each slot still to fill,
- * so the first picks can't spend the whole budget and leave the rest of the deck empty.
- */
-export function fitsReserve(card: Card, deck: Deck, deckPrice: number, slotsAfter: number): boolean {
-  if (!deck.budgetDeck) return true;
-  const p = priceOf(card) || 0;
-  return deckPrice + p + Math.max(0, slotsAfter) * tuning.budget.reservePerSlot <= deck.budgetDeck + 1e-9;
 }
 
 /** Does this deck care about prices (any cap, or the bracket 1 "Under $1" rule)? */

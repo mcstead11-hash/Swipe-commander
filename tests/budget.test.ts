@@ -6,7 +6,7 @@ import { upgradePairs } from '../src/engine/upgrade';
 import { planFinish, applyAdds } from '../src/engine/finish';
 import { planPackage } from '../src/engine/packages';
 import { breaksConcept, conceptFilters } from '../src/engine/concept';
-import { parseMoney, priceInfo, priceLabel, setCurrency, budgetWarning, overBudget } from '../src/engine/budget';
+import { parseMoney, priceInfo, priceLabel, setCurrency, budgetWarning, overBudget, maxCardPrice, priceTone } from '../src/engine/budget';
 import { tuning } from '../src/config/tuning';
 import type { Card } from '../src/data/types';
 import type { Candidate } from '../src/sources/types';
@@ -141,11 +141,28 @@ describe('budget caps in the feed', () => {
     expect(deckStats(dk).price).toBeCloseTo(3 + 30 * 0.2 + 4, 5);
   });
 
-  it('deck cap hides cards that would take the total past it', () => {
-    const dk = d({ budgetDeck: 10, cards: [{ name: 'Mid Spell', qty: 1, board: 'main', addedBy: 'swipe' }] }); // $7 spent
+  it('deck cap: a $100 deck shows a $40 key card early, but keeps money back for the empty slots', () => {
+    const dk = d({ budgetDeck: 100 }); // $3 commander, 99 slots open
     const st = deckStats(dk);
-    expect(excluded(card('Four', { ...G, priceUsd: 4 }), dk, st, ['G'])).toBe('over deck budget');
-    expect(excluded(card('Three', { ...G, priceUsd: 3 }), dk, st, ['G'])).toBeNull();
+    expect(excluded(card('Forty', { ...G, priceUsd: 40 }), dk, st, ['G'])).toBeNull();
+    expect(excluded(card('Seventy', { ...G, priceUsd: 70 }), dk, st, ['G'])).toBeNull(); // $97 left - 98 x $0.25
+    expect(excluded(card('Eighty', { ...G, priceUsd: 80 }), dk, st, ['G'])).toBe('over deck budget');
+    expect(maxCardPrice(dk, st.price, 98)).toBeCloseTo(97 - 98 * 0.25, 5);
+  });
+
+  it('deck cap: once money is tight, each card gets at most an even share of what\'s left', () => {
+    const dk = d({ budgetDeck: 10, cards: [{ name: 'Mid Spell', qty: 1, board: 'main', addedBy: 'swipe' }] }); // $7 spent, $3 for 98 slots
+    const st = deckStats(dk);
+    expect(excluded(card('Dime', { ...G, priceUsd: 0.03 }), dk, st, ['G'])).toBeNull();
+    expect(excluded(card('Quarter', { ...G, priceUsd: 0.25 }), dk, st, ['G'])).toBe('over deck budget');
+  });
+
+  it('the price tag warms up when a card is a big bite of what\'s left', () => {
+    const dk = d({ budgetDeck: 100 });
+    const st = deckStats(dk);
+    expect(priceTone(card('Twenty', { priceUsd: 20 }), dk, st.price, st.size)).toBe('pricey');
+    expect(priceTone(card('Two', { priceUsd: 2 }), dk, st.price, st.size)).toBeNull();
+    expect(priceTone(card('Twenty', { priceUsd: 20 }), d(), st.price, st.size)).toBeNull(); // no deck cap
   });
 
   it('a swap frees the outgoing card\'s price, so a deck at its cap can still swap', () => {
@@ -203,7 +220,7 @@ describe('Upgrade: Cut cost', () => {
     const d = { ...dk, budgetDeck: 200 }; // ~$197 spent: +$50 -$30..35 goes over
     const pairs = upgradePairs('powerUp', p2, [shiny], { deck: d, stats: deckStats(d), baseline, settings }, ['B'], new Set());
     expect(pairs.some((p) => p.add.card.name === 'Shiny Kill')).toBe(false);
-    const roomy = { ...dk, budgetDeck: 220 };
+    const roomy = { ...dk, budgetDeck: 260 }; // room for +$15 net, with money kept back for the 93 empty slots
     const ok = upgradePairs('powerUp', p2, [shiny], { deck: roomy, stats: deckStats(roomy), baseline, settings }, ['B'], new Set());
     expect(ok.some((p) => p.add.card.name === 'Shiny Kill')).toBe(true);
   });

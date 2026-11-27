@@ -1,4 +1,4 @@
-import { overBudget, priceOf, money } from './budget';
+import { overBudget, priceOf, money, slotsAfter } from './budget';
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
 import { cached } from '../data/cards';
@@ -68,7 +68,7 @@ export function upgradePairs(
       if (cutRoles.length && !a.roles.some((r) => cutRoles.includes(r))) return false;
       const addPrice = priceOf(a.card), cutPrice = priceOf(cut.card) ?? 0;
       if (goal === 'budget' && (addPrice == null || addPrice >= cutPrice * tuning.upgrade.budgetMaxShare)) return false;
-      if (overBudget(a.card, ctx.deck, ctx.stats.price, cutPrice)) return false;
+      if (overBudget(a.card, ctx.deck, ctx.stats.price, cutPrice, slotsAfter(ctx.stats.size, true))) return false;
       if (goal === 'powerUp' && a.score < cut.score + tuning.upgrade.minGain) return false; // a clear upgrade, not a sidegrade
       if (goal === 'powerDown' && (a.signals['scryfall.popularity'] || 0) >= (cut.signals['scryfall.popularity'] || 0)) return false;
       if (goal === 'custom' && goalFit(a) <= goalFit(cut)) return false;
