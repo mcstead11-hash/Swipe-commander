@@ -792,3 +792,12 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .staple-title { text-align: center; margin: 4px 0 2px; font-size: 20px; }
 .staple-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 0 12px; overflow: visible; }
 .staple-row .direction-card { width: auto; max-width: 220px; justify-self: center; }
+/* Challenge lives in the new deck section: a slim full-width row under New Deck / Upgrade */
+.action-card.challenge { grid-column: 1 / -1; min-height: 48px; padding: 10px 14px; border: 1px solid transparent;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 9%, var(--panel)), var(--panel) 60%) padding-box,
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent) 8%, transparent) 50%, color-mix(in srgb, var(--accent) 25%, transparent)) border-box;
+  box-shadow: none; }
+.action-card.challenge > .icon:first-child { color: var(--accent); }
+.action-card.challenge b { font-size: 15px; }
+.action-card.challenge span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-card.challenge .chev { margin-left: auto; flex: none; }
