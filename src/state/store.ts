@@ -13,6 +13,7 @@ import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, otagsOf } from '../engine/roles';
 import { learn } from '../engine/score';
 import { swipeDeck, swipeSignal, starVision } from '../engine/swipe';
+import { gradeCard, peerIndex } from '../engine/quality';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
@@ -263,7 +264,10 @@ export const useStore = create<Store>((set, get) => {
     },
 
     swipe(name, dir, strong = false) {
-      const r = swipeDeck(deck()!, get().settings, name, dir, strong);
+      // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
+      const sc = cached(name), { pool, poolCards } = get();
+      const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
+      const r = swipeDeck(deck()!, get().settings, name, dir, strong, grades);
       set({ settings: r.settings });
       mutateDeck(() => r.deck);
       if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }
@@ -348,9 +352,11 @@ export const useStore = create<Store>((set, get) => {
       let skips = d.skips || {};
       let swipeCount = d.swipeCount ?? 0;
       let vision = d.vision;
+      let qualityBars = d.qualityBars;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
-        ({ affinity, global } = reverse(last.features, swipeSignal(last.dir, last.strong)));
+        ({ affinity, global } = reverse(last.features, swipeSignal(last.dir, last.strong) * (last.learnScale ?? 1)));
+        if (last.prevBars) qualityBars = last.prevBars;
         if (last.strong && last.dir === 'right') vision = last.prevVision;
         swipeCount = Math.max(0, swipeCount - 1);
         if (last.dir === 'left') {
@@ -384,7 +390,7 @@ export const useStore = create<Store>((set, get) => {
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
       set({ settings: { ...settings, globalAffinity: global } });
-      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, history: d.history.slice(0, -1) }));
+      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, history: d.history.slice(0, -1) }));
     },
 
     acceptUpgrade(cut, add) {

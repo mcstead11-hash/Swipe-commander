@@ -8,7 +8,8 @@ import { cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { useStats } from './hooks';
 import { SwipeView } from './SwipeView';
-import { Sheet, CardDetails } from './Sheets';
+import { Sheet, CardDetails, themeSteerPatch } from './Sheets';
+import { themeBalance, type Side } from '../engine/themeBalance';
 
 export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
   const pct = want ? Math.min(100, (have / want) * 100) : 0;
@@ -40,7 +41,7 @@ function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen
 /** Stats tab: role counts vs. your typical decks, curve, colors, types and themes. Tap anything to see its cards. */
 export function StatsView() {
   const { deck, stats } = useStats();
-  const { baseline, identity } = useStore();
+  const { baseline, identity, updateDeck } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const [swipeRole, setSwipeRole] = useState<string | null>(null);
@@ -66,6 +67,7 @@ export function StatsView() {
   const t = a.curve.target;
   const maxCurve = Math.max(...a.curve.counts, ...t, 1);
   const openCard = card ? cached(card) : undefined;
+  const balance = themeBalance(deck);
   const tag = (l: Level) => (LEVEL[l] ? <span className={'level ' + l}>{LEVEL[l]}</span> : null);
 
   return (
@@ -157,6 +159,35 @@ export function StatsView() {
           {open?.startsWith('theme:') && <div className="stats-drawer"><CardList cards={a.themes.find((x) => 'theme:' + x.key === open)?.cards || []} onOpen={setCard} /></div>}
         </>
       ) : <p className="muted small">Themes show up once a few cards share one.</p>}
+
+      {balance.length > 0 && (
+        <>
+          <h5>Payoffs and enablers</h5>
+          {balance.map((r) => {
+            const want = Math.round(r.ratio * Math.max(1, r.payoffs.length));
+            const set = (side: Side | undefined) => updateDeck(themeSteerPatch(deck?.themeSteer, r.key, side));
+            return (
+              <div key={r.key} className="balance-row">
+                <div className="bar-label">
+                  <span>{r.label}</span>
+                  <span className="muted small">{r.short && !r.asked ? `Short on ${r.short === 'enabler' ? 'enablers' : 'payoffs'}` : ''}</span>
+                </div>
+                <div className="chips">
+                  <button className={'chip' + (open === 'bal:' + r.key + ':payoff' ? ' on' : '')} onClick={() => toggle('bal:' + r.key + ':payoff')}>Payoffs {r.payoffs.length}</button>
+                  <button className={'chip' + (open === 'bal:' + r.key + ':enabler' ? ' on' : '')} onClick={() => toggle('bal:' + r.key + ':enabler')}>Enablers {r.enablers.length}<span className="muted"> / about {want}</span></button>
+                </div>
+                {open === 'bal:' + r.key + ':payoff' && <div className="stats-drawer"><CardList cards={r.payoffs} onOpen={setCard} /></div>}
+                {open === 'bal:' + r.key + ':enabler' && <div className="stats-drawer"><CardList cards={r.enablers} onOpen={setCard} /></div>}
+                <div className="seg small" role="group" aria-label={`Steer ${r.label}`}>
+                  <button className={!r.asked ? 'on' : ''} onClick={() => set(undefined)}>Balanced</button>
+                  <button className={r.asked === 'enabler' ? 'on' : ''} onClick={() => set('enabler')}>More Enablers</button>
+                  <button className={r.asked === 'payoff' ? 'on' : ''} onClick={() => set('payoff')}>More Payoffs</button>
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
 
       {openCard && (
         <Sheet onClose={() => setCard(null)}>

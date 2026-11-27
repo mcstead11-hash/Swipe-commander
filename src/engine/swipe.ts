@@ -3,6 +3,7 @@ import type { Card, Deck, DeckAction, DeckVision, Settings, SwipeDir } from '../
 import { cached } from '../data/cards';
 import { featuresOf, steeringFeatures } from './roles';
 import { isMechanic, learn } from './score';
+import { gradeCard, blameFor, themeShare, nextBars, type Grades } from './quality';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw'];
 
@@ -41,13 +42,20 @@ export function swipeSignal(dir: SwipeDir, strong = false): number {
  * `strong` right = definitely yes: adds it and stars its mechanics like a 🎯 perfect fit.
  * `strong` left = definitely not: blacklisted for this deck at once, and its mechanics pushed down hard.
  */
-export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeDir, strong = false): { deck: Deck; settings: Settings } {
+export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeDir, strong = false, grades?: Grades): { deck: Deck; settings: Settings } {
   const card = cached(name);
   strong = strong && dir !== 'up';
   const features = card ? featuresOf(card) : [];
-  const r = learn(d.affinity, settings.globalAffinity, features, swipeSignal(dir, strong));
+  // A no is blamed on the card's weaker grade: a weak card on your theme makes the app pickier about that
+  // theme (its Quality bar goes up) instead of teaching it you like the theme less (tuning.quality.learning).
+  const g = card && !card.isLand && tuning.quality.on ? grades ?? gradeCard(card, undefined, d) : undefined;
+  const blame = g && dir === 'left' ? blameFor(g) : undefined;
+  const learnScale = blame ? themeShare(blame) : 1;
+  const r = learn(d.affinity, settings.globalAffinity, features, swipeSignal(dir, strong) * learnScale);
+  const bars = g ? nextBars(d, g, dir, strong, blame) : undefined;
   const prevSkip = d.skips?.[name] ?? (d.skipped.includes(name) ? { n: 1, at: 0 } : undefined);
-  const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip, ...(strong ? { strong } : {}) };
+  const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip, ...(strong ? { strong } : {}),
+    ...(blame ? { blame } : {}), ...(learnScale !== 1 ? { learnScale } : {}), ...(bars ? { prevBars: d.qualityBars || {} } : {}) };
   const nextSettings = { ...settings, globalAffinity: r.global };
   if (dir === 'right') nextSettings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
   const cards = [...d.cards];
@@ -66,5 +74,5 @@ export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeD
     vision = starVision(d.vision, card);
   }
   const skipped = dir === 'left' && !d.skipped.includes(name) ? [...d.skipped, name] : d.skipped;
-  return { deck: { ...d, cards, vision, affinity: r.deck, skipped, skips, swipeCount, history: [...d.history, action].slice(-200) }, settings: nextSettings };
+  return { deck: { ...d, cards, vision, affinity: r.deck, skipped, skips, swipeCount, ...(bars ? { qualityBars: bars } : {}), history: [...d.history, action].slice(-200) }, settings: nextSettings };
 }

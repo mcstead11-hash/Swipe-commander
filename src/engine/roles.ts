@@ -197,7 +197,9 @@ export function setOtagRoles(name: string, roles: string[]) {
 /** Does the card's text care about this creature type (vs. just being one)? */
 export function caresAboutType(card: Card, sub: string): boolean {
   const v = sub.replace(/^sub:/, '');
-  const re = new RegExp(`\\b${v.replace(/[^a-z-]/g, '')}(s|es)?\\b`, 'i');
+  const stem = v.replace(/[^a-z-]/g, '');
+  // Elf -> Elves, Dwarf -> Dwarves, Wolf -> Wolves
+  const re = new RegExp(`\\b(?:${stem}(s|es)?${/f$/.test(stem) ? `|${stem.slice(0, -1)}ves` : ''})\\b`, 'i');
   const first = card.name.split(' // ')[0];
   return re.test(card.oracle.split(first).join(''));
 }

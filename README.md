@@ -49,6 +49,21 @@ Every swipe re-ranks everything after the card on screen (the card you're lookin
 
 Per deck (set at setup or in Overview → Deck settings), using Commander Spellbook. Spellbook doesn't accept requests from other websites, so combo checks go through the same link proxy as Moxfield links (`proxy/worker.js`, which allows Spellbook's combo finder). If it can't be reached, Overview says combos aren't being checked. Only combos of 2 or 3 cards that produce something infinite count. **Off** pushes cards that would complete one way down. **Flag** (default) shows an ∞ badge naming the partner cards. **Seek** boosts them. The bracket guard uses the same 2-card infinite list, and when both apply the card shows one "⚠ ∞" badge. Settings under `combos` and the `comboOff` / `comboSeek` weights.
 
+## Quality and Fit
+
+Every suggested card gets two grades, 0 to 10, shown at the top of its details:
+
+- **Quality:** is it a good card? How widely it's played (EDHREC rank, share of this commander's decks, the matching theme page, your favorite decks), compared with cards that do the same job at about the same mana value.
+- **Fit:** does it do what this deck is about? Its themes against your goal, vision, commander and the themes you keep picking. A real payoff or engine scores high, a passing mention low, an Elf that doesn't care about Elves in between.
+
+The feed needs both. Theme signals (goal, vision, steering, role gaps) only count in full once a card clears the Quality bar, and popularity only counts in full for cards that fit (role cards like removal and ramp are exempt: they come in through role slots and the staple cap). Spice moves the bar: Plain asks for better cards, Flaming lets in more fringe ones but still not bad ones.
+
+A no is blamed on the weaker grade. Pass on a weak landfall card and the app raises the Quality bar for landfall instead of liking landfall less. Pass on a strong card that's off theme and its themes go down as before. Pass on good landfall cards several times and landfall does drop. Taking a weaker card lowers the bar again. Undo reverses all of it. Settings: `tuning.quality`. `npx vite-node tools/eval/quality.ts` prints before/after top-20 lists for sample decks (`tools/eval/QUALITY.md`).
+
+## Payoffs and enablers
+
+Themes like landfall, tokens, aristocrats, spellslinger, enchantress, artifacts, lifegain, counters and graveyard need two kinds of cards: payoffs (landfall triggers) and enablers (extra land drops, fetches, land recursion). For your active themes the app counts both, and when one side runs short its cards get a boost with a line like "Your Landfall deck needs more enablers". Fetch lands count in the Lands feed. You can also ask for one side: "More Landfall Enablers" in a card's details, or Balanced / More Enablers / More Payoffs per theme on the Stats tab. Settings: `tuning.themeBalance`.
+
 ## Spice (1-5)
 
 Tap the 🌶 button on the swipe screen (or use Overview → Deck settings) to set how adventurous the feed is, per deck. Plain sticks to tried-and-true picks; Flaming goes for deep cuts. Higher levels turn down, then flip, the EDHREC popularity weights, reward cards that share creature types, keywords and mechanics with your picks, pull in deep cuts from random-order Scryfall searches on your deck's main mechanics, and add more wildcards. From 3 up, the "why" drill-down leads with synergy reasons. Every level's weights are under `spice` in the tuning file. New decks start at 2.

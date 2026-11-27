@@ -1,16 +1,11 @@
-import { useState } from 'react';
-import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { cached } from '../data/cards';
-import { DeckImport } from './Setup';
-import { PackagesPanel } from './Packages';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
 import { ProfileButton } from './Profile';
 
 export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
-  const [panel, setPanel] = useState<'' | 'baseline' | 'packages'>('');
   return (
     <div className="pad home">
       <section className="hero">
@@ -68,43 +63,6 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
           );
         })}
       </ul>
-      <h5>More</h5>
-      <div className="tool-list">
-        {([['baseline', 'Favorite Decks', 'heart'], ['packages', 'Packages', 'box']] as const).map(([k, label, icon]) => (
-          <button key={k} className={'tab-link' + (panel === k ? ' on' : '')} onClick={() => setPanel(panel === k ? '' : k)} aria-expanded={panel === k}>
-            <span className="tool-icon"><Icon name={icon} size={20} /></span><span><b>{label}</b></span>
-            <Icon name="chevron" size={18} className="chev" />
-          </button>
-        ))}
-      </div>
-      {panel === 'baseline' && <Baseline />}
-      {panel === 'packages' && <PackagesPanel />}
-    </div>
-  );
-}
-
-function Baseline() {
-  const { favorites, baseline, addFavorite, removeFavorite, loading } = useStore();
-  const [adding, setAdding] = useState(false);
-  return (
-    <div className="panel">
-      <p className="muted small">Import decks you like. The app learns your usual role counts, curve and land count from them, and quietly fills gaps toward those numbers.</p>
-      {favorites.map((f) => (
-        <div key={f.id} className="fav"><span>{f.name}</span><button className="link" onClick={() => removeFavorite(f.id)}>Remove</button></div>
-      ))}
-      {adding ? (
-        <DeckImport onParsed={async (d) => { setAdding(false); await addFavorite({ name: d.name, source: 'import', commanders: d.commanders, cards: d.cards }); }} />
-      ) : (
-        <button className="btn ghost" onClick={() => setAdding(true)}>+ Add a Favorite Deck</button>
-      )}
-      {loading && <div className="muted small">{loading}</div>}
-      {baseline.deckCount > 0 && <p className="muted small">Average per deck across your {baseline.deckCount} favorite{baseline.deckCount > 1 ? 's' : ''}:</p>}
-      {baseline.deckCount > 0 && (
-        <div className="baseline-grid">
-          {tuning.roles.map((r) => <div key={r.key}><span className="muted small">{r.label}</span><b>{baseline.roles[r.key]}</b></div>)}
-          <div><span className="muted small">Lands</span><b>{baseline.lands}</b></div>
-        </div>
-      )}
     </div>
   );
 }
