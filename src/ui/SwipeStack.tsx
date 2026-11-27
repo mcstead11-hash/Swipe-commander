@@ -61,6 +61,8 @@ interface Props {
   upcoming?: Card[];
   flags?: string[];
   combo?: string;
+  /** A quiet price tag on the card's corner (budget decks only). `pricey`: a big bite of what's left. */
+  price?: { text: string; pricey?: boolean };
   /** `strong`: definitely yes (right) / definitely not (left). */
   onSwipe: (dir: SwipeDir, strong?: boolean) => void;
   onTap: () => void;
@@ -77,7 +79,7 @@ const RAISED = 40;
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
   const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
   const [fly, setFly] = useState<SwipeDir | null>(null);
   /** Brief ★ / ✕ stamp confirming a definitely yes / definitely not. */
@@ -240,6 +242,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onSwip
         <div className="card-frame">
           <CardImage card={card} />
           {card.gameChanger && <GcStamp />}
+          {price && <span className={'price-tag' + (price.pricey ? ' pricey' : '')} title={price.pricey ? 'A big share of what\'s left in your budget' : 'Price'}>{price.text}</span>}
         </div>
         {(flags.length > 0 || combo) && (
           <div className="pills">

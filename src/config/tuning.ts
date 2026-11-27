@@ -518,7 +518,9 @@ export const tuning = {
   /* ---------- Prices and budget caps (engine/budget.ts) ---------- */
   budget: {
     eurPerUsd: 0.92, // only for cards missing a price in your currency (shown with ≈)
-    reservePerSlot: 0.25, // Finish keeps this much of the deck budget back per slot still to fill
+    reservePerSlot: 0.25, // a deck cap keeps this much back per slot still empty (or an even share of what's left, if less)
+    priceyShare: 0.15, // swipe price pill turns warm when a card costs this share of what's left...
+    priceyEvenShares: 4, // ...and more than this many even per-slot shares of it
     priceMaxAgeDays: 7, // cached cards are fetched again after this, so prices stay current
     lowPriceBatch: 20, // names per cheapest-printing lookup (Scryfall search, prefer:usd-low)
   },

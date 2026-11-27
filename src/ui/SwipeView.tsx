@@ -1,3 +1,4 @@
+import { hasBudget, priceLabel, priceTone } from '../engine/budget';
 import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
@@ -36,6 +37,8 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
   const merged = !!comboText && flags.includes('Two-card combo');
   const pillFlags = merged ? flags.filter((f) => f !== 'Two-card combo') : flags;
   const combo = merged ? '⚠ ' + comboText : comboText;
+  // Budget decks only: the price, quietly, on the card's corner.
+  const price = cur && deck && stats && hasBudget(deck) ? { text: priceLabel(cur.card), pricey: priceTone(cur.card, deck, stats.price, stats.size) === 'pricey' } : undefined;
   return (
     <div className="swipe-view">
       {header}
@@ -52,6 +55,7 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
         upcoming={feed.next.map((n) => n.card)}
         flags={pillFlags}
         combo={combo}
+        price={price}
         onTap={() => setDetails(true)}
         upStrong
         onSwipe={(dir, strong) => cur && swipe(cur.card.name, dir, strong)}
