@@ -269,11 +269,29 @@ export const tuning = {
       minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
       // Which cards a round shows: widely played staples first, fit with the deck as a tiebreak.
       // popularity = max(EDHREC inclusion for this commander / inclusionFull, overall EDHREC rank on a log scale to rankFloor).
-      // minPopularity: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
+      // minPopularityBySpice: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
       // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
       // themeFit: boost for staples that also fit your vision/goal/mechanics (only among cards that clear the bar).
       staple: { popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
-        mvFrom: { ramp: 3, default: 4 } as Record<string, number>, mvOverMax: 2, minPopularity: 0.35 },
+        mvFrom: { ramp: 3, default: 4 } as Record<string, number>, mvOverMax: 2,
+        // The popularity bar loosens as spice rises, so deep cuts can show at 4 and 5 (the mana bar stays).
+        minPopularityBySpice: { 1: 0.35, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number> },
+    },
+    // Staple cap: how many popular staples that don't fit the deck's themes the fill may add, as a share of the
+    // spell slots it fills (your pick-round picks don't count). On-theme staples (Sylvan Library in enchantress) are free.
+    // Starting guesses, to calibrate on real decks.
+    staples: {
+      capBySpice: { 1: 0.45, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number>,
+      stapleAt: 0.5, // popularity (same scale as rounds.staple) at which a card is a staple: about top 140 overall, or in 25%+ of this commander's decks
+      onThemeAt: 0.35, // theme fit (vision, goal, theme words, looking for, EDHREC theme) at or above this = on theme, so free
+      // Swaps: a less-played card for the same job may take a staple's slot if it's at least as good, or a bit
+      // worse but clearly more on theme (theme fit up by themeGainMin+). Each point of theme gain is worth
+      // themeWeightBySpice score points (spice 1 = 0, so it always keeps the staple). At most mvOverStaple more
+      // mana than the staple, and it must clear the pick rounds' mana and popularity bars.
+      themeGainMin: 0.3,
+      themeWeightBySpice: { 1: 0, 2: 0.5, 3: 1, 4: 1.75, 5: 2.5 } as Record<number, number>,
+      mvOverStaple: 1,
+      considerTop: 40, // how far down the ranking to look for swaps and alternatives
     },
   },
   /* ---------- Balance: keep the basics on track while you swipe ----------

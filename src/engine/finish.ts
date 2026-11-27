@@ -4,7 +4,7 @@ import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck } from './stats';
-import { rank, scoreCard, deckFeatureCounts, type Scored } from './score';
+import { rank, scoreCard, deckFeatureCounts, spiceLevel, type Scored } from './score';
 import { comboPieces, comboMode } from './combos';
 import { rolesOf } from './roles';
 
@@ -44,6 +44,8 @@ export interface FinishPlan {
   landsWanted: number;
   alternates: Scored[]; // ranked leftover spells, for swaps
   landAlternates: Scored[];
+  /** Off-theme staples the fill added, and the most it could add at this spice (role minimums can go past it). */
+  staples: { added: number; cap: number };
 }
 
 export const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
@@ -88,18 +90,25 @@ export function planFinish(input: FinishInput): FinishPlan {
   const mk = (d: Deck) => ({ deck: d, stats: deckStats(d), baseline, settings, deckFeatures: deckFeatureCounts(d, cached) });
 
   // Spells: greedy, re-ranking after each pick so role gaps and curve update.
+  // Popular staples that don't fit the deck's themes are capped by spice (see chooseSpell).
+  const spice = spiceLevel(deck);
+  const stapleCap = Math.round(Math.max(0, spellsWanted - adds.length) * (tuning.finish.staples.capBySpice[spice] ?? 0.45));
+  let staplesAdded = 0;
   let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
   let leftovers: Scored[] = [];
   for (let i = adds.length; i < spellsWanted; i++) {
     const isBlocked = blocker(deck, input, stats);
     const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    const best = ranked[0];
-    if (!best) break;
-    adds.push({ name: best.card.name, qty: 1, group: groupOf(best), reason: best.reasons[0] || '', kind: 'spell' });
+    const choice = chooseSpell(ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats) });
+    if (!choice) break;
+    const best = choice.s;
+    if (choice.staple) staplesAdded++;
+    const reason = choice.instead ? `More on theme than ${choice.instead}` : best.reasons[0] || '';
+    adds.push({ name: best.card.name, qty: 1, group: groupOf(best), reason, kind: 'spell' });
     deck = withCards(deck, [...deck.cards, { name: best.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
     stats = deckStats(deck);
     shortlist = shortlist.filter((c) => c !== best.card);
-    leftovers = ranked.slice(1);
+    leftovers = ranked.filter((s) => s !== best);
   }
 
   // Lands: the rest of the 100 (only up to the land target when spells ran out,
@@ -124,7 +133,88 @@ export function planFinish(input: FinishInput): FinishPlan {
   for (const b of splitBasics(landSlots, identity, stats)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
 
   const swaps = balanceSwaps(deck, input, adds, t.roles);
-  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)) };
+  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)), staples: { added: staplesAdded, cap: stapleCap } };
+}
+
+/* ---------- Staple cap ----------
+ * Popular staples that don't fit the deck's themes are capped by spice, as a share of the spell
+ * slots the fill adds (tuning.finish.staples). On-theme staples are free. A less-played card for
+ * the same job can take a staple's slot when it's as good, or a bit worse but clearly more on theme
+ * (more so at higher spice), costs at most 1 more mana and clears the pick rounds' bars. Role
+ * minimums win: past the cap, a staple still goes in when it's the only decent card for a short role.
+ */
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+/** How widely played a card is, 0-1: EDHREC inclusion for this commander, or its overall EDHREC rank on a log scale. */
+export function popularity(s: Scored): number {
+  const S = tuning.finish.rounds.staple;
+  const inc = clamp01((s.signals['edhrec.inclusion'] ?? 0) / S.inclusionFull);
+  const r = s.card.edhrecRank;
+  return Math.max(inc, r ? clamp01(1 - Math.log10(r) / Math.log10(S.rankFloor)) : 0);
+}
+
+/** How well a card fits the deck's direction, 0-1: your vision, goal, theme words, 🎯 or EDHREC theme pages.
+ * (Not shared mechanics: those include role tags like ramp, which every deck has.) */
+export function themeFit(s: Scored): number {
+  const g = s.signals;
+  return clamp01(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0, (g['edhrec.theme'] ?? 0) * 2));
+}
+
+/** A popular staple that doesn't fit the deck's themes (what the cap counts). */
+export function isOffThemeStaple(s: Scored): boolean {
+  const C = tuning.finish.staples;
+  return popularity(s) >= C.stapleAt && themeFit(s) < C.onThemeAt;
+}
+
+/** The pick rounds' quality bar at this spice: popular enough (looser as spice rises) and not too much mana for the job. */
+function passesBar(s: Scored, role: string | undefined, spice: number): boolean {
+  const S = tuning.finish.rounds.staple;
+  const mvFrom = S.mvFrom[role ?? 'default'] ?? S.mvFrom.default;
+  return popularity(s) >= (S.minPopularityBySpice[spice] ?? 0.35) && s.card.mv <= mvFrom + S.mvOverMax;
+}
+
+/** Core roles still under their target (counterspells only in blue control decks). */
+function shortRoles(input: FinishInput, deck: Deck, stats: ReturnType<typeof deckStats>): string[] {
+  const t = targets(input.baseline, stats);
+  return tuning.balance.roles.filter((r) => (r !== 'counter' || (input.identity.includes('U') && isControlDeck(input.deck))) && (t.roles[r] || 0) > (stats.roles[r] || 0));
+}
+
+/** A less-played, more on-theme card that can take this staple's slot, or undefined. */
+function swapFor(staple: Scored, top: Scored[], spice: number): Scored | undefined {
+  const C = tuning.finish.staples;
+  const w = C.themeWeightBySpice[spice] ?? 0;
+  const base = themeFit(staple);
+  let best: Scored | undefined, bestV = -Infinity;
+  for (const x of top) {
+    if (x === staple || isOffThemeStaple(x)) continue;
+    const role = staple.roles.length ? x.roles.find((r) => staple.roles.includes(r)) : x.roles[0];
+    if (staple.roles.length && !role) continue; // must do the same job
+    if (x.card.mv > staple.card.mv + C.mvOverStaple || !passesBar(x, role, spice)) continue;
+    const gain = themeFit(x) - base;
+    const onTheme = gain >= C.themeGainMin;
+    const v = x.score + (onTheme ? w * gain : 0);
+    if ((onTheme || x.score >= staple.score) && v >= staple.score && v > bestV) { best = x; bestV = v; }
+  }
+  return best;
+}
+
+/** The fill's next spell: the top of the ranking, with off-theme staples swapped or capped. */
+export function chooseSpell(ranked: Scored[], o: { spice: number; capped: boolean; short: string[] }): { s: Scored; staple: boolean; instead?: string } | undefined {
+  const top = ranked.slice(0, tuning.finish.staples.considerTop);
+  for (const s of top) {
+    if (!isOffThemeStaple(s)) return { s, staple: false };
+    const swap = swapFor(s, top, o.spice);
+    if (swap) return { s: swap, staple: false, instead: s.card.name };
+    if (!o.capped) return { s, staple: true };
+    // Over the cap: still fill a short role, with a decent non-staple if there is one, else the staple.
+    const role = s.roles.find((r) => o.short.includes(r));
+    if (!role) continue;
+    const alt = top.find((x) => x !== s && !isOffThemeStaple(x) && x.roles.includes(role) && passesBar(x, role, o.spice));
+    return alt ? { s: alt, staple: false } : { s, staple: true };
+  }
+  const rest = ranked.find((s) => !isOffThemeStaple(s));
+  return rest ? { s: rest, staple: false } : ranked[0] && { s: ranked[0], staple: true };
 }
 
 /* ---------- Color fixing ---------- */
@@ -285,12 +375,8 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
   const fits = input.poolCards.filter((c) => !c.isLand && !skip.has(c.name) && rolesOf(c).includes(role));
   const S = tuning.finish.rounds.staple;
   const ranked = rank(fits, input.pool, ctx, input.identity).filter((s) => !isBlocked(s.card));
-  const clamp = (x: number) => Math.max(0, Math.min(1, x));
-  const popularity = (s: Scored) => {
-    const inc = clamp((s.signals['edhrec.inclusion'] ?? 0) / S.inclusionFull);
-    const r = s.card.edhrecRank;
-    return Math.max(inc, r ? clamp(1 - Math.log10(r) / Math.log10(S.rankFloor)) : 0);
-  };
+  const clamp = clamp01;
+  const minPop = S.minPopularityBySpice[spiceLevel(input.deck)] ?? 0.35;
   const mvFrom = S.mvFrom[role] ?? S.mvFrom.default;
   const all = ranked.map((s, i) => {
     const pop = popularity(s);
@@ -300,7 +386,7 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
       g.mechanicOverlap ?? 0, (g['edhrec.theme'] ?? 0) * 2));
     const v = S.popularity * pop + S.themeFit * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
       + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom);
-    return { s, v, ok: pop >= S.minPopularity && s.card.mv <= mvFrom + S.mvOverMax };
+    return { s, v, ok: pop >= minPop && s.card.mv <= mvFrom + S.mvOverMax };
   }).sort((a, b) => b.v - a.v);
   // Proven staples only (theme fit reorders them, it never lifts a card over the bar);
   // dip below the bar just enough to fill the round when the pool is thin.
