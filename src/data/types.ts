@@ -21,6 +21,12 @@ export interface Card {
   producedMana: string[];
   legalCommander: boolean;
   scryfallUri: string;
+  // Printing details for bracket 1 concept rules (left out on cards cached before they existed).
+  rarity?: string; // common | uncommon | rare | mythic | special | bonus
+  set?: string; // set code, lowercase (e.g. dmu)
+  setName?: string;
+  flavorText?: string;
+  artist?: string;
 }
 
 export type Board = 'main' | 'maybe';
@@ -96,8 +102,16 @@ export interface Deck {
   upgradeGoal?: string;
   /** Made from the Challenge wheels; cheated = a wheel was dragged onto a pick. Shown as a flair on the deck tile. */
   challenge?: { cheated?: boolean };
+  /** Bracket 1 concept: the idea behind the deck (flavor, story, art) and self-imposed rules that limit the pool. */
+  concept?: DeckConcept;
   createdAt: number;
   updatedAt: number;
+}
+
+export type ConceptRuleKey = 'noRares' | 'commonsOnly' | 'cheap' | 'oneSet' | 'oneType';
+export interface DeckConcept {
+  text: string; // "pirates on the high seas", "cards with moons", "Rebecca Guay art"
+  rules: { key: ConceptRuleKey; value?: string }[];
 }
 
 /** A deck you like, used to learn your baseline counts. */

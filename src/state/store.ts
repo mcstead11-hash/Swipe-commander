@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
-import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource } from '../data/types';
+import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery } from '../data/cards';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
@@ -16,6 +16,7 @@ import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
+import { gather as gatherConcept } from '../sources/concept';
 
 /** Basics and "any number of cards named …" cards can have several copies. */
 const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
@@ -72,6 +73,8 @@ interface Actions {
   superLike(name: string, addToDeck: boolean): Promise<void>;
   /** Pull the deck goal's own cards (Scryfall searches per goal mechanic) into the pool now. */
   loadGoalCards(features: string[]): Promise<void>;
+  /** Bracket 1: pull cards for the deck's concept (and its rules) into the pool now. */
+  loadConceptCards(concept: DeckConcept): Promise<void>;
 }
 
 export type Store = Persisted & Session & Actions;
@@ -237,6 +240,12 @@ export const useStore = create<Store>((set, get) => {
       const cands = await gatherGoal({ ...ctx, deck: { ...ctx.deck, vision: { picks: [], features: [], ...ctx.deck.vision, goalFeatures: features } } });
       await mergeCandidates(cands);
       bumpOtagVersion();
+    },
+
+    async loadConceptCards(concept) {
+      const ctx = sourceCtx();
+      if (!ctx) return;
+      await mergeCandidates(await gatherConcept({ ...ctx, deck: { ...ctx.deck, concept } }));
     },
 
     updateDeck(patch) {

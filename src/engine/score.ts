@@ -10,6 +10,8 @@ import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple } from './staples';
 import { bracketPower, bracketOf, POWER_LABELS } from './power';
+import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept';
+import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { momentum, steerScore, sideTheme, type Momentum } from './steer';
@@ -112,6 +114,17 @@ function tutorCount(deck: Deck): number {
   return n;
 }
 
+/** A tutor that finds the deck's theme: it fits the deck's direction, or it searches for a type the deck is built on. */
+function onThemeTutor(card: Card, ctx: ScoreContext, signals: Record<string, number>): boolean {
+  if (!isTutor(card)) return false;
+  if (themeFitOf(signals) >= tuning.finish.staples.onThemeAt) return true;
+  const t = tutorTarget(card);
+  if (!t) return false;
+  const stem = t.replace(/s$/, '');
+  return (ctx.deckFeatures?.get(`sub:${stem}`) ?? 0) >= 2 || conceptWords(ctx.deck.concept).includes(stem)
+    || ctx.deck.commanders.some((n) => (cached(n)?.typeLine || '').toLowerCase().includes(stem));
+}
+
 /** How many cards in the deck hit one of the goal mechanics (cached per deck version). */
 const goalCountCache = new WeakMap<Deck, number>();
 function goalCardCount(deck: Deck, gf: string[]): number {
@@ -186,6 +199,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     const why = companionBlock(card, deck.companion, others);
     if (why) return 'companion';
   }
+  if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
   if (deck.budgetCard && (card.priceUsd ?? 0) > deck.budgetCard) return 'over card budget';
   if (deck.budgetDeck && (card.priceUsd ?? 0) > deck.budgetDeck - stats.price) return 'over deck budget';
   return null;
@@ -339,11 +353,17 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (card.priceUsd > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, card.priceUsd / remaining);
   }
 
+  // Bracket 1 concept: the idea behind the deck (flavor, story, art style).
+  if (ctx.deck.concept?.text && !card.isLand) {
+    const cf = conceptFit(card, ctx.deck.concept);
+    if (cf.value) { signals.concept = cf.value; full && reasons.unshift(`Fits your concept: ${cf.hits.slice(0, 3).join(', ')}`); }
+  }
+
   // Bracket: favor what decks at this bracket want (fast mana, tutors, Game Changers at 4-5), push it down at 1-2.
   const rule = tuning.brackets[bracketOf(ctx.deck)];
   const power = card.isLand ? { value: 0 } : bracketPower(card, ctx.deck, {
     gameChangers: ctx.stats.gameChangers.length < rule.gameChangers, tutors: ctx.stats.tutors.length < rule.tutors,
-  });
+  }, onThemeTutor(card, ctx, signals));
   if (power.value) {
     signals.bracketPower = power.value;
     if (power.value > 0 && bracketOf(ctx.deck) >= tuning.bracketPower.capExemptFrom) signals.powerStaple = 1;
