@@ -46,6 +46,7 @@ export const tuning = {
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
+    stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
     unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
@@ -279,6 +280,7 @@ export const tuning = {
     },
     // Staple cap: how many popular staples that don't fit the deck's themes the fill may add, as a share of the
     // spell slots it fills (your pick-round picks don't count). On-theme staples (Sylvan Library in enchantress) are free.
+    // The swipe feed uses the same shares, counted over the spells in the deck so far (weights.stapleCap).
     // Starting guesses, to calibrate on real decks.
     staples: {
       capBySpice: { 1: 0.45, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number>,
