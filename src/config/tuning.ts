@@ -348,8 +348,8 @@ export const tuning = {
     deepCutRank: 3000,
     topMechanics: 3, // how many of the deck's most common mechanics to search for deep cuts
     levels: {
-      1: { label: 'Mild', blurb: 'Proven picks. Mostly the cards decks like this usually run.', explore: 0.1, exploreDepth: 25, deepPages: 0, weights: {} },
-      2: { label: 'Light', blurb: 'Mostly proven picks, with a few fresh ideas mixed in.', explore: 0.15, exploreDepth: 40, deepPages: 1,
+      1: { label: 'Plain', blurb: 'Proven picks. Mostly the cards decks like this usually run.', explore: 0.1, exploreDepth: 25, deepPages: 0, weights: {} },
+      2: { label: 'Mild', blurb: 'Mostly proven picks, with a few fresh ideas mixed in.', explore: 0.15, exploreDepth: 40, deepPages: 1,
         weights: { 'edhrec.inclusion': 1.5, 'scryfall.popularity': 0.5, mechanicOverlap: 1.5, affinity: 2, 'spice.deepcut': 0.5 } },
       3: { label: 'Medium', blurb: 'Fewer generic staples, more cards built around your themes.', explore: 0.2, exploreDepth: 60, deepPages: 1,
         weights: { 'edhrec.inclusion': 0, 'scryfall.popularity': 0, 'edhrec.synergy': 2.5, mechanicOverlap: 2.5, affinity: 2.5, theme: 2.5, 'spice.deepcut': 1 } },
