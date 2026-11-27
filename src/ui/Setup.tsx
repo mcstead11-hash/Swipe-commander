@@ -146,7 +146,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
           onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goLink()} />
         <button className="btn" disabled={busy || !link.trim()} onClick={goLink}>{busy ? '…' : 'Import'}</button>
       </div>
-      {!proxy && site === 'moxfield' && <span className="muted small">Moxfield links need a link proxy, set under Home &gt; Collection &amp; Sync.</span>}
+      {!proxy && site === 'moxfield' && <span className="muted small">Moxfield links need a link proxy, set under Profile &gt; Advanced.</span>}
       {err && <div className="error">{err}</div>}
       <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
       <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />

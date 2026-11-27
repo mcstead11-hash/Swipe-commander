@@ -13,11 +13,12 @@ import { SearchSheet, CommanderSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
+import { ProfileScreen } from './Profile';
 import { Icon } from './Icons';
 import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge';
+type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
@@ -46,7 +47,7 @@ export function App() {
   return (
     <>
     <LoadWarning on={screen === 'deck'} />
-    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device right now. Keep this tab open and download a backup (Home, Collection &amp; Sync).</div>}
+    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device right now. Keep this tab open and download a backup from your Profile.</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
       resetLabel="Restart Deck Direction">
@@ -78,11 +79,14 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   if (screen === 'challenge')
     return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
 
+  if (screen === 'profile')
+    return <ProfileScreen onBack={() => setScreen('home')} />;
+
   if (screen === 'direction' && deck)
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
+    return <Home onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
