@@ -4,7 +4,8 @@ import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck } from './stats';
-import { rank, scoreCard, deckFeatureCounts, spiceLevel, type Scored } from './score';
+import { rank, scoreCard, deckFeatureCounts, spiceLevel, type Scored, type ScoreContext } from './score';
+import { popularityOf, themeFitOf, offThemeStaple } from './staples';
 import { comboPieces, comboMode } from './combos';
 import { rolesOf } from './roles';
 
@@ -146,25 +147,25 @@ export function planFinish(input: FinishInput): FinishPlan {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
-/** How widely played a card is, 0-1: EDHREC inclusion for this commander, or its overall EDHREC rank on a log scale. */
-export function popularity(s: Scored): number {
-  const S = tuning.finish.rounds.staple;
-  const inc = clamp01((s.signals['edhrec.inclusion'] ?? 0) / S.inclusionFull);
-  const r = s.card.edhrecRank;
-  return Math.max(inc, r ? clamp01(1 - Math.log10(r) / Math.log10(S.rankFloor)) : 0);
-}
+export const popularity = (s: Scored) => popularityOf(s.card, s.signals);
+export const themeFit = (s: Scored) => themeFitOf(s.signals);
+export const isOffThemeStaple = (s: Scored) => offThemeStaple(s.card, s.signals);
 
-/** How well a card fits the deck's direction, 0-1: your vision, goal, theme words, 🎯 or EDHREC theme pages.
- * (Not shared mechanics: those include role tags like ramp, which every deck has.) */
-export function themeFit(s: Scored): number {
-  const g = s.signals;
-  return clamp01(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0, (g['edhrec.theme'] ?? 0) * 2));
-}
-
-/** A popular staple that doesn't fit the deck's themes (what the cap counts). */
-export function isOffThemeStaple(s: Scored): boolean {
-  const C = tuning.finish.staples;
-  return popularity(s) >= C.stapleAt && themeFit(s) < C.onThemeAt;
+/**
+ * Swipe feed: has the deck reached its share of off-theme staples for its spice? Counted over the
+ * spells in the deck so far (same capBySpice as Finish). Over the cap, the feed lowers their priority.
+ */
+export function feedStaplesCapped(ctx: ScoreContext, pool: Map<string, Candidate>): boolean {
+  const spice = spiceLevel(ctx.deck);
+  let spells = 0, staples = 0;
+  for (const dc of ctx.deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = cached(dc.name);
+    if (!c || c.isLand) continue;
+    spells += dc.qty;
+    if (isOffThemeStaple(scoreCard(c, pool.get(c.name), { ...ctx, stapleCapped: false }, false))) staples += dc.qty;
+  }
+  return staples >= Math.max(1, Math.round(spells * (tuning.finish.staples.capBySpice[spice] ?? 0.45)));
 }
 
 /** The pick rounds' quality bar at this spice: popular enough (looser as spice rises) and not too much mana for the job. */

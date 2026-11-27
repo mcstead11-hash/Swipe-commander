@@ -7,6 +7,7 @@ import type { Card, Deck } from '../data/types';
 import { rolesOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
+import { feedStaplesCapped } from '../engine/finish';
 import { comboPieces, comboBadge } from '../engine/combos';
 import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
@@ -63,7 +64,9 @@ function useFeedInner(filter: FeedFilter) {
     const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
     let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
     if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
-    const ctxM = { ...ctx, momentum: momentum(deck, cards) ?? null };
+    // Main feed: past the spice share of off-theme staples, they drop in priority (same cap as Finish).
+    const capped = filter.kind === 'main' && feedStaplesCapped(ctx, pool);
+    const ctxM = { ...ctx, stapleCapped: capped, momentum: momentum(deck, cards) ?? null };
     let ranked = rank(cards, pool, ctxM, identity);
     // Resume on the saved undecided card even if this batch of candidates doesn't include it yet.
     const savedName = deck.pinned?.[filter.kind + ':' + ((filter as { role?: string }).role || '')];

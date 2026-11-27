@@ -8,6 +8,7 @@ import { rolesOf, featuresOf } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey } from './themes';
 import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
+import { offThemeStaple } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { momentum, steerScore, sideTheme, type Momentum } from './steer';
@@ -31,6 +32,7 @@ export interface ScoreContext {
   recent?: string[][]; // features of the last few cards shown, newest last
   comboMap?: Map<string, Combo[]>; // cards that would complete a 2-3 card infinite
   momentum?: Momentum | null; // pull from your last swipes (computed by rank() when left out; null = off)
+  stapleCapped?: boolean; // swipe feed: the deck already has its spice share of off-theme staples (feedStaplesCapped)
 }
 
 /** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
@@ -377,6 +379,9 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const fits = signals.vision || signals.visionPerfect || signals.lookingFor || (signals.steer ?? 0) > 0 || signals.theme || signals.owned;
     if (!vouched && !fits && spiceLevel(ctx.deck) <= N.unbackedUpToSpice) signals.unbacked = 1;
   }
+
+  // Staple cap (by spice, shared with Finish): past the deck's share of off-theme staples, they drop in priority. Never hidden.
+  if (ctx.stapleCapped && offThemeStaple(card, signals)) signals.stapleCap = 1;
 
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
 

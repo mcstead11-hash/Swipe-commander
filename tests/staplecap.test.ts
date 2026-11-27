@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
-import { planFinish, applyAdds, isOffThemeStaple, chooseSpell, stapleOptions } from '../src/engine/finish';
+import { planFinish, applyAdds, isOffThemeStaple, chooseSpell, stapleOptions, feedStaplesCapped } from '../src/engine/finish';
 import { deckStats, targets } from '../src/engine/stats';
-import { scoreCard, deckFeatureCounts, type Scored } from '../src/engine/score';
+import { scoreCard, deckFeatureCounts, rank, type Scored } from '../src/engine/score';
 import { cached } from '../src/data/cards';
 import type { Card } from '../src/data/types';
 import type { Candidate } from '../src/sources/types';
@@ -124,5 +124,33 @@ describe('pick rounds: popularity bar by spice', () => {
     const names = (spice: number) => stapleOptions({ ...input(spice), pool: sigs, poolCards: [...okay, ...deep] }, 'ramp').map((s) => s.card.name);
     expect(names(1).every((n) => n.startsWith('Okay Ramp'))).toBe(true);
     expect(names(5).every((n) => n.startsWith('Deep Elf Ramp'))).toBe(true);
+  });
+});
+
+describe('staple cap in the swipe feed', () => {
+  // A deck of 20 spells: 6 off-theme staples (30%) and 14 elf cards.
+  const have = [...pool.filter((c) => c.name.startsWith('Staple Ramp')).slice(0, 6), ...pool.filter((c) => c.name.startsWith('Elf Body')).slice(0, 14)];
+  const ctxAt = (spice: number) => {
+    const d = deck({ commanders: ['Elf Lord'], spice, cards: have.map((c) => ({ name: c.name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const })) });
+    const stats = deckStats(d);
+    return { deck: d, stats, baseline, settings, phase: 1, deckFeatures: deckFeatureCounts(d, cached) };
+  };
+  const candidates = pool.filter((c) => !have.includes(c));
+  it('caps by spice: 30% staples is under the spice 1 share, over the spice 3 and 5 shares', () => {
+    expect(feedStaplesCapped(ctxAt(1), signals)).toBe(false);
+    expect(feedStaplesCapped(ctxAt(3), signals)).toBe(true);
+    expect(feedStaplesCapped(ctxAt(5), signals)).toBe(true);
+  });
+  it('over the cap, off-theme staples drop in priority but are never hidden', () => {
+    const ctx = ctxAt(3);
+    const free = rank(candidates, signals, { ...ctx, stapleCapped: false, momentum: null }, ['G']);
+    const capped = rank(candidates, signals, { ...ctx, stapleCapped: true, momentum: null }, ['G']);
+    const pos = (r: Scored[], n: string) => r.findIndex((s) => s.card.name === n);
+    expect(capped.length).toBe(free.length);
+    expect(pos(capped, 'Staple Draw 0')).toBeGreaterThan(pos(free, 'Staple Draw 0'));
+    expect(pos(capped, 'Staple Draw 0')).toBeGreaterThanOrEqual(0);
+    // On-theme cards aren't touched.
+    const elf = (r: Scored[]) => r.find((s) => s.card.name === 'Elf Draw 0')!.score;
+    expect(elf(capped)).toBe(elf(free));
   });
 });
