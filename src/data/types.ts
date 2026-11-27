@@ -12,7 +12,11 @@ export interface Card {
   colors: Color[];
   identity: Color[];
   images: string[]; // one per face (normal size)
-  priceUsd: number | null;
+  priceUsd: number | null; // Scryfall usd (TCGplayer), foil/etched when there's no nonfoil price
+  priceEur?: number | null; // Scryfall eur (Cardmarket), same fallbacks
+  fetchedAt?: number; // when this was fetched from Scryfall (prices go stale)
+  lowPriceAt?: number; // when the cheapest-printing price was last looked up
+  lowPriceCur?: Currency;
   edhrecRank: number | null;
   gameChanger: boolean;
   keywords: string[];
@@ -82,8 +86,8 @@ export interface Deck {
   spice?: number; // 1-5
   comboMode?: 'off' | 'flag' | 'seek'; // 2-3 card infinite combos
   vision?: DeckVision; // direction picked after choosing the commander
-  budgetCard?: number;
-  budgetDeck?: number;
+  budgetCard?: number; // in settings.currency
+  budgetDeck?: number; // in settings.currency
   theme: string;
   cards: DeckCard[];
   skipped: string[]; // swiped left at least once
@@ -133,6 +137,7 @@ export interface Baseline {
 }
 
 export type DeckSite = 'moxfield' | 'archidekt';
+export type Currency = 'usd' | 'eur';
 
 export interface Settings {
   collectionOn: boolean;
@@ -141,6 +146,7 @@ export interface Settings {
   pickCounts: Record<string, number>; // name -> times picked across decks
   gistId?: string;
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
+  currency?: Currency; // prices and budget caps (default usd)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;
   lastSync?: number;

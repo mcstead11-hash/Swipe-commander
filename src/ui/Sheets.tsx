@@ -1,3 +1,4 @@
+import { priceLabel, priceOf, budgetWarning } from '../engine/budget';
 import { useEffect, useMemo, useState } from 'react';
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
@@ -36,7 +37,7 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
           <div className="muted">{card.typeLine}</div>
           <div className="stat-row">
             <span>MV {card.mv}</span>
-            <span>{card.priceUsd != null ? `$${card.priceUsd.toFixed(2)}` : 'no price'}</span>
+            <span>{priceLabel(card)}</span>
             {card.edhrecRank && <span>EDHREC #{card.edhrecRank}</span>}
           </div>
         </div>
@@ -76,6 +77,8 @@ export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; 
   const [hits, setHits] = useState<string[]>([]);
   const [preview, setPreview] = useState<Card | null>(null);
   const addCard = useStore((s) => s.addCard);
+  const { deck, stats } = useStats();
+  const warn = preview && deck && stats && board === 'main' ? budgetWarning(preview, deck, stats.price) : null;
   useEffect(() => {
     const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
     return () => clearTimeout(t);
@@ -86,6 +89,7 @@ export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; 
       {preview ? (
         <CardDetails card={preview} actions={
           <>
+            {warn && <div className="muted small">{warn}. You can still add it.</div>}
             <button className="btn" onClick={async () => { await addCard(preview.name, 'search', board); onClose(); }}>Add to Deck</button>
             <button className="btn ghost" onClick={async () => { await addCard(preview.name, 'search', 'maybe'); onClose(); }}>Maybe</button>
             <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>
@@ -112,12 +116,13 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
   const stack = useMemo(() => {
     if (!deck || !stats || !original) return [];
     const roles = rolesOf(original);
-    const maxPrice = (original.priceUsd ?? 1) * tuning.swap.priceFactor + tuning.swap.priceSlack;
+    const was = priceOf(original);
+    const maxPrice = (was ?? 1) * tuning.swap.priceFactor + tuning.swap.priceSlack;
     const src = original.isLand ? landCards : poolCards;
     return src
-      .filter((c) => c.name !== original.name && !excluded(c, deck, stats, identity))
+      .filter((c) => c.name !== original.name && !excluded(c, deck, stats, identity, was ?? 0)) // the swapped-out card's price is freed
       .filter((c) => original.isLand || Math.abs(c.mv - original.mv) <= tuning.swap.mvRange)
-      .filter((c) => (c.priceUsd ?? 0) <= maxPrice)
+      .filter((c) => (priceOf(c) ?? 0) <= maxPrice)
       .filter((c) => !roles.length || rolesOf(c).some((r) => roles.includes(r)))
       .map((c) => scoreCard(c, pool.get(c.name), { deck, stats, baseline, settings }))
       .sort((a, b) => b.score - a.score)

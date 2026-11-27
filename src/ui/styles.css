@@ -50,6 +50,7 @@ h5 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 textarea.input { resize: vertical; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; flex: 1; font-size: 13px; color: var(--muted); }
 .error { color: var(--no); font-size: 13px; }
+.over-budget { color: var(--no); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .chip { padding: 7px 13px; border-radius: 999px; background: var(--panel-2); font-size: 14px; }
 .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }

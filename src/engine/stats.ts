@@ -1,3 +1,4 @@
+import { priceOf } from './budget';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
@@ -52,7 +53,7 @@ export function deckStats(deck: Deck): DeckStats {
   const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [];
   const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n)!, qty: 1 })).filter((x) => x.card)];
   for (const { card, qty } of all) {
-    price += (card.priceUsd || 0) * qty;
+    price += (priceOf(card) || 0) * qty;
     if (card.gameChanger) gameChangers.push(card.name);
     const flags = bracketFlagsOf(card);
     if (flags.includes('massLandDenial')) massLandDenial.push(card.name);

@@ -1,3 +1,4 @@
+import { MoneyInput } from './MoneyInput';
 import { useEffect, useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
@@ -162,8 +163,8 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [companion, setCompanion] = useState<Card>();
   const [showCompanion, setShowCompanion] = useState(false);
   const [bracket, setBracket] = useState(3);
-  const [budgetCard, setBudgetCard] = useState('');
-  const [budgetDeck, setBudgetDeck] = useState('');
+  const [budgetCard, setBudgetCard] = useState<number>();
+  const [budgetDeck, setBudgetDeck] = useState<number>();
   const [goal, setGoal] = useState('powerUp');
   const [goalText, setGoalText] = useState('');
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
@@ -187,7 +188,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     createDeck({
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
       commanders, companion: companion?.name, bracket, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
-      budgetCard: budgetCard ? Number(budgetCard) : undefined, budgetDeck: budgetDeck ? Number(budgetDeck) : undefined,
+      budgetCard, budgetDeck,
       vision: mode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
         ? [
@@ -245,8 +246,8 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <h5>Infinite combos (2-3 cards)</h5>
             <ComboChips value={combo} onChange={setCombo} />
           <div className="row">
-            <label className="field">Max per card $<input className="input" inputMode="decimal" value={budgetCard} onChange={(e) => setBudgetCard(e.target.value)} /></label>
-            <label className="field">Max deck $<input className="input" inputMode="decimal" value={budgetDeck} onChange={(e) => setBudgetDeck(e.target.value)} /></label>
+            <MoneyInput label="Max per card" value={budgetCard} onChange={setBudgetCard} />
+            <MoneyInput label="Max deck" value={budgetDeck} onChange={setBudgetDeck} />
           </div>
           </details>
           {err && <div className="error">{err}</div>}

@@ -140,6 +140,14 @@ function SettingsPanel() {
         ))}
       </div>
 
+      <h5>Currency</h5>
+      <p className="muted small">Prices and budget caps. Dollars are TCGplayer prices, euros are Cardmarket, both via Scryfall. Caps you've set keep their numbers.</p>
+      <div className="chips">
+        {(['usd', 'eur'] as const).map((k) => (
+          <button key={k} className={'chip' + ((settings.currency ?? 'usd') === k ? ' on' : '')} onClick={() => updateSettings({ currency: k })}>{k === 'usd' ? '$ Dollars' : '€ Euros'}</button>
+        ))}
+      </div>
+
       <h5>Link Proxy</h5>
       <p className="muted small">Already set up: deck links go through your Cloudflare worker. Leave this blank unless you want to use a different proxy.</p>
       <input className="input" inputMode="url" placeholder={`Using ${tuning.network.corsProxy.replace(/^https:\/\//, '').replace(/\/\?url=$/, '')}`} value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
