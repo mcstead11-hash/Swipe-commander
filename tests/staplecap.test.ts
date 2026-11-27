@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest';
+import { seedCards } from '../src/data/cards';
+import { planFinish, applyAdds, isOffThemeStaple, chooseSpell, stapleOptions } from '../src/engine/finish';
+import { deckStats, targets } from '../src/engine/stats';
+import { scoreCard, deckFeatureCounts, type Scored } from '../src/engine/score';
+import { cached } from '../src/data/cards';
+import type { Card } from '../src/data/types';
+import type { Candidate } from '../src/sources/types';
+import { tuning } from '../src/config/tuning';
+import { card, deck, settings, baseline } from './fixtures';
+
+// A green elves deck: popular generic staples vs less-played cards that fit the elf theme.
+const G = { identity: ['G'] as Card['identity'], manaCost: '{1}{G}' };
+const RAMP = 'Search your library for a basic land card, put it onto the battlefield tapped.';
+const DRAW = 'Draw two cards.';
+const KILL = 'Destroy target creature.';
+const cmdr = card('Elf Lord', { typeLine: 'Legendary Creature — Elf', ...G, mv: 3 });
+const pool: Card[] = [];
+const signals = new Map<string, Candidate>();
+// Signals roughly like EDHREC gives them: staples show up in lots of this commander's decks,
+// the elf cards less often but on the commander's theme page.
+const sig = (c: Card, s: Record<string, number>) => { signals.set(c.name, { name: c.name, signals: s, reasons: [] }); return c; };
+const onTheme = (c: Card, inclusion = 0.1) => sig(c, { 'edhrec.theme': 0.2, 'edhrec.inclusion': inclusion });
+const jobs = [['Ramp', RAMP, 'Sorcery'], ['Draw', DRAW, 'Sorcery'], ['Kill', KILL, 'Instant']] as const;
+for (const [job, oracle, typeLine] of jobs) {
+  for (let i = 0; i < 12; i++) pool.push(sig(card(`Staple ${job} ${i}`, { ...G, typeLine, oracle, mv: 2, edhrecRank: 10 + i * 5 }), { 'edhrec.inclusion': 0.6 - i * 0.02 }));
+  // On-theme and fairly well played (clears the bar at every spice)
+  for (let i = 0; i < 6; i++) pool.push(onTheme(card(`Elf ${job} ${i}`, { ...G, typeLine: 'Creature — Elf', oracle, mv: 3, edhrecRank: 300 + i * 20 })));
+  // On-theme deep cuts (only clear the bar at spice 4-5)
+  for (let i = 0; i < 6; i++) pool.push(onTheme(card(`Deep Elf ${job} ${i}`, { ...G, typeLine: 'Creature — Elf', oracle, mv: 2, edhrecRank: 4000 + i * 100 }), 0.02));
+  // On-theme but clunky: never replaces a 2-mana staple
+  pool.push(onTheme(card(`Clunky Elf ${job}`, { ...G, typeLine: 'Creature — Elf', oracle, mv: 6, edhrecRank: 200 })));
+}
+for (let i = 0; i < 40; i++) pool.push(onTheme(card(`Elf Body ${i}`, { ...G, typeLine: 'Creature — Elf', oracle: 'Elves you control get +1/+1.', mv: (i % 4) + 1, edhrecRank: 500 + i * 30 })));
+for (let i = 0; i < 30; i++) pool.push(sig(card(`Generic Good Stuff ${i}`, { ...G, typeLine: 'Artifact', oracle: 'Whenever you cast a spell, scry 1.', mv: 2, edhrecRank: 20 + i * 3 }), { 'edhrec.inclusion': 0.45 }));
+const forest = card('Forest', { typeLine: 'Basic Land — Forest', isLand: true, producedMana: ['G'], mv: 0, manaCost: '' });
+seedCards([cmdr, forest, ...pool]);
+
+const start = pool.filter((c) => c.name.startsWith('Elf Body')).slice(0, 10);
+const input = (spice: number) => ({
+  deck: deck({ commanders: ['Elf Lord'], spice, cards: start.map((c) => ({ name: c.name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const })) }),
+  baseline, settings, pool: signals, poolCards: pool.filter((c) => !start.includes(c)), landCards: [forest], identity: ['G'] as Card['identity'],
+  combos: { included: [], almost: [] },
+});
+
+function run(spice: number) {
+  const inp = input(spice);
+  const plan = planFinish(inp);
+  const done = { ...inp.deck, cards: applyAdds(inp.deck.cards, plan.adds) };
+  const stats = deckStats(done);
+  const ctx = { deck: done, stats, baseline, settings, deckFeatures: deckFeatureCounts(done, cached) };
+  const spells = plan.adds.filter((a) => a.kind === 'spell');
+  const offStaples = spells.filter((a) => isOffThemeStaple(scoreCard(cached(a.name)!, signals.get(a.name), ctx)));
+  return { plan, stats, spells, offStaples, t: targets(baseline, stats) };
+}
+
+describe('staple cap by spice (sample elves deck)', () => {
+  const mild = run(1), wild = run(5);
+  it('caps off-theme staples at the spice share of the fill', () => {
+    const slots = mild.spells.length;
+    expect(mild.plan.staples.cap).toBe(Math.round(slots * tuning.finish.staples.capBySpice[1]));
+    expect(wild.plan.staples.cap).toBe(Math.round(slots * tuning.finish.staples.capBySpice[5]));
+    expect(mild.offStaples.length).toBe(mild.plan.staples.added);
+    expect(mild.plan.staples.added).toBeLessThanOrEqual(mild.plan.staples.cap);
+    expect(wild.plan.staples.added).toBeLessThanOrEqual(wild.plan.staples.cap);
+    expect(mild.plan.staples.added).toBeGreaterThan(wild.plan.staples.added);
+  });
+  it('spice 1 keeps the staples; deep cuts only show up at high spice', () => {
+    expect(mild.spells.some((a) => a.reason.startsWith('More on theme than'))).toBe(false);
+    expect(mild.spells.some((a) => a.name.startsWith('Deep Elf'))).toBe(false);
+    expect(wild.spells.some((a) => a.name.startsWith('Deep Elf'))).toBe(true);
+  });
+  it('never swaps in a clunky card for a cheap staple', () => {
+    for (const r of [mild, wild]) expect(r.spells.filter((a) => a.name.startsWith('Clunky') && a.reason.startsWith('More on theme'))).toEqual([]);
+  });
+  it('still meets the role targets and fills to 100', () => {
+    for (const r of [mild, wild]) {
+      expect(r.stats.size).toBe(100);
+      for (const role of ['ramp', 'draw', 'removal']) expect(r.stats.roles[role]).toBeGreaterThanOrEqual(r.t.roles[role]);
+    }
+  });
+});
+
+describe('swapping a staple for a more thematic card', () => {
+  const sc = (name: string, score: number, p: Partial<Card>, sig: Record<string, number> = {}, roles = ['ramp']): Scored =>
+    ({ card: card(name, { ...G, typeLine: 'Sorcery', oracle: RAMP, ...p }), score, signals: sig, reasons: [], roles });
+  const staple = sc('Big Staple', 5, { mv: 2, edhrecRank: 5 });
+  const pick = (ranked: Scored[], spice: number, capped = false, short: string[] = []) => chooseSpell(ranked, { spice, capped, short });
+  it('spice 1 always takes the staple; higher spice takes a close, more thematic card', () => {
+    const elf = sc('Elf Ramp', 4.6, { mv: 3, edhrecRank: 300 }, { vision: 1 });
+    expect(pick([staple, elf], 1)!.s.card.name).toBe('Big Staple');
+    expect(pick([staple, elf], 3)).toMatchObject({ s: elf, staple: false, instead: 'Big Staple' });
+    expect(pick([staple, elf], 5)!.s).toBe(elf);
+  });
+  it('a much worse card never takes the slot, even at spice 5', () => {
+    const weak = sc('Weak Elf Ramp', 1, { mv: 2, edhrecRank: 300 }, { vision: 1 });
+    expect(pick([staple, weak], 5)).toMatchObject({ s: staple, staple: true });
+  });
+  it('at most 1 more mana than the staple, and only for the same job', () => {
+    const pricey = sc('Pricey Elf Ramp', 4.9, { mv: 4, edhrecRank: 300 }, { vision: 1 });
+    const offJob = sc('Elf Draw', 4.9, { mv: 2, edhrecRank: 300, oracle: DRAW }, { vision: 1 }, ['draw']);
+    expect(pick([staple, pricey, offJob], 5)!.s).toBe(staple);
+  });
+  it('the popularity bar loosens with spice, so deep cuts can swap in at 4-5', () => {
+    const deep = sc('Deep Elf Ramp', 4.6, { mv: 2, edhrecRank: 5000 }, { vision: 1 });
+    expect(pick([staple, deep], 3)!.s).toBe(staple);
+    expect(pick([staple, deep], 5)!.s).toBe(deep);
+  });
+  it('over the cap: skips staples, but still fills a short role', () => {
+    const other = sc('Elf Body', 3, { mv: 2, oracle: '' }, { vision: 1 }, []);
+    expect(pick([staple, other], 1, true)!.s).toBe(other); // ramp not short: skip the staple
+    expect(pick([staple, other], 1, true, ['ramp'])).toMatchObject({ s: staple, staple: true }); // short and no decent alternative
+    const okRamp = sc('Fine Ramp', 2, { mv: 2, edhrecRank: 400 }, {});
+    expect(pick([staple, other, okRamp], 1, true, ['ramp'])!.s).toBe(okRamp); // a decent non-staple fills it instead
+  });
+});
+
+describe('pick rounds: popularity bar by spice', () => {
+  it('on-theme deep cuts clear the bar at spice 5 but not at spice 1', () => {
+    const okay = [0, 1, 2].map((i) => card(`Okay Ramp ${i}`, { ...G, typeLine: 'Sorcery', oracle: RAMP, mv: 3, edhrecRank: 500 }));
+    seedCards(okay);
+    const deep = pool.filter((c) => c.name.startsWith('Deep Elf Ramp'));
+    const sigs = new Map(deep.map((c) => [c.name, { name: c.name, signals: { vision: 1 }, reasons: [] }]));
+    const names = (spice: number) => stapleOptions({ ...input(spice), pool: sigs, poolCards: [...okay, ...deep] }, 'ramp').map((s) => s.card.name);
+    expect(names(1).every((n) => n.startsWith('Okay Ramp'))).toBe(true);
+    expect(names(5).every((n) => n.startsWith('Deep Elf Ramp'))).toBe(true);
+  });
+});
