@@ -17,8 +17,8 @@ const cardOtags = new Map<string, Set<string>>(); // normalized name -> Scryfall
 
 /** Record Scryfall otags for a card (from a tag lookup or from an otag search that found it). */
 export function addCardOtags(name: string, tags: string[]) {
-  indexVersion++;
   const n = norm(name);
+  touch(n);
   if (!cardOtags.has(n)) cardOtags.set(n, new Set());
   for (const t of tags) cardOtags.get(n)!.add(t);
 }
@@ -26,9 +26,10 @@ const otagCache = new WeakMap<Card, { v: number; t: string[] }>();
 /** The card's known otags (shared array: don't mutate). */
 export function otagsOf(card: Card): string[] {
   const hit = otagCache.get(card);
-  if (hit && hit.v === indexVersion) return hit.t;
+  const v = cardStamp(card);
+  if (hit && hit.v === v) return hit.t;
   const t = [...(cardOtags.get(norm(card.name)) || [])];
-  otagCache.set(card, { v: indexVersion, t });
+  otagCache.set(card, { v, t });
   return t;
 }
 
@@ -108,10 +109,11 @@ function notReally(card: Card, roles: string[]): string[] {
 
 export function rolesOf(card: Card): string[] {
   const hit = roleCache.get(card);
-  if (hit && hit.v === indexVersion) return hit.r;
+  const v = cardStamp(card);
+  if (hit && hit.v === v) return hit.r;
   const tagged = otagIndex.get(norm(card.name));
   const r = notReally(card, tagged && tagged.size ? [...tagged] : heuristicRoles(card));
-  roleCache.set(card, { v: indexVersion, r });
+  roleCache.set(card, { v, r });
   return r;
 }
 
@@ -152,8 +154,8 @@ export function bracketFlagsOf(card: Card): string[] {
 }
 
 function tag(index: Map<string, Set<string>>, name: string, key: string) {
-  indexVersion++;
   const n = norm(name);
+  touch(n);
   if (!index.has(n)) index.set(n, new Set());
   index.get(n)!.add(key);
 }
@@ -188,7 +190,7 @@ export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
 
 /** For tests: register otag roles directly. */
 export function setOtagRoles(name: string, roles: string[]) {
-  indexVersion++;
+  touch(norm(name));
   otagIndex.set(norm(name), new Set(roles));
 }
 
@@ -215,16 +217,30 @@ export function steeringFeatures(card: Card): string[] {
 
 const EVERGREEN_KW = new Set(EVERGREEN_KEYWORDS.map((k) => 'kw:' + k));
 
-/** Coarse features used to learn your taste from swipes (cached per card until the otag indexes change). */
+/** Coarse features used to learn your taste from swipes (cached per card until that card's otag knowledge changes). */
 let indexVersion = 0;
-/** Changes whenever otag knowledge changes (caches keyed on it rebuild). */
+/** Changes whenever any otag knowledge changes (caches keyed on pairs of cards rebuild). */
 export const indexStamp = () => indexVersion;
+/**
+ * Per card: changes only when that card's otags or roles change. Learning one card's otags used to throw away
+ * every card's cached features and themes, so the next ranking recomputed the whole pool (slow on phones).
+ */
+const cardVersion = new Map<string, number>();
+let resetVersion = 0;
+function touch(n: string) { indexVersion++; cardVersion.set(n, indexVersion); }
+const normed = new WeakMap<Card, string>();
+export function cardStamp(card: Card) {
+  let n = normed.get(card);
+  if (n === undefined) { n = norm(card.name); normed.set(card, n); }
+  return Math.max(resetVersion, cardVersion.get(n) ?? 0);
+}
 const featureCache = new WeakMap<Card, { v: number; f: string[]; s?: string[] }>();
 export function featuresOf(card: Card): string[] {
   const hit = featureCache.get(card);
-  if (hit && hit.v === indexVersion) return hit.f;
+  const v = cardStamp(card);
+  if (hit && hit.v === v) return hit.f;
   const f = computeFeatures(card);
-  featureCache.set(card, { v: indexVersion, f });
+  featureCache.set(card, { v, f });
   return f;
 }
 function computeFeatures(card: Card): string[] {
@@ -277,6 +293,7 @@ export function dumpIndexes() {
 }
 export function loadIndexes(d: { roles: Record<string, string[]>; flags: Record<string, string[]>; otags: Record<string, string[]> }) {
   indexVersion++;
+  resetVersion = indexVersion;
   for (const [k, v] of Object.entries(d.roles)) otagIndex.set(k, new Set(v));
   for (const [k, v] of Object.entries(d.flags)) flagIndex.set(k, new Set(v));
   for (const [k, v] of Object.entries(d.otags)) cardOtags.set(k, new Set(v));

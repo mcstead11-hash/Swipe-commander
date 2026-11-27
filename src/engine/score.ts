@@ -440,12 +440,29 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 }
 
 export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[]): Scored[] {
+  return finish(rankSteps(cards, pool, ctx, identity));
+}
+
+/** Runs a sliced job to the end in one go. */
+export function finish<T>(g: Generator<void, T>): T {
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+
+/**
+ * `rank` in slices: yields every `sliceMs` so a caller can hand the main thread back
+ * (a drag or the next frame) between slices. Same result as rank.
+ */
+export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[], sliceMs = Infinity): Generator<void, Scored[]> {
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
   // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
-  const ranked = cards
-    .filter((c) => !excluded(c, ctx.deck, ctx.stats, identity))
-    .map((c) => scoreCard(c, pool.get(c.name), ctx, false))
-    .sort((a, b) => b.score - a.score);
+  const ranked: Scored[] = [];
+  let t = sliceMs < Infinity ? performance.now() : 0;
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    if (!excluded(c, ctx.deck, ctx.stats, identity)) ranked.push(scoreCard(c, pool.get(c.name), ctx, false));
+    if (sliceMs < Infinity && (i & 31) === 31 && performance.now() - t > sliceMs) { yield; t = performance.now(); }
+  }
+  ranked.sort((a, b) => b.score - a.score);
   const top = Math.min(ranked.length, tuning.feed.reasonsTop);
   for (let i = 0; i < top; i++) ranked[i] = scoreCard(ranked[i].card, pool.get(ranked[i].card.name), ctx);
   return ranked;

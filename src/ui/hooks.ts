@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
-import { rank, pickFeed, spiceOf, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
+import { rankSteps, finish, pickFeed, spiceOf, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
 import { cached, isBasic } from '../data/cards';
-import type { Card, Deck } from '../data/types';
-import { rolesOf } from '../engine/roles';
+import type { Card, Deck, Baseline, Settings } from '../data/types';
+import type { Candidate } from '../sources/types';
+import type { Combo } from '../sources/spellbook';
+import { rolesOf, featuresOf } from '../engine/roles';
 import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
 import { feedStaplesCapped } from '../engine/finish';
@@ -37,59 +39,181 @@ function recentFeatures(deck: Deck): string[][] {
 export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' };
 
 /**
- * Keeps the card on screen fixed until it's acted on. Background loads and
- * re-ranking only change what comes after it. A stack so undo brings back
- * the card you just swiped.
+ * Keeps the card on screen fixed until it's acted on, with a small buffer of
+ * cards locked in behind it (tuning.feed.buffer), so the next card is ready
+ * the moment you swipe, whatever you chose. Background loads and re-ranking
+ * only change what comes after the buffer. A stack so undo brings back the
+ * card you just swiped.
+ *
+ * Buffer cards picked from an up-to-date ranking stay locked. One picked
+ * from a ranking that hadn't caught up with your last swipe yet is re-picked
+ * once the fresh ranking lands, so steering is felt one card later at most.
  */
-interface Pin { key: string; stack: string[]; len: number }
-export function pinCurrent(pin: Pin, key: string, histLen: number, ranked: Scored[], pick: () => Scored | undefined, saved?: string): Scored | undefined {
-  if (pin.key !== key) { pin.key = key; pin.stack = saved ? [saved] : []; pin.len = histLen; }
-  const byName = new Map(ranked.map((r) => [r.card.name, r]));
-  if (histLen < pin.len && pin.stack.length > 1 && byName.has(pin.stack[pin.stack.length - 2])) pin.stack.pop(); // undo
-  pin.len = histLen;
-  const top = pin.stack[pin.stack.length - 1];
-  if (top && byName.has(top)) return byName.get(top);
-  const next = pick();
-  if (next) pin.stack = [...pin.stack.slice(-49), next.card.name];
-  return next;
+export interface QueueEntry { name: string; fresh: boolean }
+export interface Pin { key: string; stack: string[]; len: number; queue: QueueEntry[] }
+export const newPin = (): Pin => ({ key: '', stack: [], len: 0, queue: [] });
+
+export interface QueueArgs {
+  key: string;
+  histLen: number;
+  /** Still eligible for this feed given the deck as it is now (not in the deck, not skipped...). */
+  valid: (name: string) => boolean;
+  /** The feed's pick, avoiding `taken`. `offset`: how many cards ahead of the one on screen. */
+  pick: (taken: Set<string>, offset: number) => string | undefined;
+  /** The ranking reflects every swipe so far. */
+  fresh: boolean;
+  buffer: number;
+  saved?: string;
 }
 
+/** Returns the name on screen and the buffered names after it. Mutates `pin`. */
+export function feedQueue(pin: Pin, a: QueueArgs): { current?: string; queue: string[] } {
+  if (pin.key !== a.key) { pin.key = a.key; pin.stack = a.saved ? [a.saved] : []; pin.len = a.histLen; pin.queue = []; }
+  // Undo: the card you just swiped comes back, and the one that was showing goes back to the front of the buffer.
+  if (a.histLen < pin.len && pin.stack.length > 1 && a.valid(pin.stack[pin.stack.length - 2])) {
+    const was = pin.stack.pop()!;
+    if (a.valid(was)) pin.queue = [{ name: was, fresh: true }, ...pin.queue.filter((q) => q.name !== was)];
+  }
+  pin.len = a.histLen;
+  pin.queue = pin.queue.filter((q) => a.valid(q.name)).slice(0, Math.max(a.buffer, 1));
+  const top = pin.stack[pin.stack.length - 1];
+  if (!top || !a.valid(top)) {
+    // Acted on (or nothing yet): the buffered card steps up, no re-rank needed.
+    const taken = new Set([...pin.stack, ...pin.queue.map((q) => q.name)]);
+    const next = pin.queue.shift()?.name ?? a.pick(taken, 0);
+    if (next) pin.stack = [...pin.stack.slice(-49), next];
+  }
+  // Fresh ranking: re-pick buffer cards that were chosen before it caught up.
+  if (a.fresh) pin.queue = pin.queue.filter((q) => q.fresh);
+  while (pin.queue.length < a.buffer) {
+    const taken = new Set([...pin.stack, ...pin.queue.map((q) => q.name)]);
+    const name = a.pick(taken, pin.queue.length + 1);
+    if (!name || !a.valid(name)) break;
+    pin.queue.push({ name, fresh: a.fresh });
+  }
+  const current = pin.stack[pin.stack.length - 1];
+  return { current: current && a.valid(current) ? current : undefined, queue: pin.queue.map((q) => q.name) };
+}
+
+interface RankInputs {
+  filter: FeedFilter; deck: Deck; stats: DeckStats; pool: Map<string, Candidate>; poolCards: Card[]; landCards: Card[];
+  baseline: Baseline; settings: Settings; identity: string[]; combos: { almost: Combo[] };
+}
+/** The heavy part: scores the whole pool. Runs off the swipe path, in slices (see useFeedInner). */
+function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baseline, settings, identity, combos }: RankInputs, sliceMs = Infinity) {
+  // New cards in the pool need their features worked out once (the slow part); do that in slices too.
+  if (sliceMs < Infinity) {
+    let t = performance.now();
+    const all = filter.kind === 'lands' ? landCards : poolCards;
+    for (let i = 0; i < all.length; i++) {
+      featuresOf(all[i]);
+      if ((i & 15) === 15 && performance.now() - t > sliceMs) { yield; t = performance.now(); }
+    }
+  }
+  const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
+  const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
+  let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
+  if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
+  // Main feed: past the spice share of off-theme staples, they drop in priority (same cap as Finish).
+  const capped = filter.kind === 'main' && feedStaplesCapped(ctx, pool);
+  const ctxM = { ...ctx, stapleCapped: capped, momentum: momentum(deck, cards) ?? null };
+  let ranked: Scored[] = yield* rankSteps(cards, pool, ctxM, identity, sliceMs);
+  // Resume on the saved undecided card even if this batch of candidates doesn't include it yet.
+  const savedName = deck.pinned?.[feedKeyOf(filter)];
+  const savedCard = savedName ? cached(savedName) : undefined;
+  if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctxM), ...ranked];
+  // Once staples are phasing in, every few cards fills the role you're furthest behind on.
+  const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
+  return { ranked, ctxM, gapRole, byName: new Map(ranked.map((r) => [r.card.name, r])) };
+}
+type Ranking = ReturnType<typeof computeRank> extends Generator<void, infer R> ? R : never;
+
+const feedKeyOf = (filter: FeedFilter) => filter.kind + ':' + ((filter as { role?: string }).role || '');
+/** Remembering which card is on screen (deck.pinned) doesn't change the ranking, so it doesn't count as a change. */
+const IGNORE = new Set(['pinned', 'updatedAt']);
+function sameDeck(a: Deck, b: Deck) {
+  if (a === b) return true;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Deck>;
+  for (const k of keys) if (!IGNORE.has(k) && a[k] !== b[k]) return false;
+  return true;
+}
+const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i] || (i === 0 && !!x && !!b[i] && sameDeck(x as Deck, b[i] as Deck)));
+
 function useFeedInner(filter: FeedFilter) {
-  const pin = useRef<Pin>({ key: '', stack: [], len: 0 });
+  const pin = useRef<Pin>(newPin());
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
+  const role = (filter as { role?: string }).role;
+  const feedKey = feedKeyOf(filter);
+  const key = deck ? deck.id + ':' + feedKey : '';
+  const deps: unknown[] = [deck, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, role];
+  const inputs = deck && stats ? { filter, deck, stats, pool, poolCards, landCards, baseline, settings, identity, combos } : undefined;
+
+  // Ranking the pool takes a noticeable moment on a phone. Opening a deck or feed ranks right away; after that,
+  // a swipe shows the buffered card at once and the re-rank runs just after, in the background.
+  const ranking = useRef<{ key: string; deps: unknown[]; r: Ranking } | null>(null);
+  if (inputs && ranking.current?.key !== key) ranking.current = { key, deps, r: finish(computeRank(inputs)) };
+  const upToDate = !!ranking.current && sameDeps(ranking.current.deps, deps);
+  const [, rerendered] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!inputs) return;
+    if (upToDate) { ranking.current!.deps = deps; return; }
+    // A few milliseconds at a time, so a drag that starts meanwhile stays smooth. A newer change cancels this run.
+    const job = computeRank(inputs, tuning.feed.rerankSliceMs);
+    let t: ReturnType<typeof setTimeout>;
+    const step = () => {
+      const r = job.next();
+      if (r.done) { ranking.current = { key, deps, r: r.value }; rerendered(); }
+      else t = setTimeout(step, 0);
+    };
+    t = setTimeout(step, tuning.feed.rerankDelayMs);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
   return useMemo(() => {
-    if (!deck || !stats) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined };
-    const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
-    const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
-    let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
-    if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
-    // Main feed: past the spice share of off-theme staples, they drop in priority (same cap as Finish).
-    const capped = filter.kind === 'main' && feedStaplesCapped(ctx, pool);
-    const ctxM = { ...ctx, stapleCapped: capped, momentum: momentum(deck, cards) ?? null };
-    let ranked = rank(cards, pool, ctxM, identity);
-    // Resume on the saved undecided card even if this batch of candidates doesn't include it yet.
-    const savedName = deck.pinned?.[filter.kind + ':' + ((filter as { role?: string }).role || '')];
-    const savedCard = savedName ? cached(savedName) : undefined;
-    if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctxM), ...ranked];
+    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined };
+    const { ranked, ctxM, gapRole, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
-    // Once staples are phasing in, every few cards fills the role you're furthest behind on.
-    const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
-    const feedKey = filter.kind + ':' + ((filter as { role?: string }).role || '');
-    const pinKey = deck.id + ':' + feedKey;
-    const saved = deck.pinned?.[feedKey];
-    const current = filter.kind === 'lands'
-      ? pinCurrent(pin.current, pinKey, deck.history.length, ranked.filter((r) => !isBasic(r.card.name)), () => ranked.find((r) => !isBasic(r.card.name)), saved)
-      : pinCurrent(pin.current, pinKey, deck.history.length, ranked, () => pickFeed(ranked, deck, ctxM.momentum, seeded(deck.history.length * 7919 + poolVersion), sp.explore, sp.exploreDepth, gapRole), saved);
-    const rest = ranked.filter((r) => r !== current).slice(0, 3);
+    // Steering as of the latest ranking (momentum scans the whole pool, so it's left to the background re-rank).
+    const m = ctxM.momentum;
+    const lands = filter.kind === 'lands';
+    const ok = new Map<string, boolean>();
+    const valid = (n: string) => {
+      let v = ok.get(n);
+      if (v === undefined) {
+        const c = byName.get(n)?.card ?? cached(n);
+        v = !!c && !(lands && isBasic(n)) && !excluded(c, deck, stats, identity);
+        ok.set(n, v);
+      }
+      return v;
+    };
+    const n0 = deck.swipeCount ?? 0;
+    const pick = (taken: Set<string>, offset: number) => {
+      const avail = ranked.filter((r) => !taken.has(r.card.name));
+      if (lands) return avail.find((r) => !isBasic(r.card.name) && valid(r.card.name))?.card.name;
+      const d = offset ? { ...deck, swipeCount: n0 + offset } : deck;
+      for (let tries = 0; tries < 4; tries++) {
+        const p = pickFeed(avail, d, m, seeded((deck.history.length + offset) * 7919 + poolVersion + tries), sp.explore, sp.exploreDepth, gapRole)?.card.name;
+        if (!p || valid(p)) return p;
+        taken.add(p);
+        const i = avail.findIndex((r) => r.card.name === p);
+        if (i >= 0) avail.splice(i, 1);
+      }
+      return avail.find((r) => valid(r.card.name))?.card.name;
+    };
+    const q = feedQueue(pin.current, { key, histLen: deck.history.length, valid, pick, fresh: upToDate, buffer: Math.min(2, Math.max(1, tuning.feed.buffer)), saved: deck.pinned?.[feedKey] });
+    const scored = (n: string) => byName.get(n) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
+    const current = q.current ? scored(q.current) : undefined;
+    const next = q.queue.map(scored).filter((s): s is Scored => !!s);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
-    const comboFor = (c: Card) => comboBadge(c.name, ctx.comboMap.get(c.name));
-    const cand = filter.kind === 'main' ? sideTheme(deck, ctxM.momentum, tuning.steering.suggestAt, true) : undefined;
+    const comboFor = (c: Card) => comboBadge(c.name, ctxM.comboMap.get(c.name));
+    const cand = filter.kind === 'main' ? sideTheme(deck, m, tuning.steering.suggestAt, true) : undefined;
     const side = cand && promptAllowed(deck, cand.feature) ? cand : undefined;
-    return { ranked, current, next: rest, status, flagsFor, comboFor, feedKey, side };
+    return { ranked, current, next, status, flagsFor, comboFor, feedKey, side };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deck, stats, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, (filter as { role?: string }).role]);
+  }, [deck, stats, ranking.current, upToDate, key, combos, identity]);
 }
 
 export function useFeed(filter: FeedFilter) {
