@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm, fold } from '../data/cards';
@@ -218,6 +219,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             ))}
             <span className="muted small">{tuning.brackets[bracket].label}</span>
           </div>
+          <div className="muted small">{bracketHint(bracket)}</div>
           {mode === 'upgrade' && (
             <>
               <h5>Goal</h5>

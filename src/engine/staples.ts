@@ -21,8 +21,10 @@ export function themeFitOf(signals: Sig): number {
   return clamp01(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0, (g['edhrec.theme'] ?? 0) * 2));
 }
 
-/** A popular staple that doesn't fit the deck's themes (what the staple cap counts). */
+/** A popular staple that doesn't fit the deck's themes (what the staple cap counts). Power cards at brackets 4-5 are exempt. */
 export function offThemeStaple(card: Card, signals: Sig): boolean {
   const C = tuning.finish.staples;
+  // At high brackets a power card (fast mana, efficient tutor, Game Changer) is part of the plan, not filler.
+  if (signals.powerStaple) return false;
   return !card.isLand && popularityOf(card, signals) >= C.stapleAt && themeFitOf(signals) < C.onThemeAt;
 }

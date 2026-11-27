@@ -386,7 +386,8 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
     const themeFit = clamp(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0,
       g.mechanicOverlap ?? 0, (g['edhrec.theme'] ?? 0) * 2));
     const v = S.popularity * pop + S.themeFit * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
-      + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom);
+      + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom)
+      + tuning.bracketPower.roundsWeight * (s.signals.bracketPower ?? 0); // bracket 4-5: Sol Ring, Swords; 1-2: Game Changers down
     return { s, v, ok: pop >= minPop && s.card.mv <= mvFrom + S.mvOverMax };
   }).sort((a, b) => b.v - a.v);
   // Proven staples only (theme fit reorders them, it never lifts a card over the bar);
