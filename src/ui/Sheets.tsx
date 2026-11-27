@@ -5,7 +5,8 @@ import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached } from '../data/cards';
 import { rolesOf, roleSource } from '../engine/roles';
-import { scoreCard, excluded, type Scored } from '../engine/score';
+import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
+import { themeBalance, sidesOf, type Side } from '../engine/themeBalance';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
@@ -75,6 +76,8 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
         <div className="flag-box">⚠ Would break your bracket: {flags.join(', ')}</div>
       )}
       {card.gameChanger && !flags.length && <div className="muted small">Game Changer</div>}
+      {scored?.grades && <Grades scored={scored} />}
+      {!card.isLand && <BalanceSteer card={card} />}
       {scored && scored.reasons.length > 0 && (
         <>
           <h5>Why this card</h5>
@@ -87,6 +90,9 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
       {scored && (
         <details className="score-debug">
           <summary>Score {scored.score.toFixed(2)}</summary>
+          {scored.grades && tuning.quality.on && (
+            <div>gates: want × {scored.grades.qGate.toFixed(2)} (quality {scored.grades.quality.toFixed(1)} vs bar {scored.grades.bar.toFixed(1)}), popularity × {scored.grades.fGate.toFixed(2)}</div>
+          )}
           {Object.entries(scored.signals).map(([k, v]) => (
             <div key={k}>{k === 'staplePhase' ? 'staple: held back until core picks are in' : `${k}: ${v.toFixed(2)} × ${tuning.weights[k] ?? 0}`}</div>
           ))}
@@ -96,6 +102,52 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
         {actions}
         {card.scryfallUri && <a className="btn ghost" href={card.scryfallUri} target="_blank" rel="noreferrer">Scryfall</a>}
       </div>
+    </div>
+  );
+}
+
+/** The two grades: is it a good card, and does it fit this deck. A short meter and one plain sentence each. */
+function Grades({ scored }: { scored: Scored }) {
+  const g = scored.grades!, words = gradeLines(scored)!;
+  const row = (label: string, v: number | undefined, text: string) => (
+    <div className="grade">
+      <div className="grade-head">
+        <span>{label}</span>
+        {v !== undefined && <span className="grade-meter" aria-hidden><span style={{ width: `${Math.max(4, v * 10)}%` }} className={v < 4 ? 'low' : v >= 7 ? 'high' : ''} /></span>}
+        <span className="grade-num">{v === undefined ? 'n/a' : `${Math.round(v)}/10`}</span>
+      </div>
+      <div className="muted small">{text}</div>
+    </div>
+  );
+  return (
+    <div className="grades">
+      {row('Quality', g.quality, words.quality)}
+      {row('Fit', g.fit, words.fit)}
+    </div>
+  );
+}
+
+/** Ask for more of a theme's enablers or payoffs (tuning.themeBalance). Shown when the card is one of them. */
+export function themeSteerPatch(steer: Record<string, Side> | undefined, key: string, side: Side | undefined) {
+  const next = { ...(steer || {}) };
+  if (side) next[key] = side; else delete next[key];
+  return { themeSteer: next };
+}
+function BalanceSteer({ card }: { card: Card }) {
+  const { deck } = useStats();
+  const updateDeck = useStore((s) => s.updateDeck);
+  if (!deck) return null;
+  const row = themeBalance(deck).find((r) => sidesOf(card, r.key).length);
+  if (!row) return null;
+  const side: Side = sidesOf(card, row.key).includes(row.short === 'payoff' ? 'payoff' : 'enabler') ? (row.short === 'payoff' ? 'payoff' : 'enabler') : sidesOf(card, row.key)[0];
+  const on = row.asked === side;
+  const word = side === 'enabler' ? 'Enablers' : 'Payoffs';
+  return (
+    <div className="balance-steer">
+      <span className="muted small">{row.label} {side === 'enabler' ? 'enabler' : 'payoff'} · deck has {row.payoffs.length} payoffs, {row.enablers.length} enablers</span>
+      <button className={'chip small' + (on ? ' on' : '')} onClick={() => updateDeck(themeSteerPatch(deck.themeSteer, row.key, on ? undefined : side))}>
+        {on ? `More ${row.label} ${word} ✓` : `More ${row.label} ${word}`}
+      </button>
     </div>
   );
 }

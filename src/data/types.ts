@@ -46,7 +46,13 @@ export interface DeckCard {
 export type SwipeDir = 'right' | 'left' | 'up';
 
 export type DeckAction =
-  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[]; prevSkip?: { n: number; at: number }; strong?: boolean; prevVision?: DeckVision }
+  | { kind: 'swipe'; name: string; dir: SwipeDir; features: string[]; prevSkip?: { n: number; at: number }; strong?: boolean; prevVision?: DeckVision;
+      /** Why a no was probably said (engine/quality.ts blameFor): quality = not good enough, soft = good and on theme, fit = off theme. */
+      blame?: 'quality' | 'soft' | 'fit';
+      /** Share of the normal learning signal applied (undo reverses the same amount). */
+      learnScale?: number;
+      /** deck.qualityBars before this swipe, when it changed them. */
+      prevBars?: Record<string, number> }
   | { kind: 'add'; name: string; features: string[] }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
@@ -103,6 +109,10 @@ export interface Deck {
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;
+  /** Learned change to the Quality bar per theme (engine/quality.ts): up when you pass on weak cards of a theme, down when you take them. */
+  qualityBars?: Record<string, number>;
+  /** Per theme, a side you asked for more of ("More Enablers" / "More Payoffs"); left out = balanced automatically. */
+  themeSteer?: Record<string, 'enabler' | 'payoff'>;
   mode: 'build' | 'upgrade';
   upgradeGoal?: string;
   /** Made from the Challenge wheels; cheated = a wheel was dragged onto a pick. Shown as a flair on the deck tile. */
