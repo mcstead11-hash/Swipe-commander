@@ -1,5 +1,6 @@
 import { priceLabel, priceOf, budgetWarning } from '../engine/budget';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './Icons';
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached } from '../data/cards';
@@ -10,11 +11,39 @@ import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
 import { SwipeStack, CardImage, swipeVia } from './SwipeStack';
 
+/**
+ * Bottom sheet. Three ways out: the ✕ (always on screen), a tap above the sheet,
+ * or a pull down from the top (when the sheet is scrolled to the top).
+ */
 export function Sheet({ onClose, children, title }: { onClose: () => void; children: React.ReactNode; title?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; on: boolean } | null>(null);
+  const [dy, setDy] = useState(0);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  const start = (e: React.TouchEvent) => { drag.current = { y: e.touches[0].clientY, on: (ref.current?.scrollTop ?? 0) <= 0 }; };
+  const move = (e: React.TouchEvent) => {
+    const d = drag.current;
+    if (!d?.on) return;
+    const delta = e.touches[0].clientY - d.y;
+    if (delta < 0 && dy === 0) { d.on = false; return; } // scrolling up through the sheet, not closing it
+    setDy(Math.max(0, delta));
+  };
+  const end = () => {
+    if (dy > 90) onClose(); else setDy(0);
+    drag.current = null;
+  };
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-handle" />
+      <div ref={ref} className={'sheet' + (dy ? ' dragging' : '')} style={dy ? { transform: `translateY(${dy}px)` } : undefined}
+        onClick={(e) => e.stopPropagation()} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
+        <div className="sheet-top">
+          <div className="sheet-handle" />
+          <button className="sheet-close" onClick={onClose} aria-label="Close" title="Close"><Icon name="close" size={18} /></button>
+        </div>
         {title && <h3 className="sheet-title">{title}</h3>}
         {children}
       </div>

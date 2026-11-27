@@ -18,6 +18,7 @@ const paths: Record<string, string> = {
   upgrade: 'M6 18l6-6 6 6M6 12l6-6 6 6',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
   back: 'M15 6l-6 6 6 6',
+  close: 'M6 6l12 12M18 6L6 18',
 };
 const dots: Record<string, [number, number][]> = { dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
 

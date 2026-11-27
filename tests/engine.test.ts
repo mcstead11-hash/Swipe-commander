@@ -203,7 +203,7 @@ describe('spice', () => {
   it('spice 5 favors the deep cut that shares your mechanics over an off-theme one', () => {
     const r = rank([popular, obscure, offTheme], pool, mk(5), ['G']);
     expect(r[0].card.name).toBe('Obscure Elf');
-    expect(r[0].reasons[0]).toMatch(/Shares elfs|Shares/);
+    expect(r[0].reasons[0]).toMatch(/Same themes as your picks: Elf/);
   });
 });
 
@@ -353,5 +353,25 @@ describe('combo setting', () => {
     };
     expect(score('off')).toBeLessThan(score('flag'));
     expect(score('seek')).toBeGreaterThan(score('flag'));
+  });
+});
+
+import { tidyReasons, themeNames } from '../src/engine/score';
+describe('why this card text', () => {
+  it('names each theme once across the list, goal first', () => {
+    const r = tidyReasons([
+      'Fits your vision: Landfall, Burn, Landfall',
+      'On your goal: Landfall',
+      'Because you added Weather Maker (Landfall)',
+      "You've been picking Landfall",
+      'Same themes as your picks: Landfall, Burn',
+      'Fills ramp (3 of 10)',
+    ]);
+    expect(r).toEqual(['Fits your vision: Burn', 'On your goal: Landfall', 'Because you added Weather Maker', 'Fills ramp (3 of 10)']);
+  });
+  it('drops plain keywords and creature types the card does not care about', () => {
+    const c = card('Burnham', { typeLine: 'Legendary Creature — Human Officer', oracle: 'Trample\nLandfall — Whenever a land you control enters, deal 1 damage to each opponent.' });
+    expect(themeNames(['sub:human', 'kw:trample', 'kw:trample'], c)).toEqual([]);
+    expect(themeNames(['sub:human'], c, 3, true)).toEqual(['Human']);
   });
 });
