@@ -294,11 +294,16 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
   const mvFrom = S.mvFrom[role] ?? S.mvFrom.default;
   const all = ranked.map((s, i) => {
     const pop = popularity(s);
-    const v = S.popularity * pop + S.fit * (1 - i / Math.max(1, ranked.length))
+    // Theme fit: the card also plays into your vision, goal or the deck's mechanics (Sylvan Library in enchantress).
+    const g = s.signals;
+    const themeFit = clamp(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0,
+      g.mechanicOverlap ?? 0, (g['edhrec.theme'] ?? 0) * 2));
+    const v = S.popularity * pop + S.themeFit * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
       + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom);
     return { s, v, ok: pop >= S.minPopularity && s.card.mv <= mvFrom + S.mvOverMax };
   }).sort((a, b) => b.v - a.v);
-  // Proven staples only; dip below the bar just enough to fill the round when the pool is thin.
+  // Proven staples only (theme fit reorders them, it never lifts a card over the bar);
+  // dip below the bar just enough to fill the round when the pool is thin.
   const n = tuning.finish.rounds.options;
   const good = all.filter((x) => x.ok);
   return [...good, ...all.filter((x) => !x.ok)].slice(0, n).map((x) => x.s);

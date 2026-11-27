@@ -184,3 +184,21 @@ describe('pick rounds: quality bar (sample decks)', () => {
     expect(opts).toHaveLength(3); // only two clear the bar, so the best of the rest fills the third slot
   });
 });
+
+describe('pick rounds: theme fit among proven staples', () => {
+  it('prefers a staple that fits the theme, but never lets an unproven one in', () => {
+    const U = { identity: ['G'] as Card['identity'], manaCost: '{1}{G}', mv: 2 };
+    const draw = (name: string, rank: number, typeLine = 'Sorcery') => card(name, { ...U, typeLine, oracle: 'Draw two cards.', edhrecRank: rank });
+    const pool = [draw('Generic Draw A', 20), draw('Generic Draw B', 30), draw('Generic Draw C', 50),
+      draw('Library Enchantment', 150, 'Enchantment'), draw('Obscure Enchant Draw', 12000, 'Enchantment')];
+    seedCards(pool);
+    const signals = new Map([
+      ['Library Enchantment', { name: 'Library Enchantment', signals: { 'edhrec.theme': 0.5 }, reasons: [] }],
+      ['Obscure Enchant Draw', { name: 'Obscure Enchant Draw', signals: { 'edhrec.theme': 0.9 }, reasons: [] }],
+    ]);
+    const inp = { ...input(), pool: signals, poolCards: [...pool, ...spells.filter((c) => c.name.startsWith('Elf'))] };
+    const opts = stapleOptions(inp, 'draw').map((s) => s.card.name);
+    expect(opts[0]).toBe('Library Enchantment');
+    expect(opts).not.toContain('Obscure Enchant Draw');
+  });
+});
