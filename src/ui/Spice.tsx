@@ -19,9 +19,9 @@ export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: n
             role="radio"
             aria-checked={n === level}
             aria-label={`${tuning.spice.levels[n].label} (${n} of 5)`}
-            className={'spice-step' + (n <= level ? ' lit' : '') + (n === level ? ' cur' : '')}
+            className={'spice-step heat-' + n + (n <= level ? ' lit' : '') + (n === level ? ' cur' : '')}
             onClick={() => onChange(n)}
-          >{icon(n)}</button>
+          ><span className={'spice-ico' + (n <= level ? ' heat-' + n : '')}>{icon(n)}</span></button>
         ))}
       </div>
       <div className="spice-name">{info.label}</div>
@@ -50,7 +50,7 @@ export function SpiceControl() {
   return (
     <div className="spice">
       <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`}>
-        <span aria-hidden>{icon(level)}</span>
+        <span aria-hidden className={'spice-ico heat-' + level}>{icon(level)}</span>
         <span>{tuning.spice.levels[level].label}</span>
       </button>
       {open && (

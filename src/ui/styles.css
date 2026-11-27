@@ -220,6 +220,11 @@ select.input { appearance: none; }
 .spice-step { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: none; font-size: 18px; cursor: pointer; filter: grayscale(1); opacity: .35; transition: opacity .15s var(--ease), filter .15s var(--ease), background .15s var(--ease); }
 .spice-step.lit { filter: none; opacity: 1; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .spice-step.cur { border-color: var(--accent); }
+.spice-ico { display: inline-block; }
+/* Peppers ripen as the heat rises: green, yellow-green, orange, red, then a flame. */
+.spice-ico.heat-1 { filter: hue-rotate(85deg) saturate(.9); }
+.spice-ico.heat-2 { filter: hue-rotate(60deg); }
+.spice-ico.heat-3 { filter: hue-rotate(28deg) saturate(1.1); }
 .spice-step:active { transform: scale(.94); }
 .spice-name { margin-top: 10px; font-weight: 600; color: var(--accent); }
 .spice-blurb { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
