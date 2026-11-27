@@ -4,6 +4,8 @@ import { useStore } from '../state/store';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { parseText, SITE_INFO } from '../engine/importExport';
 import { Icon } from './Icons';
+import { DeckImport } from './Setup';
+import { PackagesPanel } from './Packages';
 
 /** First letter of the local profile name, or a person glyph when there isn't one. */
 function Avatar({ size = 34 }: { size?: number }) {
@@ -57,6 +59,12 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
           <span className="muted small">Your decks and settings are saved on this device. Sign-in is on the way.</span>
         </div>
       </section>
+
+      <h5>Favorite Decks</h5>
+      <FavoriteDecksPanel />
+
+      <h5>My Packages</h5>
+      <PackagesPanel />
 
       <h5>Preferences</h5>
       <div className="panel">
@@ -118,6 +126,33 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
         <p className="muted small">Already set up: deck links go through your Cloudflare worker. Leave this blank unless you want to use a different proxy.</p>
         <input className="input" inputMode="url" placeholder={`Using ${tuning.network.corsProxy.replace(/^https:\/\//, '').replace(/\/\?url=$/, '')}`} value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
       </div>
+    </div>
+  );
+}
+
+/** Favorite decks: imported lists the app learns typical counts from. */
+function FavoriteDecksPanel() {
+  const { favorites, baseline, addFavorite, removeFavorite, loading } = useStore();
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="panel">
+      <p className="muted small">Import decks you like. The app learns your usual role counts, curve and land count from them, and quietly fills gaps toward those numbers.</p>
+      {favorites.map((f) => (
+        <div key={f.id} className="fav"><span>{f.name}</span><button className="link" onClick={() => removeFavorite(f.id)}>Remove</button></div>
+      ))}
+      {adding ? (
+        <DeckImport onParsed={async (d) => { setAdding(false); await addFavorite({ name: d.name, source: 'import', commanders: d.commanders, cards: d.cards }); }} />
+      ) : (
+        <button className="btn ghost" onClick={() => setAdding(true)}>+ Add a Favorite Deck</button>
+      )}
+      {loading && <div className="muted small">{loading}</div>}
+      {baseline.deckCount > 0 && <p className="muted small">Average per deck across your {baseline.deckCount} favorite{baseline.deckCount > 1 ? 's' : ''}:</p>}
+      {baseline.deckCount > 0 && (
+        <div className="baseline-grid">
+          {tuning.roles.map((r) => <div key={r.key}><span className="muted small">{r.label}</span><b>{baseline.roles[r.key]}</b></div>)}
+          <div><span className="muted small">Lands</span><b>{baseline.lands}</b></div>
+        </div>
+      )}
     </div>
   );
 }

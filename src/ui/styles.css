@@ -88,7 +88,7 @@ textarea.input { resize: vertical; }
 .card-fallback p { white-space: pre-wrap; }
 .flag-pill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(17,12,10,.88); color: var(--accent); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); white-space: nowrap; }
 .card-flip { position: relative; display: inline-block; line-height: 0; }
-.card-flip .face-img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; pointer-events: none; backface-visibility: hidden; }
+.card-flip .face-img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; pointer-events: none; }
 .flip-btn { position: absolute; top: 34%; right: 6%; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(17,12,10,.62); color: #fff; font-size: 18px; line-height: 1; display: grid; place-items: center; padding: 0; cursor: pointer; pointer-events: auto; backdrop-filter: blur(3px); box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .15s; }
 .flip-btn:active { transform: scale(.88) rotate(-40deg); }
 .thumb .flip-btn { width: 22px; height: 22px; font-size: 12px; right: 4%; }
@@ -957,7 +957,10 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 
 /* Swipe stack: the top card gets its own compositor layer so dragging is a pure transform. The buffered next card
    sits underneath, laid out and decoded, but invisible (no next-card preview); it takes the top spot without reloading. */
-.stack-card.top { will-change: transform; backface-visibility: hidden; }
+.stack-card.top { will-change: transform; }
+/* While a card's picture downloads, show a card-shaped panel instead of nothing. */
+.stack-card img { background: var(--panel-2); }
+.stack-card .card-flip .face-img { width: auto; height: 100%; max-width: 100%; }
 .stack-card.under { opacity: 0; pointer-events: none; z-index: 0; }
 .edge-glow { will-change: opacity; }
 
