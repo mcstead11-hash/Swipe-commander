@@ -1,4 +1,4 @@
-import { overBudget, slotsAfter } from './budget';
+import { overBudget } from './budget';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -130,7 +130,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   const picks = pickFixingLands(landRank, nonbasicCount, identity, stats).filter(({ s }) => {
     if (!deck.budgetDeck) return true;
     const st = deckStats(trial);
-    if (overBudget(s.card, trial, st.price, 0, slotsAfter(st.size))) return false;
+    if (overBudget(s.card, trial, st)) return false;
     trial = withCards(trial, [...trial.cards, { name: s.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
     return true;
   });

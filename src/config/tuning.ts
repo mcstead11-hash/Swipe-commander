@@ -30,6 +30,7 @@ export const tuning = {
     theme: 2.0, // matches words in your theme notes
     owned: 1.5, // only when the collection toggle is on
     nearBudget: -2.0, // price close to the remaining deck budget
+    budgetPace: -3.0, // pricey card while spending runs ahead of filling the deck (engine/budget.ts budgetPace)
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
@@ -518,9 +519,15 @@ export const tuning = {
   /* ---------- Prices and budget caps (engine/budget.ts) ---------- */
   budget: {
     eurPerUsd: 0.92, // only for cards missing a price in your currency (shown with ≈)
-    reservePerSlot: 0.25, // a deck cap keeps this much back per slot still empty (or an even share of what's left, if less)
-    priceyShare: 0.15, // swipe price pill turns warm when a card costs this share of what's left...
-    priceyEvenShares: 4, // ...and more than this many even per-slot shares of it
+    // Deck cap (Matt 2026-11-27). Basics count as free.
+    reservePerSlot: 0.75, // kept back per open nonland slot when there's plenty...
+    reserveTightShare: 0.8, // ...on small budgets, this share of an even split of what's left...
+    reserveFloor: 0.1, // ...but at least this (bulk commons), and never more than the even split itself
+    ceilingShare: 0.15, // Matt: no single card over this share of the deck budget in feeds/Finish/Upgrade ($15 on $100; commanders exempt); your own per-card cap wins; search adds still allowed
+    paceFreeShares: 2, // pacing: cards up to this many even per-slot shares are never pushed down
+    paceFullAhead: 0.25, // pacing is at full strength when spend share runs this far ahead of fill share...
+    paceFullShares: 8, // ...for cards this many even shares or pricier
+    priceyEvenShares: 4, // swipe price tag turns orange above this many even shares (same bar as nearBudget), or when pacing pushes it down
     priceMaxAgeDays: 7, // cached cards are fetched again after this, so prices stay current
     lowPriceBatch: 20, // names per cheapest-printing lookup (Scryfall search, prefer:usd-low)
   },

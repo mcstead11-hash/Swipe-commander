@@ -165,6 +165,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [bracket, setBracket] = useState(3);
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
+  const [skipCmdr, setSkipCmdr] = useState(false);
   const [goal, setGoal] = useState('powerUp');
   const [goalText, setGoalText] = useState('');
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
@@ -188,7 +189,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     createDeck({
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
       commanders, companion: companion?.name, bracket, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
-      budgetCard, budgetDeck,
+      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined,
       vision: mode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
         ? [
@@ -249,6 +250,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <MoneyInput label="Max per card" value={budgetCard} onChange={setBudgetCard} />
             <MoneyInput label="Max deck" value={budgetDeck} onChange={setBudgetDeck} />
           </div>
+          {budgetDeck && <label className="toggle small"><input type="checkbox" checked={skipCmdr} onChange={(e) => setSkipCmdr(e.target.checked)} />Commander Doesn't Count Toward the Budget</label>}
           </details>
           {err && <div className="error">{err}</div>}
           <button className="btn wide" onClick={start}>{mode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>

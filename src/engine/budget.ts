@@ -61,59 +61,89 @@ export function parseMoney(s: string | number | undefined | null): number | unde
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-/** Total price of a deck's cards (commanders included, maybeboard not). */
-export const priceSum = (cards: { card: Card; qty: number }[]) =>
-  cards.reduce((sum, { card, qty }) => sum + (priceOf(card) || 0) * qty, 0);
+/** What the budget rules need from deck stats (DeckStats has all of it). */
+export interface BudgetView { price: number; size: number; lands: number }
 
 /**
- * The most one card can cost right now under the deck cap. Money is kept back for the slots still
- * empty after this card (tuning.budget.reservePerSlot each, or an even share of what's left when
- * that's less), so a $100 deck can still take a $40 key card early, but not one that would leave
- * nothing for the other 60 slots. Pricier cards that fit are shown, just ranked lower (nearBudget).
+ * Nonland slots still empty. The lands still to come (up to the land target) are mostly basics,
+ * which count as free, so no money is kept back for them.
  */
-export function maxCardPrice(deck: Deck, deckPrice: number, slotsAfter: number, credit = 0): number {
+export const openSpellSlots = (st: BudgetView) => Math.max(0, 100 - st.size - Math.max(0, tuning.lands.target - st.lands));
+
+/** What's left of the deck budget for each open nonland slot. */
+export const evenShare = (deck: Deck, st: BudgetView) =>
+  deck.budgetDeck ? Math.max(0, deck.budgetDeck - st.price) / Math.max(1, openSpellSlots(st)) : Infinity;
+
+/**
+ * The most one card can cost right now under the deck cap (feeds, Finish, Upgrade):
+ * - a single-card ceiling: tuning.budget.ceilingShare of the deck budget ($20 on $100), unless
+ *   you set your own per-card cap, which wins;
+ * - and enough kept back for every other open nonland slot (tuning.budget.reservePerSlot each,
+ *   or an even share of what's left once money is tight).
+ * `credit` = money freed by a card leaving in the same move (swap, upgrade cut).
+ */
+export function maxCardPrice(deck: Deck, st: BudgetView, opts: { credit?: number; swap?: boolean; isLand?: boolean } = {}): number {
   if (!deck.budgetDeck) return Infinity;
-  const left = deck.budgetDeck - deckPrice + credit;
-  const after = Math.max(0, slotsAfter);
-  const perSlot = Math.max(0, Math.min(tuning.budget.reservePerSlot, left / (after + 1)));
-  return left - after * perSlot;
+  const B = tuning.budget;
+  const left = deck.budgetDeck - st.price + (opts.credit ?? 0);
+  const after = Math.max(0, openSpellSlots(st) - (opts.swap || opts.isLand ? 0 : 1));
+  // Kept back per open slot: $0.75 when there's plenty; on small budgets 80% of an even share
+  // (never under reserveFloor, the price of bulk commons), so a $15 deck can still take a $2-3 key
+  // card while the feed leans hard on cheap cards (nearBudget + pacing). Never more than an even share.
+  const even = Math.max(0, left / (after + 1));
+  const perSlot = Math.min(even, B.reservePerSlot, Math.max(B.reserveFloor, even * B.reserveTightShare));
+  const room = left - after * perSlot;
+  return deck.budgetCard ? room : Math.min(room, B.ceilingShare * deck.budgetDeck);
 }
 
 /**
- * Why a card breaks the deck's budget caps, or null.
- * `credit` = money freed by a card leaving in the same move (a swap or an upgrade cut),
- * so a deck that's at or over its cap can still swap to cheaper cards.
- * `slotsAfter` = deck slots still empty after this move (money is kept back for them).
+ * Why a card breaks the deck's budget caps, or null (what suggestion feeds hide).
+ * A swap that doesn't raise the total is always fine, even in a deck that's already over.
  */
-export function overBudget(card: Card, deck: Deck, deckPrice: number, credit = 0, slotsAfter = 0): string | null {
+export function overBudget(card: Card, deck: Deck, st: BudgetView, credit = 0, swap = false): string | null {
   const p = priceOf(card);
-  if (p == null) return null;
+  if (p == null || isBasicLand(card)) return null;
   if (deck.budgetCard && p > deck.budgetCard + 1e-9) return 'over card budget';
-  // A swap that doesn't raise the total is always fine, even in a deck that's already over.
-  if (deck.budgetDeck && p > credit && p > maxCardPrice(deck, deckPrice, slotsAfter, credit) + 1e-9) return 'over deck budget';
+  if (deck.budgetDeck && p > credit && p > maxCardPrice(deck, st, { credit, swap, isLand: card.isLand }) + 1e-9) return 'over deck budget';
   return null;
 }
 
-/** Slots still empty after adding one card (or swapping, which fills none). */
-export const slotsAfter = (deckSize: number, swap = false) => Math.max(0, 100 - deckSize - (swap ? 0 : 1));
+/**
+ * Soft pacing: 0..1, how much to push a pricey card down because spending is running ahead of
+ * filling (e.g. 60% of the budget gone with 30% of the deck built). Cheap cards are never pushed.
+ */
+export function budgetPace(card: Card, deck: Deck, st: BudgetView): number {
+  const p = priceOf(card);
+  if (!deck.budgetDeck || !p) return 0;
+  const B = tuning.budget;
+  const ahead = st.price / deck.budgetDeck - st.size / 100;
+  const even = evenShare(deck, st);
+  if (ahead <= 0 || p <= even * B.paceFreeShares) return 0;
+  return Math.min(1, ahead / B.paceFullAhead) * Math.min(1, p / (even * B.paceFullShares));
+}
 
-/** How a card's price sits in the deck budget, for the swipe screen's price pill. */
-export function priceTone(card: Card, deck: Deck, deckPrice: number, deckSize: number): 'pricey' | null {
+/** How a card's price sits in the deck budget, for the swipe screen's price tag (same bar as nearBudget). */
+export function priceTone(card: Card, deck: Deck, st: BudgetView): 'pricey' | null {
   const p = priceOf(card);
   if (p == null || !deck.budgetDeck) return null;
-  const left = deck.budgetDeck - deckPrice;
-  const open = Math.max(1, 100 - deckSize);
-  return p > Math.max(tuning.budget.priceyShare * left, (left / open) * tuning.budget.priceyEvenShares) ? 'pricey' : null;
+  return p > evenShare(deck, st) * tuning.budget.priceyEvenShares || budgetPace(card, deck, st) > 0 ? 'pricey' : null;
 }
 
-/** A short warning for adding a card by hand (search, packages): adds are allowed, just flagged. */
+/** A short warning for adding a card by hand (search): only your actual caps; adds are allowed, just flagged. */
 export function budgetWarning(card: Card, deck: Deck, deckPrice: number): string | null {
-  const why = overBudget(card, deck, deckPrice);
-  if (!why) return null;
-  return why === 'over card budget'
-    ? `Over your ${money(deck.budgetCard!, current, 0)} per-card cap`
-    : `Puts the deck over your ${money(deck.budgetDeck!, current, 0)} budget`;
+  const p = priceOf(card);
+  if (p == null || isBasicLand(card)) return null;
+  if (deck.budgetCard && p > deck.budgetCard + 1e-9) return `Over your ${money(deck.budgetCard, current, 0)} per-card cap`;
+  if (deck.budgetDeck && deckPrice + p > deck.budgetDeck + 1e-9) return `Puts the deck over your ${money(deck.budgetDeck, current, 0)} budget`;
+  return null;
 }
+
+/** Basic lands count as free toward the deck budget. */
+export const isBasicLand = (card: Card) => /^Basic\b/.test(card.typeLine) || /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(card.name);
+
+/** Total price of a deck's cards for the budget: commanders included, basics and maybeboard not. */
+export const priceSum = (cards: { card: Card; qty: number }[]) =>
+  cards.reduce((sum, { card, qty }) => sum + (isBasicLand(card) ? 0 : priceOf(card) || 0) * qty, 0);
 
 /** Does this deck care about prices (any cap, or the bracket 1 "Under $1" rule)? */
 export const hasBudget = (deck: Deck) => !!(deck.budgetCard || deck.budgetDeck || deck.concept?.rules.some((r) => r.key === 'cheap'));

@@ -191,7 +191,7 @@ export const useStore = create<Store>((set, get) => {
     createDeck(partial) {
       const d: Deck = {
         id: uid(), name: partial.name || partial.commanders.join(' + '), commanders: partial.commanders,
-        companion: partial.companion, bracket: partial.bracket ?? 3, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck,
+        companion: partial.companion, bracket: partial.bracket ?? 3, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
         spice: partial.spice, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,

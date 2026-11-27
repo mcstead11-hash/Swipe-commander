@@ -1,4 +1,4 @@
-import { overBudget, priceOf, slotsAfter } from './budget';
+import { overBudget, priceOf, evenShare, budgetPace } from './budget';
 import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
@@ -205,7 +205,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     if (why) return 'companion';
   }
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
-  return overBudget(card, deck, stats.price, credit, slotsAfter(stats.size, credit > 0));
+  return overBudget(card, deck, stats, credit, credit > 0);
   return null;
 }
 
@@ -353,9 +353,11 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Budget pressure
   const price = priceOf(card);
   if (ctx.deck.budgetDeck && price) {
-    const remaining = Math.max(1, ctx.deck.budgetDeck - ctx.stats.price);
-    const slotsLeft = Math.max(1, 100 - ctx.stats.size);
-    if (price > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, price / remaining);
+    // Scaled to what's left per open slot, so on a $15 deck a $1 card is already a big ask.
+    const even = Math.max(0.01, evenShare(ctx.deck, ctx.stats));
+    if (price > even * tuning.budget.priceyEvenShares) signals.nearBudget = Math.min(1, price / (even * tuning.budget.paceFullShares));
+    const pace = budgetPace(card, ctx.deck, ctx.stats);
+    if (pace) signals.budgetPace = pace;
   }
 
   // Bracket 1 concept: the idea behind the deck (flavor, story, art style).
