@@ -164,7 +164,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   };
   const commit = (dir: SwipeDir, fromDrag = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
-    if (dir === 'up' && upStrong) return commitStrong('right');
+    if (dir === 'up' && upStrong && fromDrag) return commitStrong('right'); // only the swipe-up gesture means definitely yes
     pending.current = true;
     if (dir !== 'right' || reduced()) {
       if (navigator.vibrate) navigator.vibrate(8);
@@ -189,10 +189,9 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   // Expose button-triggered swipes
   useEffect(() => {
     const h = (e: Event) => {
-      const d = (e as CustomEvent).detail as SwipeDir | { dir: SwipeDir; strong?: boolean };
-      if (typeof d === 'string') commit(d);
-      else if (d.strong && d.dir !== 'up') commitStrong(d.dir);
-      else commit(d.dir);
+      const a = buttonAction((e as CustomEvent).detail);
+      if (a.strong) commitStrong(a.dir);
+      else commit(a.dir);
     };
     window.addEventListener('sc-swipe', h);
     return () => window.removeEventListener('sc-swipe', h);
@@ -311,7 +310,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
             setMode('idle');
             struck.current = false;
             if (dx < -THRESH) commit('left');
-            else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up');
+            else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up', true);
           }
         }}
         onPointerCancel={() => { setMode('idle'); struck.current = false; endDrag(); }}
@@ -333,6 +332,16 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
       ]}
     </div>
   );
+}
+
+/**
+ * What a button press does. Buttons never take the swipe-up gesture's "definitely yes" meaning:
+ * the Maybe button sends 'up' and must land in the maybe pile, not star the card.
+ */
+export function buttonAction(d: SwipeDir | { dir: SwipeDir; strong?: boolean }): { dir: SwipeDir; strong: false } | { dir: 'right' | 'left'; strong: true } {
+  if (typeof d === 'string') return { dir: d, strong: false };
+  if (d.strong && d.dir !== 'up') return { dir: d.dir, strong: true };
+  return { dir: d.dir, strong: false };
 }
 
 export function swipeVia(dir: SwipeDir, strong = false) {
