@@ -286,14 +286,22 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
   const S = tuning.finish.rounds.staple;
   const ranked = rank(fits, input.pool, ctx, input.identity).filter((s) => !isBlocked(s.card));
   const clamp = (x: number) => Math.max(0, Math.min(1, x));
-  const value = (s: Scored, i: number) => {
+  const popularity = (s: Scored) => {
     const inc = clamp((s.signals['edhrec.inclusion'] ?? 0) / S.inclusionFull);
     const r = s.card.edhrecRank;
-    const global = r ? clamp(1 - Math.log10(r) / Math.log10(S.rankFloor)) : 0;
-    return S.popularity * Math.max(inc, global) + S.fit * (1 - i / Math.max(1, ranked.length))
-      + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - S.mvFrom);
+    return Math.max(inc, r ? clamp(1 - Math.log10(r) / Math.log10(S.rankFloor)) : 0);
   };
-  return ranked.map((s, i) => ({ s, v: value(s, i) })).sort((a, b) => b.v - a.v).slice(0, tuning.finish.rounds.options).map((x) => x.s);
+  const mvFrom = S.mvFrom[role] ?? S.mvFrom.default;
+  const all = ranked.map((s, i) => {
+    const pop = popularity(s);
+    const v = S.popularity * pop + S.fit * (1 - i / Math.max(1, ranked.length))
+      + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom);
+    return { s, v, ok: pop >= S.minPopularity && s.card.mv <= mvFrom + S.mvOverMax };
+  }).sort((a, b) => b.v - a.v);
+  // Proven staples only; dip below the bar just enough to fill the round when the pool is thin.
+  const n = tuning.finish.rounds.options;
+  const good = all.filter((x) => x.ok);
+  return [...good, ...all.filter((x) => !x.ok)].slice(0, n).map((x) => x.s);
 }
 
 /** Merge the accepted adds into the deck's card list (basics stack onto existing copies). */

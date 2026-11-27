@@ -269,7 +269,10 @@ export const tuning = {
       minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
       // Which cards a round shows: widely played staples first, fit with the deck as a tiebreak.
       // popularity = max(EDHREC inclusion for this commander / inclusionFull, overall EDHREC rank on a log scale to rankFloor).
-      staple: { popularity: 1, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.06, mvFrom: 4 },
+      // minPopularity: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
+      // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
+      staple: { popularity: 2, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
+        mvFrom: { ramp: 3, default: 4 } as Record<string, number>, mvOverMax: 2, minPopularity: 0.35 },
     },
   },
   /* ---------- Balance: keep the basics on track while you swipe ----------
@@ -430,7 +433,7 @@ export const tuning = {
     { key: 'removal', label: 'Removal', otags: ['spot-removal', 'removal'], excludeOtags: ['board-wipe', 'sweeper'], target: 8,
       patterns: ['destroy target', 'exile target (creature|artifact|enchantment|permanent|nonland)', 'deals? \\d+ damage to (any )?target', 'return target .* to its owner\'s hand'] },
     { key: 'wipe', label: 'Board Wipes', otags: ['board-wipe', 'sweeper'], target: 3,
-      patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get -\\d', 'each creature deals? .* damage'] },
+      patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get [-−](\\d|x)', 'creatures your opponents control get [-−]', 'damage to each creature', 'return all (creatures|nonland permanents)', 'each creature deals? .* damage'] },
     { key: 'tutor', label: 'Tutors', otags: ['tutor'], excludeOtags: ['tutor-land'], target: 2,
       patterns: ['search your library for an? (card|creature|artifact|enchantment|instant|sorcery|aura|equipment|planeswalker|legendary)'] },
     { key: 'counter', label: 'Counterspells', otags: ['counterspell'], target: 2,

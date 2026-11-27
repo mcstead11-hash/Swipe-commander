@@ -148,3 +148,39 @@ describe('pick rounds lead with staples', () => {
     expect(opts[0]).toBe('Popular Ramp');
   });
 });
+
+describe('pick rounds: quality bar (sample decks)', () => {
+  const mk = (name: string, p: Partial<Card>) => card(name, { typeLine: 'Sorcery', mv: 2, ...p });
+  const B = { identity: ['B'] as Card['identity'], manaCost: '{B}' };
+  const G3 = { identity: ['G'] as Card['identity'], manaCost: '{G}' };
+  const deckOf = (cmdrName: string, identity: Card['identity'], pool: Card[], fillers: Card[]) => ({
+    deck: deck({ commanders: [cmdrName], cards: fillers.map((c) => ({ name: c.name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const })) }),
+    baseline, settings, pool: new Map(), poolCards: pool, landCards: [], identity, combos: { included: [], almost: [] },
+  });
+  it('green ramp: cheap proven staples, not niche or clunky ones', () => {
+    const pool = [
+      mk('Sol Ring X', { ...G3, identity: [], typeLine: 'Artifact', oracle: '{T}: Add {C}{C}.', mv: 1, edhrecRank: 1 }),
+      mk('Cultivate X', { ...G3, oracle: 'Search your library for up to two basic land cards, put one onto the battlefield tapped.', mv: 3, edhrecRank: 12 }),
+      mk('Rampant Growth X', { ...G3, oracle: 'Search your library for a basic land card, put it onto the battlefield tapped.', mv: 2, edhrecRank: 40 }),
+      mk('Niche Shrine X', { ...G3, typeLine: 'Enchantment', oracle: 'Search your library for up to X basic land cards, put them onto the battlefield tapped.', mv: 3, edhrecRank: 9000 }),
+      mk('Clunky Ramp X', { ...G3, oracle: 'Search your library for up to three basic land cards, put them onto the battlefield tapped.', mv: 7, edhrecRank: 300 }),
+    ];
+    seedCards(pool);
+    const fillers = spells.filter((c) => c.name.startsWith('Elf')).slice(0, 20);
+    const opts = stapleOptions(deckOf('Fin Cmdr', ['G'], [...pool, ...fillers], fillers), 'ramp').map((s) => s.card.name);
+    expect(opts.sort()).toEqual(['Cultivate X', 'Rampant Growth X', 'Sol Ring X']);
+  });
+  it('black wipes: cheap popular wipes beat an 8-drop; a thin pool still fills the round', () => {
+    const pool = [
+      mk('Damnation X', { ...B, oracle: 'Destroy all creatures.', mv: 4, edhrecRank: 150 }),
+      mk('Toxic Deluge X', { ...B, oracle: 'All creatures get -X/-X until end of turn.', mv: 3, edhrecRank: 90 }),
+      mk('Big Walker X', { identity: [], manaCost: '{8}', typeLine: 'Legendary Planeswalker', oracle: 'Exile each permanent with mana value X or less that is one or more colors.', mv: 8, edhrecRank: 200 }),
+      mk('Obscure Wipe X', { ...B, oracle: 'Destroy all creatures.', mv: 5, edhrecRank: 15000 }),
+    ];
+    const cmdrB = card('Black Cmdr', { ...B, typeLine: 'Legendary Creature' });
+    seedCards([cmdrB, ...pool]);
+    const opts = stapleOptions(deckOf('Black Cmdr', ['B'], pool, []), 'wipe').map((s) => s.card.name);
+    expect(opts.slice(0, 2).sort()).toEqual(['Damnation X', 'Toxic Deluge X']);
+    expect(opts).toHaveLength(3); // only two clear the bar, so the best of the rest fills the third slot
+  });
+});
