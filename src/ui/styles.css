@@ -801,3 +801,6 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .action-card.challenge b { font-size: 15px; }
 .action-card.challenge span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .action-card.challenge .chev { margin-left: auto; flex: none; }
+/* Challenge: the Both reroll sits centered between the two wheel rerolls, under the prompt */
+.wheels-center .wheel-btn.both { position: static; pointer-events: auto; flex: none; }
+.wheels-center.duo .challenge-card { width: min(100%, 230px, calc((var(--stage) - 128px) / 2 / 1.395)); }
