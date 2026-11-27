@@ -812,7 +812,14 @@ export const tuning = {
     // Moxfield blocks browser requests. Put a CORS proxy prefix here to
     // enable Moxfield link import (see proxy/worker.js), e.g.
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.
-    corsProxy: 'https://jolly-wave-86e5.mcstead11.workers.dev/?url=', // your Cloudflare worker (proxy/worker.js); overridable in Home > Collection & sync
+    corsProxy: 'https://jolly-wave-86e5.mcstead11.workers.dev/?url=', // your Cloudflare worker (proxy/worker.js); overridable in Profile > Advanced
+  },
+  /** Collection links (Profile > Collection). engine/collectionImport.ts */
+  collectionImport: {
+    moxfieldPageSize: 100, // rows per Moxfield page (what Moxfield's own page asks for)
+    archidektPageSize: 100, // Archidekt may ignore this and send its own page size; we follow its "next" links
+    maxPages: 400, // safety stop: ~40k distinct cards on Moxfield
+    pageDelayMs: 250, // pause between pages so big collections don't get rate-limited
   },
 };
 
