@@ -38,7 +38,7 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
   const pillFlags = merged ? flags.filter((f) => f !== 'Two-card combo') : flags;
   const combo = merged ? '⚠ ' + comboText : comboText;
   // Budget decks only: the price, quietly, on the card's corner.
-  const price = cur && deck && stats && hasBudget(deck) ? { text: priceLabel(cur.card), pricey: priceTone(cur.card, deck, stats.price, stats.size) === 'pricey' } : undefined;
+  const price = cur && deck && stats && hasBudget(deck) ? { text: priceLabel(cur.card), pricey: priceTone(cur.card, deck, stats) === 'pricey' } : undefined;
   return (
     <div className="swipe-view">
       {header}

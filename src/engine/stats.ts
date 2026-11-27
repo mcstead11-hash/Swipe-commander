@@ -1,4 +1,4 @@
-import { priceOf } from './budget';
+import { priceOf, isBasicLand } from './budget';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
@@ -52,8 +52,9 @@ export function deckStats(deck: Deck): DeckStats {
   const nonland: Card[] = [];
   const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [];
   const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n)!, qty: 1 })).filter((x) => x.card)];
+  const skipCmdr = deck.budgetSkipCommander ? new Set(deck.commanders) : null;
   for (const { card, qty } of all) {
-    price += (priceOf(card) || 0) * qty;
+    if (!skipCmdr?.has(card.name)) price += (isBasicLand(card) ? 0 : priceOf(card) || 0) * qty; // basics count as free
     if (card.gameChanger) gameChangers.push(card.name);
     const flags = bracketFlagsOf(card);
     if (flags.includes('massLandDenial')) massLandDenial.push(card.name);

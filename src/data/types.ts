@@ -88,6 +88,7 @@ export interface Deck {
   vision?: DeckVision; // direction picked after choosing the commander
   budgetCard?: number; // in settings.currency
   budgetDeck?: number; // in settings.currency
+  budgetSkipCommander?: boolean; // commander(s) don't count toward the deck budget (many budget challenges)
   theme: string;
   cards: DeckCard[];
   skipped: string[]; // swiped left at least once

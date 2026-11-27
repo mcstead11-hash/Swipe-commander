@@ -86,6 +86,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <MoneyInput label="Max per card" value={deck.budgetCard} onChange={(v) => updateDeck({ budgetCard: v })} />
         <MoneyInput label="Max deck" value={deck.budgetDeck} onChange={(v) => updateDeck({ budgetDeck: v })} />
       </div>
+      {deck.budgetDeck && <label className="toggle small"><input type="checkbox" checked={!!deck.budgetSkipCommander} onChange={(e) => updateDeck({ budgetSkipCommander: e.target.checked || undefined })} />Commander Doesn't Count Toward the Budget</label>}
     </div>
   );
 }
