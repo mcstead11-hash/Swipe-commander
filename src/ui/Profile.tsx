@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
-import { parseText, SITE_INFO } from '../engine/importExport';
+import { SITE_INFO } from '../engine/importExport';
+import { CollectionImport } from './CollectionImport';
 import { Icon } from './Icons';
 
 /** First letter of the local profile name, or a person glyph when there isn't one. */
@@ -30,7 +31,6 @@ export function ProfileButton({ onClick }: { onClick: () => void }) {
  */
 export function ProfileScreen({ onBack }: { onBack: () => void }) {
   const { settings, updateSettings } = useStore();
-  const [collText, setCollText] = useState('');
   const [collMsg, setCollMsg] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -84,15 +84,14 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
           <span>Use my collection (boosts cards I own)</span>
         </label>
         <div className="muted small">{settings.collection.length} cards in your collection</div>
-        <textarea className="input" rows={3} placeholder="Paste your collection (one card per line, quantities OK)" value={collText} onChange={(e) => setCollText(e.target.value)} />
-        <div className="row">
-          <button className="btn ghost" disabled={!collText.trim()} onClick={() => {
-            const p = parseText(collText);
-            const names = [...new Set([...settings.collection, ...p.cards.map((c) => c.name)])];
-            updateSettings({ collection: names }); setCollText(''); setCollMsg(`Collection now has ${names.length} cards.`);
-          }}>Add to Collection</button>
-          <button className="btn ghost" disabled={!settings.collection.length} onClick={() => { if (confirm('Clear your collection?')) updateSettings({ collection: [] }); }}>Clear</button>
-        </div>
+        <CollectionImport onAdd={(cards, from) => {
+          const names = [...new Set([...settings.collection, ...cards.map((c) => c.name)])];
+          const added = names.length - settings.collection.length;
+          updateSettings({ collection: names });
+          setCollMsg(`${from}Added ${added.toLocaleString()} new card${added === 1 ? '' : 's'}. Your collection now has ${names.length.toLocaleString()}.`);
+        }} onMsg={setCollMsg}>
+          <button className="btn ghost" disabled={!settings.collection.length} onClick={() => { if (confirm('Clear your collection?')) { updateSettings({ collection: [] }); setCollMsg(''); } }}>Clear</button>
+        </CollectionImport>
         {collMsg && <div className="muted small">{collMsg}</div>}
       </div>
 
