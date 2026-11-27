@@ -31,6 +31,10 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
         <div className="home-actions">
           <button className="action-card primary" onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
           <button className="action-card" onClick={onUpgrade}><Icon name="upgrade" /><b>Upgrade / Finish</b></button>
+          <button className="action-card challenge" onClick={onChallenge}>
+            <Icon name="dice" /><b>Challenge</b><span>Random commander and theme</span>
+            <Icon name="chevron" size={18} className="chev" />
+          </button>
         </div>
       </section>
       {decks.length > 0 && <h5>Your Decks</h5>}
@@ -64,11 +68,6 @@ export function Home({ onNew, onUpgrade, onChallenge, onOpen }: { onNew: () => v
           );
         })}
       </ul>
-      <button className="challenge-tile" onClick={onChallenge}>
-        <span className="challenge-dice"><Icon name="dice" size={26} /></span>
-        <span><b>Challenge</b><span className="muted small">Feeling lucky? Spin for a commander and a theme.</span></span>
-        <Icon name="chevron" size={18} className="chev" />
-      </button>
       <h5>More</h5>
       <div className="tool-list">
         {([['baseline', 'Favorite Decks', 'heart'], ['packages', 'Packages', 'box'], ['settings', 'Collection & Sync', 'sync']] as const).map(([k, label, icon]) => (
