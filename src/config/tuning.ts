@@ -348,16 +348,16 @@ export const tuning = {
     deepCutRank: 3000,
     topMechanics: 3, // how many of the deck's most common mechanics to search for deep cuts
     levels: {
-      1: { label: 'Mild', explore: 0.1, exploreDepth: 25, deepPages: 0, weights: {} },
-      2: { label: 'A little', explore: 0.15, exploreDepth: 40, deepPages: 1,
+      1: { label: 'Mild', blurb: 'Proven picks. Mostly the cards decks like this usually run.', explore: 0.1, exploreDepth: 25, deepPages: 0, weights: {} },
+      2: { label: 'Light', blurb: 'Mostly proven picks, with a few fresh ideas mixed in.', explore: 0.15, exploreDepth: 40, deepPages: 1,
         weights: { 'edhrec.inclusion': 1.5, 'scryfall.popularity': 0.5, mechanicOverlap: 1.5, affinity: 2, 'spice.deepcut': 0.5 } },
-      3: { label: 'Medium', explore: 0.2, exploreDepth: 60, deepPages: 1,
+      3: { label: 'Medium', blurb: 'Fewer generic staples, more cards built around your themes.', explore: 0.2, exploreDepth: 60, deepPages: 1,
         weights: { 'edhrec.inclusion': 0, 'scryfall.popularity': 0, 'edhrec.synergy': 2.5, mechanicOverlap: 2.5, affinity: 2.5, theme: 2.5, 'spice.deepcut': 1 } },
-      4: { label: 'Hot', explore: 0.3, exploreDepth: 100, deepPages: 2,
+      4: { label: 'Hot', blurb: 'Lots of lesser-played cards that fit your themes. Staples only where needed.', explore: 0.3, exploreDepth: 100, deepPages: 2,
         weights: { 'edhrec.inclusion': -1.5, 'scryfall.popularity': -1.5, 'edhrec.synergy': 2, mechanicOverlap: 3, affinity: 3, theme: 3, 'spice.deepcut': 2, roleGap: 2, 'userDecks.frequency': 1 } },
-      5: { label: 'Wild', explore: 0.45, exploreDepth: 200, deepPages: 2,
+      5: { label: 'Wild', blurb: 'Deep cuts and surprises. Hardly any generic staples.', explore: 0.45, exploreDepth: 200, deepPages: 2,
         weights: { 'edhrec.inclusion': -3, 'scryfall.popularity': -3, 'edhrec.synergy': 1.5, mechanicOverlap: 3.5, affinity: 3, theme: 3, 'spice.deepcut': 3, roleGap: 1.5, 'userDecks.frequency': 0.5, jitter: 1 } },
-    } as Record<number, { label: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
+    } as Record<number, { label: string; blurb: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
     // Scryfall query per theme: config/themes.ts (`query`).
   },
 
