@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { deckNotes, bracketStatus } from '../engine/stats';
@@ -48,6 +49,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         ))}
         <span className="muted small">{tuning.brackets[deck.bracket].label}</span>
       </div>
+      <div className="muted small">{bracketHint(deck.bracket)}</div>
       <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
         {status.within ? `Within bracket ${deck.bracket}. Cards that would break it are flagged while you swipe.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
         <div className="muted small">Game Changers: {stats.gameChangers.length}{stats.gameChangers.length ? ` (${stats.gameChangers.join(', ')})` : ''}</div>

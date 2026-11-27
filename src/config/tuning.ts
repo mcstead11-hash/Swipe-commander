@@ -47,6 +47,7 @@ export const tuning = {
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
     stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
+    bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
     unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
@@ -551,6 +552,50 @@ export const tuning = {
     4: { label: 'Optimized', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
     5: { label: 'cEDH', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
   } as Record<number, BracketRule>,
+  /* ---------- Bracket power: source and favor what each bracket wants ----------
+   * Brackets also steer picks (on top of the flags above). Each card gets power tags
+   * (engine/power.ts): Game Changer, fast mana, efficient tutor, free spell, cheap
+   * interaction, and clunky (6+ mana). Per bracket, each tag adds `tags[tag]` score
+   * (negative = pushed down, never hidden). Theme and synergy still lead: these sit
+   * below goal (5) and vision (2.5-6) weights. Starting guesses, to calibrate.
+   */
+  bracketPower: {
+    levels: {
+      1: { tags: { gameChanger: -4, fastMana: -2, tutor: -2.5, freeSpell: -2, cheapInteraction: 0, clunky: 0 } },
+      2: { tags: { gameChanger: -3, fastMana: -1, tutor: -1, freeSpell: -1, cheapInteraction: 0.25, clunky: 0 } },
+      3: { tags: { gameChanger: 1, fastMana: 0.5, tutor: 0.25, freeSpell: 0.25, cheapInteraction: 0.5, clunky: -0.25 } },
+      4: { tags: { gameChanger: 2.5, fastMana: 3, tutor: 2.5, freeSpell: 2, cheapInteraction: 1.25, clunky: -0.75 } },
+      5: { tags: { gameChanger: 3.5, fastMana: 4.5, tutor: 4, freeSpell: 3.5, cheapInteraction: 2, clunky: -1.75 } },
+    } as Record<number, { tags: Record<string, number> }>,
+    maxBoost: 5, // total boost cap per card (a free, fast Game Changer tutor doesn't run away)
+    fastManaMv: 1, // fast mana: nonland mana source at or under this mana value (plus 2-mana sources that make 2+ mana)
+    tutorMv: 2, // full tutor credit at or under this mana value; tutorMv+1 gets 60%, more gets 30%
+    cheapMv: 2, // cheap interaction: removal or counterspell at or under this mana value
+    clunkyMv: 6, // clunky: nonland at or over this mana value
+    // From this bracket, power cards (any positive tag) don't count toward the spice staple cap and
+    // aren't swapped out for on-theme alternatives: an optimized deck wants its Sol Ring and Demonic Tutor.
+    capExemptFrom: 4,
+    // From this bracket, power cards phase in sooner: their early "vegetable" hold-back is multiplied by this.
+    // Theme cards still lead the first picks at every bracket.
+    phaseRelief: { 4: 0.6, 5: 0.35 } as Record<number, number>,
+    // Tutor limits by bracket (phasing): early/late penalties and how many tutors before more are pushed down.
+    tutors: {
+      4: { early: -8, late: 0, cap: 6 },
+      5: { early: -5, late: 0, cap: 99 },
+    } as Record<number, { early: number; late: number; cap: number }>,
+    // Finish pick rounds: score per point of bracket power (popularity counts 2).
+    roundsWeight: 0.5,
+    // Sourcing: extra Scryfall searches (most-played first) so the pool holds what the bracket wants.
+    // Listed searches run at and above their bracket. Pages of 175 cards.
+    searches: [
+      { from: 3, query: 'is:gamechanger', pages: 1 },
+      { from: 4, query: 'mv<=1 o:/add \\{/ -t:land', pages: 1 },
+      { from: 4, query: 'mv=2 (o:"add {C}{C}" OR o:"add two mana" OR o:"add three mana") -t:land', pages: 1 },
+      { from: 4, query: 'otag:tutor -otag:tutor-land mv<=3', pages: 1 },
+      { from: 4, query: '(o:"rather than pay this spell\'s mana cost" OR o:"cast this spell without paying its mana cost")', pages: 1 },
+      { from: 5, query: '(otag:counterspell OR otag:spot-removal) mv<=2', pages: 1 },
+    ],
+  },
   bracketOtags: { massLandDenial: ['mass-land-denial'], extraTurn: ['extra-turn'] },
   bracketPatterns: {
     massLandDenial: ['destroy all lands', 'destroy all (?:[a-z]+, )*(?:[a-z]+,? )?and lands', 'each player sacrifices .* lands', 'lands don\'t untap', 'return all lands', 'exile all lands', 'destroy all nonbasic lands'],
@@ -582,8 +627,8 @@ export const tuning = {
     minGain: 1, // Power up: the add must score at least this much higher than the cut
   },
   upgradeGoals: {
-    powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5 }, cutBias: 'weakest' },
-    powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5 }, cutBias: 'strongest' },
+    powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
+    powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
     budget: { label: 'Cut cost', weights: { nearBudget: -4 }, cutBias: 'priciest' },
     theme: { label: 'Theme shift', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
     // Free text ("more removal", "lean into sacrifice"...): parsed like the deck goal, steers via vision features.

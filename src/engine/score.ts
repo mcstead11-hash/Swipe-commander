@@ -9,6 +9,7 @@ import { themeOfFeature, themeLabel, isThemeKey } from './themes';
 import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple } from './staples';
+import { bracketPower, bracketOf, POWER_LABELS } from './power';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { momentum, steerScore, sideTheme, type Momentum } from './steer';
@@ -338,13 +339,28 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (card.priceUsd > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, card.priceUsd / remaining);
   }
 
+  // Bracket: favor what decks at this bracket want (fast mana, tutors, Game Changers at 4-5), push it down at 1-2.
+  const rule = tuning.brackets[bracketOf(ctx.deck)];
+  const power = card.isLand ? { value: 0 } : bracketPower(card, ctx.deck, {
+    gameChangers: ctx.stats.gameChangers.length < rule.gameChangers, tutors: ctx.stats.tutors.length < rule.tutors,
+  });
+  if (power.value) {
+    signals.bracketPower = power.value;
+    if (power.value > 0 && bracketOf(ctx.deck) >= tuning.bracketPower.capExemptFrom) signals.powerStaple = 1;
+    if (full && power.top && power.value >= 1) reasons.push(`Strong pick for bracket ${bracketOf(ctx.deck)}: ${POWER_LABELS[power.top]}`);
+  }
+
   // Phasing: hold back generic staples early, let them in later (synergistic ones first).
   if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme)) {
     const P = tuning.phasing;
     signals.staplePhase = 1;
     const tutor = isTutor(card);
-    const early = tutor ? P.tutorPenalty : isUbiquitous(card, cand) ? P.ubiquitousPenalty : P.earlyPenalty;
-    const late = tutor ? (tutorCount(ctx.deck) >= P.tutorCap ? P.tutorPenalty : P.tutorLatePenalty) : P.latePenalty;
+    // Higher brackets loosen the tutor limits and let power cards (fast mana, tutors, Game Changers) in sooner.
+    const B = tuning.bracketPower, br = bracketOf(ctx.deck);
+    const T = B.tutors[br] ?? { early: P.tutorPenalty, late: P.tutorLatePenalty, cap: P.tutorCap };
+    let early = tutor ? T.early : isUbiquitous(card, cand) ? P.ubiquitousPenalty : P.earlyPenalty;
+    const late = tutor ? (tutorCount(ctx.deck) >= T.cap ? P.tutorPenalty : T.late) : P.latePenalty;
+    if (!tutor && power.value > 0 && B.phaseRelief[br] !== undefined) early *= B.phaseRelief[br]; // tutors use their own table above
     w.staplePhase = early * (1 - ctx.phase) + late * ctx.phase;
     if (signals.roleGap) {
       signals.roleGap *= ctx.phase;
