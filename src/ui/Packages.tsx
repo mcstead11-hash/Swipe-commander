@@ -107,6 +107,7 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
                   </ul>
                 ) : <div className="muted small">Nothing new to add for these colors.</div>}
                 {plan.overBudget.length > 0 && <div className="muted small">Over your per-card cap: {plan.overBudget.join(', ')}</div>}
+                {plan.overDeckBudget && <div className="muted small">{plan.overDeckBudget}</div>}
                 {plan.unknown.length > 0 && <div className="muted small">Not found: {plan.unknown.join(', ')}</div>}
                 <div className="row wrap">
                   <button className="btn" disabled={!plan.add.length} onClick={async () => {

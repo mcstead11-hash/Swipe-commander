@@ -1,3 +1,4 @@
+import { fitsReserve } from './budget';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -99,7 +100,12 @@ export function planFinish(input: FinishInput): FinishPlan {
   let leftovers: Scored[] = [];
   for (let i = adds.length; i < spellsWanted; i++) {
     const isBlocked = blocker(deck, input, stats);
-    const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
+    const all = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
+    // With a deck budget, keep a little back for every slot still to fill (spells and lands),
+    // so the first picks can't spend it all. If nothing fits that, the plain cap still applies.
+    const slotsAfter = 100 - stats.size - 1;
+    const reserved = all.filter((s) => fitsReserve(s.card, deck, stats.price, slotsAfter));
+    const ranked = reserved.length ? reserved : all;
     const choice = chooseSpell(ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats) });
     if (!choice) break;
     const best = choice.s;
@@ -123,7 +129,15 @@ export function planFinish(input: FinishInput): FinishPlan {
   const nonbasicCount = Math.round(landSlots * share);
   const landBlocked = blocker(deck, input, stats);
   const landRank = rank(input.landCards.filter((c) => !isBasic(c.name)), pool, mk(deck), identity).filter((s) => !landBlocked(s.card));
-  const picks = pickFixingLands(landRank, nonbasicCount, identity, stats);
+  // Each nonbasic is checked against what's left of the budget after the ones before it.
+  let trial = deck;
+  const picks = pickFixingLands(landRank, nonbasicCount, identity, stats).filter(({ s }) => {
+    if (!deck.budgetDeck) return true;
+    const st = deckStats(trial);
+    if (!fitsReserve(s.card, trial, st.price, 100 - st.size - 1)) return false;
+    trial = withCards(trial, [...trial.cards, { name: s.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
+    return true;
+  });
   for (const { s, why } of picks) {
     adds.push({ name: s.card.name, qty: 1, group: 'Lands', reason: why || s.reasons[0] || '', kind: 'land' });
     deck = withCards(deck, [...deck.cards, { name: s.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);

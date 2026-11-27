@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached } from '../data/cards';
-import { planFinish, stapleRoles, stapleOptions, type FinishAdd, type FinishInput } from '../engine/finish';
+import { planFinish, applyAdds, stapleRoles, stapleOptions, type FinishAdd, type FinishInput } from '../engine/finish';
+import { deckStats } from '../engine/stats';
+import { money } from '../engine/budget';
 import type { Card } from '../data/types';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
@@ -115,6 +117,8 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
   const open = Math.max(0, 100 - deck.commanders.length - deck.cards.filter((c) => c.board === 'main').reduce((n, c) => n + c.qty, 0));
   const shortBy = open - total;
   const inList = new Set(list.map((a) => a.name));
+  // With a deck budget, show where the finished deck lands (basics alone can push a tiny budget over).
+  const after = deck.budgetDeck ? deckStats({ ...deck, cards: applyAdds(deck.cards, list) }).price : 0;
 
   const remove = (i: number) => { setItems(list.filter((_, j) => j !== i)); setSwapAt(null); };
   const replace = (i: number, name: string, reason: string) => {
@@ -166,6 +170,7 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
           <div className="muted small">
             {total} of {open} open slots: {spells} spells, {total - spells} lands. Built from your vision, spice, bracket, combo setting and budget.
             {shortBy > 0 && ` ${shortBy} slot${shortBy > 1 ? 's' : ''} left open.`}
+            {deck.budgetDeck ? <> Deck total <span className={after > deck.budgetDeck ? 'over-budget' : undefined}>{money(after, undefined, 0)}</span> of your {money(deck.budgetDeck, undefined, 0)} budget.</> : null}
           </div>
           {(input.picked?.length || input.passed?.length) ? <button className="link small" onClick={onBack}>‹ Back to Picks</button> : null}
           {shortBy > 0 && !loading && <button className="btn ghost small" onClick={() => loadMore()}>Find More Candidates</button>}

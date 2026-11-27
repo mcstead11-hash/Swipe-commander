@@ -1,3 +1,4 @@
+import { overBudget, priceOf, money } from './budget';
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
 import { cached } from '../data/cards';
@@ -26,7 +27,7 @@ export function rankCuts(goal: string, pool: Map<string, Candidate>, ctx: ScoreC
   const cutScore = (s: Scored): number => {
     switch (g.cutBias) {
       case 'strongest': return -((s.signals['edhrec.inclusion'] || 0) + (s.signals['scryfall.popularity'] || 0) + (s.card.gameChanger ? 2 : 0) + (isPowerCard(s.card) ? 1 : 0));
-      case 'priciest': return -(s.card.priceUsd || 0);
+      case 'priciest': return -(priceOf(s.card) || 0);
       case 'offTheme': return (s.signals.theme || 0) + (s.signals['edhrec.theme'] || 0) + (s.signals.affinity || 0);
       case 'offGoal': return goalFit(s) * 10 + s.score; // least on-goal first; among those, the weakest card
       default: return s.score;
@@ -51,7 +52,9 @@ export function upgradePairs(
   if (!g) return [];
   const { cuts, sctx } = rankCuts(goal, pool, ctx);
   const adds = candidates
-    .filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, identity))
+    // The deck cap is checked per pair below, with the cut's price freed up (a deck already at its
+    // cap can still swap down). The per-card cap and everything else apply here.
+    .filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, identity, Infinity))
     .map((c) => scoreCard(c, pool.get(c.name), sctx))
     .sort((a, b) => b.score - a.score);
 
@@ -63,7 +66,9 @@ export function upgradePairs(
     const add = adds.find((a) => {
       if (used.has(a.card.name) || dismissed.has(cut.card.name + '>' + a.card.name)) return false;
       if (cutRoles.length && !a.roles.some((r) => cutRoles.includes(r))) return false;
-      if (goal === 'budget' && (a.card.priceUsd ?? 0) >= (cut.card.priceUsd ?? 0) * 0.8) return false;
+      const addPrice = priceOf(a.card), cutPrice = priceOf(cut.card) ?? 0;
+      if (goal === 'budget' && (addPrice == null || addPrice >= cutPrice * tuning.upgrade.budgetMaxShare)) return false;
+      if (overBudget(a.card, ctx.deck, ctx.stats.price, cutPrice)) return false;
       if (goal === 'powerUp' && a.score < cut.score + tuning.upgrade.minGain) return false; // a clear upgrade, not a sidegrade
       if (goal === 'powerDown' && (a.signals['scryfall.popularity'] || 0) >= (cut.signals['scryfall.popularity'] || 0)) return false;
       if (goal === 'custom' && goalFit(a) <= goalFit(cut)) return false;
@@ -79,7 +84,8 @@ export function upgradePairs(
     };
     let note = role ? `Same role: ${role}` : why[g.cutBias] || 'Weakest fit in the deck';
     if (goal === 'custom') note = add.reasons.find((r) => /vision|theme|🎯/.test(r)) || note;
-    if (goal === 'budget' && cut.card.priceUsd != null && add.card.priceUsd != null) note = `Saves $${(cut.card.priceUsd - add.card.priceUsd).toFixed(2)}`;
+    const cp = priceOf(cut.card), ap = priceOf(add.card);
+    if (goal === 'budget' && cp != null && ap != null) note = `Saves ${money(cp - ap)}`;
     // Other cards that could make room for the same add: same role first, then the next-weakest overall.
     const addRoles = add.roles;
     const others = cuts.filter((c) => c !== cut);

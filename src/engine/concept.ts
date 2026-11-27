@@ -1,3 +1,4 @@
+import { priceOf, symbol, currency } from './budget';
 import { tuning } from '../config/tuning';
 import type { Card, Deck, DeckConcept, ConceptRuleKey } from '../data/types';
 import { fold } from '../data/cards';
@@ -46,7 +47,7 @@ export function breaksConcept(card: Card, c?: DeckConcept): string | null {
   if (!c?.rules.length || /^Basic/.test(card.typeLine)) return null;
   if (rule(c, 'commonsOnly') && card.rarity && card.rarity !== 'common') return 'Commons only';
   if (rule(c, 'noRares') && card.rarity && RARE.has(card.rarity)) return 'No rares';
-  if (rule(c, 'cheap') && (card.priceUsd ?? 0) > tuning.concept.cheapUsd) return `Over $${tuning.concept.cheapUsd}`;
+  if (rule(c, 'cheap') && (priceOf(card) ?? 0) > tuning.concept.cheapUsd) return `Over ${symbol()}${tuning.concept.cheapUsd}`;
   const set = rule(c, 'oneSet')?.value?.trim();
   if (set && card.set && fold(card.set) !== fold(set) && fold(card.setName || '') !== fold(set)) return `Not from ${set}`;
   const type = rule(c, 'oneType')?.value?.trim();
@@ -60,7 +61,7 @@ export function conceptFilters(c?: DeckConcept): string {
   const out: string[] = [];
   if (rule(c, 'commonsOnly')) out.push('r:c');
   else if (rule(c, 'noRares')) out.push('r<=u');
-  if (rule(c, 'cheap')) out.push(`usd<=${tuning.concept.cheapUsd}`);
+  if (rule(c, 'cheap')) out.push(`${currency()}<=${tuning.concept.cheapUsd}`);
   const set = rule(c, 'oneSet')?.value?.trim();
   if (set) out.push(/^[a-z0-9]{2,5}$/i.test(set) ? `e:${set}` : `set:"${set}"`);
   const type = rule(c, 'oneType')?.value?.trim();

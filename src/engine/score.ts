@@ -1,3 +1,4 @@
+import { overBudget, priceOf } from './budget';
 import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
@@ -185,8 +186,12 @@ export function passedSignpost(deck: Deck, name: string): boolean {
   return (deck.swipeCount ?? 0) - (v.passedAt ?? 0) < tuning.feed.resurfaceAfter;
 }
 
-/** Excluded from suggestion feeds (never because of brackets: those are only flagged). */
-export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: string[]): string | null {
+/**
+ * Excluded from suggestion feeds (never because of brackets: those are only flagged).
+ * Budget caps and bracket 1 rules do hide cards, because you set them; search still adds anything.
+ * `credit`: price of a card leaving in the same move (swap, upgrade cut). Infinity skips the deck cap.
+ */
+export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: string[], credit = 0): string | null {
   if (deck.cards.some((c) => c.name === card.name) && !/^Basic/.test(card.typeLine)) return 'in deck';
   const skip = skipState(deck, card.name);
   if (skip) return skip;
@@ -200,8 +205,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     if (why) return 'companion';
   }
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
-  if (deck.budgetCard && (card.priceUsd ?? 0) > deck.budgetCard) return 'over card budget';
-  if (deck.budgetDeck && (card.priceUsd ?? 0) > deck.budgetDeck - stats.price) return 'over deck budget';
+  return overBudget(card, deck, stats.price, credit);
   return null;
 }
 
@@ -347,10 +351,11 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Budget pressure
-  if (ctx.deck.budgetDeck && card.priceUsd) {
+  const price = priceOf(card);
+  if (ctx.deck.budgetDeck && price) {
     const remaining = Math.max(1, ctx.deck.budgetDeck - ctx.stats.price);
     const slotsLeft = Math.max(1, 100 - ctx.stats.size);
-    if (card.priceUsd > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, card.priceUsd / remaining);
+    if (price > (remaining / slotsLeft) * 4) signals.nearBudget = Math.min(1, price / remaining);
   }
 
   // Bracket 1 concept: the idea behind the deck (flavor, story, art style).

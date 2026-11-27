@@ -1,4 +1,5 @@
-import type { Card, Color } from './types';
+import type { Card, Color, Currency } from './types';
+import { tuning } from '../config/tuning';
 import { scryfallFetch } from './http';
 import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
 
@@ -16,6 +17,17 @@ export const nameQuery = (q: string) => fold(q).split(' ').filter(Boolean).map((
 export const frontFace = (name: string) => name.split(' // ')[0];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Scryfall prices are strings ("0.25") or null. */
+const num = (v: unknown): number | null => {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+/** Cached before prices were dated, or older than tuning.budget.priceMaxAgeDays: fetch again when online. */
+export const isStale = (c: Card, now = Date.now()) =>
+  !c.rarity || !c.fetchedAt || now - c.fetchedAt > tuning.budget.priceMaxAgeDays * 86400e3;
+
 export function trimCard(c: any): Card {
   const faces: any[] = c.card_faces || [];
   const front = faces[0] || c;
@@ -27,7 +39,8 @@ export function trimCard(c: any): Card {
     : faces.map((f) => f.image_uris?.normal).filter(Boolean);
   const oracle = c.oracle_text ?? faces.map((f) => f.oracle_text || '').join('\n//\n');
   const isLand = /\bLand\b/.test(frontType);
-  const price = c.prices?.usd ?? c.prices?.usd_foil ?? c.prices?.usd_etched;
+  const usd = num(c.prices?.usd) ?? num(c.prices?.usd_foil) ?? num(c.prices?.usd_etched);
+  const eur = num(c.prices?.eur) ?? num(c.prices?.eur_foil) ?? num(c.prices?.eur_etched);
   return {
     name: c.name,
     id: c.id,
@@ -39,7 +52,9 @@ export function trimCard(c: any): Card {
     colors: (c.colors || front.colors || []) as Color[],
     identity: (c.color_identity || []) as Color[],
     images,
-    priceUsd: price != null ? Number(price) : null,
+    priceUsd: usd,
+    priceEur: eur,
+    fetchedAt: Date.now(),
     edhrecRank: c.edhrec_rank ?? null,
     gameChanger: !!c.game_changer,
     keywords: c.keywords || [],
@@ -80,9 +95,9 @@ export async function getCards(names: string[]): Promise<Map<string, Card>> {
   if (missing.length) {
     const fromDb = (await kvGetMany<Card>('cards', missing)).filter(Boolean) as Card[];
     remember(fromDb);
-    // Cards cached before printing details (rarity, set, flavor, artist) existed are fetched again once;
-    // if that fails (offline) the cached copy is still used.
-    const stale = new Set(fromDb.filter((c) => !c.rarity).map((c) => norm(c.name)));
+    // Cards cached before printing details existed, or whose prices are over a week old, are fetched
+    // again; if that fails (offline) the cached copy is still used.
+    const stale = new Set(fromDb.filter((c) => isStale(c)).map((c) => norm(c.name)));
     missing = missing.filter((n) => !mem.has(n) || stale.has(n));
   }
   for (let i = 0; i < missing.length; i += 75) {
@@ -111,6 +126,61 @@ export async function getCards(names: string[]): Promise<Map<string, Card>> {
 
 export async function getCard(name: string): Promise<Card | undefined> {
   return (await getCards([name])).get(norm(name));
+}
+
+/**
+ * Budget prices use each card's cheapest printing (what budget lists go by), not the default
+ * printing Scryfall returns by name, which is often a newer, pricier reprint. Batched exact-name
+ * searches with prefer:usd-low (or eur-low) find it; only the price is taken, so art and printing
+ * details stay as they were. Looked up again after tuning.budget.priceMaxAgeDays.
+ * Returns how many cards got cheaper.
+ */
+export async function refreshLowPrices(names: string[], cur: Currency = 'usd', now = Date.now()): Promise<number> {
+  const maxAge = tuning.budget.priceMaxAgeDays * 86400e3;
+  const seen = new Set<string>();
+  const todo: Card[] = [];
+  for (const n of names) {
+    const c = mem.get(norm(n));
+    if (!c || seen.has(c.name) || isBasic(c.name)) continue;
+    seen.add(c.name);
+    if (c.lowPriceAt && c.lowPriceCur === cur && now - c.lowPriceAt < maxAge) continue;
+    todo.push(c);
+  }
+  let cheaper = 0;
+  const N = tuning.budget.lowPriceBatch;
+  for (let i = 0; i < todo.length; i += N) {
+    const batch = todo.slice(i, i + N);
+    const q = `(${batch.map((c) => `!"${frontFace(c.name).replace(/"/g, '')}"`).join(' or ')}) prefer:${cur}-low`;
+    let url: string | null = `${API}/cards/search?unique=cards&q=${encodeURIComponent(q)}`;
+    const updated: Card[] = [];
+    let answered = true;
+    try {
+      while (url) {
+        const res = await scryfallFetch(url);
+        if (!res.ok) { answered = res.status === 404; break; } // 404 = none matched; anything else: try again next time
+        const json: any = await res.json();
+        for (const raw of json.data || []) {
+          const c = mem.get(norm(raw.name)) || mem.get(norm(frontFace(raw.name)));
+          if (!c || !batch.includes(c)) continue;
+          const t = trimCard(raw);
+          const low = cur === 'eur' ? t.priceEur : t.priceUsd;
+          const key = cur === 'eur' ? 'priceEur' : 'priceUsd';
+          const was = c[key] ?? null;
+          const next = low != null && (was == null || low < was) ? low : was;
+          if (next !== was) cheaper++;
+          updated.push({ ...c, [key]: next, lowPriceAt: now, lowPriceCur: cur });
+        }
+        url = json.has_more ? json.next_page : null;
+      }
+    } catch {
+      continue; // offline: keep default-printing prices
+    }
+    // Names Scryfall didn't return still count as looked up, so they aren't asked about on every open.
+    if (answered) for (const c of batch) if (!updated.some((u) => u.name === c.name)) updated.push({ ...c, lowPriceAt: now, lowPriceCur: cur });
+    remember(updated);
+    if (updated.length) await kvSetMany('cards', updated.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
+  }
+  return cheaper;
 }
 
 /** Run a Scryfall search; returns up to `pages` pages of trimmed cards. Cached for a day. */

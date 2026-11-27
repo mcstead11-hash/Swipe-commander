@@ -1,3 +1,4 @@
+import { MoneyInput } from './MoneyInput';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card, Color } from '../data/types';
@@ -119,7 +120,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
             {COLORS.map((c) => <button key={c} className={'chip pip pip-' + c + (filters.colors.includes(c) ? ' on' : '')} onClick={() => toggleColor(c)} aria-label={c}><ManaSymbol s={c} /></button>)}
           </div>
           <label className="toggle small"><input type="checkbox" checked={filters.exactColors} onChange={(e) => setFilters({ ...filters, exactColors: e.target.checked })} />Exactly these colors (otherwise within them)</label>
-          <label className="field">Max commander price $<input className="input" inputMode="decimal" value={filters.maxPrice ?? ''} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value ? Number(e.target.value) : undefined })} /></label>
+          <MoneyInput label="Max commander price" value={filters.maxPrice} onChange={(v) => setFilters({ ...filters, maxPrice: v })} />
         </div>
       )}
       <div className="wheels-stage">

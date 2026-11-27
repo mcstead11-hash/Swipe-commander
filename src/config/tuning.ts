@@ -514,6 +514,14 @@ export const tuning = {
     curveHeavyBy: 3, // a mana value bucket this many over target = "heavy on N-drops"
   },
 
+  /* ---------- Prices and budget caps (engine/budget.ts) ---------- */
+  budget: {
+    eurPerUsd: 0.92, // only for cards missing a price in your currency (shown with ≈)
+    reservePerSlot: 0.25, // Finish keeps this much of the deck budget back per slot still to fill
+    priceMaxAgeDays: 7, // cached cards are fetched again after this, so prices stay current
+    lowPriceBatch: 20, // names per cheapest-printing lookup (Scryfall search, prefer:usd-low)
+  },
+
   /* ---------- Swap stack ---------- */
   swap: {
     mvRange: 1, // replacement mana value within +/- this
@@ -562,7 +570,7 @@ export const tuning = {
     wordsForFull: 1, // a card matching this many words of the idea counts as a full fit
     maxWords: 4, // Scryfall searches per idea (one per word)
     searchPages: 2,
-    cheapUsd: 1, // "Under $1" rule
+    cheapUsd: 1, // "Under $1" rule (in your currency: Under €1 when prices are in euros)
     roundBoost: 4, // signpost rounds: boost for cards that fit the idea
     // Finish at bracket 1: fill roles with on-concept cards even if they're a bit weaker.
     finish: { stapleCap: 0.15, swapSpice: 5, roundsThemeFit: 2.5 },
@@ -643,6 +651,7 @@ export const tuning = {
   upgrade: {
     cutOptions: 4, // other cards offered as the cut for each suggested add
     minGain: 1, // Power up: the add must score at least this much higher than the cut
+    budgetMaxShare: 0.8, // Cut cost: the add must cost at most this share of the cut (and have a known price)
   },
   upgradeGoals: {
     powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },

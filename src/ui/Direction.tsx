@@ -1,3 +1,4 @@
+import { symbol } from '../engine/budget';
 import { useEffect, useMemo, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
@@ -435,7 +436,7 @@ export function ConceptForm({ value, onChange, compact = false }: { value: DeckC
       {words.length > 0 && <div className="muted small">Looking for cards with: {words.join(', ')} (in the name, type, text, flavor text or artist)</div>}
       <h5>Your Rules <span className="muted small">(optional, only cards that follow them are suggested)</span></h5>
       <div className="chips">
-        {CONCEPT_RULES.map((r) => <button key={r.key} className={'chip' + (has(r.key) ? ' on' : '')} onClick={() => toggle(r.key)}>{r.label}</button>)}
+        {CONCEPT_RULES.map((r) => <button key={r.key} className={'chip' + (has(r.key) ? ' on' : '')} onClick={() => toggle(r.key)}>{r.label.replace('$', symbol())}</button>)}
       </div>
       {CONCEPT_RULES.filter((r) => r.ask && has(r.key)).map((r) => (
         <label key={r.key} className="field">{r.ask}

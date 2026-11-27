@@ -1,3 +1,5 @@
+import { MoneyInput } from './MoneyInput';
+import { money } from '../engine/budget';
 import { useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
@@ -31,7 +33,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
     <div className="pad">
       <div className="overview-top">
         <div><b>{stats.size}</b><span className="muted">/100 cards</span></div>
-        <div><b>${stats.price.toFixed(0)}</b><span className="muted">{deck.budgetDeck ? ` / $${deck.budgetDeck}` : ''}</span></div>
+        <div><b className={deck.budgetDeck && stats.price > deck.budgetDeck ? 'over-budget' : undefined}>{money(stats.price, undefined, 0)}</b><span className="muted">{deck.budgetDeck ? ` / ${money(deck.budgetDeck, undefined, 0)}` : ''}</span></div>
         <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
         <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
       </div>
@@ -81,8 +83,8 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       </div>
       {deck.theme && <label className="field">Theme notes (older decks; the goal now covers this)<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>}
       <div className="row">
-        <label className="field">Max per card $<input className="input" inputMode="decimal" value={deck.budgetCard ?? ''} onChange={(e) => updateDeck({ budgetCard: e.target.value ? Number(e.target.value) : undefined })} /></label>
-        <label className="field">Max deck $<input className="input" inputMode="decimal" value={deck.budgetDeck ?? ''} onChange={(e) => updateDeck({ budgetDeck: e.target.value ? Number(e.target.value) : undefined })} /></label>
+        <MoneyInput label="Max per card" value={deck.budgetCard} onChange={(v) => updateDeck({ budgetCard: v })} />
+        <MoneyInput label="Max deck" value={deck.budgetDeck} onChange={(v) => updateDeck({ budgetDeck: v })} />
       </div>
     </div>
   );

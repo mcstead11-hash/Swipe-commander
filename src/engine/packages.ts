@@ -1,3 +1,5 @@
+import { priceOf, money } from './budget';
+import { deckStats } from './stats';
 import type { Card, CardPackage, Deck } from '../data/types';
 import { cached, fitsIdentity, norm } from '../data/cards';
 
@@ -8,6 +10,7 @@ export interface PackagePlan {
   inDeck: string[]; // already in the deck
   offColor: string[]; // outside the commander's colors
   overBudget: string[]; // over the per-card cap
+  overDeckBudget?: string; // adding the rest would take the deck past its budget (still added, just flagged)
   unknown: string[]; // not found on Scryfall
 }
 
@@ -20,8 +23,12 @@ export function planPackage(pkg: CardPackage, deck: Deck, identity: string[]): P
     if (!card) { plan.unknown.push(name); continue; }
     if (inDeck.has(norm(card.name))) plan.inDeck.push(card.name);
     else if (!fitsIdentity(card, identity as Card['identity']) || !card.legalCommander) plan.offColor.push(card.name);
-    else if (deck.budgetCard && (card.priceUsd ?? 0) > deck.budgetCard) plan.overBudget.push(card.name);
+    else if (deck.budgetCard && (priceOf(card) ?? 0) > deck.budgetCard) plan.overBudget.push(card.name);
     else plan.add.push(card);
+  }
+  if (deck.budgetDeck) {
+    const total = deckStats(deck).price + plan.add.reduce((s, c) => s + (priceOf(c) || 0), 0);
+    if (total > deck.budgetDeck + 1e-9) plan.overDeckBudget = `Takes the deck to ${money(total, undefined, 0)}, over your ${money(deck.budgetDeck, undefined, 0)} budget`;
   }
   return plan;
 }

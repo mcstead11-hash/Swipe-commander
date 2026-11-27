@@ -1,3 +1,4 @@
+import { currency } from './budget';
 import { definingThemes, themeLabel } from './themes';
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
@@ -13,7 +14,7 @@ export function commanderQuery(f: ChallengeFilters): string {
   // Backgrounds can roll too: the partner wheel then finds a creature that chooses one.
   const parts = ['is:commander', 'legal:commander'];
   if (f.colors.length) parts.push(`id${f.exactColors ? '=' : '<='}${f.colors.join('').toLowerCase()}`);
-  if (f.maxPrice) parts.push(`usd<=${f.maxPrice}`);
+  if (f.maxPrice) parts.push(`${currency()}<=${f.maxPrice}`);
   return parts.join(' ');
 }
 
@@ -59,7 +60,7 @@ export function partnerQuery(c: Card, f: ChallengeFilters, withFilters = true): 
   const parts = [pk.query, 'legal:commander', `-!"${c.name}"`];
   if (withFilters && pk.kind !== 'partnerWith') {
     if (f.colors.length) parts.push(`id<=${f.colors.join('').toLowerCase()}`);
-    if (f.maxPrice) parts.push(`usd<=${f.maxPrice}`);
+    if (f.maxPrice) parts.push(`${currency()}<=${f.maxPrice}`);
   }
   return parts.join(' ');
 }

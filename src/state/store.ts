@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
-import { getCards, cached, norm, search, identityQuery } from '../data/cards';
+import { getCards, cached, norm, search, identityQuery, refreshLowPrices } from '../data/cards';
+import { setCurrency, currency, hasBudget } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures } from '../data/http';
 import { sources } from '../sources';
@@ -143,6 +144,14 @@ export const useStore = create<Store>((set, get) => {
     };
   };
 
+  /** Budget decks: price every card at its cheapest printing (in the background), then re-rank. */
+  const lowPrices = (d: Deck) => {
+    const names = [...d.commanders, ...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
+    refreshLowPrices(names, currency()).then(() => {
+      if (get().currentDeckId === d.id) set({ poolVersion: get().poolVersion + 1 });
+    }).catch(() => undefined);
+  };
+
   const mergeCandidates = async (cands: Candidate[]) => {
     const pool = new Map(get().pool);
     for (const c of cands) {
@@ -227,6 +236,7 @@ export const useStore = create<Store>((set, get) => {
       await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
       set({ loading: '', loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
+      if (hasBudget(d)) lowPrices(d);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(identity)).then((did) => {
         if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
@@ -433,8 +443,15 @@ export const useStore = create<Store>((set, get) => {
     },
 
     updateSettings(patch) {
+      const curChanged = patch.currency && patch.currency !== (get().settings.currency ?? 'usd');
       set({ settings: { ...get().settings, ...patch } });
       persist();
+      if (curChanged) {
+        setCurrency(patch.currency);
+        set({ poolVersion: get().poolVersion + 1 }); // re-price the deck and re-rank
+        const d = deck();
+        if (d && hasBudget(d)) lowPrices(d);
+      }
     },
 
     savePackage(p) {
@@ -497,3 +514,6 @@ export const useStore = create<Store>((set, get) => {
 });
 
 export const useDeck = () => useStore((s) => s.decks.find((d) => d.id === s.currentDeckId));
+
+// Prices follow the currency setting everywhere (engine code reads it from budget.ts).
+useStore.subscribe((s) => setCurrency(s.settings.currency));
