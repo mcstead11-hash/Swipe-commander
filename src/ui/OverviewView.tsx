@@ -1,3 +1,4 @@
+import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
 import { money } from '../engine/budget';
 import { useState } from 'react';
@@ -74,9 +75,10 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       <p className="muted small">Copies the list and opens {SITE_INFO[site].label} so you can paste it in. You can switch sites under Home &gt; Collection &amp; Sync.</p>
 
       <h5>Deck settings</h5>
-      <label className="field">Spice: {deck.spice ?? tuning.spice.default} ({tuning.spice.levels[deck.spice ?? tuning.spice.default].label})
-        <input type="range" min={1} max={5} step={1} value={deck.spice ?? tuning.spice.default} onChange={(e) => updateDeck({ spice: Number(e.target.value) })} style={{ accentColor: 'var(--accent)' }} />
-      </label>
+      <div className="field">Spice
+        <div className="muted small">How adventurous your suggestions are</div>
+        <SpiceSteps level={deck.spice ?? tuning.spice.default} onChange={(n) => updateDeck({ spice: n })} />
+      </div>
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />
         {combos.available === false && <div className="muted small">Couldn't reach Commander Spellbook just now, so combos aren't being checked. It retries as you build.</div>}

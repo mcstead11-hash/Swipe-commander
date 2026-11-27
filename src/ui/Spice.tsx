@@ -1,27 +1,64 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { spiceLevel } from '../engine/score';
 
-/** Small chili pill at the top of the swipe screen; tap for a 1-5 slider. */
+const LEVELS = [1, 2, 3, 4, 5];
+
+/** Five tappable chilies (1-5), the level's name and a plain line on what it does to picks. */
+export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: number) => void }) {
+  const info = tuning.spice.levels[level];
+  return (
+    <div className="spice-steps">
+      <div className="spice-row" role="radiogroup" aria-label="Spice level">
+        {LEVELS.map((n) => (
+          <button
+            key={n}
+            role="radio"
+            aria-checked={n === level}
+            aria-label={`${tuning.spice.levels[n].label} (${n} of 5)`}
+            className={'spice-step' + (n <= level ? ' lit' : '') + (n === level ? ' cur' : '')}
+            onClick={() => onChange(n)}
+          >🌶</button>
+        ))}
+      </div>
+      <div className="spice-name">{info.label}</div>
+      <div className="spice-blurb">{info.blurb}</div>
+    </div>
+  );
+}
+
+/** Small chili pill at the top of the swipe screen; tap to pick how adventurous the suggestions are. */
 export function SpiceControl() {
   const deck = useDeck();
   const updateDeck = useStore((s) => s.updateDeck);
   const [open, setOpen] = useState(false);
+  const [note, setNote] = useState(false);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!deck) return null;
   const level = spiceLevel(deck);
+  const pick = (n: number) => {
+    if (n === level) return;
+    updateDeck({ spice: n });
+    setNote(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setNote(false), 2200);
+  };
   return (
     <div className="spice">
-      <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice level ${level}`} title={`Spice ${level} of 5: how deep the suggestions go. Tap to change.`}>
-        <span>🌶</span><b>{level}</b><span className="muted">Spice</span>
+      <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`}>
+        <span aria-hidden>🌶</span>
+        <span>{tuning.spice.levels[level].label}</span>
       </button>
       {open && (
         <>
           <div className="spice-scrim" onClick={() => setOpen(false)} />
           <div className="spice-pop">
-            <div className="spice-head"><b>Spice {level}</b><span className="muted small">{tuning.spice.levels[level].label}</span></div>
-            <input type="range" min={1} max={5} step={1} value={level} onChange={(e) => updateDeck({ spice: Number(e.target.value) })} />
-            <div className="spice-ends muted small"><span>Consensus</span><span>Deep cuts</span></div>
+            <div className="spice-title">Spice</div>
+            <div className="muted small">How adventurous your suggestions are</div>
+            <SpiceSteps level={level} onChange={pick} />
+            <div className={'spice-note' + (note ? ' show' : '')} aria-live="polite">{note ? 'Feed reshuffled' : ''}</div>
           </div>
         </>
       )}
