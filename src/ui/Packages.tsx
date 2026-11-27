@@ -42,7 +42,7 @@ export function PackageEditor({ pkg, initial, onClose }: { pkg?: CardPackage; in
   );
 }
 
-/** Home screen list of packages. */
+/** Profile list of packages. */
 export function PackagesPanel() {
   const packages = useStore((s) => s.packages);
   const [editing, setEditing] = useState<CardPackage | 'new' | null>(null);
