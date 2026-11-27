@@ -6,6 +6,7 @@ import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
 import { themesOf, definingThemes, themeOfFeature } from './themes';
 import { isMechanic, chipKey, chipLabel } from './score';
+import { popularity } from './quality';
 import { isGenericStaple } from './phase';
 import { steerFeatures } from './steer';
 
@@ -28,6 +29,8 @@ export function directionScore(c: Card, cand?: Candidate) {
   let v = (s['edhrec.synergy'] ?? 0) * 3 + (s['edhrec.inclusion'] ?? 0) + (s['spellbook.combo'] ?? 0) + (s['edhrec.theme'] ?? 0);
   v += Math.min(1, mech(c).size / 4) * 0.5;
   if (isGenericStaple(c, cand)) v -= 3;
+  // A theme's flag-bearer should be a card worth playing, not its least-played example.
+  if (tuning.quality.on) v += (popularity(c, s).v - 0.5) * tuning.quality.signpostWeight;
   return v;
 }
 

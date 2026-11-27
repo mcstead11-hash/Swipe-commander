@@ -973,3 +973,18 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .details-swipe .btn.ghost { flex: 1 1 0; }
 .details-swipe .btn:not(.ghost) { flex: 1 1 100%; }
 .back-to-swipe { flex: 1 1 auto; }
+/* Quality and Fit grades in the card drill-down */
+.grades { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.grade { background: var(--panel-2); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.grade-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.grade-meter { flex: 1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.grade-meter span { display: block; height: 100%; background: var(--muted); border-radius: 3px; }
+.grade-meter span.high { background: var(--accent); }
+.grade-meter span.low { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.grade-num { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 500; }
+/* Payoffs and enablers */
+.balance-row { margin: 10px 0 16px; }
+.balance-row .chips { margin: 6px 0; }
+.seg.small button { font-size: 12px; padding: 6px 10px; }
+.balance-steer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.chip.small { font-size: 12px; padding: 5px 10px; }

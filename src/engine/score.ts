@@ -16,6 +16,8 @@ import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { momentum, steerScore, sideTheme, type Momentum } from './steer';
+import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
+import { balanceBoost } from './themeBalance';
 
 export interface Scored {
   card: Card;
@@ -23,6 +25,7 @@ export interface Scored {
   signals: Record<string, number>;
   reasons: string[];
   roles: string[];
+  grades?: Grades; // Quality and Fit (engine/quality.ts); left out for lands
 }
 
 export interface ScoreContext {
@@ -37,7 +40,17 @@ export interface ScoreContext {
   comboMap?: Map<string, Combo[]>; // cards that would complete a 2-3 card infinite
   momentum?: Momentum | null; // pull from your last swipes (computed by rank() when left out; null = off)
   stapleCapped?: boolean; // swipe feed: the deck already has its spice share of off-theme staples (feedStaplesCapped)
+  peers?: PeerIndex; // the ranked pool by job and mana value, so Quality compares a card with its peers (rank() fills it in)
 }
+
+/**
+ * Signals that say "you'd want this card" (theme, goal, steering, role gaps...). Their positive part only counts
+ * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
+ */
+export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
+  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
+/** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
+export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
 /** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
 export function featureSimilarity(a: string[], b: string[]) {
@@ -370,6 +383,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
+  // Payoffs vs enablers: one of your themes is short on one side and this card is on it.
+  const bal = balanceBoost(card, ctx.deck);
+  if (bal) { signals.themeBalance = bal.value; full && reasons.unshift(bal.reason); }
+
   // 🎯 More like the cards you marked "what I'm looking for"
   if (!card.isLand && ctx.deck.vision?.perfect?.length) {
     const targets = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean) as Card[];
@@ -479,15 +496,33 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
 
-  let score = 0;
-  for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
+  // Quality and Fit: a card has to clear both (tuning.quality).
+  const grades = card.isLand ? undefined : gradeCard(card, cand, ctx.deck, signals, ctx.peers);
+  const gated = tuning.quality.on && !!grades;
+  const roleCard = roles.some((r) => tuning.phasing.stapleRoles.includes(r));
+  const fGate = gated && !roleCard ? grades!.fGate : 1;
+  let score = 0, want = 0, popular = 0;
+  for (const [k, v] of Object.entries(signals)) {
+    const c = v * (w[k] ?? 0);
+    if (gated && c > 0 && WANT_SIGNALS.has(k)) want += c;
+    else if (gated && c > 0 && POPULAR_SIGNALS.has(k)) popular += c;
+    else score += c;
+  }
+  if (gated) score += want * grades!.qGate + popular * fGate;
   // At higher spice, lead the "why" with synergy and put popularity last.
-  if (!full) return { card, score, signals, reasons, roles };
+  if (!full) return { card, score, signals, reasons, roles, grades };
   const all = [...(cand?.reasons || []), ...tidyReasons(reasons)];
   const ordered = spiceLevel(ctx.deck) >= 3
     ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))]
     : all;
-  return { card, score, signals, reasons: ordered, roles };
+  return { card, score, signals, reasons: ordered, roles, grades };
+}
+
+/** Quality and Fit in plain words for the drill-down, e.g. "Quality 2/10: Rarely played (EDHREC #20,648)". */
+export function gradeLines(s: Scored): { quality: string; fit: string } | undefined {
+  if (!s.grades) return undefined;
+  const w = gradeWords(s.card, s.grades);
+  return { quality: w.quality, fit: w.fit };
 }
 
 export function rank(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[]): Scored[] {
@@ -505,6 +540,7 @@ export function finish<T>(g: Generator<void, T>): T {
  */
 export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[], sliceMs = Infinity): Generator<void, Scored[]> {
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
+  if (!ctx.peers) ctx = { ...ctx, peers: peerIndex(cards, pool) };
   // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
   const ranked: Scored[] = [];
   let t = sliceMs < Infinity ? performance.now() : 0;

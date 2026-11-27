@@ -50,6 +50,7 @@ export const tuning = {
     stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
     bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
     concept: 6, // bracket 1: fits the deck's concept (words of the idea in name, types, text, flavor text or artist)
+    themeBalance: 6, // one of your themes is short on enablers (or payoffs) and this card is one (themeBalance below)
     unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
@@ -439,6 +440,134 @@ export const tuning = {
     clamp: 3, // max absolute affinity per feature
     decay: 0.97, // each swipe, this deck's existing taste fades a little so early picks don't dominate
     saturateAt: 10, // once this many deck cards share a mechanic, matching it counts for less
+  },
+
+  /* ---------- Two grades per card: Quality and Fit (engine/quality.ts) ----------
+   * Quality (0-10): is it a good card? How widely it's played (EDHREC rank overall, share of this
+   * commander's decks, share of the matching theme page's decks, your favorite decks), then compared
+   * with cards that do the same job (same theme or role) at about the same mana value.
+   * Fit (0-10): does it do what this deck is about? Its themes against your goal, vision and the
+   * themes you keep picking: a real payoff or engine scores high, a passing mention low.
+   * The score needs both: every positive "want" signal (goal, vision, steering, role gap...) is
+   * multiplied by a quality gate, and positive popularity signals by a fit gate. So a bad card can't
+   * ride a theme to the top, and a good card can't ride popularity past your themes (it still comes
+   * in through role slots: roleGap, the balance slot, Finish). Starting guesses, to calibrate live.
+   */
+  quality: {
+    on: true, // false = old additive scoring (the eval harness compares both)
+    // Absolute popularity from Scryfall's EDHREC rank: a logistic curve on log10(rank).
+    rankMid: 6000, // rank that reads as 50% (a decent, playable card)...
+    rankSlope: 3, // ...how sharply it falls off around there (rank 1,000 ≈ 0.9, 20,000 ≈ 0.17)
+    noRank: 0.4, // no EDHREC rank at all (brand-new card): unknown, a bit below middling
+    inclusionFull: 0.35, // in this share of this commander's decks = full marks (square-root curve below that)
+    themeInclusionFull: 0.3, // same for the matching EDHREC theme page
+    favoriteFull: 0.5, // same for your favorite decks
+    // Compared with peers: cards in the pool that share a job (a defining theme, a role, a tribe it cares
+    // about) within mvWindow mana. Percentile of popularity among them, best job counts.
+    relativeShare: 0.35, // Quality = 10 × ((1 - relativeShare) × popularity + relativeShare × percentile)
+    mvWindow: 1,
+    minPeers: 6, // fewer peers than this: no comparison (percentile = its own popularity)
+    gameChangerMin: 8, // a Game Changer is at least this good
+    // The bar Quality must clear before the "want" signals count in full. Lower spice = pickier.
+    barBySpice: { 1: 5, 2: 4.25, 3: 3.75, 4: 3.25, 5: 3 } as Record<number, number>,
+    gateWidth: 0.9, // softness of the bar (Quality points); about ±2 widths from full to floor
+    gateFloor: 0.08, // a card far below the bar keeps this share of its want signals
+    // Fit gate on popularity: an off-theme popular card keeps this share of its popularity score.
+    fit: {
+      payoff: 1, // the theme is one of the card's defining themes, from a Scryfall tag or keyword, or 2+ text rules
+      leans: 0.8, // defining theme from one text rule
+      touches: 0.45, // has the theme, but it's not what the card is about
+      once: 0.25, // a one-shot mention of a repeating mechanic
+      tribeCares: 1, // its text cares about your tribe (a lord, a tribal payoff)
+      tribeBody: 0.55, // just is one of your tribe
+      tag: 0.8, // a Scryfall tag or keyword in your vision that isn't a taxonomy theme
+      enabler: 0.75, // makes one of your themes happen (themeBalance enablers: an extra land drop for landfall)
+      secondHit: 0.2, // each further theme of yours it hits adds this (up to 1)
+      themePage: 0.5, // on the matching EDHREC theme page: at least this (plus its inclusion there)
+      synergyFrom: 0.2, // EDHREC synergy with your commander at or above this counts as fit...
+      synergyBase: 0.4, // ...at least this plus the synergy
+      affinityActiveAt: 1, // a theme you've picked enough (deck taste this high) counts as one of your themes
+      bar: 3.5, // Fit the popularity gate centers on
+      gateWidth: 1.2,
+      gateFloor: 0.35,
+    },
+    // Swipe learning blames the weaker grade.
+    learning: {
+      goodQuality: 7, // a no on a card at least this good that's on theme is a mild "not this theme right now"
+      onTheme: 5, // Fit at or above this = on one of your themes
+      qualityNoThemeShare: 0.1, // a no blamed on quality pushes the card's themes down only this much (of a normal no)
+      softNoThemeShare: 0.5, // a no on a good, on-theme card: half a push (a few in a row and the theme does drop)
+      raise: 0.6, // a no blamed on quality raises the Quality bar for the card's themes by this...
+      strongRaise: 1.2, // ...or this for "definitely not"
+      lower: 0.35, // accepting a card under its bar lowers the bar for its themes by this
+      maxRaise: 3, // learned bar change per theme stays within [-maxLower, +maxRaise]
+      maxLower: 1.5,
+    },
+    signpostWeight: 1.5, // signpost rounds: (popularity - 0.5) × this, so a theme's flag-bearer is a good card
+  },
+
+  /* ---------- Payoffs vs enablers, per theme (engine/themeBalance.ts) ----------
+   * Many themes need two kinds of cards: payoffs that reward the thing happening (landfall triggers,
+   * death triggers, magecraft) and enablers that make it happen (extra land drops, fetching lands,
+   * sacrifice outlets, cheap spells). For your active themes (goal, vision), the deck's count of each
+   * is compared with `ratio` (enablers per payoff). When one side runs short, its cards get a boost
+   * (weights.themeBalance, gated by Quality like any theme signal) and a "Why this card" line.
+   * You can also ask for one side ("More Enablers" / "More Payoffs") from a card's details or the
+   * Stats tab: that side gets the full boost (manualNeed) until you set it back to Balanced.
+   * A card can be both (Ancient Greenwarden). Patterns are case-insensitive regex on rules text.
+   */
+  themeBalance: {
+    minCards: 4, // theme cards in the deck before the balance is judged
+    slack: 0.25, // a side within this share of its target isn't short
+    manualNeed: 1, // boost (0-1) for the side you asked for
+    themes: {
+      landfall: {
+        ratio: 1,
+        lands: true, // fetch lands and bounce lands are landfall enablers too (Lands feed)
+        payoff: { otags: ['landfall'], text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'for each land you control', 'number of lands you control', 'lands? entering the battlefield causes'] },
+        enabler: { otags: ['extra-land', 'land-ramp', 'fetchland', 'land-recursion'], text: ['play (?:an|two|\\w+) additional lands?', 'play (?:lands|land cards) from (?:your graveyard|the top)', 'search your library for [^.]*\\blands?\\b[^.]*onto the battlefield', 'search your library for an? (?:basic )?(?:plains|island|swamp|mountain|forest)[^.]*onto the battlefield', 'put (?:up to )?(?:a|an|one|two|three|x|that) [^.]*land cards? [^.]*onto the battlefield', 'return (?:up to \\w+ )?(?:target )?land cards? from your graveyard to the battlefield', 'sacrifice an?(?: \\w+)? land', 'return a land you control to its owner', 'return (?:a|an untapped) land you control to its owner\'s hand', 'you may put a land card from your hand onto the battlefield'] },
+      },
+      tokens: {
+        ratio: 2,
+        payoff: { otags: ['token-doubler'], text: ['creature tokens? you control (?:get|have)', 'tokens? you control get', 'whenever (?:you create|one or more) [^.]*tokens?', 'for each (?:creature )?token you control', 'creates? twice that many', 'that many [^.]*tokens are created instead', 'tokens? that\'s a copy of (?:each|that creature)', 'creatures you control get \\+'] },
+        enabler: { otags: [], text: ['create (?:a|an|one|two|three|four|five|x|that many|\\d+|a number of)[^.]*creature tokens?', '\\bpopulate\\b'] },
+      },
+      sacrifice: {
+        ratio: 1.5,
+        payoff: { otags: ['death-trigger', 'aristocrats'], text: ['whenever (?:another |a )?(?:nontoken )?creature (?:you control )?dies', 'whenever (?:you sacrifice|a player sacrifices)', 'whenever one or more (?:other )?creatures (?:you control )?die'] },
+        enabler: { otags: ['sacrifice-outlet', 'free-sacrifice-outlet'], text: ['sacrifice (?:another|a|an|x|two) (?:creature|artifact|permanent)s?(?:[^.]*)?:', 'as an additional cost to cast this spell, sacrifice a creature'] },
+      },
+      spells: {
+        ratio: 3,
+        payoff: { otags: ['synergy-instant', 'synergy-sorcery'], text: ['whenever you cast (?:or copy )?an instant or sorcery', 'whenever you cast an? (?:instant|sorcery)', '\\bmagecraft\\b', 'whenever you cast a noncreature spell', 'for each instant (?:and|or) sorcery'] },
+        enabler: { types: '\\b(?:Instant|Sorcery)\\b', otags: [], text: [] },
+      },
+      enchantments: {
+        ratio: 2.5,
+        payoff: { otags: ['enchantress'], text: ['whenever you cast an? (?:aura|enchantment)', 'whenever an? (?:other )?enchantment (?:you control )?enters', '\\bconstellation\\b', 'for each enchantment you control'] },
+        enabler: { types: '\\bEnchantment\\b', otags: [], text: [] },
+      },
+      artifacts: {
+        ratio: 2.5,
+        payoff: { otags: ['synergy-artifact'], text: ['whenever (?:an|another|one or more) (?:nontoken )?artifacts? (?:you control )?enters?', 'for each artifact you control', 'artifacts? you control (?:get|have)', 'whenever you cast an artifact'] },
+        enabler: { types: '\\bArtifact\\b', otags: [], text: ['create (?:a|an|one|two|three|x)[^.]*(?:treasure|clue|food|blood|map|powerstone|thopter|servo)'] },
+      },
+      lifegain: {
+        ratio: 1.5,
+        payoff: { otags: ['lifegain-matters'], text: ['whenever you gain life', 'if you would gain life', 'for each 1 life you gained', 'life you gained this turn', 'if you gained (?:\\d+ or more )?life this turn'] },
+        enabler: { otags: ['lifegain', 'lifelink-granter'], text: ['you gain \\d+ life', 'you gain life equal', 'gain \\d+ life', 'have lifelink'] },
+      },
+      counters: {
+        ratio: 1.5,
+        payoff: { otags: ['counter-doubler'], text: ['for each \\+1/\\+1 counter', 'with (?:a|one or more) \\+1/\\+1 counters? on (?:it|them)', '\\+1/\\+1 counters? would be put', 'double the number of [^.]*counters', 'whenever (?:you put )?one or more \\+1/\\+1 counters'] },
+        enabler: { otags: [], text: ['put (?:a|an|one|two|three|x|that many|\\d+) \\+1/\\+1 counters? on (?:target|each|another|up to)', '\\bproliferate\\b', 'enters? with (?:an? )?(?:additional )?\\+1/\\+1 counter[^.]*(?:on (?:each|target)|for each)'] },
+      },
+      graveyard: {
+        ratio: 1,
+        payoff: { otags: ['reanimate', 'recursion'], text: ['from your graveyard to (?:the battlefield|your hand)', 'cards? in your graveyard', 'cast [^.]*from your graveyard', 'play [^.]*from your graveyard'] },
+        enabler: { otags: ['self-mill'], text: ['mill (?:a|one|two|three|four|five|x|\\d+) cards?', 'put the top [^.]* cards? of your library into your graveyard', 'discard (?:a|two|three|x|that many|any number of) cards?(?:[^.]*then draw| ,|\\.)', '\\bsurveil\\b', '\\bdredge\\b'] },
+      },
+    } as Record<string, { ratio: number; lands?: boolean; payoff: { otags: string[]; text: string[]; types?: string }; enabler: { otags: string[]; text: string[]; types?: string } }>,
   },
 
   /* ---------- Roles ----------
