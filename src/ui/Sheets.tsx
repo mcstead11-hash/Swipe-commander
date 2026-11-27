@@ -6,7 +6,7 @@ import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached } from '../data/cards';
 import { rolesOf, roleSource } from '../engine/roles';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
-import { themeBalance, sidesOf, type Side } from '../engine/themeBalance';
+import type { Side } from '../engine/themeBalance';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
@@ -77,7 +77,6 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
       )}
       {card.gameChanger && !flags.length && <div className="muted small">Game Changer</div>}
       {scored?.grades && <Grades scored={scored} />}
-      {!card.isLand && <BalanceSteer card={card} />}
       {scored && scored.reasons.length > 0 && (
         <>
           <h5>Why this card</h5>
@@ -127,31 +126,12 @@ function Grades({ scored }: { scored: Scored }) {
   );
 }
 
-/** Ask for more of a theme's enablers or payoffs (tuning.themeBalance). Shown when the card is one of them. */
+/** Ask for more of a theme's enablers or payoffs (tuning.themeBalance). The control lives on the Stats tab. */
 export function themeSteerPatch(steer: Record<string, Side> | undefined, key: string, side: Side | undefined) {
   const next = { ...(steer || {}) };
   if (side) next[key] = side; else delete next[key];
   return { themeSteer: next };
 }
-function BalanceSteer({ card }: { card: Card }) {
-  const { deck } = useStats();
-  const updateDeck = useStore((s) => s.updateDeck);
-  if (!deck) return null;
-  const row = themeBalance(deck).find((r) => sidesOf(card, r.key).length);
-  if (!row) return null;
-  const side: Side = sidesOf(card, row.key).includes(row.short === 'payoff' ? 'payoff' : 'enabler') ? (row.short === 'payoff' ? 'payoff' : 'enabler') : sidesOf(card, row.key)[0];
-  const on = row.asked === side;
-  const word = side === 'enabler' ? 'Enablers' : 'Payoffs';
-  return (
-    <div className="balance-steer">
-      <span className="muted small">{row.label} {side === 'enabler' ? 'enabler' : 'payoff'} · deck has {row.payoffs.length} payoffs, {row.enablers.length} enablers</span>
-      <button className={'chip small' + (on ? ' on' : '')} onClick={() => updateDeck(themeSteerPatch(deck.themeSteer, row.key, on ? undefined : side))}>
-        {on ? `More ${row.label} ${word} ✓` : `More ${row.label} ${word}`}
-      </button>
-    </div>
-  );
-}
-
 /** Search any card and add it. */
 export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; board?: 'main' | 'maybe' }) {
   const [q, setQ] = useState('');
@@ -187,7 +167,7 @@ export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; 
   );
 }
 
-/** Long-press a deck card: a swipe stack of replacements in the same role, MV and price range. */
+/** Find Replacement (or long-press a deck card): a swipe stack of cards that do the same job at about the same mana and price. */
 export function SwapSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, baseline, settings, identity, swapCard } = useStore();
@@ -213,14 +193,14 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
   if (!original) return null;
   const cur = stack[i];
   return (
-    <Sheet onClose={onClose} title={`Swap ${original.name}`}>
-      <div className="muted small center">Right swaps it in. Left shows the next option.</div>
+    <Sheet onClose={onClose} title={`Replace ${original.name}`}>
+      <div className="muted small center">Cards that do the same job at about the same cost. Swipe right to put one in place of {original.name}, left to see the next.</div>
       <div className="swap-stage">
         {cur ? (
           <SwipeStack
             card={cur.card}
             allowUp={false}
-            labels={{ right: 'Swap in', left: 'Next' }}
+            labels={{ right: 'Replace', left: 'Next' }}
             onTap={() => setDetail(true)}
             onSwipe={(dir) => {
               if (dir === 'right') { swapCard(original.name, cur.card.name); onClose(); }
@@ -234,7 +214,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
       {cur && (
         <div className="swipe-buttons">
           <button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button>
-          <button className="round yes" onClick={() => swipeVia('right')} aria-label="Swap in">✓</button>
+          <button className="round yes" onClick={() => swipeVia('right')} aria-label="Replace">✓</button>
         </div>
       )}
       {detail && cur && <Sheet onClose={() => setDetail(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}

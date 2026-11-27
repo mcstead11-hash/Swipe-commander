@@ -144,7 +144,7 @@ export function DeckView() {
           : null;
       })()}
       <div className="deck-view-bar">
-        <p className="muted small">Tap a card for details. Long-press to swap it. ↓ moves it to the Maybe Deck.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
+        <p className="muted small">Tap a card for details. Long-press to find a replacement. ↓ moves it to the Maybe Deck.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
         <div className="seg" role="tablist" aria-label="Deck view">
           <button role="tab" aria-selected={layout === 'list'} className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')}>List</button>
           <button role="tab" aria-selected={layout === 'stacks'} className={layout === 'stacks' ? 'on' : ''} onClick={() => setLayout('stacks')}>Stacks</button>
@@ -195,7 +195,7 @@ export function DeckView() {
                 ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to Deck</button>
                 : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To Maybe</button>}
               {star(openDc.name) && <button className="btn ghost" onClick={() => { unstar(openDc.name); setOpen(null); }}>Unstar</button>}
-              <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Swap</button>
+              <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Find Replacement</button>
               <button className="btn danger" onClick={() => { removeCard(openDc.name); setOpen(null); }}>Remove</button>
             </>
           )} />

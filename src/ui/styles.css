@@ -988,7 +988,6 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .balance-row { margin: 10px 0 16px; }
 .balance-row .chips { margin: 6px 0; }
 .seg.small button { font-size: 12px; padding: 6px 10px; }
-.balance-steer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .chip.small { font-size: 12px; padding: 5px 10px; }
 
 /* Double-faced cards on the swipe stack. Their box used to take its width from the picture inside it; iPhone Safari
