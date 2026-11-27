@@ -4,6 +4,8 @@ import { useStore, useDeck } from '../state/store';
 import { spiceLevel } from '../engine/score';
 
 const LEVELS = [1, 2, 3, 4, 5];
+/** Flaming (5) gets a flame; the rest are chilies. */
+const icon = (n: number) => (n === 5 ? '🔥' : '🌶');
 
 /** Five tappable chilies (1-5), the level's name and a plain line on what it does to picks. */
 export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: number) => void }) {
@@ -19,7 +21,7 @@ export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: n
             aria-label={`${tuning.spice.levels[n].label} (${n} of 5)`}
             className={'spice-step' + (n <= level ? ' lit' : '') + (n === level ? ' cur' : '')}
             onClick={() => onChange(n)}
-          >🌶</button>
+          >{icon(n)}</button>
         ))}
       </div>
       <div className="spice-name">{info.label}</div>
@@ -48,7 +50,7 @@ export function SpiceControl() {
   return (
     <div className="spice">
       <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`}>
-        <span aria-hidden>🌶</span>
+        <span aria-hidden>{icon(level)}</span>
         <span>{tuning.spice.levels[level].label}</span>
       </button>
       {open && (

@@ -51,7 +51,7 @@ Per deck (set at setup or in Overview → Deck settings), using Commander Spellb
 
 ## Spice (1-5)
 
-Tap the 🌶 button on the swipe screen (or use Overview → Deck settings) to set how adventurous the feed is, per deck. 1 sticks close to consensus. Higher levels turn down, then flip, the EDHREC popularity weights, reward cards that share creature types, keywords and mechanics with your picks, pull in deep cuts from random-order Scryfall searches on your deck's main mechanics, and add more wildcards. From 3 up, the "why" drill-down leads with synergy reasons. Every level's weights are under `spice` in the tuning file. New decks start at 2.
+Tap the 🌶 button on the swipe screen (or use Overview → Deck settings) to set how adventurous the feed is, per deck. Mild sticks to tried-and-true picks; Flaming goes for deep cuts. Higher levels turn down, then flip, the EDHREC popularity weights, reward cards that share creature types, keywords and mechanics with your picks, pull in deep cuts from random-order Scryfall searches on your deck's main mechanics, and add more wildcards. From 3 up, the "why" drill-down leads with synergy reasons. Every level's weights are under `spice` in the tuning file. New decks start at 2.
 
 ## Base packages
 

@@ -337,7 +337,7 @@ export const tuning = {
   },
 
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------
-   * 1 = close to consensus. 5 = mostly deep cuts and wildcards.
+   * 1 = tried-and-true picks. 5 = mostly deep cuts and wildcards.
    * Each level's `weights` override the weights above. `explore` is the
    * chance the next card is drawn from further down the ranking, up to
    * `exploreDepth` places. `deepPages` = how many random-order Scryfall
@@ -355,7 +355,7 @@ export const tuning = {
         weights: { 'edhrec.inclusion': 0, 'scryfall.popularity': 0, 'edhrec.synergy': 2.5, mechanicOverlap: 2.5, affinity: 2.5, theme: 2.5, 'spice.deepcut': 1 } },
       4: { label: 'Hot', blurb: 'Lots of lesser-played cards that fit your themes. Staples only where needed.', explore: 0.3, exploreDepth: 100, deepPages: 2,
         weights: { 'edhrec.inclusion': -1.5, 'scryfall.popularity': -1.5, 'edhrec.synergy': 2, mechanicOverlap: 3, affinity: 3, theme: 3, 'spice.deepcut': 2, roleGap: 2, 'userDecks.frequency': 1 } },
-      5: { label: 'Wild', blurb: 'Deep cuts and surprises. Hardly any generic staples.', explore: 0.45, exploreDepth: 200, deepPages: 2,
+      5: { label: 'Flaming', blurb: 'Deep cuts and surprises. Hardly any generic staples.', explore: 0.45, exploreDepth: 200, deepPages: 2,
         weights: { 'edhrec.inclusion': -3, 'scryfall.popularity': -3, 'edhrec.synergy': 1.5, mechanicOverlap: 3.5, affinity: 3, theme: 3, 'spice.deepcut': 3, roleGap: 1.5, 'userDecks.frequency': 0.5, jitter: 1 } },
     } as Record<number, { label: string; blurb: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
     // Scryfall query per theme: config/themes.ts (`query`).
