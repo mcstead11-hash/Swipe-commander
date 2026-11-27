@@ -6,6 +6,10 @@ const SEG = 360 / N;
 
 const shorten = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+/** Every spin travels about this far (degrees) in tuning.challenge.wheel.spinMs. */
+const travel = () => 360 * tuning.challenge.wheel.turns;
+/** easeOut's starting speed, in degrees per ms. Free-spinning at it hands off to the landing without a jolt. */
+const spinSpeed = () => (4 * travel()) / tuning.challenge.wheel.spinMs;
 const mod = (a: number, m: number) => ((a % m) + m) % m;
 
 /**
@@ -13,9 +17,9 @@ const mod = (a: number, m: number) => ((a % m) + m) % m;
  * on the inner edge; `spinId` changes spin it (free-spinning while `waiting`)
  * and it eases out to land `value` under the pointer, ticking past each segment.
  */
-export function Wheel({ side, label, value, decoys, spinId, waiting, duration, onSpin, onLanded, onPick, className = '', small = false, canSpin = true }: {
+export function Wheel({ side, label, value, decoys, spinId, waiting, onSpin, onLanded, onPick, className = '', small = false, canSpin = true }: {
   side: 'left' | 'right'; label: string; value: string; decoys: string[]; spinId: number; waiting: boolean;
-  duration: number; onSpin: () => void; onLanded?: () => void;
+  onSpin: () => void; onLanded?: () => void;
   /** Dragged (not spun) onto an option. */
   onPick?: (value: string) => void;
   /** Extra classes on the wrapper (e.g. stacking/pop-out state). */
@@ -52,7 +56,7 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
     setLanded(false);
     let prev = performance.now();
     const step = (now: number) => {
-      setA(ang.current + (now - prev) * tuning.challenge.wheel.freeSpeed);
+      setA(ang.current + (now - prev) * spinSpeed());
       prev = now;
       raf.current = requestAnimationFrame(step);
     };
@@ -66,15 +70,24 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, duration, o
     if (waiting || !value || spinId === 0) return;
     cancelAnimationFrame(raf.current);
     setLanded(false);
-    // Put the value on the segment opposite the pointer (off screen), so labels never change in view.
-    const k = (under() + N / 2) % N;
-    setItems((it) => { const next = [...it]; next[k] = value; return next; });
+    // Put the value on a segment near the one opposite the pointer (off screen), so labels never change in view.
+    // Of those, pick the one that makes this spin's distance closest to the standard travel, so every wheel
+    // spins at the same speed and lands together.
     const a0 = ang.current;
-    const ms = reduced ? 150 : duration;
-    // Segment k's centre sits at a + k*SEG + SEG/2; land it on the pointer after a few turns.
-    const minTravel = reduced ? 0 : 360 * tuning.challenge.wheel.turns;
-    const base = pointer - k * SEG - SEG / 2;
-    const a1 = a0 + minTravel + mod(base - (a0 + minTravel), 360);
+    const ms = reduced ? 150 : tuning.challenge.wheel.spinMs;
+    const want = reduced ? 0 : travel();
+    const opposite = (under() + N / 2) % N;
+    let k = opposite, a1 = 0, best = Infinity;
+    for (const off of [0, -1, 1, -2, 2]) {
+      const seg = mod(opposite + off, N);
+      // Segment seg's centre sits at a + seg*SEG + SEG/2; land it on the pointer.
+      const base = pointer - seg * SEG - SEG / 2;
+      const dist = want + mod(base - (a0 + want) + 180, 360) - 180; // nearest landing to the standard travel
+      const end = a0 + dist;
+      if (Math.abs(end - a0 - want) < best) { best = Math.abs(end - a0 - want); k = seg; a1 = end; }
+    }
+    if (reduced) a1 = a0 + mod(pointer - k * SEG - SEG / 2 - a0, 360);
+    setItems((it) => { const next = [...it]; next[k] = value; return next; });
     const t0 = performance.now();
     animating.current = true;
     const step = (now: number) => {
