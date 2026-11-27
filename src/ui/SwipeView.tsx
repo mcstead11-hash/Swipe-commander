@@ -84,7 +84,14 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={cur} flags={flags} actions={
-            <button className="btn" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}>🎯 Add + More Like This</button>
+            <>
+              <div className="details-swipe">
+                <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('left'); }}>✕ Skip</button>
+                <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('right'); }}>✓ Add</button>
+                <button className="btn" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}>🎯 Add + More Like This</button>
+              </div>
+              <button className="btn ghost back-to-swipe" onClick={() => setDetails(false)}>Back to Swiping</button>
+            </>
           } />
         </Sheet>
       )}

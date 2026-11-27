@@ -5,7 +5,7 @@ import type { Baseline, Card, Deck, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
-import { rolesOf, featuresOf } from './roles';
+import { rolesOf, featuresOf, caresAboutType } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey } from './themes';
 import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
@@ -160,6 +160,48 @@ export const chipKey = (f: string) => {
   const k = chipLabel(f).toLowerCase().replace(/s matter$/, '').replace(/s$/, '');
   return CHIP_SYNONYMS[k] ?? k;
 };
+/**
+ * Theme names for the "Why this card" text: real deck directions only (no Trample,
+ * no creature type the card doesn't care about unless you chose it (`chosen`), no card types), one name per idea.
+ */
+export function themeNames(features: string[], card?: Card, max = 3, chosen = false): string[] {
+  const seen = new Set<string>(), out: string[] = [];
+  for (const f of features) {
+    const kind = f.slice(0, f.indexOf(':'));
+    const ok = !!themeOfFeature(f) || kind === 'otag' || (kind === 'sub' && (chosen || (!!card && caresAboutType(card, f))));
+    if (!ok) continue;
+    const k = chipKey(f);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(chipLabel(f));
+    if (out.length >= max) break;
+  }
+  return out;
+}
+/** Each theme is named once across the "why" list: the goal line first, then vision, then the rest. */
+const THEMED: [RegExp, (names: string, rest: string) => string | null][] = [
+  [/^(On your goal: )(.+)$/, (n, p) => p + n],
+  [/^((?:Fits|Perfect fit for) your vision: )(.+)$/, (n, p) => p + n],
+  [/^(Because you added .+?) \((.+)\)$/, (n, p) => (n ? `${p} (${n})` : p)],
+  [/^(You've been picking )(.+)$/, (n, p) => p + n],
+  [/^(Same themes as your picks: )(.+)$/, (n, p) => p + n],
+];
+export function tidyReasons(reasons: string[]): string[] {
+  const said = new Set<string>();
+  const out = [...reasons] as (string | null)[];
+  for (const [re, build] of THEMED) {
+    out.forEach((r, i) => {
+      const m = r && re.exec(r);
+      if (!m) return;
+      const [, prefix, list] = m;
+      const names = list.split(', ').filter((n) => !said.has(n.replace(/^★ /, '')));
+      names.forEach((n) => said.add(n.replace(/^★ /, '')));
+      const keepBare = re === THEMED[2][0];
+      out[i] = names.length || keepBare ? build(names.join(', '), prefix) : null;
+    });
+  }
+  return out.filter((r): r is string => !!r);
+}
 const rawFeatureLabel = (f: string) => {
   const [kind, v] = f.split(':');
   if (kind === 'role') return tuning.roles.find((r) => r.key === v)?.label.toLowerCase() || v;
@@ -249,13 +291,19 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Learned taste
   const aff = affinityScore(featuresOf(card), ctx.deck, ctx.settings);
   if (aff.value) signals.affinity = aff.value;
-  if (aff.value > 0.15 && aff.top) full && reasons.push(`You've been picking ${featureLabel(aff.top)}`);
+  if (full && aff.value > 0.15 && aff.top) {
+    const [name] = themeNames([aff.top], card);
+    if (name) reasons.push(`You've been picking ${name}`);
+  }
 
   // Steering: your last few swipes pull toward / push away from mechanics, immediately.
   if (ctx.momentum && w.steer && !card.isLand) {
     const st = steerScore(card, ctx.momentum);
     if (st.value) signals.steer = st.value;
-    if (st.because) full && reasons.unshift(`Because you added ${st.because}${st.via ? ` (${featureLabel(st.via)})` : ''}`);
+    if (st.because && full) {
+      const [via] = st.via ? themeNames([st.via], card) : [];
+      reasons.unshift(`Because you added ${st.because}${via ? ` (${via})` : ''}`);
+    }
   }
 
   // Mechanic overlap with your picks (what makes spicy picks still fit)
@@ -274,7 +322,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
     if (sum > 0) {
       signals.mechanicOverlap = Math.min(1, sum / Math.sqrt(Math.max(1, mine.length)));
-      full && reasons.push(`Shares ${shared.slice(0, 3).map(featureLabel).join(', ')} with your picks`);
+      const names = full ? themeNames(shared, card) : [];
+      if (names.length) reasons.push(`Same themes as your picks: ${names.join(', ')}`);
     }
   }
 
@@ -293,7 +342,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
         if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
       }
       signals.goal = fade;
-      full && reasons.unshift(`On your goal: ${hits.slice(0, 2).map(featureLabel).join(', ')}`);
+      const names = full ? themeNames(hits, card, 2, true) : [];
+      if (names.length) reasons.unshift(`On your goal: ${names.join(', ')}`);
     }
   }
 
@@ -301,7 +351,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const avoid = ctx.deck.vision?.goalAvoid || [];
   if (avoid.length && !card.isLand) {
     const hits = featuresOf(card).filter((f) => avoid.includes(f));
-    if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${featureLabel(hits[0])}`); }
+    if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${themeNames(hits, card, 1)[0] ?? featureLabel(hits[0])}`); }
   }
 
   // Deck vision
@@ -314,8 +364,9 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (normal.length) signals.vision = Math.min(1, normal.length / 2);
     if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
     if (hits.length && full) {
-      const label = [...starHits.map((f) => '★ ' + featureLabel(f)), ...normal.map(featureLabel)].slice(0, 3).join(', ');
-      full && reasons.unshift(`${starHits.length ? 'Perfect fit for' : 'Fits'} your vision: ${label}`);
+      const starred = themeNames(starHits, card, 3, true);
+      const label = [...starred.map((n) => '★ ' + n), ...themeNames(normal, card, 3, true).filter((n) => !starred.includes(n))].slice(0, 3).join(', ');
+      if (label) reasons.unshift(`${starHits.length ? 'Perfect fit for' : 'Fits'} your vision: ${label}`);
     }
   }
 
@@ -432,7 +483,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   for (const [k, v] of Object.entries(signals)) score += v * (w[k] ?? 0);
   // At higher spice, lead the "why" with synergy and put popularity last.
   if (!full) return { card, score, signals, reasons, roles };
-  const all = [...(cand?.reasons || []), ...reasons];
+  const all = [...(cand?.reasons || []), ...tidyReasons(reasons)];
   const ordered = spiceLevel(ctx.deck) >= 3
     ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))]
     : all;

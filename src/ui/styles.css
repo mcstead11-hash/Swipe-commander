@@ -960,3 +960,16 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .stack-card.top { will-change: transform; backface-visibility: hidden; }
 .stack-card.under { opacity: 0; pointer-events: none; z-index: 0; }
 .edge-glow { will-change: opacity; }
+
+/* Sheet top: drag handle + an always-visible close button (pinned while the sheet scrolls) */
+.sheet { overscroll-behavior: contain; }
+.sheet.dragging { transition: none; animation: none; }
+.sheet-top { position: sticky; top: -8px; z-index: 3; margin: -8px -16px 0; padding: 8px 10px 2px; background: var(--panel); display: flex; justify-content: center; align-items: center; min-height: 34px; }
+.sheet-top .sheet-handle { margin: 4px auto; }
+.sheet-close { position: absolute; right: 10px; top: 6px; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; color: var(--muted); background: var(--panel-2); border: 1px solid var(--hairline); }
+.sheet-close:active { color: var(--text); }
+.sheet-actions.sticky { top: 26px; }
+.details-swipe { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+.details-swipe .btn.ghost { flex: 1 1 0; }
+.details-swipe .btn:not(.ghost) { flex: 1 1 100%; }
+.back-to-swipe { flex: 1 1 auto; }
