@@ -151,7 +151,7 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
       <div className="muted small">Still short on {[...new Set(plan.swaps.map((s) => s.role.toLowerCase()))].join(', ')}. Tap a swap to take it.</div>
       {plan.swaps.map((sw, i) => (
         <div key={sw.cut + sw.add} className={'finish-row' + (balanceOn.has(i) ? '' : ' muted')}>
-          {cached(sw.add) && <CardImage card={cached(sw.add)!} className="thumb" />}
+          {cached(sw.add) && <CardImage card={cached(sw.add)!} className="thumb" zoom />}
           <div className="name">
             <div>{sw.add}</div>
             <div className="muted small">{sw.role} ({sw.reason}), in for {sw.cut}</div>
@@ -181,7 +181,7 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
               {list.map((a, i) => a.group !== g ? null : (
                 <div key={a.name + i}>
                   <div className="finish-row">
-                    {cached(a.name) && a.kind !== 'basic' ? <CardImage card={cached(a.name)!} className="thumb" /> : <span className="finish-qty">{a.qty}×</span>}
+                    {cached(a.name) && a.kind !== 'basic' ? <CardImage card={cached(a.name)!} className="thumb" zoom /> : <span className="finish-qty">{a.qty}×</span>}
                     <div className="name">
                       <div>{a.name}</div>
                       {a.reason && <div className="muted small">{a.reason}</div>}

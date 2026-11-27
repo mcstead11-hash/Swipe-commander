@@ -35,7 +35,7 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
   if (value) {
     return (
       <div className="picked">
-        <CardImage card={value} className="thumb" />
+        <CardImage card={value} className="thumb" zoom />
         <div><div className="muted small">{label}</div><b>{value.name}</b></div>
         <button className="link" onClick={() => onPick(undefined)}>Change</button>
       </div>
@@ -84,7 +84,7 @@ function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; va
   if (value) {
     return (
       <div className="picked">
-        <CardImage card={value} className="thumb" />
+        <CardImage card={value} className="thumb" zoom />
         <div><div className="muted small">Companion</div><b>{value.name}</b></div>
         <button className="link" onClick={() => onPick(undefined)}>Change</button>
       </div>

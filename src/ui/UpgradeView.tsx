@@ -156,7 +156,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
     sort === 'role' ? Number(!same(a)) - Number(!same(b)) || a.localeCompare(b) : rank(a) - rank(b) || a.localeCompare(b));
   const row = (c: Card) => (
     <button key={c.name} className={'picker-row' + (marked.includes(c.name) ? ' marked' : '')} onClick={() => tap(c.name)}>
-      <CardImage card={c} className="thumb" />
+      <CardImage card={c} className="thumb" zoom />
       <span>{c.name}<br /><span className="muted small">{c.typeLine.split(' // ')[0]}</span></span>
       {multi && <span className="mark">{marked.includes(c.name) ? '✂' : ''}</span>}
     </button>

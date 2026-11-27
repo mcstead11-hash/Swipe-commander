@@ -65,7 +65,7 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
                   if (s.has(i)) s.delete(i); else if (s.size < mulligans) s.add(i);
                   setToBottom(s);
                 }}>
-                <CardImage card={c} />
+                <CardImage card={c} zoom={!choosing} />
               </button>
             ))}
           </div>

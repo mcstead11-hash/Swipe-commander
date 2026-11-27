@@ -235,7 +235,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           {picks.map((c) => (
             <label key={c.name} className="vision-pick">
               <div className="pick-wrap">
-                <CardImage card={c} />
+                <CardImage card={c} zoom />
                 <button className={'star-btn' + (perfect.has(c.name) ? ' on' : '')} aria-label="Perfect fit" onClick={(e) => {
                   e.preventDefault();
                   const n = new Set(perfect);
