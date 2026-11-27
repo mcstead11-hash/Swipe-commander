@@ -12,7 +12,7 @@ import { findCombos, type ComboResult } from '../sources/spellbook';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, otagsOf } from '../engine/roles';
 import { learn } from '../engine/score';
-import { swipeDeck, swipeSignal, starVision } from '../engine/swipe';
+import { swipeDeck, swipeSignal, starVision, unstarVision } from '../engine/swipe';
 import { gradeCard, peerIndex } from '../engine/quality';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
@@ -58,6 +58,8 @@ interface Actions {
   removeCard(name: string): void;
   setQty(name: string, qty: number): void;
   moveBoard(name: string, board: 'main' | 'maybe'): void;
+  /** Takes the ★ off a star pick (no longer a perfect fit). */
+  unstar(name: string): void;
   swapCard(outName: string, inName: string): void;
   undo(): void;
   acceptUpgrade(cut: string, add: string): void;
@@ -321,6 +323,10 @@ export const useStore = create<Store>((set, get) => {
 
     moveBoard(name, board) {
       mutateDeck((d) => ({ ...d, cards: d.cards.map((c) => (c.name === name ? { ...c, board } : c)) }));
+    },
+
+    unstar(name) {
+      mutateDeck((d) => ({ ...d, vision: unstarVision(d.vision, name) }));
     },
 
     swapCard(outName, inName) {

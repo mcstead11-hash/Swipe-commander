@@ -29,6 +29,22 @@ export function starVision(v: DeckVision | undefined, card: Card): DeckVision {
   };
 }
 
+/** Is this card one of your star picks (definitely yes, ★ perfect fit, 🎯)? */
+export const isStarPick = (deck: Deck, name: string) => !!deck.vision?.perfect?.includes(name);
+
+/**
+ * Takes the star off a card: it stops being a perfect fit, and the themes only it was starring lose their extra weight.
+ * It stays a vision pick (its themes still count normally).
+ */
+export function unstarVision(v: DeckVision | undefined, name: string): DeckVision | undefined {
+  if (!v?.perfect?.includes(name)) return v;
+  const perfect = v.perfect.filter((n) => n !== name);
+  const card = cached(name);
+  const still = new Set(perfect.flatMap((n) => { const c = cached(n); return c ? starFeatures(c) : []; }));
+  const drop = new Set((card ? starFeatures(card) : []).filter((f) => !still.has(f)));
+  return { ...v, perfect, starred: (v.starred || []).filter((f) => !drop.has(f)) };
+}
+
 /** Learning signal for a swipe ("strong" = definitely yes / definitely not). */
 export function swipeSignal(dir: SwipeDir, strong = false): number {
   const L = tuning.learning;
