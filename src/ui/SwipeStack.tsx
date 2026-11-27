@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
 import { ManaCost, ManaText } from './Mana';
@@ -77,10 +77,31 @@ const THRESH = 90;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
 const RAISED = 40;
 
+/** Decoded images kept alive so the browser holds their pixels ready (a few cards' worth, oldest dropped). */
+const warmed = new Map<string, HTMLImageElement>();
+function warm(src: string) {
+  if (!src || warmed.has(src)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  img.decode?.().catch(() => undefined);
+  warmed.set(src, img);
+  if (warmed.size > 8) warmed.delete(warmed.keys().next().value!);
+}
+
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
-  const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
+  // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
+  // State only changes when something visible switches: dragging on/off, or which label shows.
+  const drag = useRef({ x: 0, y: 0 });
+  const [active, setActive] = useState(false);
+  const [dir, setDir] = useState<SwipeDir | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const hammerRef = useRef<SVGSVGElement>(null);
+  const glowL = useRef<HTMLDivElement>(null);
+  const glowR = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
   const [fly, setFly] = useState<SwipeDir | null>(null);
   /** Brief ★ / ✕ stamp confirming a definitely yes / definitely not. */
   const [mark, setMark] = useState<'yes' | 'no' | null>(null);
@@ -94,11 +115,12 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   const stackRef = useRef<HTMLDivElement>(null);
   const struck = useRef(false);
 
-  useEffect(() => { setFly(null); setMark(null); setDrag({ x: 0, y: 0, active: false }); struck.current = false; }, [card?.name]);
+  useEffect(() => { setFly(null); setMark(null); drag.current = { x: 0, y: 0 }; setActive(false); setDir(null); struck.current = false; }, [card?.name]);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  // Preload the next few images
+  // Preload the next few images, decoded, so a new card never waits on the network or the decoder.
   useEffect(() => {
-    for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of c.images.slice(0, 1)) new Image().src = src;
+    for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of c.images.slice(0, 1)) warm(src);
   }, [upcoming]);
 
   /** The hammer lands: flash, sparks, buzz, shake, and the card squashes. */
@@ -165,16 +187,45 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     return () => window.removeEventListener('sc-swipe', h);
   });
 
-  // Hammer pose. While dragging right it lowers with the card, slowly at first, and touches down at the Add point.
-  const p = Math.max(0, Math.min(1, drag.x / THRESH));
+  /** One frame of the drag: card, hammer and edge glows follow the finger, written straight to the DOM. */
+  const paint = () => {
+    frame.current = 0;
+    const { x, y } = drag.current;
+    if (cardRef.current) cardRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${x / 18}deg)`;
+    const p = Math.max(0, Math.min(1, x / THRESH));
+    if (hammerRef.current && modeRef.current === 'drag') {
+      hammerRef.current.style.transform = `rotate(${struck.current ? 0 : RAISED * (1 - p * p)}deg)`;
+      hammerRef.current.style.opacity = String(Math.min(1, p * 2.2));
+    }
+    if (glowL.current) glowL.current.style.opacity = String(0.3 + 0.5 * Math.max(0, Math.min(1, -x / THRESH)));
+    if (glowR.current) glowR.current.style.opacity = String(0.3 + 0.5 * p);
+  };
+  const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(paint); };
+  // React stops styling the moving parts while a drag is on; paint the starting pose before the browser does.
+  useLayoutEffect(() => { if (active || mode === 'drag') paint(); }, [active, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const dragging = useRef(false);
+  const dirRef = useRef<SwipeDir | null>(null);
+  const endDrag = () => {
+    dragging.current = false;
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    drag.current = { x: 0, y: 0 };
+    dirRef.current = null;
+    setDir(null);
+    setActive(false);
+  };
+
+  // Hammer pose. While dragging right it lowers with the card, slowly at first, and touches down at the Add point (painted per frame).
   const hammerStyle: React.CSSProperties =
-    mode === 'drag' ? { transform: `rotate(${struck.current ? 0 : RAISED * (1 - p * p)}deg)`, opacity: Math.min(1, p * 2.2), transition: 'none' }
+    mode === 'drag' ? { transition: 'none' }
     : mode === 'lift' ? { transform: 'rotate(18deg)', opacity: 0, transition: 'transform .3s ease-out .06s, opacity .25s ease-out .1s' }
     : mode === 'swing' ? { transform: 'rotate(0deg)', opacity: 1, transition: 'transform .15s cubic-bezier(.55,0,.9,.5), opacity .06s' }
     : { transform: `rotate(${RAISED}deg)`, opacity: 0 };
   const strikeFx = (
     <div className="strike" aria-hidden style={{ ['--hx' as string]: `${hx}px` }}>
-      <svg className="hammer" style={hammerStyle} viewBox="0 0 200 70">
+      <svg ref={hammerRef} className="hammer" style={hammerStyle} viewBox="0 0 200 70">
         {/* Sledge: heavy double-faced head, long straight handle. Flat silhouette like the anvil. */}
         <path d="M8 66 L32 66 L36 62 L36 8 L32 4 L8 4 L4 8 L4 62 Z" />
         <path d="M34 29.5 L191 30.6 Q197 31 197 35 Q197 39 191 39.4 L34 40.5 Z" />
@@ -190,22 +241,31 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
 
   if (!card) return <div className="stack empty">{overlay}{strikeFx}</div>;
 
-  const dir: SwipeDir | null =
-    drag.x > THRESH / 2 ? 'right' : drag.x < -THRESH / 2 ? 'left' : allowUp && drag.y < -THRESH / 2 && Math.abs(drag.y) > Math.abs(drag.x) ? 'up' : null;
 
   const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : null;
-  const transform = flyTransform || `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 18}deg)`;
+  // While dragging, paint() owns the transform; React sets it again on release (spring back) or fly-off.
+  const transform = flyTransform || (active ? undefined : 'translate3d(0px, 0px, 0) rotate(0deg)');
   const L = { right: 'Add', left: 'Skip', up: upStrong ? '★' : 'Maybe', ...labels };
 
-  const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : drag.x)) / THRESH));
+  const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : 0)) / THRESH));
+  const glow = (side: number) => (active && !fly ? undefined : 0.3 + 0.5 * pull(side));
+  const under = upcoming[0] && upcoming[0].name !== card.name ? upcoming[0] : undefined;
   return (
     <div className="stack" ref={stackRef}>
       {strikeFx}
-      <div className="edge-glow left" style={{ opacity: 0.3 + 0.5 * pull(-1) }} aria-hidden />
-      <div className="edge-glow right" style={{ opacity: 0.3 + 0.5 * pull(1) }} aria-hidden />
+      <div ref={glowL} className="edge-glow left" style={{ opacity: glow(-1) }} aria-hidden />
+      <div ref={glowR} className="edge-glow right" style={{ opacity: glow(1) }} aria-hidden />
+      {/* The buffered next card: already laid out and decoded under this one, but never visible (no preview). Same key, so it becomes the top card without reloading. */}
+      {[
+        under && (
+          <div key={under.name} className="stack-card under" aria-hidden>
+            <div className="card-frame"><CardImage card={under} /></div>
+          </div>
+        ),
       <div
         key={card.name}
-        className={'stack-card top' + (drag.active ? ' dragging' : '')}
+        ref={cardRef}
+        className={'stack-card top' + (active ? ' dragging' : '')}
         style={{ transform }}
         onPointerDown={(e) => {
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -213,21 +273,27 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
           struck.current = false;
           setHx(THRESH);
           if (!reduced()) setMode('drag');
-          setDrag({ x: 0, y: 0, active: true });
+          drag.current = { x: 0, y: 0 };
+          dragging.current = true;
+          setActive(true);
         }}
         onPointerMove={(e) => {
-          if (!drag.active) return;
+          if (!dragging.current) return;
           const dx = e.clientX - start.current.x;
-          if (mode === 'drag') {
+          if (modeRef.current === 'drag') {
             if (dx >= THRESH && !struck.current) impact();
             else if (dx < THRESH * 0.6) struck.current = false; // pulled back: the hammer lifts and can strike again
           }
-          setDrag({ x: dx, y: Math.min(0, e.clientY - start.current.y) * (allowUp ? 1 : 0.2), active: true });
+          const dy = Math.min(0, e.clientY - start.current.y) * (allowUp ? 1 : 0.2);
+          drag.current = { x: dx, y: dy };
+          const d: SwipeDir | null = dx > THRESH / 2 ? 'right' : dx < -THRESH / 2 ? 'left' : allowUp && dy < -THRESH / 2 && Math.abs(dy) > Math.abs(dx) ? 'up' : null;
+          if (d !== dirRef.current) { dirRef.current = d; setDir(d); }
+          schedule();
         }}
         onPointerUp={(e) => {
           const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y;
           const moved = Math.abs(dx) + Math.abs(dy);
-          setDrag({ x: 0, y: 0, active: false });
+          endDrag();
           if (moved < 8 && Date.now() - start.current.t < 400) { setMode('idle'); return onTap(); }
           if (dx > THRESH) commit('right', true);
           else {
@@ -237,7 +303,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
             else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up');
           }
         }}
-        onPointerCancel={() => { setMode('idle'); struck.current = false; setDrag({ x: 0, y: 0, active: false }); }}
+        onPointerCancel={() => { setMode('idle'); struck.current = false; endDrag(); }}
       >
         <div className="card-frame">
           <CardImage card={card} />
@@ -252,7 +318,8 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
         )}
         {dir && !mark && <div className={'swipe-label ' + dir + (dir === 'up' && upStrong ? ' strong' : '')}>{L[dir]}</div>}
         {mark && <div className={'strong-mark ' + mark} aria-hidden>{mark === 'yes' ? '★' : '✕'}</div>}
-      </div>
+      </div>,
+      ]}
     </div>
   );
 }

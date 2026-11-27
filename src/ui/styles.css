@@ -954,3 +954,9 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .profile .panel > b { font-family: var(--display); font-weight: 600; }
 .profile .panel > p { margin: -4px 0 2px; }
 .profile .rule { border: 0; border-top: 1px solid var(--hairline); margin: 8px 0 4px; }
+
+/* Swipe stack: the top card gets its own compositor layer so dragging is a pure transform. The buffered next card
+   sits underneath, laid out and decoded, but invisible (no next-card preview); it takes the top spot without reloading. */
+.stack-card.top { will-change: transform; backface-visibility: hidden; }
+.stack-card.under { opacity: 0; pointer-events: none; z-index: 0; }
+.edge-glow { will-change: opacity; }

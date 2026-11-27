@@ -1,31 +1,67 @@
 import { describe, it, expect } from 'vitest';
-import { pinCurrent } from '../src/ui/hooks';
-import type { Scored } from '../src/engine/score';
+import { feedQueue, newPin } from '../src/ui/hooks';
 import { card } from './fixtures';
 
-const s = (name: string): Scored => ({ card: card(name), score: 0, signals: {}, reasons: [], roles: [] });
+/** A tiny feed: `order` is the ranking, `gone` the cards acted on. */
+function feed(order: string[], gone: Set<string>, fresh = true, buffer = 1) {
+  return {
+    valid: (n: string) => !gone.has(n),
+    pick: (taken: Set<string>) => order.find((n) => !taken.has(n) && !gone.has(n)),
+    fresh, buffer,
+  };
+}
 
 describe('swipe card stays put', () => {
   it('keeps the shown card through re-ranks, moves on after a swipe, and undo brings it back', () => {
-    const pin = { key: '', stack: [] as string[], len: 0 };
-    let picks = 0;
-    const pick = (r: Scored[]) => () => { picks++; return r[0]; };
-    let ranked = [s('A'), s('B'), s('C')];
-    expect(pinCurrent(pin, 'd', 0, ranked, pick(ranked))?.card.name).toBe('A');
+    const pin = newPin();
+    const gone = new Set<string>();
+    expect(feedQueue(pin, { key: 'd', histLen: 0, ...feed(['A', 'B', 'C'], gone) }).current).toBe('A');
     // background load reorders the feed: same card stays
-    ranked = [s('C'), s('B'), s('A'), s('D')];
-    expect(pinCurrent(pin, 'd', 0, ranked, pick(ranked))?.card.name).toBe('A');
-    expect(picks).toBe(1);
-    // swipe A: it leaves the ranked list, a new card is picked
-    ranked = [s('C'), s('B'), s('D')];
-    expect(pinCurrent(pin, 'd', 1, ranked, pick(ranked))?.card.name).toBe('C');
+    expect(feedQueue(pin, { key: 'd', histLen: 0, ...feed(['C', 'B', 'A', 'D'], gone) }).current).toBe('A');
+    // swipe A: the buffered card steps up
+    gone.add('A');
+    expect(feedQueue(pin, { key: 'd', histLen: 1, ...feed(['C', 'B', 'D'], gone) }).current).toBe('B');
     // undo: A is eligible again and comes back
-    ranked = [s('C'), s('A'), s('B'), s('D')];
-    expect(pinCurrent(pin, 'd', 0, ranked, pick(ranked))?.card.name).toBe('A');
+    gone.delete('A');
+    expect(feedQueue(pin, { key: 'd', histLen: 0, ...feed(['C', 'A', 'B', 'D'], gone) }).current).toBe('A');
     // switching deck/feed resets
-    expect(pinCurrent(pin, 'other', 0, ranked, pick(ranked))?.card.name).toBe('C');
+    expect(feedQueue(pin, { key: 'other', histLen: 0, ...feed(['C', 'A'], gone) }).current).toBe('C');
+  });
+
+  it('the next card is locked in ahead, whatever you pick, and swiping never waits on a re-rank', () => {
+    const pin = newPin();
+    const gone = new Set<string>();
+    const a = feedQueue(pin, { key: 'd', histLen: 0, ...feed(['A', 'B', 'C', 'D'], gone) });
+    expect(a).toEqual({ current: 'A', queue: ['B'] });
+    // A fresh ranking that now prefers D doesn't move the locked buffer card.
+    expect(feedQueue(pin, { key: 'd', histLen: 0, ...feed(['D', 'C', 'A', 'B'], gone) }).queue).toEqual(['B']);
+    // Swipe A with the ranking not yet caught up (stale order still has A first): B steps up at once.
+    gone.add('A');
+    const b = feedQueue(pin, { key: 'd', histLen: 1, ...feed(['D', 'C', 'A', 'B'], gone, false) });
+    expect(b.current).toBe('B');
+    expect(b.queue).toEqual(['D']);
+    // The fresh ranking lands: the buffer card picked from the stale one is re-picked, so steering shows up next.
+    const c = feedQueue(pin, { key: 'd', histLen: 1, ...feed(['C', 'D'], gone, true) });
+    expect(c).toEqual({ current: 'B', queue: ['C'] });
+    // Undo: A comes back, B goes back to the front of the buffer.
+    gone.delete('A');
+    expect(feedQueue(pin, { key: 'd', histLen: 0, ...feed(['C', 'D', 'A', 'B'], gone) })).toEqual({ current: 'A', queue: ['B'] });
+  });
+
+  it('a buffer of 2 keeps two cards ready', () => {
+    const pin = newPin();
+    expect(feedQueue(pin, { key: 'd', histLen: 0, ...feed(['A', 'B', 'C'], new Set(), true, 2) })).toEqual({ current: 'A', queue: ['B', 'C'] });
+  });
+
+  it('a buffered card that leaves the feed (added from search) is replaced', () => {
+    const pin = newPin();
+    const gone = new Set<string>();
+    feedQueue(pin, { key: 'd', histLen: 0, ...feed(['A', 'B', 'C'], gone) });
+    gone.add('B');
+    expect(feedQueue(pin, { key: 'd', histLen: 1, ...feed(['A', 'B', 'C'], gone) })).toEqual({ current: 'A', queue: ['C'] });
   });
 });
+
 
 import { skipState, excluded } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';

@@ -1,7 +1,7 @@
 import { THEMES, themeTuning as T, type ThemeDef } from '../config/themes';
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { caringText, otagsOf, spellText, indexStamp } from './roles';
+import { caringText, otagsOf, spellText, cardStamp } from './roles';
 
 /**
  * Card themes from the curated taxonomy (src/config/themes.ts). Every place
@@ -63,7 +63,7 @@ export interface ThemeScore { key: string; score: number; why: string[] }
 const cache = new WeakMap<Card, { v: number; s: ThemeScore[] }>();
 /** Every theme the card qualifies for, strongest first, with what earned it. */
 export function themeScores(card: Card): ThemeScore[] {
-  const v = indexStamp();
+  const v = cardStamp(card);
   const hit = cache.get(card);
   if (hit && hit.v === v) return hit.s;
   const s = compute(card);
