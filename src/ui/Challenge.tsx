@@ -124,18 +124,18 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       )}
       <div className="wheels-stage">
         <Wheel side="left" label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
-          duration={tuning.challenge.spinMs.commander} onSpin={() => rerollCommander(false)} onLanded={() => { setRevealed(true); if (cmdr) openPartner(cmdr); }}
+          onSpin={() => rerollCommander(false)} onLanded={() => { setRevealed(true); if (cmdr) openPartner(cmdr); }}
           className={partnerOpen ? 'lifted' : ''}
           onPick={async (name) => { if (name === cmdr?.name) return; tuckPartner(); const c = await getCard(name); if (c) { setCmdr(c); setRevealed(true); setCheated((n) => n + 1); openPartner(c); } else setErr(`Couldn't load ${name}.`); }} />
         {pool && (
           <Wheel key={pool.for} side="left" small label="Partner" value={partner?.name || ''} decoys={pool.cards.map((c) => c.name)}
-            spinId={partnerSpin} waiting={false} duration={tuning.challenge.spinMs.partner} canSpin={pool.cards.length > 1}
+            spinId={partnerSpin} waiting={false} canSpin={pool.cards.length > 1}
             className={'partner ' + (partnerOpen && pool.for === cmdr?.name ? 'out' : 'tucked')}
             onSpin={rerollPartner} onLanded={() => setPartnerLanded(true)}
             onPick={(name) => { const p = pool.cards.find((c) => c.name === name); if (!p || p.name === partner?.name) return; setPartner(p); setPartnerLanded(true); setPartnerCheated((n) => n + 1); }} />
         )}
-        <Wheel side="right" label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={false}
-          duration={tuning.challenge.spinMs.theme} onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)}
+        <Wheel side="right" label="Theme" value={theme} decoys={tuning.challenge.themes} spinId={themeSpin} waiting={busy && spinningTheme}
+          onSpin={() => !busy && cmdr && spinTheme(cmdr, theme)} onLanded={() => setSpinningTheme(false)}
           onPick={(t) => { if (t === theme) return; setTheme(t); setSpinningTheme(false); setThemeCheated((n) => n + 1); }} />
         <div className={'wheels-center' + (duo ? ' duo' : '')}>
           <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')} onClick={() => revealed && cmdr && setZoom(cmdr)}
