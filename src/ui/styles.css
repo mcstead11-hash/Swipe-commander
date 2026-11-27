@@ -960,7 +960,6 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .stack-card.top { will-change: transform; }
 /* While a card's picture downloads, show a card-shaped panel instead of nothing. */
 .stack-card img { background: var(--panel-2); }
-.stack-card .card-flip .face-img { width: auto; height: 100%; max-width: 100%; }
 .stack-card.under { opacity: 0; pointer-events: none; z-index: 0; }
 .edge-glow { will-change: opacity; }
 
@@ -991,3 +990,14 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .seg.small button { font-size: 12px; padding: 6px 10px; }
 .balance-steer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .chip.small { font-size: 12px; padding: 5px 10px; }
+
+/* Double-faced cards on the swipe stack. Their box used to take its width from the picture inside it; iPhone Safari
+   worked that out as zero inside the flex layout, so only the flip button showed. The box now gets its size from the
+   stack itself (container units, aspect-ratio as the fallback), and the picture just fills it. */
+.stack-card { container-type: size; }
+.stack-card .card-frame > .card-flip {
+  display: block; flex: none; position: relative;
+  height: 100%; width: auto; aspect-ratio: 488 / 680; max-width: 100%;
+  height: min(100cqh, 100cqw * 680 / 488); width: min(100cqw, 100cqh * 488 / 680);
+}
+.stack-card .card-frame > .card-flip > .face-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
