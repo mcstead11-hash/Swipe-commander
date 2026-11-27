@@ -27,7 +27,19 @@ const thumbOf = (c?: Card) => c?.images[0]?.replace('/normal/', '/small/');
 /** Quiet ★ for star picks (definitely yes, ★ perfect fit, 🎯). */
 const StarMark = () => <span className="star-pick" title="Star pick: a perfect fit that steers your suggestions" aria-label="Star pick">★</span>;
 
-function Row({ dc, star, onTap, onLong, onHover }: { dc: DeckCard; star?: boolean; onTap: () => void; onLong: () => void; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
+/** One-tap move between the deck and the Maybe Deck. Stops the row's tap / long-press from firing. */
+function MoveBtn({ to, onMove }: { to: 'main' | 'maybe'; onMove: () => void }) {
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <button className={'move-btn ' + to} onPointerDown={stop} onPointerUp={stop} onPointerMove={stop}
+      onClick={(e) => { e.stopPropagation(); onMove(); }}
+      aria-label={to === 'main' ? 'Move into the deck' : 'Move to the Maybe Deck'} title={to === 'main' ? 'Move into the deck' : 'Move to the Maybe Deck'}>
+      {to === 'main' ? '↑' : '↓'}
+    </button>
+  );
+}
+
+function Row({ dc, star, onTap, onLong, onHover, onMove }: { dc: DeckCard; star?: boolean; onTap: () => void; onLong: () => void; onHover: (name: string | null, e?: React.MouseEvent) => void; onMove?: () => void }) {
   const card = cached(dc.name);
   const thumb = thumbOf(card);
   return (
@@ -35,18 +47,20 @@ function Row({ dc, star, onTap, onLong, onHover }: { dc: DeckCard; star?: boolea
       <span className="row-art">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} />}</span>
       <span className="name">{dc.qty > 1 && <span className="qty">{dc.qty}×</span>}{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}</span>
       {card && <ManaCost cost={card.manaCost} />}
+      {onMove && <MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} />}
     </li>
   );
 }
 
 /** Stacked view: overlapping card images with the title bar showing; hover lifts the stack below to reveal a card. */
-function StackCard({ dc, star, onTap, onLong }: { dc: DeckCard; star?: boolean; onTap: () => void; onLong: () => void }) {
+function StackCard({ dc, star, onTap, onLong, onMove }: { dc: DeckCard; star?: boolean; onTap: () => void; onLong: () => void; onMove?: () => void }) {
   const card = cached(dc.name);
   return (
     <li className="sc" {...longPress(onLong, onTap)} title={dc.name}>
       {card?.images[0] ? <img src={card.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} /> : <span className="sc-fallback">{dc.name}</span>}
       {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
       {star && <span className="sc-star"><StarMark /></span>}
+      {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} /></span>}
     </li>
   );
 }
@@ -67,6 +81,7 @@ function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
 export function DeckView() {
   const { deck, stats } = useStats();
   const { removeCard, moveBoard, undo, unstar } = useStore();
+  const toggle = (dc: DeckCard) => moveBoard(dc.name, dc.board === 'maybe' ? 'main' : 'maybe');
   const [open, setOpen] = useState<string | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   const [search, setSearch] = useState(false);
@@ -122,8 +137,14 @@ export function DeckView() {
       {deck.history[deck.history.length - 1]?.kind === 'finish' && (
         <button className="link small" onClick={undo}>Undo Finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
       )}
+      {(() => {
+        const last = deck.history[deck.history.length - 1];
+        return last?.kind === 'board'
+          ? <button className="link small" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : 'the Maybe Deck'}</button>
+          : null;
+      })()}
       <div className="deck-view-bar">
-        <p className="muted small">Tap a card for details. Long-press to swap it.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
+        <p className="muted small">Tap a card for details. Long-press to swap it. ↓ moves it to the Maybe Deck.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
         <div className="seg" role="tablist" aria-label="Deck view">
           <button role="tab" aria-selected={layout === 'list'} className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')}>List</button>
           <button role="tab" aria-selected={layout === 'stacks'} className={layout === 'stacks' ? 'on' : ''} onClick={() => setLayout('stacks')}>Stacks</button>
@@ -139,8 +160,8 @@ export function DeckView() {
           ))}
           {maybe.length > 0 && (
             <section className="stack-col maybe">
-              <h5>Maybe <span className="muted">{maybe.length}</span></h5>
-              <ul>{maybe.map((dc) => <StackCard key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />)}</ul>
+              <h5>Maybe Deck <span className="muted">{maybe.length}</span></h5>
+              <ul>{maybe.map((dc) => <StackCard key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onMove={() => toggle(dc)} />)}</ul>
             </section>
           )}
         </div>
@@ -151,19 +172,18 @@ export function DeckView() {
           <h5>{g} <span className="muted">{grouped.get(g)!.reduce((s, c) => s + c.qty, 0)}</span></h5>
           <ul className="deck-list">
             {grouped.get(g)!.sort((a, b) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0)).map((dc) => (
-              <Row key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} />
+              <Row key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} onMove={() => toggle(dc)} />
             ))}
           </ul>
         </section>
       ))}
-      {maybe.length > 0 && (
-        <section className="deck-group">
-          <h5>Maybe pile <span className="muted">{maybe.length}</span></h5>
+      <section className="deck-group maybe-deck">
+          <h5>Maybe Deck <span className="muted">{maybe.length}</span></h5>
+          {!maybe.length && <p className="muted small">Cards you mark Maybe land here. Tap ↓ on a deck card to move it here, ↑ to move it back.</p>}
           <ul className="deck-list maybe">
-            {maybe.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} />)}
+            {maybe.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} onMove={() => toggle(dc)} />)}
           </ul>
-        </section>
-      )}
+      </section>
       </div>
       )}
       {hover && !open && layout === 'list' && <HoverPreview {...hover} />}
@@ -173,7 +193,7 @@ export function DeckView() {
             <>
               {openDc.board === 'maybe'
                 ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to Deck</button>
-                : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); unstar(openDc.name); setOpen(null); }}>To Maybe</button>}
+                : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To Maybe</button>}
               {star(openDc.name) && <button className="btn ghost" onClick={() => { unstar(openDc.name); setOpen(null); }}>Unstar</button>}
               <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Swap</button>
               <button className="btn danger" onClick={() => { removeCard(openDc.name); setOpen(null); }}>Remove</button>

@@ -322,7 +322,17 @@ export const useStore = create<Store>((set, get) => {
     },
 
     moveBoard(name, board) {
-      mutateDeck((d) => ({ ...d, cards: d.cards.map((c) => (c.name === name ? { ...c, board } : c)) }));
+      mutateDeck((d) => {
+        const dc = d.cards.find((c) => c.name === name);
+        if (!dc || dc.board === board) return d;
+        // A maybe isn't a perfect fit: moving a star pick to Maybe takes its ★ off (undo puts it back).
+        const vision = board === 'maybe' ? unstarVision(d.vision, name) : d.vision;
+        return {
+          ...d, vision,
+          cards: d.cards.map((c) => (c === dc ? { ...c, board } : c)),
+          history: [...d.history, { kind: 'board', name, from: dc.board, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }],
+        };
+      });
     },
 
     unstar(name) {
@@ -391,6 +401,9 @@ export const useStore = create<Store>((set, get) => {
         vision = last.prevVision;
       } else if (last.kind === 'finish') {
         cards = last.before;
+      } else if (last.kind === 'board') {
+        cards = cards.map((c) => (c.name === last.name ? { ...c, board: last.from } : c));
+        if (last.prevVision) vision = last.prevVision;
       } else if (last.kind === 'upgradePair') {
         if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }

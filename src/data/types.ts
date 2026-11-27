@@ -59,7 +59,9 @@ export type DeckAction =
   | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean }
   | { kind: 'package'; name: string; added: string[] }
   | { kind: 'finish'; before: DeckCard[]; added: number }
-  | { kind: 'superLike'; name: string; prevVision?: DeckVision; added: boolean; features: string[] };
+  | { kind: 'superLike'; name: string; prevVision?: DeckVision; added: boolean; features: string[] }
+  /** Moved between the deck and the Maybe Deck (moving to Maybe also takes off a ★). */
+  | { kind: 'board'; name: string; from: 'main' | 'maybe'; prevVision?: DeckVision };
 
 /** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
 export interface CardPackage {
