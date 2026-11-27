@@ -15,7 +15,16 @@ export function CardImage({ card, face = 0, className = '' }: { card: Card; face
   // Warm the cache for the other face so the turn never shows a blank card.
   useEffect(() => { card.images.slice(1).forEach((u) => { new Image().src = u; }); }, [card.images]);
   const src = card.images[shown] || card.images[0];
-  if (!src) return (
+  // An image that fails (flaky phone signal) gets one retry; if that fails too, the text version shows instead of a blank card.
+  const [failed, setFailed] = useState<Record<string, number>>({});
+  useEffect(() => { setFailed({}); }, [card.name]);
+  const tries = src ? failed[src] || 0 : 0;
+  const onError = () => {
+    if (!src) return;
+    if (tries === 0) setTimeout(() => setFailed((f) => ({ ...f, [src]: Math.max(f[src] || 0, 1) })), 1200);
+    else setFailed((f) => ({ ...f, [src]: 2 }));
+  };
+  if (!src || tries >= 2) return (
     <div className={'card-img card-fallback ' + className}>
       <b>{card.name}</b>
       <ManaCost cost={card.manaCost} />
@@ -23,7 +32,9 @@ export function CardImage({ card, face = 0, className = '' }: { card: Card; face
       <p><ManaText text={card.oracle} /></p>
     </div>
   );
-  const img = <img className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={src} alt={card.name} draggable={false} />;
+  // width/height give the image its card shape before it loads, so the card never collapses to nothing while it downloads.
+  const img = <img key={src + ':' + tries} className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={tries ? src + (src.includes('?') ? '&' : '?') + 'retry=1' : src}
+    width={488} height={680} alt={card.name} draggable={false} onError={onError} />;
   if (card.images.length < 2) return img;
 
   // Double-faced: a little 3D card turn. Rotate edge-on, swap the face, rotate back.
@@ -191,7 +202,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   const paint = () => {
     frame.current = 0;
     const { x, y } = drag.current;
-    if (cardRef.current) cardRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${x / 18}deg)`;
+    if (cardRef.current) cardRef.current.style.transform = `translate(${x}px, ${y}px) rotate(${x / 18}deg)`;
     const p = Math.max(0, Math.min(1, x / THRESH));
     if (hammerRef.current && modeRef.current === 'drag') {
       hammerRef.current.style.transform = `rotate(${struck.current ? 0 : RAISED * (1 - p * p)}deg)`;
@@ -244,7 +255,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
 
   const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : null;
   // While dragging, paint() owns the transform; React sets it again on release (spring back) or fly-off.
-  const transform = flyTransform || (active ? undefined : 'translate3d(0px, 0px, 0) rotate(0deg)');
+  const transform = flyTransform || (active ? undefined : 'translate(0px, 0px) rotate(0deg)');
   const L = { right: 'Add', left: 'Skip', up: upStrong ? '★' : 'Maybe', ...labels };
 
   const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : 0)) / THRESH));
