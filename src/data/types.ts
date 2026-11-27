@@ -146,6 +146,7 @@ export interface Settings {
   globalAffinity: Record<string, number>;
   pickCounts: Record<string, number>; // name -> times picked across decks
   gistId?: string;
+  profileName?: string; // local display name until real accounts exist
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
   currency?: Currency; // prices and budget caps (default usd)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=

@@ -72,7 +72,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <button className="btn ghost" onClick={() => doExport('site')}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
         <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
       </div>
-      <p className="muted small">Copies the list and opens {SITE_INFO[site].label} so you can paste it in. You can switch sites under Home &gt; Collection &amp; Sync.</p>
+      <p className="muted small">Copies the list and opens {SITE_INFO[site].label} so you can paste it in. You can switch sites in your Profile.</p>
 
       <h5>Deck settings</h5>
       <div className="field">Spice
