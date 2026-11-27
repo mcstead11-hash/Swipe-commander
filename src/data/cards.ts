@@ -48,6 +48,11 @@ export function trimCard(c: any): Card {
     producedMana: c.produced_mana || [],
     legalCommander: c.legalities?.commander === 'legal',
     scryfallUri: c.scryfall_uri || '',
+    rarity: c.rarity || undefined,
+    set: c.set || undefined,
+    setName: c.set_name || undefined,
+    flavorText: c.flavor_text ?? (faces.map((f) => f.flavor_text || '').join(' ').trim() || undefined),
+    artist: c.artist ?? front.artist ?? undefined,
   };
 }
 
@@ -73,9 +78,12 @@ export async function getCards(names: string[]): Promise<Map<string, Card>> {
   const want = [...new Set(names.map(norm))];
   let missing = want.filter((n) => !mem.has(n));
   if (missing.length) {
-    const fromDb = await kvGetMany<Card>('cards', missing);
-    remember(fromDb.filter(Boolean) as Card[]);
-    missing = missing.filter((n) => !mem.has(n));
+    const fromDb = (await kvGetMany<Card>('cards', missing)).filter(Boolean) as Card[];
+    remember(fromDb);
+    // Cards cached before printing details (rarity, set, flavor, artist) existed are fetched again once;
+    // if that fails (offline) the cached copy is still used.
+    const stale = new Set(fromDb.filter((c) => !c.rarity).map((c) => norm(c.name)));
+    missing = missing.filter((n) => !mem.has(n) || stale.has(n));
   }
   for (let i = 0; i < missing.length; i += 75) {
     const batch = missing.slice(i, i + 75);

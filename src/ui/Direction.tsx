@@ -12,6 +12,8 @@ import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
 import { Icon } from './Icons';
 import { longPress } from './hooks';
+import { CONCEPT_RULES, conceptWords } from '../engine/concept';
+import type { DeckConcept } from '../data/types';
 
 /**
  * Deck direction: a few rounds of "pick 1 of 3" right after choosing the
@@ -20,7 +22,8 @@ import { longPress } from './hooks';
 export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
   const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)"><Icon name="home" size={18} /> Home</button>;
   const deck = useDeck();
-  const { poolCards, pool, loading, updateDeck, addCard, loadGoalCards } = useStore();
+  const { poolCards, pool, loading, updateDeck, addCard, loadGoalCards, loadConceptCards } = useStore();
+  const [concept, setConcept] = useState<DeckConcept>(deck?.concept || { text: '', rules: [] });
   const [goalLoading, setGoalLoading] = useState(false);
   const [picks, setPicks] = useState<Card[]>([]);
   const [shown, setShown] = useState<Set<string>>(new Set());
@@ -149,6 +152,31 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     for (const name of addPicks) await addCard(name, 'search');
     onDone();
   };
+
+  if (!goalDone && deck.bracket === 1) {
+    return (
+      <div className="pad direction goal-step">
+        <div className="subhead">
+          <span className="subhead-left">{home}</span>
+          <span>Deck concept</span>
+          <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
+        </div>
+        <h2 className="goal-q">What's the idea behind this deck?</h2>
+        <p className="muted small">Bracket 1 is about the deck's idea more than its power. A flavor, a story or an art style. Cards that fit it lead the way.</p>
+        <ConceptForm value={concept} onChange={setConcept} />
+        <button className="btn wide" disabled={goalLoading} onClick={async () => {
+          setGoalLoading(true);
+          const c = { text: concept.text.trim(), rules: concept.rules.filter((r) => !CONCEPT_RULES.find((x) => x.key === r.key)?.ask || r.value?.trim()) };
+          updateDeck({ concept: c.text || c.rules.length ? c : undefined });
+          setGoal(c.text);
+          const feats = goalFeatures(c.text, poolCards);
+          await Promise.all([feats.length ? loadGoalCards(feats) : undefined, loadConceptCards(c)]).catch(() => {});
+          setGoalLoading(false);
+          setGoalDone(true);
+        }}>{goalLoading ? 'Finding cards for your idea…' : concept.text.trim() || concept.rules.length ? 'Next: Pick Cards' : 'Skip to Picking Cards'}</button>
+      </div>
+    );
+  }
 
   if (!goalDone) {
     const toggleChip = (c: string) => {
@@ -325,6 +353,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
           </div>
           <div className="muted small">Tap a card to star it as a perfect fit. Tap a theme to turn it on or off.</div>
           <GoalEditor />
+          <ConceptEditor />
           {(() => {
             const groups = visionThemeGroups(v);
             const byKey = new Map(groups.map((g) => [g.key, g]));
@@ -336,7 +365,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
               }} />;
           })()}
         </>
-      ) : <><div className="muted small">No direction set. Pick a few cards to steer suggestions.</div><GoalEditor /></>}
+      ) : <><div className="muted small">No direction set. Pick a few cards to steer suggestions.</div><GoalEditor /><ConceptEditor /></>}
     </div>
   );
 }
@@ -379,5 +408,61 @@ function GoalEditor() {
       <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
       {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">Looking for: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
     </label>
+  );
+}
+
+const IDEAS = ['Pirates', 'Dragons', 'Moon and night', 'Dinosaurs', 'Food', 'Cats', 'Knights', 'Ninjas'];
+
+/** The bracket 1 concept: an idea in your own words, plus optional rules you set for yourself. */
+export function ConceptForm({ value, onChange, compact = false }: { value: DeckConcept; onChange: (c: DeckConcept) => void; compact?: boolean }) {
+  const has = (k: string) => value.rules.some((r) => r.key === k);
+  const toggle = (k: DeckConcept['rules'][number]['key']) => {
+    let rules = has(k) ? value.rules.filter((r) => r.key !== k) : [...value.rules, { key: k }];
+    if (k === 'commonsOnly' && !has(k)) rules = rules.filter((r) => r.key !== 'noRares'); // commons only already covers it
+    if (k === 'noRares' && !has(k)) rules = rules.filter((r) => r.key !== 'commonsOnly');
+    onChange({ ...value, rules });
+  };
+  const setValue = (k: string, v: string) => onChange({ ...value, rules: value.rules.map((r) => (r.key === k ? { ...r, value: v } : r)) });
+  const words = conceptWords(value);
+  return (
+    <div className="concept-form">
+      <textarea className="input" rows={compact ? 2 : 3} placeholder="e.g. Pirates raiding the high seas, cards with moons, or Rebecca Guay art" value={value.text} onChange={(e) => onChange({ ...value, text: e.target.value })} />
+      {!compact && !value.text.trim() && (
+        <div className="chips goal-chips">
+          {IDEAS.map((c) => <button key={c} className="chip" onClick={() => onChange({ ...value, text: c })}>{c}</button>)}
+        </div>
+      )}
+      {words.length > 0 && <div className="muted small">Looking for cards with: {words.join(', ')} (in the name, type, text, flavor text or artist)</div>}
+      <h5>Your Rules <span className="muted small">(optional, only cards that follow them are suggested)</span></h5>
+      <div className="chips">
+        {CONCEPT_RULES.map((r) => <button key={r.key} className={'chip' + (has(r.key) ? ' on' : '')} onClick={() => toggle(r.key)}>{r.label}</button>)}
+      </div>
+      {CONCEPT_RULES.filter((r) => r.ask && has(r.key)).map((r) => (
+        <label key={r.key} className="field">{r.ask}
+          <input className="input" placeholder={r.placeholder} value={value.rules.find((x) => x.key === r.key)?.value || ''} onChange={(e) => setValue(r.key, e.target.value)} />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Overview: edit the concept (shown at bracket 1, or when the deck has one). */
+function ConceptEditor() {
+  const deck = useDeck();
+  const { updateDeck, loadConceptCards } = useStore();
+  const [c, setC] = useState<DeckConcept>(deck?.concept || { text: '', rules: [] });
+  if (!deck || (deck.bracket !== 1 && !deck.concept)) return null;
+  const dirty = JSON.stringify(c) !== JSON.stringify(deck.concept || { text: '', rules: [] });
+  return (
+    <div className="field">
+      <span>Concept</span>
+      <ConceptForm value={c} onChange={setC} compact />
+      {dirty && <button className="btn ghost" onClick={() => {
+        const clean = { text: c.text.trim(), rules: c.rules.filter((r) => !CONCEPT_RULES.find((x) => x.key === r.key)?.ask || r.value?.trim()) };
+        const next = clean.text || clean.rules.length ? clean : undefined;
+        updateDeck({ concept: next });
+        if (next) loadConceptCards(next).catch(() => {});
+      }}>Save Concept</button>}
+    </div>
   );
 }

@@ -92,8 +92,8 @@ export function planFinish(input: FinishInput): FinishPlan {
 
   // Spells: greedy, re-ranking after each pick so role gaps and curve update.
   // Popular staples that don't fit the deck's themes are capped by spice (see chooseSpell).
-  const spice = spiceLevel(deck);
-  const stapleCap = Math.round(Math.max(0, spellsWanted - adds.length) * (tuning.finish.staples.capBySpice[spice] ?? 0.45));
+  const spice = swapSpice(deck);
+  const stapleCap = Math.round(Math.max(0, spellsWanted - adds.length) * capShare(deck));
   let staplesAdded = 0;
   let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
   let leftovers: Scored[] = [];
@@ -156,7 +156,6 @@ export const isOffThemeStaple = (s: Scored) => offThemeStaple(s.card, s.signals)
  * spells in the deck so far (same capBySpice as Finish). Over the cap, the feed lowers their priority.
  */
 export function feedStaplesCapped(ctx: ScoreContext, pool: Map<string, Candidate>): boolean {
-  const spice = spiceLevel(ctx.deck);
   let spells = 0, staples = 0;
   for (const dc of ctx.deck.cards) {
     if (dc.board !== 'main') continue;
@@ -165,8 +164,16 @@ export function feedStaplesCapped(ctx: ScoreContext, pool: Map<string, Candidate
     spells += dc.qty;
     if (isOffThemeStaple(scoreCard(c, pool.get(c.name), { ...ctx, stapleCapped: false }, false))) staples += dc.qty;
   }
-  return staples >= Math.max(1, Math.round(spells * (tuning.finish.staples.capBySpice[spice] ?? 0.45)));
+  return staples >= Math.max(1, Math.round(spells * capShare(ctx.deck)));
 }
+
+/** Share of the fill that may be off-theme staples: by spice, and at most concept.finish.stapleCap at bracket 1. */
+export function capShare(deck: Deck): number {
+  const share = tuning.finish.staples.capBySpice[spiceLevel(deck)] ?? 0.45;
+  return deck.bracket === 1 ? Math.min(share, tuning.concept.finish.stapleCap) : share;
+}
+/** Spice level for swaps and the popularity bar: bracket 1 decks take on-concept cards even if a bit weaker. */
+export const swapSpice = (deck: Deck) => (deck.bracket === 1 ? Math.max(spiceLevel(deck), tuning.concept.finish.swapSpice) : spiceLevel(deck));
 
 /** The pick rounds' quality bar at this spice: popular enough (looser as spice rises) and not too much mana for the job. */
 function passesBar(s: Scored, role: string | undefined, spice: number): boolean {
@@ -377,15 +384,16 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
   const S = tuning.finish.rounds.staple;
   const ranked = rank(fits, input.pool, ctx, input.identity).filter((s) => !isBlocked(s.card));
   const clamp = clamp01;
-  const minPop = S.minPopularityBySpice[spiceLevel(input.deck)] ?? 0.35;
+  const minPop = S.minPopularityBySpice[swapSpice(input.deck)] ?? 0.35;
+  const themeW = input.deck.bracket === 1 ? tuning.concept.finish.roundsThemeFit : S.themeFit;
   const mvFrom = S.mvFrom[role] ?? S.mvFrom.default;
   const all = ranked.map((s, i) => {
     const pop = popularity(s);
     // Theme fit: the card also plays into your vision, goal or the deck's mechanics (Sylvan Library in enchantress).
     const g = s.signals;
     const themeFit = clamp(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0,
-      g.mechanicOverlap ?? 0, (g['edhrec.theme'] ?? 0) * 2));
-    const v = S.popularity * pop + S.themeFit * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
+      g.mechanicOverlap ?? 0, g.concept ?? 0, (g['edhrec.theme'] ?? 0) * 2));
+    const v = S.popularity * pop + themeW * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
       + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom)
       + tuning.bracketPower.roundsWeight * (s.signals.bracketPower ?? 0); // bracket 4-5: Sol Ring, Swords; 1-2: Game Changers down
     return { s, v, ok: pop >= minPop && s.card.mv <= mvFrom + S.mvOverMax };

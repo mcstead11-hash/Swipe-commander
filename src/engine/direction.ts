@@ -1,4 +1,6 @@
 import { tuning } from '../config/tuning';
+import { conceptFit, breaksConcept } from './concept';
+import { bracketPower } from './power';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
@@ -208,14 +210,17 @@ export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
 export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = [], rejected: Map<string, number> = new Map()): Card[] {
   const D = tuning.direction;
   const eligible = pool
-    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name))
+    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept))
     .map((c) => {
       const f = mech(c);
       const goalHits = seed.filter((x) => f.has(x)).length;
       let rej = 0;
       for (const x of f) rej += rejected.get(x) || 0;
       const penalty = f.size ? (D.rejectPenalty * rej) / f.size : 0;
-      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty, f };
+      // Bracket 1: cards that fit the concept lead, and power cards sit back.
+      const concept = conceptFit(c, deck.concept).value * tuning.concept.roundBoost;
+      const power = deck.bracket <= 2 ? Math.min(0, bracketPower(c, deck).value) * 0.5 : 0;
+      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty + concept + power, f };
     })
     .filter((x) => x.f.size > 0)
     .sort((a, b) => b.base - a.base)

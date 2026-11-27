@@ -7,6 +7,7 @@ import { spiceSource } from './spice';
 import { lookingForSource } from './lookingFor';
 import { goalSource } from './goal';
 import { bracketSource } from './bracket';
+import { conceptSource } from './concept';
 
 /** Active card sources. Comment one out to disable it, or add your own. */
-export const sources: CardSource[] = [edhrecSource, scryfallSource, spellbookSource, userDecksSource, spiceSource, lookingForSource, goalSource, bracketSource];
+export const sources: CardSource[] = [edhrecSource, scryfallSource, spellbookSource, userDecksSource, spiceSource, lookingForSource, goalSource, bracketSource, conceptSource];

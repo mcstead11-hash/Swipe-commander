@@ -50,13 +50,15 @@ export const bracketOf = (deck: Deck) => Math.min(5, Math.max(1, Math.round(deck
  * `room` says whether the deck still has room under its bracket for more Game Changers / tutors
  * (past the limit those cards are flagged, so they get no boost on top).
  */
-export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boolean; tutors: boolean } = { gameChangers: true, tutors: true }): { value: number; top?: PowerTag } {
+export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boolean; tutors: boolean } = { gameChangers: true, tutors: true }, onThemeTutor = false): { value: number; top?: PowerTag } {
   const P = tuning.bracketPower;
   const w = P.levels[bracketOf(deck)]?.tags || {};
   let value = 0, best = 0, top: PowerTag | undefined;
   for (const { tag, share } of powerTags(card)) {
     let v = (w[tag] ?? 0) * share;
     if (v > 0 && ((tag === 'gameChanger' && !room.gameChangers) || (tag === 'tutor' && !room.tutors))) v = 0;
+    // Low brackets: a tutor that finds the deck's own theme shows off what the deck does, so it isn't pushed down.
+    if (v < 0 && tag === 'tutor' && onThemeTutor && bracketOf(deck) <= P.onThemeTutorsUpTo) v = 0;
     value += v;
     if (Math.abs(v) > Math.abs(best)) { best = v; top = tag; }
   }
@@ -66,7 +68,7 @@ export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boole
 /** One line on how the bracket steers picks (shown under the bracket chips). */
 export function bracketHint(bracket: number): string {
   return ({
-    1: 'Fast mana, tutors and Game Changers are pushed down.',
+    1: 'Fast mana, tutors and Game Changers are pushed way down. Tutors for your theme are fine.',
     2: 'Game Changers are pushed down, fast mana and tutors a little.',
     3: 'A few Game Changers and cheap interaction get a small nudge.',
     4: 'Fast mana, efficient tutors, free spells and Game Changers are favored.',

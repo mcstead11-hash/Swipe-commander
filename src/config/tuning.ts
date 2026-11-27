@@ -48,6 +48,7 @@ export const tuning = {
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
     stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
     bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
+    concept: 6, // bracket 1: fits the deck's concept (words of the idea in name, types, text, flavor text or artist)
     unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
@@ -552,6 +553,21 @@ export const tuning = {
     4: { label: 'Optimized', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
     5: { label: 'cEDH', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
   } as Record<number, BracketRule>,
+  /* ---------- Bracket 1 concept ----------
+   * At bracket 1 the goal box becomes "What's the idea behind this deck?": a flavor, story or art
+   * style, plus optional self-imposed rules (no rares, one set...). The idea steers scoring
+   * (weights.concept); rules limit the pool, since you chose them. See engine/concept.ts.
+   */
+  concept: {
+    wordsForFull: 1, // a card matching this many words of the idea counts as a full fit
+    maxWords: 4, // Scryfall searches per idea (one per word)
+    searchPages: 2,
+    cheapUsd: 1, // "Under $1" rule
+    roundBoost: 4, // signpost rounds: boost for cards that fit the idea
+    // Finish at bracket 1: fill roles with on-concept cards even if they're a bit weaker.
+    finish: { stapleCap: 0.15, swapSpice: 5, roundsThemeFit: 2.5 },
+  },
+
   /* ---------- Bracket power: source and favor what each bracket wants ----------
    * Brackets also steer picks (on top of the flags above). Each card gets power tags
    * (engine/power.ts): Game Changer, fast mana, efficient tutor, free spell, cheap
@@ -561,7 +577,8 @@ export const tuning = {
    */
   bracketPower: {
     levels: {
-      1: { tags: { gameChanger: -4, fastMana: -2, tutor: -2.5, freeSpell: -2, cheapInteraction: 0, clunky: 0 } },
+      // Bracket 1 pushes power way down. Tutors that find the deck's own theme (an Elf tutor in elves) are exempt (onThemeTutors).
+      1: { tags: { gameChanger: -6, fastMana: -3, tutor: -4, freeSpell: -3, cheapInteraction: 0, clunky: 0 } },
       2: { tags: { gameChanger: -3, fastMana: -1, tutor: -1, freeSpell: -1, cheapInteraction: 0.25, clunky: 0 } },
       3: { tags: { gameChanger: 1, fastMana: 0.5, tutor: 0.25, freeSpell: 0.25, cheapInteraction: 0.5, clunky: -0.25 } },
       4: { tags: { gameChanger: 2.5, fastMana: 3, tutor: 2.5, freeSpell: 2, cheapInteraction: 1.25, clunky: -0.75 } },
@@ -575,6 +592,7 @@ export const tuning = {
     // From this bracket, power cards (any positive tag) don't count toward the spice staple cap and
     // aren't swapped out for on-theme alternatives: an optimized deck wants its Sol Ring and Demonic Tutor.
     capExemptFrom: 4,
+    onThemeTutorsUpTo: 2, // at brackets up to this, a tutor that fetches the deck's theme isn't pushed down
     // From this bracket, power cards phase in sooner: their early "vegetable" hold-back is multiplied by this.
     // Theme cards still lead the first picks at every bracket.
     phaseRelief: { 4: 0.6, 5: 0.35 } as Record<number, number>,
