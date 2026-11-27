@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
 import { ManaCost, ManaText } from './Mana';
@@ -7,7 +8,12 @@ import { ManaCost, ManaText } from './Mana';
  * The swipe card. Shows only the card image (plus a tiny bracket flag
  * when relevant). Tap opens details; swipe right/left/up.
  */
-export function CardImage({ card, face = 0, className = '' }: { card: Card; face?: number; className?: string }) {
+export function CardImage({ card, face = 0, className = '', zoom }: { card: Card; face?: number; className?: string; zoom?: boolean }) {
+  const inner = <CardFace card={card} face={face} className={className} />;
+  return zoom ? <Zoomable card={card}>{inner}</Zoomable> : inner;
+}
+
+function CardFace({ card, face = 0, className = '' }: { card: Card; face?: number; className?: string }) {
   const [shown, setShown] = useState(face);
   const boxRef = useRef<HTMLSpanElement>(null);
   const busy = useRef(false);
@@ -60,6 +66,46 @@ export function CardImage({ card, face = 0, className = '' }: { card: Card; face
       )}
     </span>
   );
+}
+
+/**
+ * Tap to magnify: wraps a small card so a tap shows it full screen. Swallows the
+ * tap (and press/drag) so the row, sheet or label around it doesn't also react.
+ * `className` styles the wrapper itself (e.g. the deck list's art crop).
+ */
+export function Zoomable({ card, className, children }: { card?: Card; className?: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!card) return <span className={className}>{children}</span>;
+  const own = (e: React.SyntheticEvent) => e.currentTarget.contains(e.target as Node); // not from the full-screen view (a portal, but React still bubbles it here)
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <span className={(className ? className + ' ' : '') + 'zoomable'} role="button" aria-label={`Magnify ${card.name}`}
+      onPointerDown={stop} onPointerUp={stop} onPointerMove={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop} onContextMenu={stop}
+      onClick={(e) => { e.stopPropagation(); if (!own(e)) return; e.preventDefault(); setOpen(true); }}>
+      {children}
+      {open && <CardZoom card={card} onClose={() => setOpen(false)} />}
+    </span>
+  );
+}
+
+/** A card blown up to fill the screen. Tap outside (or press Escape) to close; DFCs keep their flip button. */
+export function CardZoom({ card, onClose }: { card: Card; onClose: () => void }) {
+  useEffect(() => {
+    // Capture first so Escape closes only the zoom, not the sheet underneath it.
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [onClose]);
+  const view = (
+    <div className="card-zoom" onClick={(e) => { e.stopPropagation(); onClose(); }} role="dialog" aria-modal="true" aria-label={card.name}>
+      <div className="card-zoom-card" onClick={(e) => e.stopPropagation()}>
+        <CardFace card={card} />
+      </div>
+      <span className="card-zoom-hint">Tap outside to close</span>
+    </div>
+  );
+  // On body, so a sheet's transform or overflow can't trap the fixed overlay.
+  return typeof document === 'undefined' ? view : createPortal(view, document.body);
 }
 
 /** Small corner stamp for cards on the Commander Game Changers list. */

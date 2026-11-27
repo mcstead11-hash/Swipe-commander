@@ -35,7 +35,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
       <p className="muted small">Pick any card that captures what you want. Its themes get perfect-fit weight, so the next cards steer toward it.</p>
       {perfect.length > 0 && !preview && (
         <div className="vision-thumbs">
-          {perfect.map((n) => { const c = cached(n); return c ? <span key={n} className="thumb-wrap"><CardImage card={c} className="mini" /><span className="mini-star">★</span></span> : null; })}
+          {perfect.map((n) => { const c = cached(n); return c ? <span key={n} className="thumb-wrap"><CardImage card={c} className="mini" zoom /><span className="mini-star">★</span></span> : null; })}
         </div>
       )}
       <input autoFocus className="input" placeholder="Search any card" value={q} onChange={(e) => { setQ(e.target.value); setPreview(null); }} />

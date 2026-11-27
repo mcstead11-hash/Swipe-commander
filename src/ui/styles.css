@@ -1018,3 +1018,7 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .stack-col.maybe .sc-move { top: 2.5%; bottom: auto; }
 .sc-move .move-btn { width: 22px; height: 22px; font-size: 12px; }
 .stack-col.maybe .sc-star { right: 30%; }
+
+/* Tap to magnify on small cards. A real box (card images ignore pointer events, so the tap lands on this wrapper), sized by the card inside. */
+.zoomable { display: block; flex: none; line-height: 0; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.card-zoom-card .card-img, .card-zoom-card .card-flip { height: auto; }

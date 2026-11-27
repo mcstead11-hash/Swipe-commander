@@ -4,7 +4,7 @@ import { cached } from '../data/cards';
 import type { Card, DeckCard } from '../data/types';
 import { useStats, longPress } from './hooks';
 import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
-import { CardImage, GcStamp } from './SwipeStack';
+import { CardImage, GcStamp, Zoomable } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
 import { CopyExport } from './CopyExport';
@@ -44,7 +44,7 @@ function Row({ dc, star, onTap, onLong, onHover, onMove }: { dc: DeckCard; star?
   const thumb = thumbOf(card);
   return (
     <li className="deck-row" {...longPress(onLong, onTap)} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
-      <span className="row-art">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} />}</span>
+      <Zoomable card={thumb ? card : undefined} className="row-art">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} />}</Zoomable>
       <span className="name">{dc.qty > 1 && <span className="qty">{dc.qty}×</span>}{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}</span>
       {card && <ManaCost cost={card.manaCost} />}
       {onMove && <MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} />}

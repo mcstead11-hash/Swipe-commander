@@ -60,7 +60,7 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
   return (
     <div className="details">
       <div className="details-head">
-        <CardImage card={card} className="thumb" />
+        <CardImage card={card} className="thumb" zoom />
         <div>
           <h4>{card.name}</h4>
           <ManaCost cost={card.manaCost} className="details-cost" />
@@ -263,19 +263,4 @@ export function CommanderSheet({ names, companion, onClose }: { names: string[];
   );
 }
 
-/** A card blown up to fill the screen. Tap outside (or press Escape) to close; DFCs keep their flip button. */
-export function CardZoom({ card, onClose }: { card: Card; onClose: () => void }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
-  return (
-    <div className="card-zoom" onClick={onClose} role="dialog" aria-modal="true" aria-label={card.name}>
-      <div className="card-zoom-card" onClick={(e) => e.stopPropagation()}>
-        <CardImage card={card} />
-      </div>
-      <span className="card-zoom-hint">Tap outside to close</span>
-    </div>
-  );
-}
+export { CardZoom } from './SwipeStack';
