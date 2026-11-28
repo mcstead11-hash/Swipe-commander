@@ -1026,12 +1026,12 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .zoomable { display: block; flex: none; line-height: 0; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
 .card-zoom-card .card-img, .card-zoom-card .card-flip { height: auto; }
 
-/* Home: finished decks tucked into their own folder at the bottom */
-.finished-decks { margin-top: 22px; }
-.finished-decks > summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; cursor: pointer; list-style: none;
+/* Home: deck folders (In The Foundry for decks in progress, Finished Decks at the bottom) */
+.deck-folder { margin-top: 22px; }
+.deck-folder > summary { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; cursor: pointer; list-style: none;
   background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); font-weight: 600; font-size: 15px; }
-.finished-decks > summary::-webkit-details-marker { display: none; }
-.finished-decks > summary .count { font-size: 12px; font-weight: 500; color: var(--muted); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 80%, #fff); }
-.finished-decks > summary .chev { margin-left: auto; }
-.finished-decks[open] > summary { margin-bottom: 12px; }
-.finished-decks[open] > summary .chev { transform: rotate(90deg); color: var(--accent); }
+.deck-folder > summary::-webkit-details-marker { display: none; }
+.deck-folder > summary .count { font-size: 12px; font-weight: 500; color: var(--muted); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 80%, #fff); }
+.deck-folder > summary .chev { margin-left: auto; }
+.deck-folder[open] > summary { margin-bottom: 12px; }
+.deck-folder[open] > summary .chev { transform: rotate(90deg); color: var(--accent); }
