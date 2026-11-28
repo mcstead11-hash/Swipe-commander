@@ -23,6 +23,7 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
 }
 
 const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
+const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'wipes', counter: 'counters' };
 
 function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen: (n: string) => void; empty?: string }) {
   if (!cards.length) return <p className="muted small stats-empty">{empty}</p>;
@@ -93,7 +94,7 @@ export function StatsView() {
         </div>
       ))}
       <button className={'bar-button' + (open === 'interaction' ? ' on' : '')} onClick={() => toggle('interaction')}>
-        <div className="bar-label"><span>Interaction <span className="muted small">removal, wipes, counters</span></span><span className="muted">{a.interaction.count}</span></div>
+        <div className="bar-label"><span>Interaction <span className="muted small">{a.interaction.roles.map((r) => INTERACTION_WORD[r] || r).join(', ')}</span></span><span className="muted">{a.interaction.count}</span></div>
       </button>
       {open === 'interaction' && <div className="stats-drawer"><CardList cards={a.interaction.cards} onOpen={setCard} /></div>}
 
