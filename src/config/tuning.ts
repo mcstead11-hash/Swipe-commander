@@ -590,7 +590,9 @@ export const tuning = {
       patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get [-−](\\d|x)', 'creatures your opponents control get [-−]', 'damage to each creature', 'return all (creatures|nonland permanents)', 'each creature deals? .* damage'] },
     { key: 'tutor', label: 'Tutors', otags: ['tutor'], excludeOtags: ['tutor-land'], target: 2,
       patterns: ['search your library for an? (card|creature|artifact|enchantment|instant|sorcery|aura|equipment|planeswalker|legendary)'] },
-    { key: 'counter', label: 'Counterspells', otags: ['counterspell'], target: 2,
+    // `colors`: the role only has a target when the deck has one of these colors. Outside them the
+    // role is hidden on Stats and never chased (no target in Finish, staple rounds or feed scoring).
+    { key: 'counter', label: 'Counterspells', otags: ['counterspell'], target: 2, colors: ['U'],
       patterns: ['counter target'] },
     { key: 'protection', label: 'Protection', otags: ['protects-permanent', 'hexproof-granter', 'indestructible-granter'], target: 3,
       patterns: ['gains? (hexproof|indestructible|shroud)', 'phase out', 'protection from'] },
@@ -627,7 +629,7 @@ export const tuning = {
     // Roles that count as interaction (a card in several counts once).
     interaction: ['removal', 'wipe', 'counter'],
     roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
-    neverLight: ['tutor'], // roles never marked Light (counterspells are also skipped outside blue)
+    neverLight: ['tutor'], // roles never marked Light (roles outside the deck's colors are hidden entirely)
     roleHeavy: 1.4, // above this shows as "Heavy"
     // Color sources: each color should have at least its share of pips times your
     // total sources, and never fewer than this many once it has pips.

@@ -4,6 +4,7 @@ import { analyze, deckThemes } from '../src/engine/analytics';
 import { setOtagRoles } from '../src/engine/roles';
 import type { Card } from '../src/data/types';
 import { card, deck, baseline } from './fixtures';
+import { targets, deckNotes, deckStats } from '../src/engine/stats';
 
 const G = { identity: ['G', 'B'] as Card['identity'] };
 const cmdr = card('An Cmdr', { ...G, typeLine: 'Legendary Creature — Elf', manaCost: '{2}{B}{G}', mv: 4, oracle: 'Whenever you sacrifice a creature, create a 1/1 Saproling token.' });
@@ -64,10 +65,20 @@ describe('deck analytics', () => {
 });
 
 describe('role levels', () => {
-  it('does not call an unfinished deck heavy, nor a non-blue deck light on counters', () => {
+  it('does not call an unfinished deck heavy, nor light on tutors', () => {
     const a = analyze(d, baseline, ['B', 'G']);
     expect(a.roles.every((r) => r.level !== 'heavy')).toBe(true);
-    expect(a.roles.find((r) => r.key === 'counter')!.level).toBe('ok');
     expect(a.roles.find((r) => r.key === 'tutor')!.level).toBe('ok');
+  });
+
+  it('hides counterspells (row, target, interaction) outside blue', () => {
+    const a = analyze(d, baseline, ['B', 'R']);
+    expect(a.roles.some((r) => r.key === 'counter')).toBe(false);
+    expect(a.interaction.roles).toEqual(['removal', 'wipe']);
+    expect(targets(baseline, undefined, ['B', 'R']).roles.counter).toBe(0);
+    expect(deckNotes(deckStats(d), baseline, ['B', 'R']).some((n) => n.includes('counter'))).toBe(false);
+    const u = analyze(d, baseline, ['U', 'B']);
+    expect(u.roles.find((r) => r.key === 'counter')!.target).toBe(2);
+    expect(u.interaction.roles).toContain('counter');
   });
 });

@@ -2,7 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
 import { rolesOf, roleSource } from './roles';
-import { deckStats, targets, type DeckStats } from './stats';
+import { deckStats, roleFits, targets, type DeckStats } from './stats';
 import { themeFeaturesOf } from './direction';
 import { chipKey, chipLabel } from './score';
 
@@ -23,7 +23,7 @@ export interface ThemeRow { key: string; label: string; count: number; cards: Ca
 export interface Analytics {
   stats: DeckStats;
   roles: RoleRow[];
-  interaction: { count: number; cards: Card[] };
+  interaction: { count: number; cards: Card[]; roles: string[] };
   lands: { effective: number; real: number; basics: number; nonbasics: number; mdfcs: Card[]; target: number; level: Level };
   curve: { counts: number[]; target: number[]; cards: Card[][] };
   colors: ColorRow[];
@@ -32,8 +32,8 @@ export interface Analytics {
 }
 
 const TYPES = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'];
-/** Roles where having few isn't a problem: tutors (bracket-limited), and counterspells outside blue. */
-const neverLight = (key: string, identity: Color[]) => tuning.analytics.neverLight.includes(key) || (key === 'counter' && !identity.includes('U'));
+/** Roles where having few isn't a problem: tutors (bracket-limited). */
+const neverLight = (key: string) => tuning.analytics.neverLight.includes(key);
 const byMv = (a: Card, b: Card) => a.mv - b.mv || a.name.localeCompare(b.name);
 /** Light is judged against the target pro-rated to how built the deck is; Heavy against the full target. */
 const level = (have: number, want: number, progress = 1): Level => {
@@ -54,19 +54,21 @@ function spells(deck: Deck): Card[] {
 }
 
 export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats: DeckStats = deckStats(deck)): Analytics {
-  const t = targets(baseline, stats);
+  const t = targets(baseline, stats, identity);
   const nonland = spells(deck);
   const unique = [...new Map(nonland.map((c) => [c.name, c])).values()].sort(byMv);
   const rolesBy = new Map(unique.map((c) => [c.name, rolesOf(c)]));
   // While the deck is unfinished, judge "light" against a pro-rated target so a 30-card deck isn't all red.
   const progress = Math.max(0.25, Math.min(1, stats.size / 100));
 
-  const roles: RoleRow[] = tuning.roles.map((r) => {
+  // Roles the deck's colors can't really fill (counterspells outside blue) aren't shown at all.
+  const roles: RoleRow[] = tuning.roles.filter((r) => roleFits(r.key, identity)).map((r) => {
     const cards = unique.filter((c) => rolesBy.get(c.name)!.includes(r.key));
     const count = stats.roles[r.key] ?? cards.length;
-    return { key: r.key, label: r.label, count, target: t.roles[r.key], level: neverLight(r.key, identity) && count < t.roles[r.key] ? 'ok' : level(count, t.roles[r.key], progress), cards, fromOtags: cards.filter((c) => roleSource(c) === 'otag').length };
+    return { key: r.key, label: r.label, count, target: t.roles[r.key], level: neverLight(r.key) && count < t.roles[r.key] ? 'ok' : level(count, t.roles[r.key], progress), cards, fromOtags: cards.filter((c) => roleSource(c) === 'otag').length };
   });
-  const inter = unique.filter((c) => rolesBy.get(c.name)!.some((r) => tuning.analytics.interaction.includes(r)));
+  const interRoles = tuning.analytics.interaction.filter((r) => roleFits(r, identity));
+  const inter = unique.filter((c) => rolesBy.get(c.name)!.some((r) => interRoles.includes(r)));
 
   // Lands
   const main = deck.cards.filter((d) => d.board === 'main');
@@ -108,7 +110,7 @@ export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats
   return {
     stats,
     roles,
-    interaction: { count: inter.length, cards: inter },
+    interaction: { count: inter.length, cards: inter, roles: interRoles },
     lands: { effective: stats.lands, real: stats.realLands, basics, nonbasics, mdfcs, target: t.lands, level: level(stats.lands, t.lands) },
     curve: { counts: stats.curve, target: t.curve, cards: curveCards },
     colors,

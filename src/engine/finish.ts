@@ -75,7 +75,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   const { baseline, settings, pool, identity } = input;
   let deck = input.deck;
   let stats = deckStats(deck);
-  const t = targets(baseline, stats);
+  const t = targets(baseline, stats, identity);
   const landsWanted = Math.max(0, Math.ceil(t.lands - stats.lands));
   const open = Math.max(0, 100 - stats.size);
   const spellsWanted = Math.max(0, open - Math.min(open, landsWanted));
@@ -194,7 +194,7 @@ function passesBar(s: Scored, role: string | undefined, spice: number): boolean 
 
 /** Core roles still under their target (counterspells only in blue control decks). */
 function shortRoles(input: FinishInput, deck: Deck, stats: ReturnType<typeof deckStats>): string[] {
-  const t = targets(input.baseline, stats);
+  const t = targets(input.baseline, stats, input.identity);
   return tuning.balance.roles.filter((r) => (r !== 'counter' || (input.identity.includes('U') && isControlDeck(input.deck))) && (t.roles[r] || 0) > (stats.roles[r] || 0));
 }
 
@@ -367,7 +367,7 @@ export function stapleRoles(input: FinishInput, picked: string[] = []): StapleRo
   const R = tuning.finish.rounds;
   const deck = withPicked(input.deck, picked);
   const stats = deckStats(deck);
-  const t = targets(input.baseline, stats);
+  const t = targets(input.baseline, stats, input.identity);
   const open = Math.max(0, 100 - stats.size);
   const spellSlots = open - Math.min(open, Math.max(0, Math.ceil(t.lands - stats.lands)));
   if (spellSlots <= 0) return [];

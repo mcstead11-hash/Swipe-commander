@@ -40,6 +40,7 @@ export interface ScoreContext {
   comboMap?: Map<string, Combo[]>; // cards that would complete a 2-3 card infinite
   momentum?: Momentum | null; // pull from your last swipes (computed by rank() when left out; null = off)
   stapleCapped?: boolean; // swipe feed: the deck already has its spice share of off-theme staples (feedStaplesCapped)
+  identity?: readonly string[]; // the deck's colors (rank() fills it in): roles they can't fill get no target
   peers?: PeerIndex; // the ranked pool by job and mana value, so Quality compares a card with its peers (rank() fills it in)
 }
 
@@ -269,7 +270,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const w = { ...tuning.weights, ...spiceOf(ctx.deck).weights, ...(ctx.weights || {}) };
   const signals: Record<string, number> = { ...(cand?.signals || {}) };
   const reasons: string[] = [];
-  const t = targets(ctx.baseline, ctx.stats);
+  const t = targets(ctx.baseline, ctx.stats, ctx.identity);
   const roles = rolesOf(card);
 
   // Role gaps
@@ -541,6 +542,7 @@ export function finish<T>(g: Generator<void, T>): T {
 export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[], sliceMs = Infinity): Generator<void, Scored[]> {
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
   if (!ctx.peers) ctx = { ...ctx, peers: peerIndex(cards, pool) };
+  if (!ctx.identity) ctx = { ...ctx, identity };
   // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
   const ranked: Scored[] = [];
   let t = sliceMs < Infinity ? performance.now() : 0;

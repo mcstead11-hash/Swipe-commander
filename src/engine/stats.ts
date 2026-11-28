@@ -106,9 +106,17 @@ export function landTarget(stats?: Pick<DeckStats, 'avgMv' | 'nonland'>): number
   return Math.max(L.minTarget, L.target - Math.ceil((L.lowCurveBelow - stats.avgMv) / L.lowCurveStep - 1e-9));
 }
 
-export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland'>) {
+/** Whether the deck's colors can really fill this role (counterspells need blue). No identity = assume yes. */
+export function roleFits(key: string, identity?: readonly string[]): boolean {
+  if (!identity) return true;
+  const colors = (tuning.roles.find((r) => r.key === key) as { colors?: readonly string[] } | undefined)?.colors;
+  return !colors || colors.some((c) => identity.includes(c));
+}
+
+/** Role targets; with `identity`, roles the deck's colors can't fill get a target of 0. */
+export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland'>, identity?: readonly string[]) {
   const roles: Record<string, number> = {};
-  for (const r of tuning.roles) roles[r.key] = baseline.deckCount ? baseline.roles[r.key] ?? r.target : r.target;
+  for (const r of tuning.roles) roles[r.key] = !roleFits(r.key, identity) ? 0 : baseline.deckCount ? baseline.roles[r.key] ?? r.target : r.target;
   return {
     roles,
     curve: baseline.deckCount ? baseline.curve : tuning.defaults.curve,
@@ -119,12 +127,13 @@ export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'n
 /* ---------- Notes ("light on draw", "heavy on 3-drops") ---------- */
 
 export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: string[]): string[] {
-  const t = targets(baseline, stats);
+  const t = targets(baseline, stats, identity);
   const notes: string[] = [];
   const progress = Math.min(1, stats.size / 100);
-  // Same rule as the Stats tab: few tutors is fine, and so is no counterspells outside blue.
-  const neverLight = (key: string) => tuning.analytics.neverLight.includes(key) || (key === 'counter' && !!identity && !identity.includes('U'));
+  // Same rule as the Stats tab: few tutors is fine, and roles outside the deck's colors are skipped.
+  const neverLight = (key: string) => tuning.analytics.neverLight.includes(key);
   for (const r of tuning.roles) {
+    if (!roleFits(r.key, identity)) continue;
     const want = t.roles[r.key] * Math.max(progress, 0.25);
     const have = stats.roles[r.key];
     if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
