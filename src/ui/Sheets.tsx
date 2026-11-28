@@ -83,8 +83,12 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
           <ul className="reasons">{scored.reasons.slice(0, 6).map((r, i) => <li key={i}>{r}</li>)}</ul>
         </>
       )}
-      <h5>Roles {roles.length > 0 && <span className="muted small">({roleSource(card) === 'otag' ? 'Scryfall tags' : 'from card text'})</span>}</h5>
-      <div className="tags">{roles.length ? roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>) : <span className="muted">None tracked</span>}</div>
+      {roles.length > 0 && (
+        <>
+          <h5>Roles <span className="muted small">({roleSource(card) === 'otag' ? 'Scryfall tags' : 'from card text'})</span></h5>
+          <div className="tags">{roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>)}</div>
+        </>
+      )}
       <p className="oracle"><ManaText text={card.oracle} /></p>
       {scored && (
         <details className="score-debug">
