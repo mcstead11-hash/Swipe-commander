@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { deckStats } from '../src/engine/stats';
-import { landShare, pickLandSlot, landThemed } from '../src/engine/landFeed';
+import { landShare, pickLandSlot, landThemed, landsNeeded } from '../src/engine/landFeed';
 import { rank } from '../src/engine/score';
 import type { Card, DeckCard } from '../src/data/types';
 import { card, deck, settings, baseline } from './fixtures';
 
 const id = ['B', 'R'] as Card['identity'];
 const cmdr = card('Rakdos Cmdr', { typeLine: 'Legendary Creature', identity: id, manaCost: '{B}{R}', mv: 2 });
-const spells = Array.from({ length: 90 }, (_, i) => card('Spell ' + i, { identity: ['R'], manaCost: '{1}{R}', mv: 2, typeLine: 'Sorcery', oracle: 'Draw a card.' }));
+const spells = Array.from({ length: 90 }, (_, i) => card('Spell ' + i, { identity: ['R'], manaCost: '{2}{R}', mv: 3, typeLine: 'Sorcery', oracle: 'Draw a card.' }));
 const land = (name: string, produced: string[], rank = 500) => card(name, { typeLine: 'Land', isLand: true, producedMana: produced, identity: produced.filter((c) => c !== 'C') as Card['identity'], manaCost: '', mv: 0, edhrecRank: rank });
 const lands = Array.from({ length: 40 }, (_, i) => land('BR Dual ' + i, ['B', 'R'], 100 + i));
 const mdfc = card('Spell // Land', { identity: ['R'], manaCost: '{2}{R}', mv: 3, typeLine: 'Sorcery // Land', isMdfcLand: true, producedMana: ['R'], edhrecRank: 300 });
@@ -66,5 +66,18 @@ describe('lands in the main swipe feed', () => {
     expect(seen).toEqual(new Set(['mdfc', 'land']));
     // No room for nonbasics: only the MDFC can come up.
     expect(pickLandSlot(rankedSpells, rankedLands, stats, id, false, Math.random, () => true)?.card.name).toBe('Spell // Land');
+  });
+});
+
+describe('deck needs lands nudge', () => {
+  it('shows once spells fill every non-land slot, with how many lands are missing', () => {
+    const before = withSpells(60); // 61 cards with the commander: 39 open, 38 lands needed
+    expect(landsNeeded(deckStats(before))).toBeUndefined();
+    const full = withSpells(61); // 62 cards: 38 open, 38 needed
+    expect(landsNeeded(deckStats(full))).toBe(38);
+    const some = withSpells(61, lands.slice(0, 10).map((c) => c.name));
+    expect(landsNeeded(deckStats(some))).toBe(28);
+    const done = withSpells(61, lands.slice(0, 38).map((c) => c.name));
+    expect(landsNeeded(deckStats(done))).toBeUndefined();
   });
 });

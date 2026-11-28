@@ -646,6 +646,9 @@ export const tuning = {
     mdfcShare: 0.35,
     mdfcDepth: 120,
     topN: 4,
+    // Nudge on the swipe screen once your spells fill every slot that isn't for lands (Matt: around 62-63 nonland cards):
+    // the open slots left are no more than the lands still needed. Off = false.
+    alert: true,
   },
 
   /* ---------- Stats tab ---------- */

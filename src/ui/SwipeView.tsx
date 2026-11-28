@@ -10,8 +10,9 @@ import { SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
 import { useStats } from './hooks';
+import { landsNeeded } from '../engine/landFeed';
 
-export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void }) {
+export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void }) {
   const feed = useFeed(filter);
   const { swipe, undo, loading, loadMore, superLike, updateDeck } = useStore();
   const { stats } = useStats();
@@ -27,6 +28,9 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
       : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
   };
   const [details, setDetails] = useState(false);
+  // Spells are full: the rest of the deck is lands. Hidden with ✕ until the number changes.
+  const needLands = filter.kind === 'main' && stats ? landsNeeded(stats) : undefined;
+  const [hideLandsAt, setHideLandsAt] = useState<number>();
   // Hidden extras: hold Skip = definitely not, hold Add (or swipe up) = definitely yes.
   const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left', true));
   const addPress = useLongPress(() => swipeVia('right'), () => swipeVia('right', true));
@@ -50,6 +54,13 @@ export function SwipeView({ filter, header, onOpenDeck }: { filter: FeedFilter; 
           </button>
         )}
       </div>
+      {needLands !== undefined && onOpenLands && hideLandsAt !== needLands && (
+        <div className="lands-nudge" role="status">
+          <span>Your spells are full. This deck needs {needLands} more {needLands === 1 ? 'land' : 'lands'}.</span>
+          <button className="link" onClick={onOpenLands}>Add Lands</button>
+          <button className="link muted" onClick={() => setHideLandsAt(needLands)} aria-label="Hide">✕</button>
+        </div>
+      )}
       <SwipeStack
         card={cur?.card}
         upcoming={feed.next.map((n) => n.card)}
