@@ -624,6 +624,30 @@ export const tuning = {
     minTarget: 36,
   },
 
+  /* ---------- Lands in the main swipe feed ----------
+   * Lands live in their own Lands feed, but once the deck is past `startAt` cards (Matt: "past 45/50") the
+   * main feed starts mixing in nonbasic lands and spell // land MDFCs, more and more as it fills. The chance
+   * a card is a land grows from `startShare` at `startAt` cards to `endShare` at `fullAt`, and never goes over
+   * the share of open slots that still need to be lands (land target minus lands you have, MDFCs count 0.5).
+   * Land slots stop once nonbasics reach `maxNonbasic` of the land target (the rest is left for basics);
+   * decks about lands (landfall, lands matter) get `themedMaxNonbasic` instead. A land slot is an MDFC
+   * `mdfcShare` of the time, if a good one (in the top `mdfcDepth` of the spell ranking) is around; otherwise
+   * the best nonbasic land, nudged toward colors you're short on (finish.fixing), sampled from the top `topN`.
+   * Colors, budget, bracket and skips apply like any other card.
+   */
+  landFeed: {
+    startAt: 45,
+    fullAt: 85,
+    startShare: 0.12,
+    endShare: 0.6,
+    maxNonbasic: { mono: 0.45, multi: 0.75 } as { mono: number; multi: number },
+    themedMaxNonbasic: 0.9,
+    themedFeatures: ['otag:landfall', 'otag:lands-matter', 'otag:extra-land', 'theme:landfall', 'kw:landfall'],
+    mdfcShare: 0.35,
+    mdfcDepth: 120,
+    topN: 4,
+  },
+
   /* ---------- Stats tab ---------- */
   analytics: {
     // Roles that count as interaction (a card in several counts once).

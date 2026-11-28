@@ -13,6 +13,8 @@ import { feedStaplesCapped } from '../engine/finish';
 import { comboPieces, comboBadge } from '../engine/combos';
 import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
+import { landShare, pickLandSlot } from '../engine/landFeed';
+import type { Color } from '../data/types';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -124,7 +126,13 @@ function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baselin
   if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctxM), ...ranked];
   // Once staples are phasing in, every few cards fills the role you're furthest behind on.
   const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
-  return { ranked, ctxM, gapRole, byName: new Map(ranked.map((r) => [r.card.name, r])) };
+  // Past ~45 cards the main feed mixes in nonbasic lands and MDFCs, more as the deck fills (tuning.landFeed).
+  const land = filter.kind === 'main' ? landShare(deck, stats, identity) : { share: 0, nonbasicRoom: false };
+  const lands: Scored[] = land.share > 0 && land.nonbasicRoom
+    ? yield* rankSteps(landCards.filter((c) => !isBasic(c.name)), pool, { ...ctxM, momentum: null }, identity, sliceMs) : [];
+  const byName = new Map(ranked.map((r) => [r.card.name, r]));
+  for (const r of lands) if (!byName.has(r.card.name)) byName.set(r.card.name, r);
+  return { ranked, ctxM, gapRole, land, lands, byName };
 }
 type Ranking = ReturnType<typeof computeRank> extends Generator<void, infer R> ? R : never;
 
@@ -173,7 +181,7 @@ function useFeedInner(filter: FeedFilter) {
 
   return useMemo(() => {
     if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined };
-    const { ranked, ctxM, gapRole, byName } = ranking.current.r;
+    const { ranked, ctxM, gapRole, land, lands: rankedLands, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
     // Steering as of the latest ranking (momentum scans the whole pool, so it's left to the background re-rank).
@@ -194,6 +202,14 @@ function useFeedInner(filter: FeedFilter) {
       const avail = ranked.filter((r) => !taken.has(r.card.name));
       if (lands) return avail.find((r) => !isBasic(r.card.name) && valid(r.card.name))?.card.name;
       const d = offset ? { ...deck, swipeCount: n0 + offset } : deck;
+      // Land slot: its own roll per swipe position, so undo and re-ranks land on the same answer.
+      if (land.share > 0) {
+        const roll = seeded((n0 + offset + 1) * 104729 + 17);
+        if (roll() < land.share) {
+          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid);
+          if (ls) return ls.card.name;
+        }
+      }
       for (let tries = 0; tries < 4; tries++) {
         const p = pickFeed(avail, d, m, seeded((deck.history.length + offset) * 7919 + poolVersion + tries), sp.explore, sp.exploreDepth, gapRole)?.card.name;
         if (!p || valid(p)) return p;

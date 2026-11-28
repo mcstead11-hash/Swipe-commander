@@ -262,7 +262,7 @@ function colorNeed(identity: Color[], pips: Record<string, number>, sources: Rec
  * short on (and toward duals over colorless utility lands) in multicolor decks. Greedy,
  * so each pick updates what's still short. Not perfect, just skews the right way.
  */
-function pickFixingLands(ranked: Scored[], n: number, identity: Color[], stats: ReturnType<typeof deckStats>): { s: Scored; why?: string }[] {
+export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], stats: ReturnType<typeof deckStats>): { s: Scored; why?: string }[] {
   if (n <= 0) return [];
   if (identity.length <= 1) return ranked.slice(0, n).map((s) => ({ s }));
   const F = tuning.finish.fixing;
