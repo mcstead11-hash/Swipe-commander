@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useStore } from '../state/store';
+import type { Deck } from '../data/types';
 import { cached } from '../data/cards';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
@@ -6,6 +8,38 @@ import { ProfileButton } from './Profile';
 
 export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
+  const [showFinished, setShowFinished] = useState(() => readFlag(FINISHED_KEY));
+  const toggleFinished = (open: boolean) => { setShowFinished(open); writeFlag(FINISHED_KEY, open); };
+  const sized = decks.map((d) => ({ d, size: deckSize(d) }));
+  const active = sized.filter((x) => x.size < 100).sort(byLastChange);
+  const finished = sized.filter((x) => x.size >= 100).sort(byLastChange);
+  const tile = ({ d, size }: { d: Deck; size: number }) => {
+    const arts = d.commanders.map((n) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/')).filter(Boolean) as string[];
+    return (
+      <li key={d.id} onClick={() => onOpen(d.id)}>
+        {arts.length > 0 && (
+          <div className="deck-art" aria-hidden>
+            {arts.map((a) => <span key={a} style={{ backgroundImage: `url(${a})` }} />)}
+          </div>
+        )}
+        <div className="deck-card-body">
+          <b>{d.name}</b>
+          <span className="deck-meta">
+            <span className="deck-count">{size}/100</span>
+            <span className="deck-pill">Bracket {d.bracket}</span>
+            {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
+            {d.challenge && (
+              <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, and a wheel was dragged' : 'Made from a Challenge spin'}>
+                <Icon name="dice" size={12} />{d.challenge.cheated ? 'Cheater' : 'Challenge'}
+              </span>
+            )}
+          </span>
+          <span className="deck-progress"><span style={{ width: `${Math.min(100, size)}%` }} /></span>
+        </div>
+        <button className="x" onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label="Delete">×</button>
+      </li>
+    );
+  };
   return (
     <div className="pad home">
       <section className="hero">
@@ -32,37 +66,24 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
           </button>
         </div>
       </section>
-      {decks.length > 0 && <h5>Your Decks</h5>}
-      <ul className="deck-cards">
-        {decks.map((d) => {
-          const arts = d.commanders.map((n) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/')).filter(Boolean) as string[];
-          const size = d.cards.filter((x) => x.board === 'main').reduce((s, x) => s + x.qty, 0) + d.commanders.length;
-          return (
-            <li key={d.id} onClick={() => onOpen(d.id)}>
-              {arts.length > 0 && (
-                <div className="deck-art" aria-hidden>
-                  {arts.map((a) => <span key={a} style={{ backgroundImage: `url(${a})` }} />)}
-                </div>
-              )}
-              <div className="deck-card-body">
-                <b>{d.name}</b>
-                <span className="deck-meta">
-                  <span className="deck-count">{size}/100</span>
-                  <span className="deck-pill">Bracket {d.bracket}</span>
-                  {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
-                  {d.challenge && (
-                    <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, and a wheel was dragged' : 'Made from a Challenge spin'}>
-                      <Icon name="dice" size={12} />{d.challenge.cheated ? 'Cheater' : 'Challenge'}
-                    </span>
-                  )}
-                </span>
-                <span className="deck-progress"><span style={{ width: `${Math.min(100, size)}%` }} /></span>
-              </div>
-              <button className="x" onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label="Delete">×</button>
-            </li>
-          );
-        })}
-      </ul>
+      {active.length > 0 && <h5>Your Decks</h5>}
+      <ul className="deck-cards">{active.map(tile)}</ul>
+      {finished.length > 0 && (
+        <details className="finished-decks" open={showFinished} onToggle={(e) => toggleFinished((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary><span>Finished Decks</span><span className="count">{finished.length}</span><Icon name="chevron" size={16} className="chev" /></summary>
+          <ul className="deck-cards">{finished.map(tile)}</ul>
+        </details>
+      )}
     </div>
   );
 }
+
+/** Cards in the 100: main board plus the commander(s). */
+export const deckSize = (d: Deck) => d.cards.filter((x) => x.board === 'main').reduce((s, x) => s + x.qty, 0) + d.commanders.length;
+/** Most recently changed first; older saves without timestamps fall back to when they were made, then sink. */
+const lastChange = (d: Deck) => d.updatedAt || d.createdAt || 0;
+const byLastChange = (a: { d: Deck }, b: { d: Deck }) => lastChange(b.d) - lastChange(a.d);
+
+const FINISHED_KEY = 'home.finishedOpen';
+function readFlag(k: string) { try { return localStorage.getItem(k) === '1'; } catch { return false; } }
+function writeFlag(k: string, v: boolean) { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* private mode */ } }
