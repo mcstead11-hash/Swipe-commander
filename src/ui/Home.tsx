@@ -8,8 +8,11 @@ import { ProfileButton } from './Profile';
 
 export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
   const { decks, deleteDeck } = useStore();
-  const [showFinished, setShowFinished] = useState(() => readFlag(FINISHED_KEY));
+  const [showFinished, setShowFinished] = useState(() => readFlag(FINISHED_KEY, false));
   const toggleFinished = (open: boolean) => { setShowFinished(open); writeFlag(FINISHED_KEY, open); };
+  // Decks still being built: open by default, since that's where the work is.
+  const [showFoundry, setShowFoundry] = useState(() => readFlag(FOUNDRY_KEY, true));
+  const toggleFoundry = (open: boolean) => { setShowFoundry(open); writeFlag(FOUNDRY_KEY, open); };
   const sized = decks.map((d) => ({ d, size: deckSize(d) }));
   const active = sized.filter((x) => x.size < 100).sort(byLastChange);
   const finished = sized.filter((x) => x.size >= 100).sort(byLastChange);
@@ -66,10 +69,14 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
           </button>
         </div>
       </section>
-      {active.length > 0 && <h5>Your Decks</h5>}
-      <ul className="deck-cards">{active.map(tile)}</ul>
+      {active.length > 0 && (
+        <details className="deck-folder foundry-decks" open={showFoundry} onToggle={(e) => toggleFoundry((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary><span>In The Foundry</span><span className="count">{active.length}</span><Icon name="chevron" size={16} className="chev" /></summary>
+          <ul className="deck-cards">{active.map(tile)}</ul>
+        </details>
+      )}
       {finished.length > 0 && (
-        <details className="finished-decks" open={showFinished} onToggle={(e) => toggleFinished((e.currentTarget as HTMLDetailsElement).open)}>
+        <details className="deck-folder finished-decks" open={showFinished} onToggle={(e) => toggleFinished((e.currentTarget as HTMLDetailsElement).open)}>
           <summary><span>Finished Decks</span><span className="count">{finished.length}</span><Icon name="chevron" size={16} className="chev" /></summary>
           <ul className="deck-cards">{finished.map(tile)}</ul>
         </details>
@@ -85,5 +92,6 @@ const lastChange = (d: Deck) => d.updatedAt || d.createdAt || 0;
 const byLastChange = (a: { d: Deck }, b: { d: Deck }) => lastChange(b.d) - lastChange(a.d);
 
 const FINISHED_KEY = 'home.finishedOpen';
-function readFlag(k: string) { try { return localStorage.getItem(k) === '1'; } catch { return false; } }
+const FOUNDRY_KEY = 'home.foundryOpen';
+function readFlag(k: string, fallback: boolean) { try { const v = localStorage.getItem(k); return v === null ? fallback : v === '1'; } catch { return fallback; } }
 function writeFlag(k: string, v: boolean) { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* private mode */ } }
