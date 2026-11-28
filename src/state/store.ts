@@ -107,10 +107,12 @@ export const useStore = create<Store>((set, get) => {
   };
   flushSave = () => (saveTimer !== undefined ? saveNow() : Promise.resolve());
 
-  const mutateDeck = (fn: (d: Deck) => Deck) => {
+  /** touch=false keeps updatedAt (Home sorts by it), for bookkeeping that isn't a real edit. */
+  const mutateDeck = (fn: (d: Deck) => Deck, touch = true) => {
     const cur = deck();
     if (!cur) return;
-    const next = { ...fn(cur), updatedAt: Date.now() };
+    const changed = fn(cur);
+    const next = touch ? { ...changed, updatedAt: Date.now() } : changed;
     set({ decks: get().decks.map((d) => (d.id === cur.id ? next : d)) });
     persist();
     clearTimeout(comboTimer);
@@ -262,7 +264,9 @@ export const useStore = create<Store>((set, get) => {
     },
 
     updateDeck(patch) {
-      mutateDeck((d) => ({ ...d, ...patch }));
+      // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
+      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned');
+      mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
     },
 
     swipe(name, dir, strong = false) {
