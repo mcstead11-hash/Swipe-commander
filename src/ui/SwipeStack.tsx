@@ -131,6 +131,7 @@ interface Props {
 }
 
 const THRESH = 90;
+const MARKS = { yes: '★', no: '✕', maybe: '?' } as const;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
 const RAISED = 40;
 
@@ -160,8 +161,8 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   const glowR = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const [fly, setFly] = useState<SwipeDir | null>(null);
-  /** Brief ★ / ✕ stamp confirming a definitely yes / definitely not. */
-  const [mark, setMark] = useState<'yes' | 'no' | null>(null);
+  /** Brief ★ / ✕ / ? stamp confirming a definitely yes / definitely not / maybe. */
+  const [mark, setMark] = useState<'yes' | 'no' | 'maybe' | null>(null);
   /** Impact counter: each strike remounts the flash + sparks. */
   const [hit, setHit] = useState(0);
   /** 'drag': hammer follows the finger; 'swing': Add button, hammer swings on its own; 'lift': strike done, hammer rises away. */
@@ -212,6 +213,14 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     if (pending.current) return; // one decision per card, even mid-animation
     if (dir === 'up' && upStrong && fromDrag) return commitStrong('right'); // only the swipe-up gesture means definitely yes
     pending.current = true;
+    if (dir === 'up' && !labels?.up) {
+      // Maybe: a quick ? stamp, then the card floats up into the maybe pile.
+      setMode('idle');
+      setMark('maybe');
+      if (navigator.vibrate) navigator.vibrate(8);
+      go(dir, reduced() ? 120 : 240);
+      return;
+    }
     if (dir !== 'right' || reduced()) {
       if (navigator.vibrate) navigator.vibrate(8);
       setMode('idle');
@@ -373,7 +382,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
           </div>
         )}
         {dir && !mark && <div className={'swipe-label ' + dir + (dir === 'up' && upStrong ? ' strong' : '')}>{L[dir]}</div>}
-        {mark && <div className={'strong-mark ' + mark} aria-hidden>{mark === 'yes' ? '★' : '✕'}</div>}
+        {mark && <div className={'strong-mark ' + mark} aria-hidden>{MARKS[mark]}</div>}
       </div>,
       ]}
     </div>
