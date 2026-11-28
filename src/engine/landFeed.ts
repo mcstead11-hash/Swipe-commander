@@ -45,6 +45,17 @@ export function landShare(deck: Deck, stats: DeckStats, identity: readonly strin
 }
 
 /**
+ * The "your deck needs lands" nudge: once spells fill every slot that isn't for lands (open slots are no more
+ * than lands still needed, MDFCs counting 0.5), how many lands are still missing. Undefined otherwise.
+ */
+export function landsNeeded(stats: DeckStats): number | undefined {
+  if (!tuning.landFeed.alert) return undefined;
+  const need = Math.ceil(landTarget(stats) - stats.lands - 1e-9);
+  const open = 100 - stats.size;
+  return need > 0 && open <= need ? need : undefined;
+}
+
+/**
  * A land slot's card: sometimes a good MDFC from the spell ranking, otherwise one of the best nonbasic
  * lands (fixing-nudged). `valid` filters out anything the feed can't show right now.
  */

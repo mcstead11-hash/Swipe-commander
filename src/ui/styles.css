@@ -571,6 +571,9 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 @keyframes stamp { 0% { opacity: 0; transform: translate(-50%, -50%) rotate(-16deg) scale(2.6); } 70% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, -50%) rotate(-16deg) scale(1); } }
 /* "You keep picking X. Add to goal" — quiet one-liner above the swipe buttons */
 .side-theme { position: relative; flex-wrap: wrap; padding-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); margin: -4px 0 2px; }
+.lands-nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; margin: 6px 16px 0; padding: 6px 10px; border-radius: 12px;
+  font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.lands-nudge .link { font-size: 13px; padding: 4px 6px; }
 .side-theme .link { font-size: 13px; padding: 4px 6px; }
 .side-timer { position: absolute; left: 25%; bottom: 0; width: 50%; height: 2px; border-radius: 2px; background: var(--accent); opacity: .6; transform-origin: left; animation: side-drain linear forwards; }
 @keyframes side-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
