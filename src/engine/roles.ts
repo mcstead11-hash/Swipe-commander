@@ -99,12 +99,15 @@ export function wipesCreatures(card: Card): boolean {
 
 function notReally(card: Card, roles: string[]): string[] {
   const text = spellText(card).replace(/\([^)]*\)/g, '');
-  return roles.filter((r) => {
+  const out = roles.filter((r) => {
     if (r === 'wipe') return wipesCreatures(card);
     if (r === 'removal') return !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
     if (r === 'recursion') return !(LAND_BACK.test(text) && !OTHER_BACK.test(text));
     return true;
   });
+  // A sweeper that isn't a creature wipe (Fade from History, Vandalblast) is still mass interaction.
+  if (roles.includes('wipe') && !out.includes('wipe') && !out.includes('mass')) out.push('mass');
+  return out;
 }
 
 export function rolesOf(card: Card): string[] {

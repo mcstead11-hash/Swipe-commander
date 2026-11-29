@@ -47,6 +47,7 @@ export const tuning = {
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
+    rampMisfit: -1, // ramp that doesn't fit the deck: costs as much as the commander, or Cultivate-style fixing in a 1-2 color deck (finish.staples.rampFit)
     stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
     bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
     concept: 6, // bracket 1: fits the deck's concept (words of the idea in name, types, text, flavor text or artist)
@@ -61,7 +62,7 @@ export const tuning = {
    * cards. Staples that synergize with your picks are allowed early.
    */
   phasing: {
-    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'counter', 'protection', 'tutor'],
+    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'mass', 'gyhate', 'counter', 'protection', 'tutor'],
     ubiquitousRank: 300, // EDHREC rank at or below this = played in nearly every deck of its colors (staple whatever its role)
     ubiquitousInclusion: 0.4, // ...or in this share of this commander's decks with no synergy
     tutorPenalty: -14, // tutors (not land fetches) are held back like ubiquitous staples early...
@@ -269,7 +270,7 @@ export const tuning = {
     fixing: { considerTop: 60, needScale: 2, needWeight: 0.6, multiWeight: 0.3, colorlessPenalty: 0.25 },
     // Pick rounds before the fill: one round per core role the deck is short on. "Just Build It" skips them.
     rounds: {
-      roles: ['removal', 'wipe', 'draw', 'ramp', 'counter'], // in this order; counterspells only in blue control decks
+      roles: ['removal', 'wipe', 'draw', 'ramp', 'gyhate', 'counter'], // in this order; counterspells only in blue control decks
       options: 3, // cards per round
       minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
       // Which cards a round shows: widely played staples first, fit with the deck as a tiebreak.
@@ -278,7 +279,7 @@ export const tuning = {
       // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
       // themeFit: boost for staples that also fit your vision/goal/mechanics (only among cards that clear the bar).
       staple: { popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
-        mvFrom: { ramp: 3, default: 4 } as Record<string, number>, mvOverMax: 2,
+        mvFrom: { ramp: 3, gyhate: 3, default: 4 } as Record<string, number>, mvOverMax: 2,
         // The popularity bar loosens as spice rises, so deep cuts can show at 4 and 5 (the mana bar stays).
         minPopularityBySpice: { 1: 0.35, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number> },
     },
@@ -298,6 +299,17 @@ export const tuning = {
       themeWeightBySpice: { 1: 0, 2: 0.5, 3: 1, 4: 1.75, 5: 2.5 } as Record<number, number>,
       mvOverStaple: 1,
       considerTop: 40, // how far down the ranking to look for swaps and alternatives
+      // Role-aware (Matt 2026-11-29, from the reference videos): card draw is never capped (but gets no extra
+      // priority either). The first few off-theme staples in each core role are free (Swords, Arcane Signet...),
+      // fewer at high spice (freeScaleBySpice, rounded). Past that they count against the share above.
+      uncappedRoles: ['draw'],
+      freeByRole: { removal: 3, ramp: 4, wipe: 2, counter: 2 } as Record<string, number>,
+      freeScaleBySpice: { 1: 1, 2: 1, 3: 1, 4: 0.67, 5: 0.34 } as Record<number, number>,
+      // Ramp fit: a ramp card fits when it costs less than the commander (no 3-mana ramp into a 3-drop commander),
+      // and land-to-hand fixing ramp (Cultivate, Kodama's Reach) fits only 3+ color decks or decks with
+      // fixingTopEnd+ cards at 6+ mana. A misfit ramp staple never gets a free slot, and scores weights.rampMisfit.
+      // Commanders at or over anyMvFrom: any ramp fits.
+      rampFit: { anyMvFrom: 6, fixingColors: 3, fixingTopEnd: 4 },
     },
   },
   /* ---------- Balance: keep the basics on track while you swipe ----------
@@ -307,7 +319,7 @@ export const tuning = {
    */
   balance: {
     every: 5, // every Nth card fills your biggest role gap (0 = off)
-    roles: ['removal', 'ramp', 'draw', 'wipe', 'counter'], // counterspells only count in blue decks
+    roles: ['removal', 'ramp', 'draw', 'wipe', 'gyhate', 'counter'], // counterspells only count in blue decks
     // Only in control decks (goal or themes include one of controlFeatures): each counterspell past the
     // counterspell target counts as this much removal, up to `cap`. Other blue decks lean on real removal:
     // counterspells past the target score `weights.extraCounter`, and the gap slot never chases counters.
@@ -588,13 +600,21 @@ export const tuning = {
       patterns: ['destroy target', 'exile target (creature|artifact|enchantment|permanent|nonland)', 'deals? \\d+ damage to (any )?target', 'return target .* to its owner\'s hand'] },
     { key: 'wipe', label: 'Board Wipes', otags: ['board-wipe', 'sweeper'], target: 3,
       patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get [-−](\\d|x)', 'creatures your opponents control get [-−]', 'damage to each creature', 'return all (creatures|nonland permanents)', 'each creature deals? .* damage'] },
+    // Mass interaction other than creature wipes (Matt 2026-11-29): fogs, Propaganda-style attack taxes, and
+    // sweepers that only hit artifacts or enchantments (Fade from History, Vandalblast's overload).
+    { key: 'mass', label: 'Mass Interaction', otags: ['fog'], target: 2,
+      patterns: ['prevent all combat damage', "creatures can't attack you", "can't attack you or (?:a )?planeswalkers? you control unless", '(?:destroy|exile) all (?:artifacts|enchantments|noncreature)', 'each opponent sacrifices (?:a|an|one) (?:creature|nonland)'] },
+    // Graveyard hate (Matt 2026-11-29): every deck should have 1, separate from mass interaction.
+    { key: 'gyhate', label: 'Graveyard Hate', otags: ['graveyard-hate'], target: 1,
+      patterns: ['exile (?:all cards from )?(?:all|each opponent\'s|target player\'s|each player\'s) graveyards?', 'exile all graveyards', 'exile (?:up to \\w+ )?target cards? from (?:a|an opponent\'s|any) graveyard', "cards in graveyards can't", 'if a card would be put into an opponent\'s graveyard'] },
     { key: 'tutor', label: 'Tutors', otags: ['tutor'], excludeOtags: ['tutor-land'], target: 2,
       patterns: ['search your library for an? (card|creature|artifact|enchantment|instant|sorcery|aura|equipment|planeswalker|legendary)'] },
     // `colors`: the role only has a target when the deck has one of these colors. Outside them the
     // role is hidden on Stats and never chased (no target in Finish, staple rounds or feed scoring).
     { key: 'counter', label: 'Counterspells', otags: ['counterspell'], target: 2, colors: ['U'],
       patterns: ['counter target'] },
-    { key: 'protection', label: 'Protection', otags: ['protects-permanent', 'hexproof-granter', 'indestructible-granter'], target: 3,
+    // Protection (Matt 2026-11-29): Finish aims for 1; pick as many more as you like.
+    { key: 'protection', label: 'Protection', otags: ['protects-permanent', 'hexproof-granter', 'indestructible-granter'], target: 1,
       patterns: ['gains? (hexproof|indestructible|shroud)', 'phase out', 'protection from'] },
     { key: 'recursion', label: 'Recursion', otags: ['recursion', 'reanimate'], target: 3,
       patterns: ['return target .* from your graveyard', 'from your graveyard to (the battlefield|your hand)'] },
@@ -654,7 +674,7 @@ export const tuning = {
   /* ---------- Stats tab ---------- */
   analytics: {
     // Roles that count as interaction (a card in several counts once).
-    interaction: ['removal', 'wipe', 'counter'],
+    interaction: ['removal', 'wipe', 'mass', 'counter'],
     roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
     neverLight: ['tutor'], // roles never marked Light (roles outside the deck's colors are hidden entirely)
     roleHeavy: 1.4, // above this shows as "Heavy"

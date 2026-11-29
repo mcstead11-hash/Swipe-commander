@@ -6,7 +6,7 @@ import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck } from './stats';
 import { rank, scoreCard, deckFeatureCounts, spiceLevel, type Scored, type ScoreContext } from './score';
-import { popularityOf, themeFitOf, offThemeStaple } from './staples';
+import { popularityOf, themeFitOf, offThemeStaple, freeAllowance, uncappedRole, rampFits, commanderMvOf } from './staples';
 import { comboPieces, comboMode } from './combos';
 import { rolesOf } from './roles';
 
@@ -46,8 +46,9 @@ export interface FinishPlan {
   landsWanted: number;
   alternates: Scored[]; // ranked leftover spells, for swaps
   landAlternates: Scored[];
-  /** Off-theme staples the fill added, and the most it could add at this spice (role minimums can go past it). */
-  staples: { added: number; cap: number };
+  /** Off-theme staples the fill added against the cap, the most it could add at this spice (role minimums can go
+   * past it), and how many more went in free (card draw, and each role's free allowance). */
+  staples: { added: number; cap: number; free: number };
 }
 
 export const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
@@ -95,17 +96,25 @@ export function planFinish(input: FinishInput): FinishPlan {
   // Popular staples that don't fit the deck's themes are capped by spice (see chooseSpell).
   const spice = swapSpice(deck);
   const stapleCap = Math.round(Math.max(0, spellsWanted - adds.length) * capShare(deck));
-  let staplesAdded = 0;
+  let staplesAdded = 0, staplesFree = 0;
+  const freeLeft = freeAllowance(spice);
+  const cmdrMv = commanderMvOf(deck.commanders, cached);
+  // Free when it's card draw, or its role still has free slots (ramp only when it fits the deck).
+  const freeRole = (s: Scored): string | undefined => {
+    if (uncappedRole(s.roles)) return 'draw';
+    return s.roles.find((r) => (freeLeft[r] ?? 0) > 0 && (r !== 'ramp' || rampFits(s.card, cmdrMv, identity.length, stats.curve[6] || 0)));
+  };
   let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
   let leftovers: Scored[] = [];
   for (let i = adds.length; i < spellsWanted; i++) {
     const isBlocked = blocker(deck, input, stats);
     // The deck cap (in rank's exclusions) keeps money back for every slot still to fill.
     const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    const choice = chooseSpell(ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats) });
+    const choice = chooseSpell(ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats), free: freeRole });
     if (!choice) break;
     const best = choice.s;
-    if (choice.staple) staplesAdded++;
+    if (choice.free) { staplesFree++; if (choice.free in freeLeft) freeLeft[choice.free]--; }
+    else if (choice.staple) staplesAdded++;
     const reason = choice.instead ? `More on theme than ${choice.instead}` : best.reasons[0] || '';
     adds.push({ name: best.card.name, qty: 1, group: groupOf(best), reason, kind: 'spell' });
     deck = withCards(deck, [...deck.cards, { name: best.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
@@ -144,7 +153,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   for (const b of splitBasics(landSlots, identity, stats)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
 
   const swaps = balanceSwaps(deck, input, adds, t.roles);
-  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)), staples: { added: staplesAdded, cap: stapleCap } };
+  return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)), staples: { added: staplesAdded, cap: stapleCap, free: staplesFree } };
 }
 
 /* ---------- Staple cap ----------
@@ -167,12 +176,17 @@ export const isOffThemeStaple = (s: Scored) => offThemeStaple(s.card, s.signals)
  */
 export function feedStaplesCapped(ctx: ScoreContext, pool: Map<string, Candidate>): boolean {
   let spells = 0, staples = 0;
+  const freeLeft = freeAllowance(spiceLevel(ctx.deck));
   for (const dc of ctx.deck.cards) {
     if (dc.board !== 'main') continue;
     const c = cached(dc.name);
     if (!c || c.isLand) continue;
     spells += dc.qty;
-    if (isOffThemeStaple(scoreCard(c, pool.get(c.name), { ...ctx, stapleCapped: false }, false))) staples += dc.qty;
+    const s = scoreCard(c, pool.get(c.name), { ...ctx, stapleCapped: false }, false);
+    if (!isOffThemeStaple(s) || uncappedRole(s.roles)) continue; // card draw never counts
+    const free = s.roles.find((r) => (freeLeft[r] ?? 0) > 0); // each role's first few staples are free
+    if (free) freeLeft[free]--;
+    else staples += dc.qty;
   }
   return staples >= Math.max(1, Math.round(spells * capShare(ctx.deck)));
 }
@@ -217,13 +231,19 @@ function swapFor(staple: Scored, top: Scored[], spice: number): Scored | undefin
   return best;
 }
 
-/** The fill's next spell: the top of the ranking, with off-theme staples swapped or capped. */
-export function chooseSpell(ranked: Scored[], o: { spice: number; capped: boolean; short: string[] }): { s: Scored; staple: boolean; instead?: string } | undefined {
+/**
+ * The fill's next spell: the top of the ranking, with off-theme staples swapped or capped.
+ * `free`: the role an off-theme staple can go in under for free (card draw, or a role's free allowance), if any.
+ */
+export function chooseSpell(ranked: Scored[], o: { spice: number; capped: boolean; short: string[]; free?: (s: Scored) => string | undefined }):
+  { s: Scored; staple: boolean; instead?: string; free?: string } | undefined {
   const top = ranked.slice(0, tuning.finish.staples.considerTop);
   for (const s of top) {
     if (!isOffThemeStaple(s)) return { s, staple: false };
     const swap = swapFor(s, top, o.spice);
     if (swap) return { s: swap, staple: false, instead: s.card.name };
+    const free = o.free?.(s);
+    if (free) return { s, staple: true, free };
     if (!o.capped) return { s, staple: true };
     // Over the cap: still fill a short role, with a decent non-staple if there is one, else the staple.
     const role = s.roles.find((r) => o.short.includes(r));

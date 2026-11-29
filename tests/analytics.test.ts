@@ -74,7 +74,7 @@ describe('role levels', () => {
   it('hides counterspells (row, target, interaction) outside blue', () => {
     const a = analyze(d, baseline, ['B', 'R']);
     expect(a.roles.some((r) => r.key === 'counter')).toBe(false);
-    expect(a.interaction.roles).toEqual(['removal', 'wipe']);
+    expect(a.interaction.roles).toEqual(['removal', 'wipe', 'mass']);
     expect(targets(baseline, undefined, ['B', 'R']).roles.counter).toBe(0);
     expect(deckNotes(deckStats(d), baseline, ['B', 'R']).some((n) => n.includes('counter'))).toBe(false);
     const u = analyze(d, baseline, ['U', 'B']);
