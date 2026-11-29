@@ -47,6 +47,7 @@ export const tuning = {
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
+    checkGap: 3, // Guided mode: fixes a failed deck check (no win conditions, no answer to indestructible...); see checks below
     rampMisfit: -1, // ramp that doesn't fit the deck: costs as much as the commander, or Cultivate-style fixing in a 1-2 color deck (finish.staples.rampFit)
     stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
     bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
@@ -685,6 +686,27 @@ export const tuning = {
     rockSourceValue: 0.5, // a mana rock or dork counts as this much of a source
     themes: 6, // top themes shown
     themeMinCards: 3, // a theme needs this many cards to show
+  },
+
+  /* ---------- Guided mode checks (settings.guided, on by default; Matt 2026-11-29) ----------
+   * With Guided mode on, Stats shows these checks, the Overview shows deck notes, and once the deck has
+   * `fromSpells` spells the feed and Finish give cards that fix a failed check `weights.checkGap`.
+   * Off: no checks, no notes, no nudges. Nothing is ever blocked either way. Patterns are matched on spell text.
+   */
+  checks: {
+    fromSpells: 30,
+    list: [
+      { key: 'winCon', label: 'Win Conditions', want: 3, hint: 'Cards that can end the game from a typical board',
+        patterns: ['you win the game', 'each opponent loses (?:\\d+|x|that much|half)', 'loses life equal to', 'damage equal to [^.]* to each opponent',
+          'creatures you control get \\+\\w+/\\+\\w+ and gain trample', 'additional combat phase', 'double (?:the )?damage', 'deals? double', 'infect',
+          'each opponent mills', 'poison counters?'] },
+      { key: 'exileAnswer', label: 'Answers to Indestructible', want: 1, hint: 'Exile, edicts, -X/-X or tuck effects',
+        patterns: ['exile (?:another )?target (?:creature|permanent|nonland|artifact|enchantment|planeswalker)', '(?:each opponent|target player|target opponent) sacrifices', 'exile all (?:creatures|nonland|permanents)',
+          'gets? [-−](?:\\d|x)/[-−](?:\\d|x)', "into (?:its|their) owner's library", 'shuffles? (?:it|that permanent) into (?:its|their) (?:owner\'s )?library', 'on (?:the )?(?:top|bottom) of (?:its|their) owner\'s library'] },
+      { key: 'landAnswer', label: 'Answers to Lands', want: 1, hint: 'Something that can hit a problem land',
+        patterns: ['(?:destroy|exile) target (?:nonbasic )?land', '(?:destroy|exile) target permanent', 'target (?:artifact|creature|enchantment)?(?:, )?(?:or )?land', 'target nonbasic land', 'destroy target (?:artifact, )?(?:enchantment, )?or land'] },
+      { key: 'gyhate', label: 'Graveyard Hate', want: 1, hint: 'Every deck should have at least one', role: 'gyhate', patterns: [] as string[] },
+    ] as { key: string; label: string; want: number; hint: string; role?: string; patterns: string[] }[],
   },
 
   /* ---------- Deck notes on the overview ("light on draw") ---------- */

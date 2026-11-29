@@ -1,6 +1,7 @@
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
 import { money } from '../engine/budget';
+import { guidedOn } from '../engine/checks';
 import { useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
@@ -19,7 +20,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const site = settings.deckSite ?? 'moxfield';
   const [copied, setCopied] = useState('');
   if (!deck || !stats) return null;
-  const notes = deckNotes(stats, baseline, identity);
+  const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
 

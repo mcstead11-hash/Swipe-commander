@@ -160,6 +160,7 @@ export interface Settings {
   gistId?: string;
   profileName?: string; // local display name until real accounts exist
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
+  guided?: boolean; // Guided mode (default on): deck checks, notes and nudges toward fixing gaps (engine/checks.ts)
   currency?: Currency; // prices and budget caps (default usd)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
   gistToken?: string;

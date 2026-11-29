@@ -76,6 +76,13 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
           ))}
         </div>
         <hr className="rule" />
+        <b>Guided Mode</b>
+        <p className="muted small">On: suggestions make sure each deck gets a few win conditions, answers to tricky threats and some graveyard hate, and Overview and Stats point out gaps. Off: no checks or notes, just your swipes and role targets. Nothing is ever blocked either way.</p>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.guided !== false} onChange={(e) => updateSettings({ guided: e.target.checked })} />
+          <span>Guided mode</span>
+        </label>
+        <hr className="rule" />
         <b>Currency</b>
         <p className="muted small">Used for prices and budget caps. Dollars are TCGplayer prices, euros are Cardmarket, both via Scryfall. Caps you've set keep their numbers.</p>
         <div className="chips">

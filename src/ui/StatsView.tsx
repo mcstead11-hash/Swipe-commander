@@ -10,6 +10,7 @@ import { useStats } from './hooks';
 import { SwipeView } from './SwipeView';
 import { Sheet, CardDetails, themeSteerPatch } from './Sheets';
 import { themeBalance, type Side } from '../engine/themeBalance';
+import { deckChecks, guidedOn } from '../engine/checks';
 
 export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
   const pct = want ? Math.min(100, (have / want) * 100) : 0;
@@ -23,7 +24,7 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
 }
 
 const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
-const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'wipes', counter: 'counters' };
+const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'wipes', mass: 'mass', counter: 'counters' };
 
 function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen: (n: string) => void; empty?: string }) {
   if (!cards.length) return <p className="muted small stats-empty">{empty}</p>;
@@ -42,11 +43,12 @@ function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen
 /** Stats tab: role counts vs. your typical decks, curve, colors, types and themes. Tap anything to see its cards. */
 export function StatsView() {
   const { deck, stats } = useStats();
-  const { baseline, identity, updateDeck } = useStore();
+  const { baseline, identity, updateDeck, settings } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const [swipeRole, setSwipeRole] = useState<string | null>(null);
   const a = useMemo(() => (deck && stats ? analyze(deck, baseline, identity, stats) : null), [deck, stats, baseline, identity]);
+  const checks = useMemo(() => (deck && guidedOn(settings) ? deckChecks(deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []), [deck, settings]);
   if (!deck || !a) return null;
   const toggle = (k: string) => setOpen(open === k ? null : k);
 
@@ -106,6 +108,26 @@ export function StatsView() {
           <p className="small">{a.lands.basics} basic, {a.lands.nonbasics} nonbasic{a.lands.mdfcs.length ? `, ${a.lands.mdfcs.length} spell/land MDFC (half a land each)` : ''}.</p>
           {a.lands.mdfcs.length > 0 && <CardList cards={a.lands.mdfcs} onOpen={setCard} />}
         </div>
+      )}
+
+      {checks.length > 0 && (
+        <>
+          <h5>Checks</h5>
+          {checks.map((c) => (
+            <div key={c.key}>
+              <button className={'bar-button' + (open === 'check:' + c.key ? ' on' : '')} onClick={() => toggle('check:' + c.key)}>
+                <Bar overOk have={c.count} want={c.want} label={<>{c.label} {!c.ok && <span className="level light">Missing</span>}</>} right={`${c.count} / ${c.want}`} />
+              </button>
+              {open === 'check:' + c.key && (
+                <div className="stats-drawer">
+                  <p className="muted small">{c.hint}.</p>
+                  <CardList cards={c.cards} onOpen={setCard} />
+                </div>
+              )}
+            </div>
+          ))}
+          <div className="muted small">Guided mode nudges suggestions toward anything missing. Turn it off in Preferences.</div>
+        </>
       )}
 
       <h5>Mana curve</h5>
