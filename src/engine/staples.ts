@@ -28,3 +28,34 @@ export function offThemeStaple(card: Card, signals: Sig): boolean {
   if (signals.powerStaple) return false;
   return !card.isLand && popularityOf(card, signals) >= C.stapleAt && themeFitOf(signals) < C.onThemeAt;
 }
+
+/* ---------- Role-aware cap (Matt 2026-11-29) ---------- */
+
+/** How many off-theme staples each core role may take for free at this spice (finish.staples.freeByRole). */
+export function freeAllowance(spice: number): Record<string, number> {
+  const C = tuning.finish.staples;
+  const k = C.freeScaleBySpice[spice] ?? 1;
+  return Object.fromEntries(Object.entries(C.freeByRole).map(([r, n]) => [r, Math.round(n * k)]));
+}
+
+/** Card draw never counts against the staple cap (but gets no extra priority either). */
+export const uncappedRole = (roles: readonly string[]) => roles.some((r) => tuning.finish.staples.uncappedRoles.includes(r));
+
+const FIXING_RAMP = /search your library for (?:up to )?(?:two|2) basic land cards?[^.]*into your hand/i;
+
+/** The commander's mana value (the highest, with partners), 0 when unknown. */
+export function commanderMvOf(commanders: readonly string[], lookup: (name: string) => Card | undefined): number {
+  return Math.max(0, ...commanders.map((n) => lookup(n)?.mv ?? 0));
+}
+
+/**
+ * Does a ramp card fit this deck? It should cost less than the commander (what are you ramping toward?),
+ * and land-to-hand fixing ramp like Cultivate only fits 3+ colors or a deck with a big top end.
+ * `commanderMv`: the commander's mana value (highest of partners); `colors`: the deck's color count; `topEnd`: spells at 6+ mana.
+ */
+export function rampFits(card: Card, commanderMv: number, colors: number, topEnd: number): boolean {
+  const F = tuning.finish.staples.rampFit;
+  if (commanderMv > 0 && commanderMv < F.anyMvFrom && card.mv >= commanderMv) return false;
+  if (FIXING_RAMP.test(card.oracle) && colors < F.fixingColors && topEnd < F.fixingTopEnd) return false;
+  return true;
+}

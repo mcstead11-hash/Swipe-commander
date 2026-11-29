@@ -9,7 +9,7 @@ import { rolesOf, featuresOf, caresAboutType } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey } from './themes';
 import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
-import { offThemeStaple } from './staples';
+import { offThemeStaple, uncappedRole, rampFits, commanderMvOf } from './staples';
 import { bracketPower, bracketOf, POWER_LABELS } from './power';
 import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept';
 import { themeFitOf } from './staples';
@@ -493,7 +493,11 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Staple cap (by spice, shared with Finish): past the deck's share of off-theme staples, they drop in priority. Never hidden.
-  if (ctx.stapleCapped && offThemeStaple(card, signals)) signals.stapleCap = 1;
+  // Card draw is never capped.
+  if (ctx.stapleCapped && !uncappedRole(roles) && offThemeStaple(card, signals)) signals.stapleCap = 1;
+  // Ramp that doesn't fit (costs as much as the commander, or Cultivate-style fixing in 1-2 colors) drops a little, unless it's on theme.
+  if (roles.includes('ramp') && themeFitOf(signals) < tuning.finish.staples.onThemeAt
+    && !rampFits(card, commanderMvOf(ctx.deck.commanders, cached), (ctx.identity ?? []).length, ctx.stats.curve[6] || 0)) signals.rampMisfit = 1;
 
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
 

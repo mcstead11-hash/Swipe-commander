@@ -37,3 +37,18 @@ describe('board wipes mean creature wipes', () => {
     expect(heuristicRoles(no[1])).not.toContain('removal');
   });
 });
+
+describe('mass interaction and graveyard hate (Matt 2026-11-29)', () => {
+  it('sweepers that skip creatures, fogs and attack taxes count as mass interaction', () => {
+    expect(rolesOf(no[0])).toContain('mass'); // Fade from History
+    expect(rolesOf(no[1])).toContain('mass'); // Multani's Decree
+    expect(rolesOf(c('Fog', 'Prevent all combat damage that would be dealt this turn.', 'Instant'))).toContain('mass');
+    expect(rolesOf(c('Propaganda', "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.", 'Enchantment'))).toContain('mass');
+    expect(rolesOf(yes[0])).not.toContain('mass'); // a creature wipe stays a board wipe
+  });
+  it('graveyard hate is its own role', () => {
+    expect(rolesOf(no[4])).toContain('gyhate'); // Rest in Peace
+    expect(rolesOf(no[4])).not.toContain('mass');
+    expect(rolesOf(c('Relic of Progenitus', '{T}: Target player exiles a card from their graveyard.\n{1}, Exile Relic of Progenitus: Exile all graveyards. Draw a card.', 'Artifact'))).toContain('gyhate');
+  });
+});
