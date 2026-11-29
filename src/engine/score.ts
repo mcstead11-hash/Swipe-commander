@@ -10,6 +10,7 @@ import { themeOfFeature, themeLabel, isThemeKey } from './themes';
 import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf } from './staples';
+import { failedChecks, checksOf } from './checks';
 import { bracketPower, bracketOf, POWER_LABELS } from './power';
 import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept';
 import { themeFitOf } from './staples';
@@ -495,6 +496,17 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Staple cap (by spice, shared with Finish): past the deck's share of off-theme staples, they drop in priority. Never hidden.
   // Card draw is never capped.
   if (ctx.stapleCapped && !uncappedRole(roles) && offThemeStaple(card, signals)) signals.stapleCap = 1;
+  // Guided mode: a card that fixes a failed deck check (no win conditions, nothing that answers indestructible...).
+  if (!card.isLand || /\/\//.test(card.oracle)) {
+    const failed = failedChecks(ctx.stats, ctx.settings, () => mainCards(ctx.deck));
+    if (failed.size) {
+      const fixes = checksOf(card).filter((k) => failed.has(k));
+      if (fixes.length) {
+        signals.checkGap = 1;
+        full && reasons.push(`Adds ${tuning.checks.list.find((c) => c.key === fixes[0])!.label.toLowerCase()}`);
+      }
+    }
+  }
   // Ramp that doesn't fit (costs as much as the commander, or Cultivate-style fixing in 1-2 colors) drops a little, unless it's on theme.
   if (roles.includes('ramp') && themeFitOf(signals) < tuning.finish.staples.onThemeAt
     && !rampFits(card, commanderMvOf(ctx.deck.commanders, cached), (ctx.identity ?? []).length, ctx.stats.curve[6] || 0)) signals.rampMisfit = 1;
@@ -626,4 +638,9 @@ export function learn(
     g[f] = clamp((g[f] || 0) + signal * L.globalRate);
   }
   return { deck: d, global: g };
+}
+
+/** Main-deck cards (lands included), looked up in the card cache. */
+function mainCards(deck: Deck): Card[] {
+  return deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c);
 }
