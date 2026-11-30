@@ -269,6 +269,13 @@ export const tuning = {
     // Nonbasic lands in multicolor decks: the usual ranking (top `considerTop`, scored 1..0 by position)
     // plus a nudge toward lands making the colors your pips need most (need = pip share minus source share, x needScale, capped at 1), and toward duals/tri-lands.
     fixing: { considerTop: 60, needScale: 2, needWeight: 0.6, multiWeight: 0.3, colorlessPenalty: 0.25 },
+    // Basics are split last, from the finished spell list (and re-split in the review when you swap or remove cards).
+    // Each color aims at a source count: its pip share of the land count, but never under minSources when it has
+    // pips (commander pips count, weighted). Duals count for both colors, so a color can't be starved just because
+    // the duals already cover it on paper. Whatever's left after the gaps goes by pip share; every color with pips
+    // gets at least minEach basics (so fetches and basic-searching ramp can find one). Zero-pip identity colors aim at
+    // minSourcesNoPips. Numbers are guesses to calibrate.
+    basics: { minSources: 12, minSourcesNoPips: 3, minEach: 2, commanderPipWeight: 3 },
     // Pick rounds before the fill: one round per core role the deck is short on. "Just Build It" skips them.
     rounds: {
       roles: ['removal', 'wipe', 'draw', 'ramp', 'gyhate', 'counter'], // in this order; counterspells only in blue control decks

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached } from '../data/cards';
-import { planFinish, applyAdds, stapleRoles, stapleOptions, type FinishAdd, type FinishInput } from '../engine/finish';
+import { planFinish, applyAdds, resplitBasics, stapleRoles, stapleOptions, type FinishAdd, type FinishInput } from '../engine/finish';
 import { deckStats } from '../engine/stats';
 import { money } from '../engine/budget';
 import type { Card } from '../data/types';
@@ -108,10 +108,27 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [poolCards.length, landCards.length],
   );
-  const [items, setItems] = useState<FinishAdd[] | null>(null);
+  const [items, setItems] = useState<FinishAdd[] | null>(null); // spells and nonbasics; basics are derived below
   const [swapAt, setSwapAt] = useState<number | null>(null);
   const [balanceOn, setBalanceOn] = useState<Set<number>>(new Set());
-  const list = items ?? plan.adds;
+  const [basicCut, setBasicCut] = useState<{ names: string[]; qty: number }>({ names: [], qty: 0 });
+  const nonbasic = items ?? plan.adds.filter((a) => a.kind !== 'basic');
+  const planBasics = plan.adds.filter((a) => a.kind === 'basic');
+  // Basics go last: re-split them from whatever the review now holds (swaps, removals, balance swaps all move pips).
+  const basics = useMemo(() => {
+    if (!items && !balanceOn.size && !basicCut.names.length) return planBasics;
+    let adds = nonbasic.map(({ name, qty }) => ({ name, qty }));
+    const cuts: string[] = [];
+    for (const i of balanceOn) {
+      const sw = plan.swaps[i];
+      if (adds.some((a) => a.name === sw.cut)) adds = adds.map((a) => (a.name === sw.cut ? { name: sw.add, qty: 1 } : a));
+      else { cuts.push(sw.cut); adds.push({ name: sw.add, qty: 1 }); }
+    }
+    const count = planBasics.reduce((n, a) => n + a.qty, 0) - basicCut.qty;
+    return resplitBasics(deck, input.identity, adds, count, cuts, basicCut.names);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, balanceOn, basicCut, plan]);
+  const list = [...nonbasic, ...basics];
   const total = list.reduce((n, a) => n + a.qty, 0);
   const spells = list.filter((a) => a.kind === 'spell').length;
   const open = Math.max(0, 100 - deck.commanders.length - deck.cards.filter((c) => c.board === 'main').reduce((n, c) => n + c.qty, 0));
@@ -120,9 +137,14 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
   // With a deck budget, show where the finished deck lands (basics alone can push a tiny budget over).
   const after = deck.budgetDeck ? deckStats({ ...deck, cards: applyAdds(deck.cards, list) }).price : 0;
 
-  const remove = (i: number) => { setItems(list.filter((_, j) => j !== i)); setSwapAt(null); };
+  const remove = (i: number) => {
+    const a = list[i];
+    if (a.kind === 'basic') setBasicCut((b) => ({ names: [...b.names, a.name], qty: b.qty + a.qty }));
+    else setItems(nonbasic.filter((_, j) => j !== i));
+    setSwapAt(null);
+  };
   const replace = (i: number, name: string, reason: string) => {
-    setItems(list.map((a, j) => (j === i ? { ...a, name, reason } : a)));
+    setItems(nonbasic.map((a, j) => (j === i ? { ...a, name, reason } : a)));
     setSwapAt(null);
   };
   const altsFor = (a: FinishAdd) => {
