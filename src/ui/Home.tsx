@@ -6,7 +6,7 @@ import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
 import { ProfileButton } from './Profile';
 
-export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string) => void }) {
+export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean) => void }) {
   const { decks, deleteDeck } = useStore();
   const [showFinished, setShowFinished] = useState(() => readFlag(FINISHED_KEY, false));
   const toggleFinished = (open: boolean) => { setShowFinished(open); writeFlag(FINISHED_KEY, open); };
@@ -19,7 +19,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
   const tile = ({ d, size }: { d: Deck; size: number }) => {
     const arts = d.commanders.map((n) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/')).filter(Boolean) as string[];
     return (
-      <li key={d.id} onClick={() => onOpen(d.id)}>
+      <li key={d.id} onClick={() => onOpen(d.id, size >= 100)}>
         {arts.length > 0 && (
           <div className="deck-art" aria-hidden>
             {arts.map((a) => <span key={a} style={{ backgroundImage: `url(${a})` }} />)}
