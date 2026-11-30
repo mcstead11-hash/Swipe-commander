@@ -159,8 +159,9 @@ export function visionThemeGroups(v: DeckVision): { key: string; label: string; 
     g.on ||= on;
     g.starred ||= on && star.has(f);
   };
-  v.features.forEach((f) => add(f, true));
-  (v.offThemes || []).forEach((f) => add(f, false));
+  // Goal mechanics show as chips too (a theme you added with "Add to Goal" can be turned off here).
+  [...v.features, ...(v.goalFeatures || [])].filter(isVisionTheme).forEach((f) => add(f, true));
+  (v.offThemes || []).filter(isVisionTheme).forEach((f) => add(f, false));
   return [...groups.values()];
 }
 
@@ -263,6 +264,20 @@ function namedTribes(c: Card): string[] {
   hit = [...out];
   namedCache.set(c, hit);
   return hit;
+}
+/**
+ * Can this feature live in a deck vision (a theme chip)? A taxonomy theme, or a tag or keyword that maps to
+ * one, or a creature type. Never a job every deck has (Mana Rock, Cast Trigger, Card Draw) or a broad label.
+ */
+export const isVisionTheme = (f: string) => isChipFeature(f) && !f.startsWith('role:') && !isBroad(f);
+/** Drops anything from a saved vision that isn't a real theme (older builds starred raw Scryfall tags like Mana Rock). */
+export function cleanVision(v: DeckVision): DeckVision {
+  const keep = (xs?: string[]) => xs && xs.filter(isVisionTheme);
+  const features = keep(v.features)!;
+  const starred = keep(v.starred);
+  const offThemes = keep(v.offThemes);
+  if (features.length === v.features.length && starred?.length === v.starred?.length && offThemes?.length === v.offThemes?.length) return v;
+  return { ...v, features, starred, offThemes };
 }
 /** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
 export const isChipFeature = (f: string) => f.startsWith('sub:') || !!themeOfFeature(f);

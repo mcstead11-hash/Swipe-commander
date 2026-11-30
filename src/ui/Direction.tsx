@@ -420,7 +420,7 @@ function GoalEditor() {
   return (
     <label className="field">What this deck should do
       <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">Looking for: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
+      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">{deck.vision?.goal?.trim() ? 'Looking for' : 'Added from your swipes'}: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
     </label>
   );
 }

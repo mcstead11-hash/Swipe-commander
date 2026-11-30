@@ -4,15 +4,20 @@ import { cached } from '../data/cards';
 import { featuresOf, steeringFeatures } from './roles';
 import { isMechanic, learn } from './score';
 import { gradeCard, blameFor, themeShare, nextBars, type Grades } from './quality';
+import { cardThemes, isVisionTheme } from './direction';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw'];
 
-/** A card's lead mechanics (otags first) for starring in the deck vision. */
+/**
+ * A card's lead themes for starring in the deck vision: its defining themes first, then
+ * theme-mapped tags. Only real themes: a mana rock you love doesn't make "Mana Rock" a theme.
+ */
 export function starFeatures(card: Card): string[] {
-  return steeringFeatures(card)
-    .filter((f) => isMechanic(f) && !f.startsWith('type:'))
-    .sort((a, b) => ORDER.indexOf(a.split(':')[0]) - ORDER.indexOf(b.split(':')[0]))
-    .slice(0, tuning.direction.superLikeFeatures);
+  const lead = cardThemes(card).filter(isVisionTheme);
+  const rest = steeringFeatures(card)
+    .filter((f) => isMechanic(f) && isVisionTheme(f))
+    .sort((a, b) => ORDER.indexOf(a.split(':')[0]) - ORDER.indexOf(b.split(':')[0]));
+  return [...new Set([...lead, ...rest])].slice(0, tuning.direction.superLikeFeatures);
 }
 
 /** The vision after marking a card a perfect fit: its mechanics become starred themes. */
