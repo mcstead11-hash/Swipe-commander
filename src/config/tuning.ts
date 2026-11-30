@@ -113,6 +113,8 @@ export const tuning = {
       'investigate', 'food', 'learn', 'crew', 'equip', 'reconfigure', 'aftermath', 'suspend', 'rebound', 'retrace', 'jump-start'] as string[],
     minClusterSize: 3, // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
+    labelPoolBonus: 1.5, // a signpost label gets up to this much extra for a theme the commander's pool is full of...
+    labelPoolShare: 0.15, // ...full at this share of the pool's spells
     // A creature type your picks share becomes a theme chip (Hydras), even when no card's text names it.
     tribe: {
       minPicks: 3, // at least this many picks of the type (one fewer if your commander is one or cares about it, never under 2)...

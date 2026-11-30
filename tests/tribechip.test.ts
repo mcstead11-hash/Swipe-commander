@@ -69,3 +69,29 @@ describe('tag gaps found in the Hydra review', () => {
     expect(cardThemes(sentinel)).not.toContain('theme:creature-spells');
   });
 });
+
+describe('signpost tagging robustness', () => {
+  const t = (name: string, typeLine: string, oracle: string) => cardThemes(card(name, { typeLine, oracle }));
+  it('names a tribe the text cares about even when the card is not one', () => {
+    expect(t("Dragonlord's Servant", 'Creature — Goblin Shaman', 'Dragon spells you cast cost {1} less to cast.')).toContain('sub:dragon');
+  });
+  it('a "non-Angel" exception is not Angel tribal, and the flicker reads as Blink', () => {
+    const r = t('Restoration Angel', 'Creature — Angel', "Flash\nFlying\nWhen Restoration Angel enters, you may exile target non-Angel creature you control, then return that card to the battlefield under your control.");
+    expect(r).toContain('theme:blink');
+    expect(r).not.toContain('sub:angel');
+  });
+  it('mass and aura reanimation read as Reanimator', () => {
+    expect(t('Living Death', 'Sorcery', 'Each player exiles all creature cards from their graveyard, then sacrifices all creatures they control, then puts all cards they exiled this way onto the battlefield.')).toContain('theme:reanimator');
+    expect(t('Animate Dead', 'Enchantment — Aura', 'Enchant creature card in a graveyard\nReturn enchanted creature card to the battlefield under your control and attach Animate Dead to it.')).toContain('theme:reanimator');
+  });
+  it('token doublers worded as "would be created" read as Tokens', () => {
+    expect(t('Chatterfang', 'Legendary Creature — Squirrel Warrior', 'If one or more tokens would be created under your control, those tokens plus that many 1/1 green Squirrel creature tokens are created instead.')).toContain('theme:tokens');
+  });
+  it('labels lead with the theme the commander pool is built on', () => {
+    const goldvein = HYDRAS[1];
+    const counters = Array.from({ length: 8 }, (_, i) => card('C' + i, { typeLine: 'Creature — Beast', oracle: 'Whenever another creature you control enters, put a +1/+1 counter on it.' }));
+    const r = cardThemes({ ...goldvein, oracle: goldvein.oracle + '\nWhen this creature dies, create a number of tapped Treasure tokens equal to its power.' }, [...counters, ...HYDRAS]);
+    expect(r[0] === 'theme:counters' || r[1] === 'theme:counters').toBe(true);
+    expect(r.indexOf('theme:counters')).toBeLessThan(r.indexOf('theme:artifact-tokens') === -1 ? 99 : r.indexOf('theme:artifact-tokens'));
+  });
+});

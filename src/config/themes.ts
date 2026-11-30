@@ -40,7 +40,7 @@ export const THEMES: ThemeDef[] = [
     text: ['(?:an?|target|each) (?:opponent|player) gains control of', '(?:each|target) opponent creates', 'under (?:an|target) opponent\'s control', 'exchange control of'],
     query: '(otag:donate or o:"opponent gains control" or o:"opponent creates")' },
   { key: 'theft', label: 'Theft', otags: ['threaten'], weakOtags: ['theft'],
-    text: ['gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)', 'spells? you don\'t own', 'cards? you don\'t own', 'cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don\'t|you don\'t own)', '(?:an|target) opponent\'s library[^.]*(?:you may (?:cast|play)|face down|onto the battlefield under your control)', 'exile the top card of each (?:player|opponent)\'s library', '(?:from|in) (?:an opponent\'s|each opponent\'s|their) graveyards?[^.]*(?:under your control|you may cast)'],
+    text: ['gain control of (?:target|all|each|up to|another)(?![^.]*\\byou control\\b)', 'spells? you don\'t own', 'cards? you don\'t own', 'cast [^.]*(?:from among|exiled with)[^.]*(?:opponent|they don\'t|you don\'t own)', '(?:an|target) opponent\'s library[^.]*(?:you may (?:cast|play)|face down|onto the battlefield under your control)', 'exile the top card of each (?:player|opponent)\'s library', '(?:from|in) (?:an opponent\'s|each opponent\'s|their) graveyards?[^.]*(?:under your control|you may cast)', 'onto the battlefield under your control from (?:their|an opponent\'s|its owner\'s) graveyard'],
     query: '(otag:theft or otag:threaten or o:"gain control of" or o:"you don\'t own")' },
   { key: 'group-hug', label: 'Group Hug', weakOtags: ['group-hug'],
     text: ['each player (?:draws|may draw|may put a land|puts? a land|adds|gains)', 'each other player (?:draws|may draw)', 'that player draws an additional card'],
@@ -71,10 +71,10 @@ export const THEMES: ThemeDef[] = [
     not: ['loyalty counter on it if it\'s a planeswalker'], // Spark Double copying a walker
     query: '(t:planeswalker or o:"loyalty" or o:"planeswalkers you control" or o:"planeswalker spell")' },
   { key: 'landfall', label: 'Landfall', otags: ['landfall', 'extra-land'], weakOtags: ['lands-matter'], keywords: ['Landfall'],
-    text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'lands? enters? (?:the battlefield )?under your control', 'play an additional land', 'play (?:lands|land cards|any number of lands) from', 'land cards? from your graveyard', 'for each land you control', 'number of lands you control', 'sacrifice a land:'],
+    text: ['\\blandfall\\b', 'whenever (?:a|one or more) lands? (?:you control )?enters?', 'lands? enters? (?:the battlefield )?under your control', 'play (?:an|two|three|any number of) additional lands?', 'play (?:lands|land cards|any number of lands) from', 'land cards? from your graveyard', 'for each land you control', 'number of lands you control', 'sacrifice a land:'],
     query: '(otag:landfall or otag:lands-matter or keyword:landfall or o:"land you control enters" or o:"additional land")' },
   { key: 'reanimator', label: 'Reanimator', otags: ['mass-reanimation'], weakOtags: ['reanimate'],
-    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', '(?:creature|permanent|nonland|artifact|enchantment) cards? [^.]*from your graveyard (?:to|onto) the battlefield', 'returns? all creature cards[^.]*to the battlefield', 'creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield'],
+    text: ['return (?:target|up to \\w+ target|all|each|any number of target)? ?(?:\\w+ )?(?:creature|permanent) cards? (?:with [^.]+ )?from (?:your|a|any|all) graveyards? (?:to|onto) the battlefield', 'put (?:target|a|any number of|all)? ?(?:\\w+ )?creature cards? from (?:a|your|any|all) graveyards? onto the battlefield', '(?:creature|permanent|nonland|artifact|enchantment) cards? [^.]*from your graveyard (?:to|onto) the battlefield', 'returns? all creature cards[^.]*to the battlefield', 'creature cards? (?:exiled this way|put into [^.]*graveyards?)[^.]*(?:to|onto) the battlefield', 'enchant creature card in a graveyard', 'puts? all (?:creature )?cards (?:they|you) exiled this way onto the battlefield', 'return enchanted creature card to the battlefield', 'exiles all creature cards from their graveyard[^.]*then[^.]*onto the battlefield', 'search your library for (?:a|up to \\w+) (?:creature )?cards?, put (?:it|that card|them|those cards) into your graveyard'],
     query: '(otag:reanimate or o:"from your graveyard to the battlefield" or o:"from a graveyard onto the battlefield")' },
   { key: 'graveyard', label: 'Graveyard', weakOtags: ['self-mill', 'recursion'], keywords: ['Dredge', 'Threshold', 'Delirium'], // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
     text: ['for each [^.]*cards? in your graveyard', '(?:seven|\\w+|\\d+) or more cards in your graveyard', 'number of [^.]*cards? in your graveyard', '(?:cast|play) [^.]*from your graveyard', 'exile [^.]*cards? from your graveyard:', 'your graveyard (?:has|contains)', '(?<!\\b(?:player|opponent|opponents|they|who|controller) )\\bmills? ' + N + ' cards?', 'put the top [^.]* cards? of your library into your graveyard', 'whenever [^.]*cards? (?:are|is) put into your graveyard', 'leaves? your graveyard'],
@@ -90,7 +90,7 @@ export const THEMES: ThemeDef[] = [
     text: ['sacrifice (?:a|another|one or more|x|an?) (?:other )?(?:nontoken )?(?:creatures?|artifacts?|permanents?)[^.]*:', 'whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)', 'whenever you sacrifice', 'you may sacrifice (?:a|another) (?:other )?(?:nontoken )?creature', 'sacrifices? another creature', 'as an additional cost to cast this spell, sacrifice an? (?:creature|artifact|permanent)', 'whenever a creature dies', 'whenever [^.]*another creature (?:you control )?dies', 'creature dying causes a triggered ability', 'creatures? (?:you control )?(?:dies|die) this turn', '\\bexploit\\b', '\\bcasualty\\b'],
     query: '(otag:sacrifice-outlet or otag:death-trigger or o:"whenever you sacrifice")' },
   { key: 'tokens', label: 'Tokens', otags: ['synergy-token', 'token-doubler'], keywords: ['Populate', 'Amass', 'Myriad', 'Fabricate', 'Squad', 'Incubate'],
-    text: ['create (?:' + N + '|a number of|that many|x)? ?[^.]*creature tokens?', 'create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?', 'creature tokens? you control', 'tokens? you control', 'whenever (?:you create|one or more) [^.]*tokens?', '\\bpopulate\\b', 'twice that many [^.]*tokens', 'for each token'],
+    text: ['create (?:' + N + '|a number of|that many|x)? ?[^.]*creature tokens?', 'create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?', 'creature tokens? you control', 'tokens? you control', 'whenever (?:you create|one or more) [^.]*tokens?', '\\bpopulate\\b', 'twice that many [^.]*tokens', 'for each token', 'tokens? would be created', 'those tokens plus'],
     not: ['opponent creates'],
     query: '(otag:synergy-token or o:"create" o:"creature token")' },
   { key: 'artifact-tokens', label: 'Treasure & Clues', otags: ['synergy-treasure', 'synergy-food', 'synergy-clue'],
@@ -100,7 +100,7 @@ export const THEMES: ThemeDef[] = [
     query: '(o:"create" (o:treasure or o:clue or o:food or o:blood or o:powerstone))' },
   { key: 'counters', label: '+1/+1 Counters', otags: ['counter-doubler', 'synergy-proliferate'], weakOtags: ['counters-matter'], keywords: ['Proliferate', 'Adapt', 'Evolve', 'Outlast', 'Training', 'Backup', 'Bolster', 'Support', 'Modular', 'Graft', 'Riot'],
     repeat: ['\\+1/\\+1 counters?'],
-    text: ['\\+1/\\+1 counters? would be put', '(?:one or more )?counters would be put on (?:a|each|that)', '(?:creatures?|permanents?) (?:you control )?with (?:a |one or more )?\\+1/\\+1 counters? on (?:it|them)', 'enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?', 'for each \\+1/\\+1 counter', '\\+1/\\+1 counters? on (?:each|all)', 'double the number of [^.]*counters', 'twice that many [^.]*counters', '\\bproliferate\\b', 'counters? on each (?:other )?creature you control', 'with (?:one or more |a )?counters on (?:it|them)', 'would put one or more counters on'],
+    text: ['\\+1/\\+1 counters? would be put', '(?:one or more )?counters would be put on (?:a|each|that)', '(?:creatures?|permanents?) (?:you control )?with (?:a |one or more )?\\+1/\\+1 counters? on (?:it|them)', 'enters? with (?:\\w+ )?(?:additional )?\\+1/\\+1 counters?', 'for each \\+1/\\+1 counter', '\\+1/\\+1 counters? on (?:each|all)', 'double the number of [^.]*counters?', 'twice that many [^.]*counters', '\\bproliferate\\b', 'counters? on each (?:other )?creature you control', 'with (?:one or more |a )?counters on (?:it|them)', 'would put one or more counters on'],
     not: ['loyalty counter', 'lore counter'],
     query: '(otag:counters-matter or o:"+1/+1 counter" or o:proliferate)' },
   { key: 'lifegain', label: 'Lifegain', otags: ['lifegain-matters', 'synergy-lifegain'],
@@ -113,7 +113,7 @@ export const THEMES: ThemeDef[] = [
     text: ['deals? \\d+ damage to each opponent', 'damage to each opponent', 'deals? x damage to each opponent', 'whenever a source you control deals noncombat damage', 'if an? (?:\\w+ )?source you control would deal (?:noncombat )?damage', 'if a source would deal damage to an opponent', 'damage to each other opponent', 'deals damage to an opponent, that source'],
     query: '(o:"damage to each opponent" or otag:pinger)' },
   { key: 'spells', label: 'Spellslinger', weakOtags: ['synergy-instant', 'synergy-sorcery'], keywords: ['Magecraft', 'Prowess', 'Storm'],
-    text: ['whenever you cast (?:or copy )?an instant or sorcery', 'whenever you cast an? (?:instant|sorcery)', 'instant (?:or|and) sorcery spells? (?:you cast )?costs?', 'instant (?:and|or) sorcery cards? (?:in|from) your', 'whenever you cast a noncreature spell', 'noncreature spells? you cast', '\\bmagecraft\\b', '\\bstorm\\b', 'for each instant (?:and|or) sorcery'],
+    text: ['whenever you cast (?:or copy )?an instant or sorcery', 'whenever you cast an? (?:instant|sorcery)', 'instant (?:or|and) sorcery spells? (?:you cast )?costs?', 'instant (?:and|or) sorcery cards? (?:in|from) your', 'whenever you cast a noncreature spell', 'noncreature spells? you cast', '\\bmagecraft\\b', '\\bstorm\\b', 'for each instant (?:and|or) sorcery', '(?:instant (?:or|and) sorcery|instant or sorcery) (?:cards? )?from your graveyard', 'card that\'s an instant or sorcery'],
     query: '(otag:synergy-spellslinger or o:"whenever you cast an instant or sorcery" or keyword:magecraft)' },
   { key: 'copy', label: 'Copy Spells', otags: ['copy-spell'],
     text: ['copy (?:target|that|it|the next|each) [^.]*(?:instant|sorcery|spell)', 'copy that spell', 'copies? of (?:that|target) spell', 'copy it[^.]*(?:spell)'],
@@ -122,7 +122,7 @@ export const THEMES: ThemeDef[] = [
     text: ['enter (?:the battlefield )?as a copy of', 'becomes? a copy of', 'create a token that\'s a copy of', 'tokens? that are copies of'],
     query: '(otag:clone or o:"as a copy of" or o:"token that\'s a copy")' },
   { key: 'blink', label: 'Blink', otags: ['blink', 'flicker', 'flicker-creature'],
-    text: ['exile (?:up to (?:one|two|x) )?(?:another )?(?:target )?(?:creatures?|permanents?|nonland permanents?|artifacts?) you (?:control|own)[^.]*,? then return (?:it|them|that card|those cards)', 'exile [^.]* you control[^.]*\\. return (?:it|that card|those cards|them) to the battlefield'],
+    text: ['exile (?:up to (?:one|two|x) |any number of )?(?:another )?(?:target )?(?:non-?\\w+ )?(?:creatures?|permanents?|nonland permanents?|artifacts?) you (?:control|own)[^.]*,? then return (?:it|them|that card|those cards)', 'exile [^.]* you control[^.]*\\. return (?:it|that card|those cards|them) to the battlefield'],
     query: '(otag:blink or otag:flicker-creature)' },
   { key: 'bounce', label: 'Bounce & Replay',
     text: ['return (?:target |another target |up to (?:one|two) target |a |an |another )?(?:\\w+ )?(?:nonland )?(?:permanents?|creatures?|lands?|artifacts?|enchantments?) you (?:control|own) to (?:its|their) owner\'s hand', 'return [^.]* you control to (?:its owner\'s|your) hand', 'return (?:a|an|another) (?:\\w+ )?(?:land|creature|permanent) you control to its owner\'s hand'],
@@ -194,7 +194,7 @@ export const THEMES: ThemeDef[] = [
     text: ['whenever you cast a spell from (?:exile|anywhere other than your hand)', 'cast (?:spells?|cards?) from exile', 'play (?:lands and )?cast spells from among cards? exiled', '\\bforetell\\b', '\\bplot\\b', 'cards? you own in exile'],
     query: '(o:"cast a spell from exile" or o:"spells from exile" or keyword:foretell)' },
   { key: 'tribal', label: 'Tribal',
-    text: ['creature type of your choice', 'the chosen (?:creature )?type', 'chosen creature type', 'share a creature type', 'every creature type', 'creatures? of the chosen type', 'each creature type'],
+    text: ['creature type of your choice', 'the chosen (?:creature )?type', 'chosen creature type', 'share a creature type', 'every creature type', 'shares? (?:at least one|a) creature type', 'creatures? of the chosen type', 'each creature type'],
     query: '(o:"chosen type" or o:"creature type of your choice")' },
   { key: 'cascade', label: 'Cascade', keywords: ['Cascade', 'Discover'],
     text: ['\\bcascade\\b', '\\bdiscover \\d', 'whenever you cascade'],
@@ -209,6 +209,20 @@ export const THEMES: ThemeDef[] = [
     text: ['whenever you cycle', 'cycle or discard', 'cycling abilities'],
     query: '(o:"whenever you cycle")' },
 ];
+
+/**
+ * Creature types people build around. A card whose text names one (Dragonlord's
+ * Servant: "Dragon spells you cast cost {1} less") cares about that tribe even
+ * when it isn't one itself.
+ */
+export const TRIBE_TYPES = ['advisor', 'ally', 'angel', 'ape', 'assassin', 'avatar', 'bat', 'bear', 'beast', 'bird', 'cat', 'cleric', 'construct',
+  'demon', 'devil', 'dinosaur', 'djinn', 'dog', 'dragon', 'drake', 'dwarf', 'eldrazi', 'elemental', 'elephant', 'elf', 'faerie', 'fish', 'fox',
+  'frog', 'fungus', 'giant', 'gnome', 'goat', 'goblin', 'golem', 'gorgon', 'griffin', 'horror', 'human', 'hydra', 'illusion', 'insect', 'kavu',
+  'kithkin', 'knight', 'kor', 'kraken', 'leviathan', 'lizard', 'merfolk', 'minotaur', 'monk', 'mouse', 'mutant', 'myr', 'naga', 'ninja',
+  'octopus', 'ogre', 'ooze', 'orc', 'otter', 'pegasus', 'phoenix', 'phyrexian', 'pilot', 'pirate', 'plant', 'rabbit', 'rat', 'rebel', 'rogue',
+  'samurai', 'saproling', 'satyr', 'scarecrow', 'serpent', 'shade', 'shaman', 'shapeshifter', 'skeleton', 'sliver', 'snake', 'soldier',
+  'sphinx', 'spider', 'spirit', 'squirrel', 'thopter', 'treefolk', 'troll', 'turtle', 'unicorn', 'vampire', 'vedalken', 'warlock', 'warrior',
+  'wall', 'werewolf', 'wizard', 'wolf', 'wurm', 'zombie'];
 
 /** Keyword lines a card can have without caring about anything (Flying, vigilance). */
 export const EVERGREEN_KEYWORDS = ['flying', 'haste', 'vigilance', 'trample', 'reach', 'defender', 'deathtouch', 'lifelink', 'menace',
