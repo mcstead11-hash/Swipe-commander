@@ -86,7 +86,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id) => { setTab('swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
+    return <Home onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished) => { setTab(finished ? 'deck' : 'swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
