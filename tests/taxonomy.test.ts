@@ -16,7 +16,7 @@ const cases: [Card, string[], string[]][] = [
   // [card, themes it must have, themes it must not have]
   [real('Rhystic Study', 'Enchantment', '{2}{U}', 'Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.', ['tax']), [], ['stax']],
   [real('Reanimate', 'Sorcery', '{B}', "Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to that card's mana value.", ['theft', 'reanimate', 'recursion']), ['reanimator'], ['theft']],
-  [real('Growth Spiral', 'Instant', '{G}{U}', 'Draw a card. You may put a land card from your hand onto the battlefield.', ['extra-land', 'cheat-into-play']), ['landfall'], ['cheat']],
+  [real('Growth Spiral', 'Instant', '{G}{U}', 'Draw a card. You may put a land card from your hand onto the battlefield.', ['extra-land', 'cheat-into-play']), ['lands'], ['cheat']],
   [real('Chain of Vapor', 'Instant', '{U}', "Return target nonland permanent to its owner's hand. Then that permanent's controller may sacrifice a land of their choice. If the player does, they may copy this spell and may choose a new target for that copy.", ['sacrifice-outlet']), [], ['landfall', 'sacrifice']],
   [real('Snakeskin Veil', 'Instant', '{G}', "Put a +1/+1 counter on target creature you control. It gains hexproof until end of turn. (It can't be the target of spells or abilities your opponents control.)"), [], ['counters']],
   [real('Faithless Looting', 'Sorcery', '{R}', 'Draw two cards, then discard two cards.\nFlashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)', [], ['Flashback']), [], ['graveyard']],
@@ -33,10 +33,22 @@ const cases: [Card, string[], string[]][] = [
   [real('Sign in Blood', 'Sorcery', '{B}{B}', 'Target player draws two cards and loses 2 life.'), [], ['group-hug']],
   [real('Fact or Fiction', 'Instant', '{3}{U}', 'Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard.', ['self-mill', 'mill']), [], ['graveyard', 'mill']],
   [real('Utopia Sprawl', 'Enchantment — Aura', '{G}', 'Enchant Forest\nAs this Aura enters, choose a color.\nWhenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.', [], ['Enchant']), [], ['auras']],
-  [real('Mutilate', 'Sorcery', '{2}{B}{B}', 'All creatures get -1/-1 until end of turn for each Swamp you control.', ['lands-matter']), [], ['landfall']],
+  [real('Mutilate', 'Sorcery', '{2}{B}{B}', 'All creatures get -1/-1 until end of turn for each Swamp you control.', ['lands-matter']), [], ['landfall', 'lands']],
   [real('Imprisoned in the Moon', 'Enchantment — Aura', '{2}{U}', 'Enchant creature, land, or planeswalker\nEnchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.', [], ['Enchant']), [], ['auras', 'superfriends']],
   [real('Blood Artist', 'Creature — Vampire', '{1}{B}', 'Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.', ['death-trigger', 'life-drain']), ['drain', 'sacrifice'], []],
   [real('Teysa Karlov', 'Legendary Creature — Human Advisor', '{2}{W}{B}', 'If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\nCreature tokens you control have vigilance and lifelink.'), ['sacrifice', 'tokens'], []],
+  // New themes (2026-11-30)
+  [real('Ulvenwald Tracker', 'Creature — Human Shaman', '{G}', '{1}{G}, {T}: Target creature you control fights another target creature.'), ['fight'], []],
+  [real('Aetherworks Marvel', 'Legendary Artifact', '{4}', 'Whenever a permanent you control is put into a graveyard from the battlefield, you get {E}.\n{T}, Pay {E}{E}{E}{E}{E}{E}: Look at the top six cards of your library.'), ['energy'], []],
+  [real('Gray Merchant of Asphodel', 'Creature — Zombie', '{3}{B}{B}', 'When Gray Merchant of Asphodel enters, each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way.'), ['devotion'], []],
+  [real("Marit Lage's Slumber", 'Legendary Snow Enchantment', '{1}{U}', "Whenever Marit Lage's Slumber or another snow permanent you control enters, scry 1."), ['snow'], []],
+  [real('Ohran Frostfang', 'Snow Creature — Snake', '{3}{G}{G}', 'Attacking creatures you control have deathtouch.\nWhenever a creature you control deals combat damage to a player, draw a card.'), [], ['snow']],
+  [real('Snapcaster Mage', 'Creature — Human Wizard', '{1}{U}', 'Flash\nWhen Snapcaster Mage enters, target instant or sorcery card in your graveyard gains flashback until end of turn.', [], ['Flash']), ['flashback'], []],
+  [real('Faithless Looting', 'Sorcery', '{R}', 'Draw two cards, then discard two cards.\nFlashback {2}{R}', [], ['Flashback']), [], ['flashback']],
+  [real('Future Sight', 'Enchantment', '{2}{U}{U}{U}', 'Play with the top card of your library revealed.\nYou may play lands and cast spells from the top of your library.'), ['topdeck'], []],
+  [real('Jodah, the Unifier', 'Legendary Creature — Human Wizard', '{W}{U}{B}{R}{G}', 'Whenever you cast a legendary spell from your hand, exile cards from the top of your library until you exile a legendary nonland card with lesser mana value.'), [], ['topdeck']],
+  [real('Azusa, Lost but Seeking', 'Legendary Creature — Human Monk', '{2}{G}', 'You may play two additional lands on each of your turns.', ['extra-land']), ['lands'], ['landfall']],
+  [real('Lotus Cobra', 'Creature — Snake', '{1}{G}', 'Landfall — Whenever a land you control enters, add one mana of any color.', ['landfall'], ['Landfall']), ['landfall'], ['lands']],
 ];
 
 describe('theme taxonomy on real cards (live audit)', () => {

@@ -39,7 +39,7 @@ export interface Scenario {
 
 /* ---------------- Landfall: Omnath, Locus of Rage (the screenshot case) ---------------- */
 const LANDFALL: Scenario = {
-  key: 'landfall', label: 'Landfall (Omnath, Locus of Rage)', goal: 'Landfall', vision: ['theme:landfall', 'theme:burn'],
+  key: 'landfall', label: 'Landfall (Omnath, Locus of Rage)', goal: 'Landfall', vision: ['theme:landfall', 'theme:lands', 'theme:burn'],
   picks: ['Lotus Cobra', 'Tireless Provisioner', 'Weather the Storm'],
   commander: r('Omnath, Locus of Rage', '{3}{R}{R}{G}{G}', 'Legendary Creature — Elemental', 'Landfall — Whenever a land you control enters, create a 5/5 red and green Elemental creature token.\nWhenever Omnath, Locus of Rage or another Elemental you control dies, Omnath deals 3 damage to any target.', 900, 'cmdr', { otags: ['landfall'], kw: ['Landfall'] }),
   rows: [
