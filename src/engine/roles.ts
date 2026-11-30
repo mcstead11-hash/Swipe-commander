@@ -283,7 +283,7 @@ const INCIDENTAL: [RegExp, string][] = [
   [new RegExp(`\\b${RECIPIENT}(?:,? (?:or|and) |, )(?:${RECIPIENT}(?:,? (?:or|and) |, ))*planeswalkers?\\b`, 'gi'), 'player'],
   [new RegExp(`\\bplaneswalkers?(?:,? (?:or|and) |, )${RECIPIENT}\\b`, 'gi'), 'player'],
   // Removal / counter clauses that don't target your own stuff
-  [/\b(?:destroy|exile|counter)s? (?:up to (?:one|two|three|x|\d+) )?(?:another )?(?:target|all|each|any number of target)\b(?![^.;\n]*\byou (?:control|own)\b)[^.;\n]*/gi, 'remove'],
+  [/\b(?:destroy|exile|counter)s? (?:up to (?:one|two|three|x|\d+) )?(?:another )?(?:target|all|each|any number of target)\b(?![^.;\n]*\b(?:you (?:control|own)|onto the battlefield)\b)[^.;\n]*/gi, 'remove'],
 ];
 export function caringText(oracle: string): string {
   let t = oracle;

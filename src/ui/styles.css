@@ -378,6 +378,8 @@ select.input { appearance: none; }
 .pills .flag-pill { position: static; transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .combo-pill { color: var(--maybe); border-color: rgba(106,168,255,.5); }
 .goal-q { font-size: 24px; line-height: 1.2; margin: 18px 0 12px; }
+.direction-q { font-size: 19px; line-height: 1.25; margin: 6px 0 4px; text-align: center; }
+.direction .direction-q { text-align: left; margin-top: 12px; }
 .goal-chips { margin: 12px 0; }
 .goal-line { font-style: italic; color: var(--muted); margin: 6px 0; }
 .goal-step .subhead { justify-content: space-between; }
@@ -704,7 +706,7 @@ h5 { text-transform: none; letter-spacing: -.005em; font-size: 15px; font-weight
    browser re-composite the whole screen every frame, which is what was crashing phones. */
 body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.logo, .hero-title, .deck-name, .sheet-title, .goal-q, .action-card b, .challenge-tile b, .deck-card-body b, .btn { font-family: var(--display); }
+.logo, .hero-title, .deck-name, .sheet-title, .goal-q, .direction-q, .action-card b, .challenge-tile b, .deck-card-body b, .btn { font-family: var(--display); }
 h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(--text); opacity: .85; }
 .icon { display: block; flex: none; }
 
