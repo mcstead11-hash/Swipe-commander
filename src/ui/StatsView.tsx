@@ -11,6 +11,7 @@ import { SwipeView } from './SwipeView';
 import { Sheet, CardDetails, themeSteerPatch } from './Sheets';
 import { themeBalance, type Side } from '../engine/themeBalance';
 import { deckChecks, guidedOn } from '../engine/checks';
+import { BudgetTracker } from './Budget';
 
 export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
   const pct = want ? Math.min(100, (have / want) * 100) : 0;
@@ -76,6 +77,13 @@ export function StatsView() {
   return (
     <div className="pad">
       <p className="muted small">{baseline.deckCount ? `Compared with your ${baseline.deckCount} favorite decks.` : 'Compared with typical Commander decks. Import favorite decks on the home screen to use your own.'} Tap a row to see its cards.{a.stats.size < 100 ? ' Light allows for how far along the deck is.' : ''}</p>
+
+      {deck.budgetDeck && stats ? (
+        <>
+          <h5>Budget</h5>
+          <BudgetTracker deck={deck} stats={stats} detailed onOpenCard={setCard} />
+        </>
+      ) : null}
 
       <h5>Roles</h5>
       {a.roles.map((r) => (

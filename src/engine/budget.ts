@@ -147,3 +147,53 @@ export const priceSum = (cards: { card: Card; qty: number }[]) =>
 
 /** Does this deck care about prices (any cap, or the bracket 1 "Under $1" rule)? */
 export const hasBudget = (deck: Deck) => !!(deck.budgetCard || deck.budgetDeck || deck.concept?.rules.some((r) => r.key === 'cheap'));
+
+export type BudgetPace = 'over' | 'ahead' | 'on' | 'room';
+
+/** Where a deck with a deck budget stands: spend vs target, and spend share vs how much of the deck is built. */
+export interface BudgetTrack {
+  target: number;
+  spent: number;
+  left: number; // negative when over
+  spentShare: number; // spent / target (can pass 1)
+  filledShare: number; // cards in the deck / 100
+  pace: BudgetPace;
+  openSlots: number; // nonland slots still empty
+  perSlot: number; // what's left per open nonland slot
+}
+
+export function budgetTrack(deck: Deck, st: BudgetView): BudgetTrack | null {
+  if (!deck.budgetDeck) return null;
+  const T = tuning.budget;
+  const target = deck.budgetDeck;
+  const spentShare = st.price / target;
+  const filledShare = Math.min(1, st.size / 100);
+  const gap = spentShare - filledShare;
+  const pace: BudgetPace = st.price > target + 1e-9 ? 'over' : gap > T.trackAheadBy ? 'ahead' : gap < -T.trackRoomBy ? 'room' : 'on';
+  const openSlots = openSpellSlots(st);
+  return { target, spent: st.price, left: target - st.price, spentShare, filledShare, pace, openSlots, perSlot: openSlots ? Math.max(0, target - st.price) / openSlots : 0 };
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** One plain line on the pace, for the tracker. */
+export function budgetPaceLine(t: BudgetTrack, c: Currency = current): string {
+  const share = `${pct(t.spentShare)} of the budget for ${pct(t.filledShare)} of the deck`;
+  switch (t.pace) {
+    case 'over': return `Over by ${money(-t.left, c)}. Find Replacement on a pricey card can bring it back under.`;
+    case 'ahead': return `Spending is running ahead: ${share}. Suggestions lean cheaper until it evens out.`;
+    case 'room': return `Plenty of room: ${share}.`;
+    default: return `On pace: ${share}.`;
+  }
+}
+
+/** The priciest cards counting toward the budget (basics and a skipped commander left out). */
+export function priciest(deck: Deck, cards: Card[], n = 3): { card: Card; price: number }[] {
+  const skip = deck.budgetSkipCommander ? new Set(deck.commanders) : null;
+  return cards
+    .filter((c) => !isBasicLand(c) && !skip?.has(c.name))
+    .map((card) => ({ card, price: priceOf(card) ?? 0 }))
+    .filter((x) => x.price > 0)
+    .sort((a, b) => b.price - a.price)
+    .slice(0, n);
+}

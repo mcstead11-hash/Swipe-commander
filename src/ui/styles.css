@@ -1035,3 +1035,26 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .deck-folder > summary .chev { margin-left: auto; }
 .deck-folder[open] > summary { margin-bottom: 12px; }
 .deck-folder[open] > summary .chev { transform: rotate(90deg); color: var(--accent); }
+
+/* Budget tracker (Overview, Stats, swipe pill) */
+.budget-track { background: var(--panel); border-radius: 12px; padding: 10px 12px; margin: 10px 0; box-shadow: inset 0 0 0 1px var(--hairline); }
+.budget-pop .budget-track { background: none; box-shadow: none; padding: 0; margin: 6px 0 0; }
+.budget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.budget-head b { font-size: 18px; }
+.budget-bar { position: relative; height: 7px; margin: 8px 0 7px; background: var(--panel-2); border-radius: 4px; }
+.budget-fill { height: 100%; background: var(--yes); border-radius: 4px; transition: width .3s; }
+.budget-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; transition: left .3s; }
+.pace-ahead .budget-fill { background: var(--accent); }
+.pace-over .budget-fill { background: var(--no); }
+.pace-over .budget-head b, .pace-over .budget-line { color: var(--no); }
+.budget-line { margin-bottom: 3px; }
+.budget-top { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); }
+.budget-top li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 14px; cursor: pointer; }
+.budget-top .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-pill { flex-direction: column; align-items: stretch; gap: 3px; padding: 5px 12px 6px; font-size: 13px; }
+.budget-pill-bar { display: block; height: 2px; background: var(--panel-2); border-radius: 1px; overflow: hidden; }
+.budget-pill-bar span { display: block; height: 100%; background: var(--yes); }
+.budget-pill.pace-ahead .budget-pill-bar span { background: var(--accent); }
+.budget-pill.pace-over .budget-pill-bar span { background: var(--no); }
+.budget-pill.pace-over > span:first-child { color: var(--no); }
+.budget-pop { width: 270px; }
