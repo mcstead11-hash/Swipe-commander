@@ -4,7 +4,7 @@ import { bracketPower } from './power';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
-import { themesOf, definingThemes, themeOfFeature } from './themes';
+import { themesOf, definingThemes, themeOfFeature, weakThemeScores } from './themes';
 import { isMechanic, chipKey, chipLabel } from './score';
 import { popularity } from './quality';
 import { isGenericStaple } from './phase';
@@ -61,11 +61,53 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
       if (w > 1) starred.add(k);
     }
   }
+  // A creature type most of your picks share (four Hydras) is a direction too, even if no card's text names it.
+  for (const [f, t] of sharedTribes(picks, commanders, perfect)) {
+    const k = chipKey(f);
+    if (!all.has(k)) all.set(k, new Set());
+    all.get(k)!.add(f);
+    if (!rep.has(k)) rep.set(k, f);
+    counts.set(k, Math.max(counts.get(k) || 0, t.weight));
+    if (t.starred) starred.add(k);
+  }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const keys = sorted.slice(0, tuning.direction.visionFeatures).map(([k]) => k);
   const features = keys.map((k) => rep.get(k)!);
   const groups = sorted.map(([k, w]) => ({ key: k, features: [rep.get(k)!, ...[...all.get(k)!].filter((f) => f !== rep.get(k))], weight: w, starred: starred.has(k) }));
   return { features, starred: keys.filter((k) => starred.has(k)).map((k) => rep.get(k)!), groups };
+}
+
+/** Creature types (own type line) on a card. */
+const ownTribes = (c: Card) => [...new Set(featuresOf(c).filter((f) => f.startsWith('sub:')))];
+
+/**
+ * Creature types enough of your picks are (not just care about) to count as a
+ * theme: at least tribe.minPicks picks and tribe.minShare of them, more for
+ * types that are everywhere (Human). Your commander being one, or caring
+ * about it, lowers the bar by one pick.
+ */
+export function sharedTribes(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): Map<string, { weight: number; starred: boolean; picks: number }> {
+  const T = tuning.direction.tribe;
+  const out = new Map<string, { weight: number; starred: boolean; picks: number }>();
+  if (!picks.length) return out;
+  const tally = new Map<string, { n: number; w: number; starred: boolean }>();
+  for (const c of picks) {
+    const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
+    for (const f of ownTribes(c)) {
+      const t = tally.get(f) || { n: 0, w: 0, starred: false };
+      t.n++; t.w += w; t.starred ||= w > 1;
+      tally.set(f, t);
+    }
+  }
+  for (const [f, t] of tally) {
+    const cmdr = commanders.some((c) => ownTribes(c).includes(f) || caresAbout(c, f));
+    const common = T.common.includes(f.slice(4));
+    const need = Math.max(2, T.minPicks - (cmdr ? 1 : 0));
+    const share = common ? T.commonShare : T.minShare;
+    if (t.n < need || t.n / picks.length < share) continue;
+    out.set(f, { weight: t.w * T.weight * (cmdr ? 1.5 : 1), starred: t.starred, picks: t.n });
+  }
+  return out;
 }
 
 /** One theme chip on the deck vision screen: near-duplicate mechanics merged under one label. */
@@ -145,10 +187,32 @@ export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
  * defining themes from the taxonomy, then a tribe its text cares about.
  * Roles every deck runs (draw, ramp, removal) are never themes.
  */
-export function cardThemes(c: Card, _pool?: Card[], n = 3): string[] {
+export function cardThemes(c: Card, pool?: Card[], n = 3): string[] {
   const out = definingThemes(c, n).map((k) => 'theme:' + k);
   for (const f of tribesOf(c)) if (out.length < n && out.length < 2) out.push(f);
+  if (out.length) return out;
+  // Nothing clears the bar: never leave a signpost unlabeled. Its creature type if the pool has a
+  // real tribe of it (Mistcutter Hydra in a Hydra pool), then the theme it leans toward most.
+  if (pool) {
+    const counts = tribeCounts(pool);
+    const tribe = ownTribes(c).filter((f) => !tuning.direction.tribe.common.includes(f.slice(4)) && (counts.get(f) || 0) >= tuning.direction.minClusterSize)
+      .sort((a, b) => (counts.get(a) || 0) - (counts.get(b) || 0))[0];
+    if (tribe) out.push(tribe);
+  }
+  const weak = weakThemeScores(c)[0];
+  if (weak && out.length < 2) out.push('theme:' + weak.key);
   return out;
+}
+
+const tribeCache = new WeakMap<Card[], Map<string, number>>();
+function tribeCounts(pool: Card[]) {
+  let m = tribeCache.get(pool);
+  if (!m) {
+    m = new Map();
+    for (const c of pool) for (const f of ownTribes(c)) m.set(f, (m.get(f) || 0) + 1);
+    tribeCache.set(pool, m);
+  }
+  return m;
 }
 
 /** Creature types the card's text cares about (an Elf lord, not an Elf). */

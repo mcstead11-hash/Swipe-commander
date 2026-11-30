@@ -113,6 +113,14 @@ export const tuning = {
       'investigate', 'food', 'learn', 'crew', 'equip', 'reconfigure', 'aftermath', 'suspend', 'rebound', 'retrace', 'jump-start'] as string[],
     minClusterSize: 3, // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
+    // A creature type your picks share becomes a theme chip (Hydras), even when no card's text names it.
+    tribe: {
+      minPicks: 3, // at least this many picks of the type (one fewer if your commander is one or cares about it, never under 2)...
+      minShare: 0.3, // ...and this share of all your picks
+      common: ['human', 'wizard', 'warrior', 'soldier', 'shaman', 'cleric', 'rogue', 'knight', 'druid', 'elemental', 'beast', 'spirit', 'advisor', 'artificer'] as string[], // incidental almost everywhere...
+      commonShare: 0.6, // ...so they need this share of your picks
+      weight: 1, // each pick of the type counts like one defining theme
+    },
   },
 
   /* ---------- "What do you want this deck to do?" ----------
