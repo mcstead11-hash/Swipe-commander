@@ -745,6 +745,8 @@ export const tuning = {
     paceFullAhead: 0.25, // pacing is at full strength when spend share runs this far ahead of fill share...
     paceFullShares: 8, // ...for cards this many even shares or pricier
     priceyEvenShares: 4, // swipe price tag turns orange above this many even shares (same bar as nearBudget), or when pacing pushes it down
+    trackAheadBy: 0.1, // budget tracker says "running ahead" when spend share leads deck-built share by this much
+    trackRoomBy: 0.2, // ...and "plenty of room" when it trails by this much
     priceMaxAgeDays: 7, // cached cards are fetched again after this, so prices stay current
     lowPriceBatch: 20, // names per cheapest-printing lookup (Scryfall search, prefer:usd-low)
   },

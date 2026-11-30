@@ -1,5 +1,6 @@
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
+import { BudgetTracker } from './Budget';
 import { money } from '../engine/budget';
 import { guidedOn } from '../engine/checks';
 import { useState } from 'react';
@@ -35,10 +36,14 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
     <div className="pad">
       <div className="overview-top">
         <div><b>{stats.size}</b><span className="muted">/100 cards</span></div>
-        <div><b className={deck.budgetDeck && stats.price > deck.budgetDeck ? 'over-budget' : undefined}>{money(stats.price, undefined, 0)}</b><span className="muted">{deck.budgetDeck ? ` / ${money(deck.budgetDeck, undefined, 0)}` : ''}</span></div>
+        {deck.budgetDeck
+          ? <div><b className={stats.price > deck.budgetDeck ? 'over-budget' : undefined}>{money(Math.abs(deck.budgetDeck - stats.price), undefined, 0)}</b><span className="muted">{stats.price > deck.budgetDeck ? ' over budget' : ' left'}</span></div>
+          : <div><b>{money(stats.price, undefined, 0)}</b><span className="muted"> total</span></div>}
         <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
         <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
       </div>
+
+      {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 
       <VisionSummary onEdit={onEditVision} />
 

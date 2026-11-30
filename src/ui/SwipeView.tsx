@@ -9,6 +9,7 @@ import { declinePrompt } from '../engine/steer';
 import { SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
+import { BudgetPill } from './Budget';
 import { useStats } from './hooks';
 import { landsNeeded } from '../engine/landFeed';
 
@@ -48,6 +49,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter:
       {header}
       <div className="swipe-top">
         <SpiceControl />
+        {deck?.budgetDeck && stats ? <BudgetPill deck={deck} stats={stats} /> : null}
         {onOpenDeck && (
           <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
             <span>📚 Deck</span><b>{stats?.size ?? 0}/100</b><span className="muted">›</span>
