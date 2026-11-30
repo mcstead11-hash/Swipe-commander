@@ -9,8 +9,8 @@ import type { GoalCase } from './goalset';
 const TOK = ['otag:synergy-token', 'theme:tokens'];
 const SAC = ['otag:sacrifice-outlet', 'otag:death-trigger', 'theme:sacrifice'];
 const DRAIN = ['otag:life-drain', 'theme:burn', 'otag:punisher'];
-const PUMP = ['otag:anthem', 'theme:overrun'];
-const ATK = ['theme:attack', 'theme:overrun', 'otag:anthem', 'otag:extra-combat', 'otag:attack-trigger'];
+const PUMP = ['otag:anthem'];
+const ATK = ['theme:attack', 'otag:anthem', 'otag:extra-combat', 'otag:attack-trigger'];
 const GY = ['otag:self-mill', 'theme:graveyard', 'otag:reanimate', 'otag:recursion'];
 const RAMP = ['otag:land-ramp', 'otag:mana-rock', 'otag:mana-dork', 'role:ramp'];
 const BIG = ['theme:big', 'theme:cheat'];
@@ -39,7 +39,7 @@ export const GOAL_HELDOUT: GoalCase[] = [
   { text: 'artifact deck that makes servos and thopters and pings with them', steps: [['otag:synergy-artifact', 'theme:artifacts', 'theme:artifact-tokens', 'otag:synergy-token', 'theme:tokens'], ['otag:pinger', 'theme:burn', 'otag:life-drain']] },
   { text: 'Prison deck, stop them from doing anything with tax and lock pieces', steps: [['otag:tax', 'theme:stax']] },
   { text: 'Help the whole table ramp and draw so they like me', steps: [['otag:group-hug', 'theme:politics']] },
-  { text: 'Elfball: lots of mana elves, then a huge finisher', steps: [RAMP.concat(['otag:mana-dork']), BIG.concat(['theme:overrun', 'otag:anthem'])] },
+  { text: 'Elfball: lots of mana elves, then a huge finisher', steps: [RAMP.concat(['otag:mana-dork']), BIG.concat(['otag:anthem'])] },
   { text: 'zombies tribal that grows from the graveyard', steps: [GY] },
   { text: 'dragons that burn everyone when they hit', steps: [['theme:dragons', 'theme:flying'], ['theme:burn', 'otag:pinger', 'otag:life-drain']] },
   { text: 'Fly over with lots of evasive flyers', steps: [['theme:flying', 'otag:gives-evasion', 'otag:evasion']] },

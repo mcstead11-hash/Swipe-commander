@@ -9,8 +9,8 @@ export interface GoalCase { text: string; steps: string[][]; not?: string[] }
 const TOKENS = ['otag:synergy-token', 'theme:tokens'];
 const SAC = ['otag:sacrifice-outlet', 'otag:death-trigger', 'theme:sacrifice'];
 const DRAIN = ['otag:life-drain', 'theme:burn', 'otag:punisher'];
-const PUMP = ['otag:anthem', 'theme:overrun'];
-const ATTACK = ['theme:attack', 'theme:overrun', 'otag:anthem', 'otag:extra-combat'];
+const PUMP = ['otag:anthem'];
+const ATTACK = ['theme:attack', 'otag:anthem', 'otag:extra-combat'];
 
 export const GOAL_SET: GoalCase[] = [
   { text: 'Churn out an army of 1/1 soldiers, buff them with anthems and attack every turn', steps: [TOKENS, PUMP, ATTACK] },
@@ -40,7 +40,7 @@ export const GOAL_SET: GoalCase[] = [
   { text: 'Stop their recursion and grind them out with card advantage', steps: [['otag:graveyard-hate']], not: ['otag:recursion', 'otag:reanimate', 'theme:graveyard'] },
   { text: 'Go wide with tokens but no sacrifice stuff', steps: [TOKENS], not: ['otag:sacrifice-outlet', 'otag:death-trigger', 'theme:sacrifice'] },
   { text: 'Burn everyone out without any infinite combos or stax', steps: [['theme:burn', 'otag:pinger', 'otag:life-drain']], not: ['otag:tax', 'theme:stax'] },
-  { text: "Counter their best spells and keep the board clear, I don't want to attack much", steps: [['otag:counterspell', 'role:counter'], ['role:wipe', 'otag:board-wipe', 'role:removal']], not: ['theme:attack', 'theme:overrun'] },
+  { text: "Counter their best spells and keep the board clear, I don't want to attack much", steps: [['otag:counterspell', 'role:counter'], ['role:wipe', 'otag:board-wipe', 'role:removal']], not: ['theme:attack'] },
   { text: 'Hate on graveyard decks and win through flyers', steps: [['otag:graveyard-hate'], ['theme:flying']], not: ['otag:reanimate', 'otag:self-mill', 'theme:graveyard'] },
   { text: 'Reanimate big things, but not by milling myself', steps: [['otag:reanimate']], not: ['otag:self-mill', 'otag:mill'] },
   { text: 'Keep my life total high without lifegain triggers, just big blockers and fogs', steps: [['otag:fog', 'otag:pillowfort']], not: ['otag:synergy-lifegain', 'otag:lifegain-matters'] },
