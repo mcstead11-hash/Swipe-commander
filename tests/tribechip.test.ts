@@ -131,3 +131,12 @@ describe('jobs never become theme chips', () => {
     expect(labels).not.toContain('Mana Rock');
   });
 });
+
+describe('theme splits keep old decks whole', () => {
+  it('a Sacrifice deck also gets Aristocrats, unless you turned it off', async () => {
+    const { cleanVision } = await import('../src/engine/direction');
+    expect(cleanVision({ picks: [], features: ['theme:sacrifice'] }).features).toContain('theme:aristocrats');
+    expect(cleanVision({ picks: [], features: ['theme:sacrifice'], offThemes: ['theme:aristocrats'] }).features).not.toContain('theme:aristocrats');
+    expect(cleanVision({ picks: [], features: [], goalFeatures: ['theme:politics'] }).goalFeatures).toContain('theme:monarch');
+  });
+});

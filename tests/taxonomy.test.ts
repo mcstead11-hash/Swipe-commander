@@ -35,8 +35,8 @@ const cases: [Card, string[], string[]][] = [
   [real('Utopia Sprawl', 'Enchantment — Aura', '{G}', 'Enchant Forest\nAs this Aura enters, choose a color.\nWhenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color.', [], ['Enchant']), [], ['auras']],
   [real('Mutilate', 'Sorcery', '{2}{B}{B}', 'All creatures get -1/-1 until end of turn for each Swamp you control.', ['lands-matter']), [], ['landfall', 'lands']],
   [real('Imprisoned in the Moon', 'Enchantment — Aura', '{2}{U}', 'Enchant creature, land, or planeswalker\nEnchanted permanent is a colorless land with "{T}: Add {C}" and loses all other card types and abilities.', [], ['Enchant']), [], ['auras', 'superfriends']],
-  [real('Blood Artist', 'Creature — Vampire', '{1}{B}', 'Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.', ['death-trigger', 'life-drain']), ['drain', 'sacrifice'], []],
-  [real('Teysa Karlov', 'Legendary Creature — Human Advisor', '{2}{W}{B}', 'If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\nCreature tokens you control have vigilance and lifelink.'), ['sacrifice', 'tokens'], []],
+  [real('Blood Artist', 'Creature — Vampire', '{1}{B}', 'Whenever this creature or another creature dies, target player loses 1 life and you gain 1 life.', ['death-trigger', 'life-drain']), ['drain', 'aristocrats'], []],
+  [real('Teysa Karlov', 'Legendary Creature — Human Advisor', '{2}{W}{B}', 'If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\nCreature tokens you control have vigilance and lifelink.'), ['aristocrats', 'tokens'], []],
   // New themes (2026-11-30)
   [real('Ulvenwald Tracker', 'Creature — Human Shaman', '{G}', '{1}{G}, {T}: Target creature you control fights another target creature.'), ['fight'], []],
   [real('Aetherworks Marvel', 'Legendary Artifact', '{4}', 'Whenever a permanent you control is put into a graveyard from the battlefield, you get {E}.\n{T}, Pay {E}{E}{E}{E}{E}{E}: Look at the top six cards of your library.'), ['energy'], []],
@@ -49,6 +49,18 @@ const cases: [Card, string[], string[]][] = [
   [real('Jodah, the Unifier', 'Legendary Creature — Human Wizard', '{W}{U}{B}{R}{G}', 'Whenever you cast a legendary spell from your hand, exile cards from the top of your library until you exile a legendary nonland card with lesser mana value.'), [], ['topdeck']],
   [real('Azusa, Lost but Seeking', 'Legendary Creature — Human Monk', '{2}{G}', 'You may play two additional lands on each of your turns.', ['extra-land']), ['lands'], ['landfall']],
   [real('Lotus Cobra', 'Creature — Snake', '{1}{G}', 'Landfall — Whenever a land you control enters, add one mana of any color.', ['landfall'], ['Landfall']), ['landfall'], ['lands']],
+  // Splits and additions (2026-11-30, second batch)
+  [real('Hapatra, Vizier of Poisons', 'Legendary Creature — Human Cleric', '{B}{G}', 'Whenever you put one or more -1/-1 counters on a creature, create a 1/1 green Snake creature token with deathtouch.'), ['minus-counters'], ['counters']],
+  [real('Grapeshot', 'Sorcery', '{1}{R}', 'Grapeshot deals 1 damage to any target.\nStorm', [], ['Storm']), ['storm'], ['spells']],
+  [real('Viscera Seer', 'Creature — Vampire Wizard', '{B}', 'Sacrifice a creature: Scry 1.'), ['sacrifice'], ['aristocrats']],
+  [real('Grave Pact', 'Enchantment', '{1}{B}{B}{B}', 'Whenever a creature you control dies, each other player sacrifices a creature.'), ['aristocrats'], []],
+  [real('Palace Jailer', 'Creature — Human Soldier', '{2}{W}{W}', 'When Palace Jailer enters, you become the monarch.'), ['monarch'], ['politics']],
+  [real('Gilded Goose', 'Creature — Bird', '{G}', 'Flying\nWhen Gilded Goose enters, create a Food token.\n{T}, Sacrifice a Food: Add one mana of any color.', [], ['Flying']), ['food'], ['artifact-tokens']],
+  [real('Sulfuric Vortex', 'Enchantment', '{1}{R}{R}', "At the beginning of each player's upkeep, Sulfuric Vortex deals 2 damage to that player."), ['group-slug'], []],
+  [real('Howling Mine', 'Artifact', '{2}', "At the beginning of each player's draw step, if Howling Mine is untapped, that player draws an additional card."), [], ['group-slug']],
+  [real('Edgewall Innkeeper', 'Creature — Human Peasant', '{G}', 'Whenever you cast a creature spell that has an Adventure, draw a card.'), ['adventure'], []],
+  [real('Jhoira of the Ghitu', 'Legendary Creature — Human Wizard', '{1}{U}{R}', "{2}, Exile a nonland card from your hand: Put four time counters on the exiled card. If it doesn't have suspend, it gains suspend."), ['time-counters'], []],
+  [real('Gyruda, Doom of Depths', 'Legendary Creature — Demon Kraken', '{4}{U/B}{U/B}', 'When Gyruda enters, each player mills four cards. Put a creature card with an even mana value from among the milled cards onto the battlefield under your control.'), ['mana-value'], []],
 ];
 
 describe('theme taxonomy on real cards (live audit)', () => {
@@ -66,8 +78,8 @@ describe('taxonomy hygiene', () => {
   it('every theme has a Title Case label, a search, and a unique key', () => {
     expect(new Set(THEMES.map((t) => t.key)).size).toBe(THEMES.length);
     for (const t of THEMES) {
-      expect(t.label, t.key).toMatch(/^[A-Z+0-9]/);
-      expect(t.label.split(/[\s-]/).filter((w) => w.length > 3).every((w) => /^[A-Z+]/.test(w)), t.label).toBe(true);
+      expect(t.label, t.key).toMatch(/^[A-Z+\-0-9]/);
+      expect(t.label.split(/[\s-]/).filter((w) => w.length > 3).every((w) => /^[A-Z+\-]/.test(w)), t.label).toBe(true);
       expect(t.query, t.key).toBeTruthy();
     }
   });
