@@ -271,13 +271,20 @@ function namedTribes(c: Card): string[] {
  */
 export const isVisionTheme = (f: string) => isChipFeature(f) && !f.startsWith('role:') && !isBroad(f);
 /** Drops anything from a saved vision that isn't a real theme (older builds starred raw Scryfall tags like Mana Rock). */
+/** Themes split apart (2026-11-30): Sacrifice's death triggers became Aristocrats, Politics' Monarch became its own. */
+const SPLITS: Record<string, string[]> = { 'theme:sacrifice': ['theme:aristocrats'], 'theme:politics': ['theme:monarch'] };
 export function cleanVision(v: DeckVision): DeckVision {
   const keep = (xs?: string[]) => xs && xs.filter(isVisionTheme);
-  const features = keep(v.features)!;
-  const starred = keep(v.starred);
   const offThemes = keep(v.offThemes);
-  if (features.length === v.features.length && starred?.length === v.starred?.length && offThemes?.length === v.offThemes?.length) return v;
-  return { ...v, features, starred, offThemes };
+  const off = new Set(offThemes || []);
+  // Themes that were split in two: a deck that had the old one keeps both halves (unless you turned one off).
+  const split = (xs?: string[]) => xs && [...new Set(xs.flatMap((f) => [f, ...(SPLITS[f] || []).filter((x) => !off.has(x))]))];
+  const features = split(keep(v.features))!;
+  const goalFeatures = split(v.goalFeatures);
+  const starred = split(keep(v.starred));
+  const same = (a?: string[], b?: string[]) => a?.length === b?.length;
+  if (same(features, v.features) && same(starred, v.starred) && same(offThemes, v.offThemes) && same(goalFeatures, v.goalFeatures)) return v;
+  return { ...v, features, starred, offThemes, goalFeatures };
 }
 /** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
 export const isChipFeature = (f: string) => f.startsWith('sub:') || !!themeOfFeature(f);
