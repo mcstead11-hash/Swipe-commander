@@ -112,3 +112,22 @@ describe('broad themes are labels, not goals', () => {
     expect(cardThemes(whisperer('W'))).toContain('theme:creature-spells');
   });
 });
+
+describe('jobs never become theme chips', () => {
+  it('starring a mana rock adds no Mana Rock theme', async () => {
+    const { starFeatures } = await import('../src/engine/swipe');
+    const { addCardOtags } = await import('../src/engine/roles');
+    const rock = card('Test Rock', { typeLine: 'Artifact', oracle: '{T}: Add one mana of any color.' });
+    addCardOtags('Test Rock', ['mana-rock', 'cast-trigger']);
+    expect(starFeatures(rock).some((f) => f.includes('mana-rock') || f.includes('cast-trigger'))).toBe(false);
+  });
+  it('old visions with raw tags are cleaned, and Add to Goal themes show as chips', async () => {
+    const { cleanVision, visionThemeGroups } = await import('../src/engine/direction');
+    const v = cleanVision({ picks: [], features: ['sub:hydra', 'otag:mana-rock', 'otag:cast-trigger', 'theme:counters'], starred: ['otag:mana-rock', 'sub:hydra'], goalFeatures: ['theme:sacrifice'] });
+    expect(v.features).toEqual(['sub:hydra', 'theme:counters']);
+    expect(v.starred).toEqual(['sub:hydra']);
+    const labels = visionThemeGroups(v).map((g) => g.label);
+    expect(labels).toContain('Sacrifice');
+    expect(labels).not.toContain('Mana Rock');
+  });
+});

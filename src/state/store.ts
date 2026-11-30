@@ -1,3 +1,4 @@
+import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
@@ -124,7 +125,8 @@ export const useStore = create<Store>((set, get) => {
     lookupOtags(card).then((tags) => {
       const cur = deck();
       if (!cur?.vision || !tags.length || !cur.vision.perfect?.includes(card.name)) return;
-      const tf = tags.map((t) => 'otag:' + t);
+      const tf = tags.map((t) => 'otag:' + t).filter(isVisionTheme); // only tags that are a real theme (not Mana Rock)
+      if (!tf.length) return;
       const v2 = cur.vision;
       set({ decks: get().decks.map((x) => (x.id === cur.id ? { ...x, vision: { ...v2, features: [...new Set([...tf, ...v2.features])], starred: [...new Set([...tf, ...(v2.starred || [])])] } } : x)) });
       persist();
@@ -184,7 +186,7 @@ export const useStore = create<Store>((set, get) => {
     async hydrate() {
       void requestPersistence();
       const saved = await kvGet<Persisted>('app', 'state');
-      if (saved) set({ ...saved, packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      if (saved) set({ ...saved, decks: (saved.decks || []).map((d) => (d.vision ? { ...d, vision: cleanVision(d.vision) } : d)), packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
       // Role counting has changed since this baseline was learned: relearn it quietly.
       if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
         computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
