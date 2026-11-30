@@ -58,18 +58,21 @@ const withoutUltimates = (t: string) => t.split('\n').filter((l) => {
 /** A line that happens again and again: a trigger or an activated ability. */
 const REPEATS = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
 
-export interface ThemeScore { key: string; score: number; why: string[] }
+export interface ThemeScore { key: string; score: number; raw: number; why: string[] }
 
-const cache = new WeakMap<Card, { v: number; s: ThemeScore[] }>();
-/** Every theme the card qualifies for, strongest first, with what earned it. */
-export function themeScores(card: Card): ThemeScore[] {
+const cache = new WeakMap<Card, { v: number; all: ThemeScore[]; s: ThemeScore[] }>();
+function cachedScores(card: Card) {
   const v = cardStamp(card);
   const hit = cache.get(card);
-  if (hit && hit.v === v) return hit.s;
-  const s = compute(card);
-  cache.set(card, { v, s });
-  return s;
+  if (hit && hit.v === v) return hit;
+  const all = compute(card);
+  const e = { v, all, s: all.filter((t) => t.raw >= T.min) };
+  cache.set(card, e);
+  return e;
 }
+const allScores = (card: Card) => cachedScores(card).all;
+/** Every theme the card qualifies for, strongest first, with what earned it. */
+export const themeScores = (card: Card): ThemeScore[] => cachedScores(card).s;
 
 function compute(card: Card): ThemeScore[] {
   if (card.isLand) return [];
@@ -98,10 +101,13 @@ function compute(card: Card): ThemeScore[] {
     }
     if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) { score += T.type; why.push('type'); }
     if (costHit) { score += T.cost; why.push('cost'); }
-    if (score >= T.min) out.push({ key: c.def.key, score: score - order * 1e-4, why });
+    if (score > 0) out.push({ key: c.def.key, score: score - order * 1e-4, raw: score, why });
   });
   return out.sort((a, b) => b.score - a.score);
 }
+
+/** Every theme the card has any hint of, even below the bar (a label of last resort). */
+export const weakThemeScores = (card: Card): ThemeScore[] => allScores(card);
 
 /** Keys of every theme the card has (all of them steer). */
 export const themesOf = (card: Card): string[] => themeScores(card).map((t) => t.key);
