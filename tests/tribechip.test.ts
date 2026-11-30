@@ -95,3 +95,20 @@ describe('signpost tagging robustness', () => {
     expect(r.indexOf('theme:counters')).toBeLessThan(r.indexOf('theme:artifact-tokens') === -1 ? 99 : r.indexOf('theme:artifact-tokens'));
   });
 });
+
+describe('broad themes are labels, not goals', () => {
+  const whisperer = (n: string) => card(n, { typeLine: 'Creature — Elf Druid', oracle: 'Whenever you cast a creature spell, draw a card.' });
+  it('Creature Spells never becomes a "You keep picking" theme', async () => {
+    const { isSideTheme } = await import('../src/engine/steer');
+    expect(isSideTheme('theme:creature-spells')).toBe(false);
+    expect(isSideTheme('theme:counters')).toBe(true);
+  });
+  it('is not a vision chip unless the commander is about it', () => {
+    const picks = [whisperer('W1'), whisperer('W2'), whisperer('W3')];
+    expect(themeOptions([], picks, []).some((o) => o.key === 'creature-spells')).toBe(false);
+    expect(themeOptions([], picks, [whisperer('Cmdr')]).some((o) => o.key === 'creature-spells')).toBe(true);
+  });
+  it('still labels the card itself', () => {
+    expect(cardThemes(whisperer('W'))).toContain('theme:creature-spells');
+  });
+});

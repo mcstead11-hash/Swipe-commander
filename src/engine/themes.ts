@@ -33,6 +33,8 @@ for (const c of compiled) {
 
 export const themeDef = (key: string) => byKey.get(key);
 export const isThemeKey = (key: string) => byKey.has(key);
+/** A theme that labels a card but isn't a deck direction on its own (Creature Spells). */
+export const isBroadTheme = (key: string) => !!byKey.get(key)?.broad;
 export const themeLabel = (key: string) => byKey.get(key)?.label ?? key;
 /** Every Scryfall tag the taxonomy reads, so the pool gets tagged with them. */
 export const themeOtags = (): string[] => [...byOtag.keys()];
