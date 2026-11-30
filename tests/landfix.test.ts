@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
-import { planFinish, landColors, applyAdds } from '../src/engine/finish';
+import { planFinish, landColors, applyAdds, splitBasics, resplitBasics } from '../src/engine/finish';
+import { tuning } from '../src/config/tuning';
 import { deckStats } from '../src/engine/stats';
 import type { Card } from '../src/data/types';
 import { card, deck, settings, baseline } from './fixtures';
@@ -40,5 +41,45 @@ describe('finish land fixing', () => {
     const q = (n: string) => plan.adds.find((a) => a.name === n)?.qty || 0;
     expect(q('Island')).toBeGreaterThan(q('Mountain'));
     expect(after.sources.R).toBeGreaterThan(0);
+  });
+});
+
+describe('basics split from the finished deck', () => {
+  const gr = ['R', 'G'] as Card['identity'];
+  const grCmdr = card('Gruul Cmdr', { typeLine: 'Legendary Creature', identity: gr, manaCost: '{2}{R}{G}', mv: 4 });
+  const reds = Array.from({ length: 40 }, (_, i) => card('GR Red ' + i, { identity: ['R'], manaCost: '{1}{R}', mv: 2, typeLine: 'Instant' }));
+  const greens = Array.from({ length: 22 }, (_, i) => card('GR Green ' + i, { identity: ['G'], manaCost: '{1}{G}', mv: 2, typeLine: 'Sorcery' }));
+  const grDuals = Array.from({ length: 12 }, (_, i) => land('GR Dual ' + i, ['R', 'G'], '', 100 + i));
+  const mountain = card('Mountain', { typeLine: 'Basic Land — Mountain', isLand: true, producedMana: ['R'], manaCost: '', mv: 0 });
+  const forest = card('Forest', { typeLine: 'Basic Land — Forest', isLand: true, producedMana: ['G'], manaCost: '', mv: 0 });
+  seedCards([grCmdr, ...reds, ...greens, ...grDuals, mountain, forest]);
+  const main = (cs: Card[]) => cs.map((c) => ({ name: c.name, qty: 1, board: 'main' as const, addedBy: 'swipe' as const }));
+
+  it('gives green basics when Finish adds green spells to a red-only start', () => {
+    const d = deck({ commanders: ['Gruul Cmdr'], cards: main(reds) });
+    const plan = planFinish({ deck: d, baseline, settings, pool: new Map(), poolCards: greens, landCards: [...grDuals, mountain, forest], identity: gr, combos: { included: [], almost: [] } });
+    expect(plan.adds.filter((a) => a.kind === 'spell').length).toBeGreaterThan(10);
+    const q = (n: string) => plan.adds.find((a) => a.name === n)?.qty || 0;
+    expect(q('Forest')).toBeGreaterThanOrEqual(4);
+    expect(q('Mountain')).toBeGreaterThan(q('Forest'));
+    const after = deckStats({ ...d, cards: applyAdds(d.cards, plan.adds) });
+    expect(after.sources.G).toBeGreaterThanOrEqual(tuning.finish.basics.minSources);
+  });
+
+  it('still gives a couple of basics to the minor color when duals cover it on paper', () => {
+    const d = deck({ commanders: ['Gruul Cmdr'], cards: main([...reds, ...greens.slice(0, 3), ...grDuals]) });
+    const out = splitBasics(20, gr, deckStats(d), d.commanders);
+    expect(out.find((b) => b.name === 'Forest')?.qty).toBeGreaterThanOrEqual(tuning.finish.basics.minEach);
+    expect(out.reduce((n, b) => n + b.qty, 0)).toBe(20);
+  });
+
+  it('re-splits basics when the review swaps red for green', () => {
+    const d = deck({ commanders: ['Gruul Cmdr'], cards: main(reds.slice(0, 20)) });
+    const redHeavy = resplitBasics(d, gr, main(reds.slice(20, 40)), 25);
+    const greenHeavy = resplitBasics(d, gr, main(greens.slice(0, 20)), 25);
+    const f = (l: { name: string; qty: number }[]) => l.find((b) => b.name === 'Forest')?.qty || 0;
+    expect(f(greenHeavy)).toBeGreaterThan(f(redHeavy));
+    expect(greenHeavy.reduce((n, b) => n + b.qty, 0)).toBe(25);
+    expect(resplitBasics(d, gr, [], 25, [], ['Forest']).map((b) => b.name)).toEqual(['Mountain']);
   });
 });

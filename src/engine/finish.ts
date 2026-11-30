@@ -150,7 +150,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   const pickedLands = new Set(picks.map((p) => p.s.card.name));
   stats = deckStats(deck);
   landSlots = landCap();
-  for (const b of splitBasics(landSlots, identity, stats)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
+  for (const b of splitBasics(landSlots, identity, stats, deck.commanders)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
 
   const swaps = balanceSwaps(deck, input, adds, t.roles);
   return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)), staples: { added: staplesAdded, cap: stapleCap, free: staplesFree } };
@@ -311,21 +311,75 @@ export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], 
   return out;
 }
 
-/** Basics: aim each color's share of mana sources at its share of pips, counting the nonbasics already in. */
-function splitBasics(slots: number, identity: Color[], stats: ReturnType<typeof deckStats>): { name: string; qty: number; reason: string }[] {
-  if (slots <= 0) return [];
-  if (!identity.length) return [{ name: 'Wastes', qty: slots, reason: '' }];
-  const totalPips = identity.reduce((s, c) => s + stats.pips[c], 0);
-  const share = (c: Color) => (totalPips ? (stats.pips[c] || 0) / totalPips : 1 / identity.length);
-  const totalSources = identity.reduce((s, c) => s + (stats.sources[c] || 0), 0) + slots;
-  // What each color still needs to reach its share, then hand out the basics in proportion (largest remainder).
-  const want = identity.map((c) => Math.max(0, share(c) * totalSources - (stats.sources[c] || 0)));
-  const sum = want.reduce((a, b) => a + b, 0);
-  const raw = identity.map((c, i) => (sum > 0 ? (want[i] / sum) * slots : share(c) * slots));
+/** Pips per color for the basics split: the spells' pips plus the commanders' (weighted, you cast them a lot). */
+function basicPips(stats: ReturnType<typeof deckStats>, commanders: string[]): Record<string, number> {
+  const pips = { ...stats.pips };
+  const w = tuning.finish.basics.commanderPipWeight;
+  for (const n of commanders) {
+    for (const sym of cached(n)?.manaCost.match(/\{[^}]+\}/g) || []) for (const c of 'WUBRG') if (sym.includes(c)) pips[c] = (pips[c] || 0) + w;
+  }
+  return pips;
+}
+
+/** Hand out n slots in proportion to weights (largest remainder). */
+function apportion(n: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (n <= 0 || sum <= 0) return weights.map(() => 0);
+  const raw = weights.map((w) => (w / sum) * n);
   const qty = raw.map(Math.floor);
-  let left = slots - qty.reduce((a, b) => a + b, 0);
+  let left = n - qty.reduce((a, b) => a + b, 0);
   raw.map((r, i) => [r - Math.floor(r), i] as const).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { qty[i]++; left--; } });
-  return identity.map((c, i) => ({ name: BASICS[c], qty: qty[i], reason: `Split by ${c} pips and sources` })).filter((b) => b.qty > 0);
+  return qty;
+}
+
+/**
+ * Basics, split from the finished deck (spells and nonbasics already in): each color first closes its gap to a
+ * source target (pip share of the land count, floored at tuning.finish.basics.minSources when it has pips),
+ * then the rest goes by pip share, with at least minEach basics per color that has pips.
+ * `skip` leaves out basics you removed in the review.
+ */
+export function splitBasics(slots: number, identity: Color[], stats: ReturnType<typeof deckStats>, commanders: string[] = [], skip: string[] = []): { name: string; qty: number; reason: string }[] {
+  if (slots <= 0) return [];
+  if (!identity.length) return skip.includes('Wastes') ? [] : [{ name: 'Wastes', qty: slots, reason: '' }];
+  const cols = identity.filter((c) => !skip.includes(BASICS[c]));
+  if (!cols.length) return [];
+  const B = tuning.finish.basics;
+  const pips = basicPips(stats, commanders);
+  const totalPips = identity.reduce((s, c) => s + (pips[c] || 0), 0);
+  const share = (c: Color) => (totalPips ? (pips[c] || 0) / totalPips : 1 / identity.length);
+  const lands = stats.lands + slots;
+  const target = (c: Color) => ((pips[c] || 0) > 0 || !totalPips ? Math.max(B.minSources, share(c) * lands) : B.minSourcesNoPips);
+  const gap = cols.map((c) => Math.max(0, target(c) - (stats.sources[c] || 0)));
+  const gapSum = gap.reduce((a, b) => a + b, 0);
+  let qty: number[];
+  if (gapSum >= slots) qty = apportion(slots, gap);
+  else {
+    const base = gap.map(Math.floor);
+    const rest = apportion(slots - base.reduce((a, b) => a + b, 0), cols.map((c) => share(c)));
+    qty = base.map((q, i) => q + rest[i]);
+  }
+  // Every color you actually cast gets a couple of basics, taken from the color with the most.
+  const min = Math.min(B.minEach, Math.floor(slots / cols.length));
+  cols.forEach((c, i) => {
+    if ((pips[c] || 0) <= 0 && totalPips) return;
+    while (qty[i] < min) {
+      const j = qty.indexOf(Math.max(...qty));
+      if (j === i || qty[j] <= min) break;
+      qty[j]--; qty[i]++;
+    }
+  });
+  return cols.map((c, i) => ({ name: BASICS[c], qty: qty[i], reason: `For your ${colorWord(c)} spells` })).filter((b) => b.qty > 0);
+}
+
+const colorWord = (c: Color) => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c];
+
+/**
+ * Re-split the basics for a Finish review list after swaps, removals or balance swaps change the spells:
+ * same number of basics, spread over the colors the deck now casts. `skip` = basics you removed.
+ */
+export function resplitBasics(deck: Deck, identity: Color[], nonbasic: { name: string; qty: number }[], basicCount: number, cuts: string[] = [], skip: string[] = []): FinishAdd[] {
+  const d = withCards(deck, applyAdds(deck.cards, nonbasic, cuts));
+  return splitBasics(basicCount, identity, deckStats(d), deck.commanders, skip).map((b) => ({ ...b, group: 'Basic lands', kind: 'basic' as const }));
 }
 
 /**
