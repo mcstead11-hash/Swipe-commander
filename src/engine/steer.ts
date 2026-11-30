@@ -2,7 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
 import { cached } from '../data/cards';
 import { steeringFeatures } from './roles';
-import { isThemeKey } from './themes';
+import { isThemeKey, isBroadTheme } from './themes';
 
 /**
  * Steering: your last few swipes push the feed right away.
@@ -97,7 +97,7 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
  * raw Scryfall tag.
  */
 export function isSideTheme(f: string): boolean {
-  return f.startsWith('theme:') && isThemeKey(f.slice(6));
+  return f.startsWith('theme:') && isThemeKey(f.slice(6)) && !isBroadTheme(f.slice(6));
 }
 
 /**

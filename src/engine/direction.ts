@@ -5,7 +5,7 @@ import { bracketPower } from './power';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
-import { themesOf, definingThemes, themeOfFeature, weakThemeScores, themeScores } from './themes';
+import { themesOf, definingThemes, themeOfFeature, weakThemeScores, themeScores, isBroadTheme } from './themes';
 import { isMechanic, chipKey, chipLabel } from './score';
 import { popularity } from './quality';
 import { isGenericStaple } from './phase';
@@ -50,7 +50,8 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
     const seen = new Set<string>();
     const defining = new Set(cardThemes(c));
-    for (const f of themeFeaturesOf(c)) { // taxonomy themes and cared-about tribes only
+    for (const f of themeFeaturesOf(c, true)) { // taxonomy themes and cared-about tribes only
+      if (isBroad(f) && !cmdr.has(f)) continue; // Creature Spells is only a direction when your commander is about it
       const k = chipKey(f);
       if (!all.has(k)) all.set(k, new Set());
       all.get(k)!.add(f);
@@ -273,7 +274,8 @@ const KW_THEMES = new Set(tuning.direction.keywordThemes.map((k) => 'kw:' + k));
 const themeWorthy = (f: string) => !f.startsWith('kw:') || KW_THEMES.has(f);
 const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f) && themeWorthy(f));
 /** Themes a card reads as (taxonomy themes plus tribes its text cares about): chips, Stats themes. */
-export const themeFeaturesOf = (c: Card) => [...themesOf(c).map((k) => 'theme:' + k), ...tribesOf(c)];
+export const themeFeaturesOf = (c: Card, keepBroad = false) => [...themesOf(c).filter((k) => keepBroad || !isBroadTheme(k)).map((k) => 'theme:' + k), ...tribesOf(c)];
+const isBroad = (f: string) => f.startsWith('theme:') && isBroadTheme(f.slice(6));
 
 /**
  * Each card's "direction": its most specific mechanic that at least

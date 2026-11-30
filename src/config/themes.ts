@@ -28,6 +28,7 @@ export interface ThemeDef {
   cost?: string; // regex on the mana cost
   needsCost?: boolean; // no theme without a cost match (Big X needs an X to pay)
   typeIf?: string; // the type only counts when the text also matches this
+  broad?: boolean; // a label, not a deck goal: never a "You keep picking" prompt, Stats theme or vision chip unless your commander has it
   not?: string[]; // text that vetoes the text rules (not otags)
   repeat?: string[]; // text that only counts in full on a repeating line (whenever / at the beginning of / an activated ability); a one-shot counts a little
   query: string; // Scryfall search for cards of this theme (deep cuts, 🎯 more like this)
@@ -130,7 +131,7 @@ export const THEMES: ThemeDef[] = [
   { key: 'creature-etb', label: 'Creatures Entering',
     text: ['whenever (?:another|a|one or more)(?: other)?(?: nontoken)? creatures?(?: tokens?)? (?:you control )?enters?\\b', 'whenever (?:another|a) creature enters (?:the battlefield )?under your control', '(?:creatures?|permanents?) entering (?:the battlefield )?(?:causes|cause) a triggered ability'],
     query: '(o:"another creature you control enters" or o:"creature you control enters" or o:"triggers an additional time")' },
-  { key: 'creature-spells', label: 'Creature Spells',
+  { key: 'creature-spells', label: 'Creature Spells', broad: true, // most creature decks would trip it
     // Engines that pay off for casting creatures (Beast Whisperer, Guardian Project, Rhythm of the Wild), not one creature's own ETB.
     text: ['whenever you cast a (?:creature|nontoken creature) spell', 'creature spells you (?:cast|control) (?:cost|can\'t be countered|have)', 'whenever a (?:nontoken )?creature you control enters, if it wasn\'t cast', 'creature spells? (?:you cast )?(?:have|gain) (?:flash|cascade|convoke)', 'you may cast creature spells as though', 'cast creature spells from', 'whenever you cast your first creature spell'],
     repeat: ['\\bcreature spells?'],
