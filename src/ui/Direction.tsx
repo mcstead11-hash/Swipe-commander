@@ -230,7 +230,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     return (
       <div className="pad direction">
         <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck vision</span></div>
-        <p className="muted small">These steer your suggestions. Tap ★ on a card to mark it a perfect fit (much more weight). Tick any you also want in the deck.</p>
+        <p className="muted small">These steer your suggestions. Tap ★ on a card to mark it a perfect fit (much more weight) and add it to the deck. Tick any others you also want in the deck.</p>
         <div className="vision-picks">
           {picks.map((c) => (
             <label key={c.name} className="vision-pick">
@@ -239,7 +239,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
                 <button className={'star-btn' + (perfect.has(c.name) ? ' on' : '')} aria-label="Perfect fit" onClick={(e) => {
                   e.preventDefault();
                   const n = new Set(perfect);
-                  if (n.has(c.name)) n.delete(c.name); else n.add(c.name);
+                  if (n.has(c.name)) n.delete(c.name);
+                  else {
+                    n.add(c.name);
+                    // Star picks go straight into the deck; untick Add to Deck to keep one as steering only.
+                    if (!addPicks.has(c.name)) setAddPicks(new Set(addPicks).add(c.name));
+                  }
                   setPerfect(n);
                 }}>★</button>
               </div>

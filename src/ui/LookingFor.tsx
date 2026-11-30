@@ -16,7 +16,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<string[]>([]);
   const [preview, setPreview] = useState<Card | null>(null);
-  const [add, setAdd] = useState(false);
+  const [add, setAdd] = useState(true); // star picks go in the deck by default
   const [tags, setTags] = useState<string[] | null>(null);
   useEffect(() => {
     setTags(null);
