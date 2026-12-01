@@ -7,7 +7,7 @@ import { steeringFeatures } from '../engine/roles';
 import { keyPhrases, phraseQuery } from '../engine/similar';
 import { mechanicQuery } from './spice';
 import { lookupOtags } from '../engine/otags';
-import { addCardOtags } from '../engine/roles';
+import { addCardOtags, otagsOf } from '../engine/roles';
 
 /**
  * 🎯 "More like this": for each card you marked as what you're looking for,
@@ -41,11 +41,14 @@ async function gather(ctx: SourceContext): Promise<Candidate[]> {
   const idq = `id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`;
   for (const t of targets) {
     // 1. Scryfall otags (main source)
-    const tags = (await lookupOtags(t)).sort((a, b) => Number(BROAD.has(a)) - Number(BROAD.has(b))).slice(0, tuning.lookingFor.maxOtagSearches);
+    await lookupOtags(t);
+    const tags = [...otagsOf(t)].sort((a, b) => Number(BROAD.has(a)) - Number(BROAD.has(b))).slice(0, tuning.lookingFor.maxOtagSearches);
     for (const tag of tags) {
-      const cards = await search(`otag:${tag} ${idq}`, 1);
+      // Scryfall's tutor tag also covers land searches (tutor-land), which are ramp: leave them out.
+      const cards = await search(`otag:${tag}${tag === 'tutor' ? ' -otag:tutor-land' : ''} ${idq}`, 1);
       for (const c of cards) {
         addCardOtags(c.name, [tag]);
+        if (!otagsOf(c).includes(tag)) continue; // the tag doesn't mean what it says on this card
         if (c.name !== t.name) out.push({ name: c.name, signals: { 'lookingFor.otag': 1 }, reasons: [`Tagged “${tag.replace(/-/g, ' ')}” on Scryfall, like your 🎯 ${t.name.split(' // ')[0]}`] });
       }
     }

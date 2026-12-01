@@ -127,3 +127,30 @@ describe('broad tags are not themes (Aetherworks Marvel)', () => {
     expect(gradeWords(marvel, { ...g, similarTo: 'X', themeFitKey: 'artifacts', themeFitLevel: 'touches' }).fit).toBe("Like your 🎯 X. Touches on Artifacts, but it's not what the card is about");
   });
 });
+
+import { searchesOnlyLands, rolesOf, setOtagRoles } from '../src/engine/roles';
+import { isTutor } from '../src/engine/phase';
+describe('land searches are ramp, not tutors (Invasion of Zendikar)', () => {
+  const t = (o: string) => searchesOnlyLands(card('X', { oracle: o }));
+  it('tells land searches from real tutors', () => {
+    expect(t('When this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.')).toBe(true);
+    expect(t('Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.')).toBe(true);
+    expect(t('Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.')).toBe(true);
+    expect(t('Search your library for a land card with a basic land type, put it onto the battlefield tapped, then shuffle.')).toBe(true);
+    expect(t('Search your library for a card, put that card into your hand, then shuffle.')).toBe(false);
+    expect(t('Search your library for a creature card, reveal it, put it into your hand, then shuffle.')).toBe(false);
+    expect(t('Search your library for a basic land card or a creature card, reveal it.')).toBe(false);
+    expect(t('Search your library for a basic land card, put it onto the battlefield. Search your library for a creature card with mana value 2.')).toBe(false);
+  });
+  it('a Scryfall tutor tag on a land search reads as tutor-land, and the card is not a Tutor', () => {
+    const inv = card('Invasion of Zendikar', { typeLine: 'Battle — Siege', identity: ['G'], mv: 4,
+      oracle: 'When this Siege enters, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.' });
+    seedCards([inv]);
+    addCardOtags('Invasion of Zendikar', ['tutor', 'ramp']);
+    setOtagRoles('Invasion of Zendikar', ['ramp', 'tutor']);
+    expect(otagsOf(inv)).toContain('tutor-land');
+    expect(otagsOf(inv)).not.toContain('tutor');
+    expect(rolesOf(inv)).toEqual(['ramp']);
+    expect(isTutor(inv)).toBe(false);
+  });
+});
