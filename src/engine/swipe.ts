@@ -5,6 +5,7 @@ import { featuresOf, steeringFeatures } from './roles';
 import { isMechanic, learn } from './score';
 import { gradeCard, blameFor, themeShare, nextBars, type Grades } from './quality';
 import { cardThemes, isVisionTheme } from './direction';
+import { missesShared } from './contrast';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw'];
 
@@ -70,7 +71,9 @@ export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeD
   // A no is blamed on the card's weaker grade: a weak card on your theme makes the app pickier about that
   // theme (its Quality bar goes up) instead of teaching it you like the theme less (tuning.quality.learning).
   const g = card && !card.isLand && tuning.quality.on ? grades ?? gradeCard(card, undefined, d) : undefined;
-  const blame = g && dir === 'left' ? blameFor(g) : undefined;
+  // Unless it matched part of what your recent picks share but missed another part (an {X} card that isn't a Hydra):
+  // then it's about what the card is, not how good it is.
+  const blame = g && dir === 'left' ? (card && missesShared(d, card) ? 'fit' : blameFor(g)) : undefined;
   const learnScale = blame ? themeShare(blame) : 1;
   const r = learn(d.affinity, settings.globalAffinity, features, swipeSignal(dir, strong) * learnScale);
   const bars = g ? nextBars(d, g, dir, strong, blame) : undefined;

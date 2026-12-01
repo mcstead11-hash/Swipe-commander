@@ -18,6 +18,7 @@ import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { momentum, steerScore, sideTheme, type Momentum } from './steer';
+import { decoyRelax } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
 
@@ -317,7 +318,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (ctx.momentum && w.steer && !card.isLand) {
     const st = steerScore(card, ctx.momentum);
     if (st.value) signals.steer = st.value;
-    if (st.because && full) {
+    if (st.wanted && full) {
+      const [name] = themeNames([st.wanted], card, 1, true);
+      if (name) reasons.unshift(`What your picks have in common: ${name}`);
+    } else if (st.because && full) {
       const [via] = st.via ? themeNames([st.via], card) : [];
       reasons.unshift(`Because you added ${st.because}${via ? ` (${via})` : ''}`);
     }
@@ -357,6 +361,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
         const S = tuning.steering;
         const p = Math.min(0, ...hits.map((f) => ctx.momentum!.pull.get(f) || 0));
         if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
+        fade *= decoyRelax(hits, ctx.momentum.contrast); // its goal mechanic is the part of your picks you don't want on its own
       }
       signals.goal = fade;
       const names = full ? themeNames(hits, card, 2, true) : [];
@@ -378,7 +383,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const star = new Set(ctx.deck.vision?.starred || []);
     const starHits = hits.filter((f) => star.has(f));
     const normal = hits.filter((f) => !star.has(f));
-    if (normal.length) signals.vision = Math.min(1, normal.length / 2);
+    if (normal.length) signals.vision = Math.min(1, normal.length / 2) * decoyRelax(normal, ctx.momentum?.contrast ?? undefined);
     if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
     if (hits.length && full) {
       const starred = themeNames(starHits, card, 3, true);

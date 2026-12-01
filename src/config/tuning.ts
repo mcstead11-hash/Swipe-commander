@@ -456,6 +456,19 @@ export const tuning = {
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
     // Side themes are only ever taxonomy themes (config/themes.ts), never roles or raw tags.
+    // Which part of your picks you want (engine/contrast.ts). Hydras have an {X} cost; skip a few {X} cards that
+    // aren't Hydras and the feed learns it's the Hydra you're after, not the {X}. Works for any trait: creature
+    // types, mechanics, themes, an {X} cost. Steers only, never hides.
+    contrast: {
+      on: true,
+      minPicks: 2, // recent picks needed before their shared traits count...
+      coreShare: 0.6, // ...and a trait must be on this share of them (recent picks weigh more)
+      fullAt: 1.5, // skip weight (about two recent skips) that share some of those traits but miss another, for full strength
+      pull: 1.2, // cards with the trait you want get this much extra steering (before tanh, like scale)
+      push: 1.2, // cards with only the not-enough trait get pushed this much
+      damp: 0.8, // that trait's pull from your picks fades by this share
+      relaxFloor: 0.35, // goal/vision boosts on only that trait back off down to this share
+    },
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',
