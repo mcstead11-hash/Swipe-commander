@@ -51,11 +51,14 @@ export function commanderMvOf(commanders: readonly string[], lookup: (name: stri
 /**
  * Does a ramp card fit this deck? It should cost less than the commander (what are you ramping toward?),
  * and land-to-hand fixing ramp like Cultivate only fits 3+ colors or a deck with a big top end.
- * `commanderMv`: the commander's mana value (highest of partners); `colors`: the deck's color count; `topEnd`: spells at 6+ mana.
+ * `commanderMv`: the commander's mana value (highest of partners); `colors`: the deck's color count; `topEnd`: spells at 6+ mana;
+ * `bigManaNeed`: how top-heavy the deck is (engine/ramp.ts).
  */
-export function rampFits(card: Card, commanderMv: number, colors: number, topEnd: number): boolean {
+export function rampFits(card: Card, commanderMv: number, colors: number, topEnd: number, bigManaNeed = 0): boolean {
   const F = tuning.finish.staples.rampFit;
-  if (commanderMv > 0 && commanderMv < F.anyMvFrom && card.mv >= commanderMv) return false;
+  // A top-heavy deck ramps toward its big spells, not just the commander (tuning.bigMana.relaxFitAt).
+  const towardTopEnd = bigManaNeed >= tuning.bigMana.relaxFitAt;
+  if (!towardTopEnd && commanderMv > 0 && commanderMv < F.anyMvFrom && card.mv >= commanderMv) return false;
   if (FIXING_RAMP.test(card.oracle) && colors < F.fixingColors && topEnd < F.fixingTopEnd) return false;
   return true;
 }

@@ -2,7 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
 import { cached } from '../data/cards';
 import { otagsOf, cardStamp } from './roles';
-import { themeLabel } from './themes';
+import { themeLabel, backsFeature } from './themes';
 import { deckThemes } from './quality';
 
 /**
@@ -45,7 +45,7 @@ export function sidesOf(card: Card, key: string): Side[] {
     for (const side of ['payoff', 'enabler'] as Side[]) {
       const d = def[side];
       if (card.isLand && side === 'payoff' && !d.re.some((re) => re.test(text))) continue; // a land is only a payoff by its own text
-      if (tags.some((t) => d.otags.has(t)) || d.re.some((re) => re.test(text)) || (!!d.types && d.types.test(type))) out.push(side);
+      if (tags.some((t) => d.otags.has(t) && backsFeature(card, 'otag:' + t)) || d.re.some((re) => re.test(text)) || (!!d.types && d.types.test(type))) out.push(side);
     }
   }
   hit.m.set(key, out);

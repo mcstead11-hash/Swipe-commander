@@ -5,6 +5,7 @@ import { cached, isBasic } from '../data/cards';
 import { rolesOf, bracketFlagsOf } from './roles';
 import type { Combo } from '../sources/spellbook';
 import { relevantCombos } from './combos';
+import { bigManaOf, bigManaWords, type BigMana } from './ramp';
 
 /** Pure deck analysis: role counts, curve, lands, pips, price, bracket. */
 
@@ -25,6 +26,7 @@ export interface DeckStats {
   massLandDenial: string[];
   extraTurns: string[];
   tutors: string[];
+  bigMana?: BigMana; // how top-heavy the deck is (engine/ramp.ts): more and bigger ramp
 }
 
 export function mainCards(deck: Deck): { card: Card; qty: number }[] {
@@ -94,6 +96,7 @@ export function deckStats(deck: Deck): DeckStats {
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
     gameChangers, massLandDenial, extraTurns, tutors,
+    bigMana: bigManaOf(nonland, deck.commanders.map((n) => cached(n)).filter((c): c is Card => !!c)),
   };
 }
 
@@ -114,9 +117,11 @@ export function roleFits(key: string, identity?: readonly string[]): boolean {
 }
 
 /** Role targets; with `identity`, roles the deck's colors can't fill get a target of 0. */
-export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland'>, identity?: readonly string[]) {
+export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland' | 'bigMana'>, identity?: readonly string[]) {
   const roles: Record<string, number> = {};
   for (const r of tuning.roles) roles[r.key] = !roleFits(r.key, identity) ? 0 : baseline.deckCount ? baseline.roles[r.key] ?? r.target : r.target;
+  // A top-heavy deck (lots of 6+ drops or X spells) wants a few more ramp pieces (tuning.bigMana).
+  if (roles.ramp && stats?.bigMana?.extraRamp) roles.ramp += stats.bigMana.extraRamp;
   return {
     roles,
     curve: baseline.deckCount ? baseline.curve : tuning.defaults.curve,
@@ -139,6 +144,8 @@ export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: strin
     if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
     else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`);
   }
+  const bm = stats.bigMana;
+  if (bm?.extraRamp && roleFits('ramp', identity)) notes.push(`Top-heavy (${bigManaWords(bm)}), so aiming for ${t.roles.ramp} ramp and leaning on bigger pieces`);
   stats.curve.forEach((n, mv) => {
     const want = (t.curve[mv] || 0) * Math.max(progress, 0.25);
     if (n - want >= tuning.notes.curveHeavyBy) notes.push(`Heavy on ${mv === 6 ? '6+' : mv}-drops (${n} vs ~${Math.round(t.curve[mv] || 0)})`);

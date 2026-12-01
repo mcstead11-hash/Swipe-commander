@@ -102,7 +102,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   // Free when it's card draw, or its role still has free slots (ramp only when it fits the deck).
   const freeRole = (s: Scored): string | undefined => {
     if (uncappedRole(s.roles)) return 'draw';
-    return s.roles.find((r) => (freeLeft[r] ?? 0) > 0 && (r !== 'ramp' || rampFits(s.card, cmdrMv, identity.length, stats.curve[6] || 0)));
+    return s.roles.find((r) => (freeLeft[r] ?? 0) > 0 && (r !== 'ramp' || rampFits(s.card, cmdrMv, identity.length, stats.curve[6] || 0, stats.bigMana?.need)));
   };
   let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
   let leftovers: Scored[] = [];
