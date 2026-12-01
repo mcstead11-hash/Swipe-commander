@@ -1037,6 +1037,9 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .deck-folder > summary .chev { margin-left: auto; }
 .deck-folder[open] > summary { margin-bottom: 12px; }
 .deck-folder[open] > summary .chev { transform: rotate(90deg); color: var(--accent); }
+/* Recent Decks: always open, a quiet heading rather than a folder bar */
+.recent-decks .folder-head { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; font-size: 15px; font-weight: 600; }
+.recent-decks .folder-head::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
 /* Budget tracker (Overview, Stats, swipe pill) */
 .budget-track { background: var(--panel); border-radius: 12px; padding: 10px 12px; margin: 10px 0; box-shadow: inset 0 0 0 1px var(--hairline); }
