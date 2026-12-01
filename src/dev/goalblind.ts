@@ -8,8 +8,8 @@ import type { GoalCase } from './goalset';
 const TOK = ['otag:synergy-token', 'theme:tokens'];
 const SAC = ['otag:sacrifice-outlet', 'otag:death-trigger', 'theme:sacrifice'];
 const DRAIN = ['otag:life-drain', 'theme:burn', 'otag:punisher', 'otag:pinger'];
-const PUMP = ['otag:anthem', 'theme:overrun'];
-const ATK = ['theme:attack', 'theme:overrun', 'otag:anthem', 'otag:extra-combat', 'otag:attack-trigger', 'theme:voltron'];
+const PUMP = ['otag:anthem'];
+const ATK = ['theme:attack', 'otag:anthem', 'otag:extra-combat', 'otag:attack-trigger', 'theme:voltron'];
 
 const RAMP = ['otag:land-ramp', 'otag:mana-rock', 'otag:mana-dork', 'role:ramp', 'otag:ritual', 'otag:cost-reducer'];
 const BIG = ['theme:big', 'theme:cheat'];

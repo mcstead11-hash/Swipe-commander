@@ -113,6 +113,16 @@ export const tuning = {
       'investigate', 'food', 'learn', 'crew', 'equip', 'reconfigure', 'aftermath', 'suspend', 'rebound', 'retrace', 'jump-start'] as string[],
     minClusterSize: 3, // a mechanic needs this many cards in that pool to count as a direction (one per option, never repeated across rounds)
     roundNoise: 0.8, // randomness in each round so the same commander doesn't always get the same options
+    labelPoolBonus: 1.5, // a signpost label gets up to this much extra for a theme the commander's pool is full of...
+    labelPoolShare: 0.15, // ...full at this share of the pool's spells
+    // A creature type your picks share becomes a theme chip (Hydras), even when no card's text names it.
+    tribe: {
+      minPicks: 3, // at least this many picks of the type (one fewer if your commander is one or cares about it, never under 2)...
+      minShare: 0.3, // ...and this share of all your picks
+      common: ['human', 'wizard', 'warrior', 'soldier', 'shaman', 'cleric', 'rogue', 'knight', 'druid', 'elemental', 'beast', 'spirit', 'advisor', 'artificer'] as string[], // incidental almost everywhere...
+      commonShare: 0.6, // ...so they need this share of your picks
+      weight: 1, // each pick of the type counts like one defining theme
+    },
   },
 
   /* ---------- "What do you want this deck to do?" ----------
@@ -142,25 +152,37 @@ export const tuning = {
       counterspell: ['role:counter'], tutor: ['role:tutor'], protection: ['role:protection'],
       token: ['theme:tokens'], 'go wide': ['theme:tokens', 'theme:attack'], wide: ['theme:tokens'],
       steal: ['theme:theft'], theft: ['theme:theft'], 'opponents\' stuff': ['theme:theft'], control: ['role:removal', 'role:counter'],
-      big: ['theme:big-creatures', 'theme:big'], huge: ['theme:big-creatures'], ramp: ['theme:big-creatures', 'theme:landfall'],
+      big: ['theme:big-creatures', 'theme:big'], huge: ['theme:big-creatures'], ramp: ['theme:big-creatures', 'theme:landfall', 'theme:lands'],
       graveyard: ['theme:graveyard'], recursion: ['theme:graveyard'], reanimat: ['theme:reanimator', 'theme:graveyard'], grind: ['role:draw'],
       voltron: ['theme:voltron'], equipment: ['theme:equipment', 'theme:voltron'], aura: ['theme:voltron', 'theme:enchantments'],
-      spell: ['theme:spells'], storm: ['theme:spells', 'theme:copy'], copy: ['theme:copy'],
+      spell: ['theme:spells'], storm: ['theme:storm', 'theme:spells', 'theme:copy'], copy: ['theme:copy'],
       drain: ['theme:drain', 'theme:lifegain'], lifegain: ['theme:lifegain'], life: ['theme:lifegain'], burn: ['theme:burn'], damage: ['theme:burn'],
       lock: ['theme:stax'], stax: ['theme:stax'], tax: ['theme:stax'],
       mill: ['theme:mill'], blink: ['theme:blink'], flicker: ['theme:blink'], etb: ['theme:blink', 'theme:creature-etb'], bounce: ['theme:bounce'],
       animate: ['theme:animate'], 'into creatures': ['theme:animate'], 'become creatures': ['theme:animate'], 'turn them into': ['theme:animate'],
-      'swing out': ['theme:overrun', 'theme:attack'], swing: ['theme:attack'], 'alpha strike': ['theme:overrun'], 'attack with everything': ['theme:overrun'], overrun: ['theme:overrun'], pump: ['theme:overrun'],
-      'artifact token': ['theme:artifact-tokens'], treasure: ['theme:artifact-tokens'], clue: ['theme:artifact-tokens'], food: ['theme:artifact-tokens'],
+      'swing out': ['theme:attack'], swing: ['theme:attack'], 'alpha strike': ['theme:attack'], 'attack with everything': ['theme:attack'],
+      'artifact token': ['theme:artifact-tokens'], treasure: ['theme:artifact-tokens'], clue: ['theme:artifact-tokens'], food: ['theme:food'],
       'x spell': ['theme:big'], stomp: ['theme:big-creatures'], 'huge creature': ['theme:big-creatures'], 'big creature': ['theme:big-creatures'], toughness: ['theme:toughness'], defender: ['theme:toughness'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
       '+1/+1 counter': ['theme:counters'], 'counters on': ['theme:counters'],
-      'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'], 'make them huge': ['theme:overrun'], 'make them bigger': ['theme:overrun'],
+      'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'],
       'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
-      'attack each other': ['theme:goad', 'kw:goad'], 'fight each other': ['theme:goad', 'kw:goad'], goad: ['theme:goad', 'kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall'], lands: ['theme:landfall'],
+      'attack each other': ['theme:goad', 'kw:goad'], 'fight each other': ['theme:goad', 'kw:goad'], goad: ['theme:goad', 'kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall', 'theme:lands'], lands: ['theme:landfall', 'theme:lands'],
+      fight: ['theme:fight'], fights: ['theme:fight'], mutate: ['theme:mutate'], energy: ['theme:energy'], dungeon: ['theme:dungeon'], venture: ['theme:dungeon'],
+      party: ['theme:party'], devotion: ['theme:devotion'], domain: ['theme:domain'], 'basic land types': ['theme:domain'], snow: ['theme:snow'],
+      kicker: ['theme:kicker'], kicked: ['theme:kicker'], werewol: ['theme:werewolves'], 'day and night': ['theme:werewolves'], daybound: ['theme:werewolves'],
+      flashback: ['theme:flashback'], 'from my graveyard': ['theme:flashback', 'theme:graveyard'], untap: ['theme:untap'], 'tap and untap': ['theme:untap'],
+      flash: ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'],
+      'exile matters': ['theme:exile-matters'], multicolor: ['theme:multicolor'], 'gold cards': ['theme:multicolor'], colorless: ['theme:colorless'], eldrazi: ['theme:colorless'],
+      exalted: ['theme:lone-attacker'], 'attack alone': ['theme:lone-attacker'], experience: ['theme:experience'], 'lands matter': ['theme:lands'], 'extra lands': ['theme:lands'],
+      'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
+      proliferate: ['theme:proliferate'], 'counters of all kinds': ['theme:proliferate'], '-1/-1': ['theme:minus-counters'], wither: ['theme:minus-counters'],
+     
+      'group slug': ['theme:group-slug'], 'hurt everyone': ['theme:group-slug'], 'punish': ['theme:group-slug'], adventure: ['theme:adventure'], foretell: ['theme:adventure'],
+      suspend: ['theme:time-counters'], 'time counter': ['theme:time-counters'], 'odd mana': ['theme:mana-value'], 'even mana': ['theme:mana-value'], 'mana value': ['theme:mana-value'],
       superfriends: ['theme:superfriends'], planeswalker: ['theme:superfriends'], vehicle: ['theme:vehicles'], crew: ['theme:vehicles'], auras: ['theme:auras'], historic: ['theme:historic'], legendar: ['theme:historic'],
-      sacrifice: ['theme:sacrifice'], aristocrat: ['theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
+      sacrifice: ['theme:sacrifice', 'theme:aristocrats'], aristocrat: ['theme:aristocrats', 'theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
       discard: ['theme:discard'], wheel: ['theme:discard'], flying: ['theme:flying'], fliers: ['theme:flying'],
-      attack: ['theme:attack'], combat: ['theme:attack'], dragon: ['sub:dragon'], politic: ['theme:politics'], group: ['theme:group-hug'], 'extra turn': ['theme:extra-turns'], 'extra combat': ['theme:extra-combat'], infect: ['theme:poison'], poison: ['theme:poison'], toxic: ['theme:poison'], clone: ['theme:clones'], pillow: ['theme:pillowfort'], donat: ['theme:gifts'], monarch: ['theme:politics'], vote: ['theme:politics'], ninja: ['theme:ninjutsu'], saga: ['theme:sagas'], 'from exile': ['theme:exile-cast'], coin: ['theme:chaos'], chaos: ['theme:chaos'], cycling: ['theme:cycling'], morph: ['theme:face-down'], 'face down': ['theme:face-down'],
+      attack: ['theme:attack'], combat: ['theme:attack'], dragon: ['sub:dragon'], politic: ['theme:politics'], group: ['theme:group-hug'], 'extra turn': ['theme:extra-turns'], 'extra combat': ['theme:extra-combat'], infect: ['theme:poison'], poison: ['theme:poison'], toxic: ['theme:poison'], clone: ['theme:clones'], pillow: ['theme:pillowfort'], donat: ['theme:gifts'], monarch: ['theme:monarch'], vote: ['theme:politics'], ninja: ['theme:ninjutsu'], saga: ['theme:sagas'], 'from exile': ['theme:exile-cast'], coin: ['theme:chaos'], chaos: ['theme:chaos'], cycling: ['theme:cycling'], morph: ['theme:face-down'], 'face down': ['theme:face-down'],
     } as Record<string, string[]>,
     // Ways people say things -> the words the phrase lists below know. Rewritten before matching
     // (whole words; longest first). Typos within one letter of a known word are fixed first.
@@ -269,6 +291,13 @@ export const tuning = {
     // Nonbasic lands in multicolor decks: the usual ranking (top `considerTop`, scored 1..0 by position)
     // plus a nudge toward lands making the colors your pips need most (need = pip share minus source share, x needScale, capped at 1), and toward duals/tri-lands.
     fixing: { considerTop: 60, needScale: 2, needWeight: 0.6, multiWeight: 0.3, colorlessPenalty: 0.25 },
+    // Basics are split last, from the finished spell list (and re-split in the review when you swap or remove cards).
+    // Each color aims at a source count: its pip share of the land count, but never under minSources when it has
+    // pips (commander pips count, weighted). Duals count for both colors, so a color can't be starved just because
+    // the duals already cover it on paper. Whatever's left after the gaps goes by pip share; every color with pips
+    // gets at least minEach basics (so fetches and basic-searching ramp can find one). Zero-pip identity colors aim at
+    // minSourcesNoPips. Numbers are guesses to calibrate.
+    basics: { minSources: 12, minSourcesNoPips: 3, minEach: 2, commanderPipWeight: 3 },
     // Pick rounds before the fill: one round per core role the deck is short on. "Just Build It" skips them.
     rounds: {
       roles: ['removal', 'wipe', 'draw', 'ramp', 'gyhate', 'counter'], // in this order; counterspells only in blue control decks
@@ -383,6 +412,8 @@ export const tuning = {
     searchesPerCard: 4, // Scryfall searches run from each 🎯 card to find more like it
     targets: 'perfect', // which vision picks count as 🎯 targets: 'perfect' (starred) picks
     otagShare: 0.5, // in similarity, how much shared Scryfall otags count (the rest is features + phrases)
+    weakOtagWeight: 0.25, // a broad tag (a theme's weak otag, e.g. death-trigger) counts this much of a specific one
+    otagMinWeight: 2, // tag share is out of at least this many tags, so one shared tag on a lightly tagged card isn't a match
     otagGroupSize: 8, // tags tested per lookup search (bigger = fewer searches for cards with few tags)
     maxOtagSearches: 5, // otag searches run per 🎯 card to find more like it
     // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.
@@ -425,6 +456,19 @@ export const tuning = {
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
     // Side themes are only ever taxonomy themes (config/themes.ts), never roles or raw tags.
+    // Which part of your picks you want (engine/contrast.ts). Hydras have an {X} cost; skip a few {X} cards that
+    // aren't Hydras and the feed learns it's the Hydra you're after, not the {X}. Works for any trait: creature
+    // types, mechanics, themes, an {X} cost. Steers only, never hides.
+    contrast: {
+      on: true,
+      minPicks: 2, // recent picks needed before their shared traits count...
+      coreShare: 0.6, // ...and a trait must be on this share of them (recent picks weigh more)
+      fullAt: 1.5, // skip weight (about two recent skips) that share some of those traits but miss another, for full strength
+      pull: 1.2, // cards with the trait you want get this much extra steering (before tanh, like scale)
+      push: 1.2, // cards with only the not-enough trait get pushed this much
+      damp: 0.8, // that trait's pull from your picks fades by this share
+      relaxFloor: 0.35, // goal/vision boosts on only that trait back off down to this share
+    },
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
     otags: ['landfall', 'lands-matter', 'extra-land', 'land-ramp', 'sacrifice-outlet', 'free-sacrifice-outlet', 'death-trigger', 'edict',
@@ -728,6 +772,8 @@ export const tuning = {
     paceFullAhead: 0.25, // pacing is at full strength when spend share runs this far ahead of fill share...
     paceFullShares: 8, // ...for cards this many even shares or pricier
     priceyEvenShares: 4, // swipe price tag turns orange above this many even shares (same bar as nearBudget), or when pacing pushes it down
+    trackAheadBy: 0.1, // budget tracker says "running ahead" when spend share leads deck-built share by this much
+    trackRoomBy: 0.2, // ...and "plenty of room" when it trails by this much
     priceMaxAgeDays: 7, // cached cards are fetched again after this, so prices stay current
     lowPriceBatch: 20, // names per cheapest-printing lookup (Scryfall search, prefer:usd-low)
   },
@@ -880,6 +926,9 @@ export const tuning = {
     scryfallDelayMs: 100, // Scryfall asks for 50-100ms between requests
     retries: 3, // retries for a Scryfall request that comes back busy (429) or broken (5xx)
     retryBaseMs: 800, // first retry waits this long, then doubles (or Scryfall's Retry-After)
+    timeoutMs: 15_000, // a request that hasn't answered by then is dropped and retried (stalled phone connections otherwise hang for minutes)
+    cacheTimeoutMs: 4_000, // the on-device card cache (IndexedDB) counts as a miss if it hasn't answered by then
+    loadTimeoutMs: 45_000, // opening a deck stops showing the loader after this long and offers Retry (the load keeps going)
     // Moxfield blocks browser requests. Put a CORS proxy prefix here to
     // enable Moxfield link import (see proxy/worker.js), e.g.
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.

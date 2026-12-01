@@ -26,6 +26,8 @@ const compiled: Compiled[] = THEMES.map((def) => ({
 const byKey = new Map(THEMES.map((d) => [d.key, d]));
 const byOtag = new Map<string, string>();
 const byKeyword = new Map<string, string>();
+const strongOtags = new Set<string>();
+for (const c of compiled) for (const t of c.otags) strongOtags.add(t);
 for (const c of compiled) {
   for (const t of [...c.otags, ...c.weak]) if (!byOtag.has(t)) byOtag.set(t, c.def.key);
   for (const k of c.kws) if (!byKeyword.has(k)) byKeyword.set(k, c.def.key);
@@ -33,7 +35,11 @@ for (const c of compiled) {
 
 export const themeDef = (key: string) => byKey.get(key);
 export const isThemeKey = (key: string) => byKey.has(key);
+/** A theme that labels a card but isn't a deck direction on its own (Creature Spells). */
+export const isBroadTheme = (key: string) => !!byKey.get(key)?.broad;
 export const themeLabel = (key: string) => byKey.get(key)?.label ?? key;
+/** A broad Scryfall tag that only hints at a theme (death-trigger: "when this dies" isn't Aristocrats). */
+export const isWeakOtag = (tag: string) => byOtag.has(tag) && !strongOtags.has(tag);
 /** Every Scryfall tag the taxonomy reads, so the pool gets tagged with them. */
 export const themeOtags = (): string[] => [...byOtag.keys()];
 
@@ -58,18 +64,21 @@ const withoutUltimates = (t: string) => t.split('\n').filter((l) => {
 /** A line that happens again and again: a trigger or an activated ability. */
 const REPEATS = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
 
-export interface ThemeScore { key: string; score: number; why: string[] }
+export interface ThemeScore { key: string; score: number; raw: number; why: string[] }
 
-const cache = new WeakMap<Card, { v: number; s: ThemeScore[] }>();
-/** Every theme the card qualifies for, strongest first, with what earned it. */
-export function themeScores(card: Card): ThemeScore[] {
+const cache = new WeakMap<Card, { v: number; all: ThemeScore[]; s: ThemeScore[] }>();
+function cachedScores(card: Card) {
   const v = cardStamp(card);
   const hit = cache.get(card);
-  if (hit && hit.v === v) return hit.s;
-  const s = compute(card);
-  cache.set(card, { v, s });
-  return s;
+  if (hit && hit.v === v) return hit;
+  const all = compute(card);
+  const e = { v, all, s: all.filter((t) => t.raw >= T.min) };
+  cache.set(card, e);
+  return e;
 }
+const allScores = (card: Card) => cachedScores(card).all;
+/** Every theme the card qualifies for, strongest first, with what earned it. */
+export const themeScores = (card: Card): ThemeScore[] => cachedScores(card).s;
 
 function compute(card: Card): ThemeScore[] {
   if (card.isLand) return [];
@@ -98,10 +107,13 @@ function compute(card: Card): ThemeScore[] {
     }
     if (c.types && c.types.test(frontTypes) && (!c.typeIf || c.typeIf.test(text))) { score += T.type; why.push('type'); }
     if (costHit) { score += T.cost; why.push('cost'); }
-    if (score >= T.min) out.push({ key: c.def.key, score: score - order * 1e-4, why });
+    if (score > 0) out.push({ key: c.def.key, score: score - order * 1e-4, raw: score, why });
   });
   return out.sort((a, b) => b.score - a.score);
 }
+
+/** Every theme the card has any hint of, even below the bar (a label of last resort). */
+export const weakThemeScores = (card: Card): ThemeScore[] => allScores(card);
 
 /** Keys of every theme the card has (all of them steer). */
 export const themesOf = (card: Card): string[] => themeScores(card).map((t) => t.key);
@@ -111,4 +123,14 @@ export function definingThemes(card: Card, n = T.shown): string[] {
   const s = themeScores(card);
   const top = s[0]?.score || 0;
   return s.filter((t, i) => i < 2 || t.score >= top * T.thirdAt).slice(0, n).map((t) => t.key);
+}
+
+/**
+ * Does this card really have what the feature stands for? A broad Scryfall tag (death-trigger, self-mill)
+ * only stands for its theme when the card has that theme: death-trigger is on every "when this dies"
+ * card and on Aetherworks Marvel, and none of those are Aristocrats.
+ */
+export function backsFeature(card: Card, f: string): boolean {
+  if (!f.startsWith('otag:') || !isWeakOtag(f.slice(5))) return true;
+  return themesOf(card).includes(themeOfFeature(f)!);
 }

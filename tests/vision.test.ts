@@ -58,7 +58,7 @@ describe('keyword themes', () => {
       ...Array.from({ length: 4 }, (_, i) => card('w' + i, { typeLine: 'Planeswalker — X', oracle: '+1: Draw a card.' }))];
     const t = cardThemes(vraska, pool).map(chipLabel);
     expect(t.some((l) => /compleated/i.test(l))).toBe(false);
-    expect(t).toContain('+1/+1 Counters'); // Proliferate reads as counters (and Superfriends on a walker)
+    expect(t).toContain('Proliferate'); // its own theme (and Superfriends on a walker)
     expect(t).toContain('Superfriends');
     expect(visionFeatures([vraska], []).features).not.toContain('kw:compleated');
   });

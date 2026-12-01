@@ -1,10 +1,11 @@
 import { tuning } from '../config/tuning';
+import { TRIBE_TYPES, themeTuning } from '../config/themes';
 import { conceptFit, breaksConcept } from './concept';
 import { bracketPower } from './power';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
-import { themesOf, definingThemes, themeOfFeature } from './themes';
+import { themesOf, definingThemes, themeOfFeature, weakThemeScores, themeScores, isBroadTheme } from './themes';
 import { isMechanic, chipKey, chipLabel } from './score';
 import { popularity } from './quality';
 import { isGenericStaple } from './phase';
@@ -35,7 +36,7 @@ export function directionScore(c: Card, cand?: Candidate) {
 }
 
 /** A tribe only counts as a direction when the card's text cares about it (not Ashiok's own subtype). */
-const caresAbout = (c: Card, f: string) => !f.startsWith('sub:') || new RegExp('\\b' + f.slice(4).replace(/[^a-z]/g, '.').replace(/f$/, '') + '(f|fs|ves|s|es)?\\b', 'i').test(c.oracle.replace(new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''));
+const caresAbout = (c: Card, f: string) => !f.startsWith('sub:') || new RegExp('\\b' + f.slice(4).replace(/[^a-z]/g, '.').replace(/f$/, '') + '(f|fs|ves|s|es)?\\b', 'i').test(c.oracle.replace(/\bnon-\w+/gi, '').replace(new RegExp(c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''));
 const PREFER = ['otag:', 'theme:', 'kw:', 'sub:'];
 
 export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): { features: string[]; starred: string[]; groups: { key: string; features: string[]; weight: number; starred: boolean }[] } {
@@ -49,7 +50,8 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
     const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
     const seen = new Set<string>();
     const defining = new Set(cardThemes(c));
-    for (const f of themeFeaturesOf(c)) { // taxonomy themes and cared-about tribes only
+    for (const f of themeFeaturesOf(c, true)) { // taxonomy themes and cared-about tribes only
+      if (isBroad(f) && !cmdr.has(f)) continue; // Creature Spells is only a direction when your commander is about it
       const k = chipKey(f);
       if (!all.has(k)) all.set(k, new Set());
       all.get(k)!.add(f);
@@ -61,11 +63,53 @@ export function visionFeatures(picks: Card[], commanders: Card[], perfect: Set<s
       if (w > 1) starred.add(k);
     }
   }
+  // A creature type most of your picks share (four Hydras) is a direction too, even if no card's text names it.
+  for (const [f, t] of sharedTribes(picks, commanders, perfect)) {
+    const k = chipKey(f);
+    if (!all.has(k)) all.set(k, new Set());
+    all.get(k)!.add(f);
+    if (!rep.has(k)) rep.set(k, f);
+    counts.set(k, Math.max(counts.get(k) || 0, t.weight));
+    if (t.starred) starred.add(k);
+  }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const keys = sorted.slice(0, tuning.direction.visionFeatures).map(([k]) => k);
   const features = keys.map((k) => rep.get(k)!);
   const groups = sorted.map(([k, w]) => ({ key: k, features: [rep.get(k)!, ...[...all.get(k)!].filter((f) => f !== rep.get(k))], weight: w, starred: starred.has(k) }));
   return { features, starred: keys.filter((k) => starred.has(k)).map((k) => rep.get(k)!), groups };
+}
+
+/** Creature types (own type line) on a card. */
+const ownTribes = (c: Card) => [...new Set(featuresOf(c).filter((f) => f.startsWith('sub:')))];
+
+/**
+ * Creature types enough of your picks are (not just care about) to count as a
+ * theme: at least tribe.minPicks picks and tribe.minShare of them, more for
+ * types that are everywhere (Human). Your commander being one, or caring
+ * about it, lowers the bar by one pick.
+ */
+export function sharedTribes(picks: Card[], commanders: Card[], perfect: Set<string> = new Set()): Map<string, { weight: number; starred: boolean; picks: number }> {
+  const T = tuning.direction.tribe;
+  const out = new Map<string, { weight: number; starred: boolean; picks: number }>();
+  if (!picks.length) return out;
+  const tally = new Map<string, { n: number; w: number; starred: boolean }>();
+  for (const c of picks) {
+    const w = perfect.has(c.name) ? tuning.direction.perfectMultiplier : 1;
+    for (const f of ownTribes(c)) {
+      const t = tally.get(f) || { n: 0, w: 0, starred: false };
+      t.n++; t.w += w; t.starred ||= w > 1;
+      tally.set(f, t);
+    }
+  }
+  for (const [f, t] of tally) {
+    const cmdr = commanders.some((c) => ownTribes(c).includes(f) || caresAbout(c, f));
+    const common = T.common.includes(f.slice(4));
+    const need = Math.max(2, T.minPicks - (cmdr ? 1 : 0));
+    const share = common ? T.commonShare : T.minShare;
+    if (t.n < need || t.n / picks.length < share) continue;
+    out.set(f, { weight: t.w * T.weight * (cmdr ? 1.5 : 1), starred: t.starred, picks: t.n });
+  }
+  return out;
 }
 
 /** One theme chip on the deck vision screen: near-duplicate mechanics merged under one label. */
@@ -115,8 +159,9 @@ export function visionThemeGroups(v: DeckVision): { key: string; label: string; 
     g.on ||= on;
     g.starred ||= on && star.has(f);
   };
-  v.features.forEach((f) => add(f, true));
-  (v.offThemes || []).forEach((f) => add(f, false));
+  // Goal mechanics show as chips too (a theme you added with "Add to Goal" can be turned off here).
+  [...v.features, ...(v.goalFeatures || [])].filter(isVisionTheme).forEach((f) => add(f, true));
+  (v.offThemes || []).filter(isVisionTheme).forEach((f) => add(f, false));
   return [...groups.values()];
 }
 
@@ -145,14 +190,102 @@ export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
  * defining themes from the taxonomy, then a tribe its text cares about.
  * Roles every deck runs (draw, ramp, removal) are never themes.
  */
-export function cardThemes(c: Card, _pool?: Card[], n = 3): string[] {
-  const out = definingThemes(c, n).map((k) => 'theme:' + k);
+export function cardThemes(c: Card, pool?: Card[], n = 3): string[] {
+  const out = (pool ? inPoolThemes(c, pool, n) : definingThemes(c, n)).map((k) => 'theme:' + k);
   for (const f of tribesOf(c)) if (out.length < n && out.length < 2) out.push(f);
+  if (out.length) return out;
+  // Nothing clears the bar: never leave a signpost unlabeled. Its creature type if the pool has a
+  // real tribe of it (Mistcutter Hydra in a Hydra pool), then the theme it leans toward most.
+  if (pool) {
+    const counts = tribeCounts(pool);
+    const tribe = ownTribes(c).filter((f) => !tuning.direction.tribe.common.includes(f.slice(4)) && (counts.get(f) || 0) >= tuning.direction.minClusterSize)
+      .sort((a, b) => (counts.get(a) || 0) - (counts.get(b) || 0))[0];
+    if (tribe) out.push(tribe);
+  }
+  const weak = weakThemeScores(c)[0];
+  if (weak && out.length < 2) out.push('theme:' + weak.key);
   return out;
 }
 
-/** Creature types the card's text cares about (an Elf lord, not an Elf). */
-const tribesOf = (c: Card) => [...new Set(featuresOf(c).filter((f) => f.startsWith('sub:') && caresAbout(c, f)))];
+/**
+ * A card's themes ordered for this commander's pool: a theme lots of the pool
+ * shares (+1/+1 Counters in a Hydra pool) beats a side note (Goldvein Hydra's
+ * Treasure), so the label says why the card is here.
+ */
+function inPoolThemes(c: Card, pool: Card[], n: number): string[] {
+  const share = poolThemeShare(pool);
+  const B = tuning.direction.labelPoolBonus;
+  const s = themeScores(c).map((t) => ({ key: t.key, v: t.score + B * Math.min(1, (share.get(t.key) || 0) / tuning.direction.labelPoolShare) }));
+  s.sort((a, b) => b.v - a.v);
+  const top = s[0]?.v || 0;
+  return s.filter((t, i) => i < 2 || t.v >= top * themeTuning.thirdAt).slice(0, n).map((t) => t.key);
+}
+const shareCache = new WeakMap<Card[], Map<string, number>>();
+function poolThemeShare(pool: Card[]) {
+  let m = shareCache.get(pool);
+  if (!m) {
+    m = new Map();
+    const spells = pool.filter((c) => !c.isLand);
+    for (const c of spells) for (const k of themesOf(c)) m.set(k, (m.get(k) || 0) + 1);
+    for (const [k, v] of m) m.set(k, v / Math.max(1, spells.length));
+    shareCache.set(pool, m);
+  }
+  return m;
+}
+
+const tribeCache = new WeakMap<Card[], Map<string, number>>();
+function tribeCounts(pool: Card[]) {
+  let m = tribeCache.get(pool);
+  if (!m) {
+    m = new Map();
+    for (const c of pool) for (const f of ownTribes(c)) m.set(f, (m.get(f) || 0) + 1);
+    tribeCache.set(pool, m);
+  }
+  return m;
+}
+
+/** Creature types the card's text cares about (an Elf lord, not an Elf; Dragonlord's Servant cares about Dragons without being one). */
+const tribesOf = (c: Card) => {
+  const own = featuresOf(c).filter((f) => f.startsWith('sub:') && caresAbout(c, f));
+  return [...new Set([...own, ...namedTribes(c)])];
+};
+const TRIBE_RE = new RegExp('\\b(' + TRIBE_TYPES.join('|') + ')(?:s|es)?\\b', 'gi');
+const ELVES: Record<string, string> = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', fungi: 'fungus' };
+const namedCache = new WeakMap<Card, string[]>();
+/** Tribes named in the text as something to care about: not the card's own name, not a token it makes. */
+function namedTribes(c: Card): string[] {
+  let hit = namedCache.get(c);
+  if (hit) return hit;
+  const first = c.name.split(' // ')[0];
+  const t = c.oracle.split(first).join('').replace(/\([^)]*\)/g, '').replace(/\bcreate[^.]*?tokens?\b/gi, '').replace(/\bnon-?\w+/gi, '');
+  const out = new Set<string>();
+  for (const m of t.matchAll(TRIBE_RE)) out.add('sub:' + m[1].toLowerCase());
+  for (const m of t.matchAll(/\b(elves|dwarves|wolves|fungi)\b/gi)) out.add('sub:' + ELVES[m[1].toLowerCase()]);
+  hit = [...out];
+  namedCache.set(c, hit);
+  return hit;
+}
+/**
+ * Can this feature live in a deck vision (a theme chip)? A taxonomy theme, or a tag or keyword that maps to
+ * one, or a creature type. Never a job every deck has (Mana Rock, Cast Trigger, Card Draw) or a broad label.
+ */
+export const isVisionTheme = (f: string) => isChipFeature(f) && !f.startsWith('role:') && !isBroad(f);
+/** Drops anything from a saved vision that isn't a real theme (older builds starred raw Scryfall tags like Mana Rock). */
+/** Themes split apart (2026-11-30): Sacrifice's death triggers became Aristocrats, Politics' Monarch became its own. */
+const SPLITS: Record<string, string[]> = { 'theme:sacrifice': ['theme:aristocrats'], 'theme:politics': ['theme:monarch'] };
+export function cleanVision(v: DeckVision): DeckVision {
+  const keep = (xs?: string[]) => xs && xs.filter(isVisionTheme);
+  const offThemes = keep(v.offThemes);
+  const off = new Set(offThemes || []);
+  // Themes that were split in two: a deck that had the old one keeps both halves (unless you turned one off).
+  const split = (xs?: string[]) => xs && [...new Set(xs.flatMap((f) => [f, ...(SPLITS[f] || []).filter((x) => !off.has(x))]))];
+  const features = split(keep(v.features))!;
+  const goalFeatures = split(v.goalFeatures);
+  const starred = split(keep(v.starred));
+  const same = (a?: string[], b?: string[]) => a?.length === b?.length;
+  if (same(features, v.features) && same(starred, v.starred) && same(offThemes, v.offThemes) && same(goalFeatures, v.goalFeatures)) return v;
+  return { ...v, features, starred, offThemes, goalFeatures };
+}
 /** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
 export const isChipFeature = (f: string) => f.startsWith('sub:') || !!themeOfFeature(f);
 
@@ -163,7 +296,8 @@ const KW_THEMES = new Set(tuning.direction.keywordThemes.map((k) => 'kw:' + k));
 const themeWorthy = (f: string) => !f.startsWith('kw:') || KW_THEMES.has(f);
 const directionFeatures = (c: Card) => steerFeatures(c).filter((f) => !EVERGREEN.has(f) && themeWorthy(f));
 /** Themes a card reads as (taxonomy themes plus tribes its text cares about): chips, Stats themes. */
-export const themeFeaturesOf = (c: Card) => [...themesOf(c).map((k) => 'theme:' + k), ...tribesOf(c)];
+export const themeFeaturesOf = (c: Card, keepBroad = false) => [...themesOf(c).filter((k) => keepBroad || !isBroadTheme(k)).map((k) => 'theme:' + k), ...tribesOf(c)];
+const isBroad = (f: string) => f.startsWith('theme:') && isBroadTheme(f.slice(6));
 
 /**
  * Each card's "direction": its most specific mechanic that at least

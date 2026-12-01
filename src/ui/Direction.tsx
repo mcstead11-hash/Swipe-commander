@@ -6,7 +6,7 @@ import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips } from '../engine/goal';
-import { steeringFeatures } from '../engine/roles';
+import { steeringFeatures, rolesOf } from '../engine/roles';
 import { featureLabel, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
@@ -230,7 +230,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     return (
       <div className="pad direction">
         <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck vision</span></div>
-        <p className="muted small">These steer your suggestions. Tap ★ on a card to mark it a perfect fit (much more weight) and add it to the deck. Tick any others you also want in the deck.</p>
+        <h2 className="direction-q">Here's where your deck is headed</h2>
+        <p className="muted small">Your suggestions will lean toward cards like these and the themes below. Tap ★ on a card that's exactly what you want and it counts extra and goes in the deck. Tick Add to Deck for any others you want in the list right now.</p>
         <div className="vision-picks">
           {picks.map((c) => (
             <label key={c.name} className="vision-pick">
@@ -248,13 +249,14 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
                   setPerfect(n);
                 }}>★</button>
               </div>
+              <CardTags card={c} pool={poolCards} />
               <span className="toggle small">
                 <input type="checkbox" checked={addPicks.has(c.name)} onChange={(e) => {
                   const s = new Set(addPicks);
                   if (e.target.checked) s.add(c.name); else s.delete(c.name);
                   setAddPicks(s);
                 }} />
-                Add to deck
+                Add to Deck
               </span>
             </label>
           ))}
@@ -264,7 +266,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         {themeOpts.length > 0 && (
           <>
             <h5>Themes</h5>
-            <p className="muted small theme-hint">We picked the strongest. Tap others to add them, ☆ for extra weight.</p>
+            <p className="muted small theme-hint">We turned on the strongest few. Tap another to add it, or ☆ one to make it count extra. Themes left off still turn up, just less often.</p>
             <ThemeChips items={themeOpts.map((o) => ({ key: o.key, label: o.label, on: isOn(o), starred: isStar(o) }))}
               onToggle={(k, on) => setThemeToggle(new Map(themeToggle).set(k, on))}
               onStar={(k, star) => setStarToggle(new Map(starToggle).set(k, star))} />
@@ -286,7 +288,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <span>Round {round + 1} of {D.rounds}</span>
         <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
       </div>
-      <p className="muted small center">Tap every card that feels like your deck (or none). ★ for a perfect fit, hold for details.</p>
+      <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
+      <p className="muted small center">{round === 0 ? 'Three quick rounds to point your deck in a direction. ' : ''}Tap any that match what you have in mind, or none. Picks aren't added to your deck, they steer what you'll swipe on. ★ means perfect fit. Hold a card for details.</p>
       {(
         <div className="direction-row">
           {options.map((c) => (
@@ -295,7 +298,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
                 <CardImage card={c} />
                 {c.gameChanger && <GcStamp />}
               </button>
-              {(() => { const t = cardThemes(c, poolCards); return t.length > 0 && <div className="card-themes">{t.map(chipLabel).join(' · ')}</div>; })()}
+              <CardTags card={c} pool={poolCards} />
               <button className={'perfect-btn' + (perfect.has(c.name) && selected.has(c.name) ? ' on' : '')} onClick={() => toggle(c, true)}>★ Perfect Fit</button>
             </div>
           ))}
@@ -314,12 +317,22 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && <button className="link" onClick={() => { next(); setDone(true); }}>Done</button>}
         </div>
         {extra.length > 0 && <div className="muted small center">Your own: {extra.map((c) => c.name).join(' · ')}</div>}
-        <div className="muted small center">"None of These" steers the next round away from these ideas.</div>
+        <div className="muted small center">None of These tells the next round to try something different.</div>
         {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
       </div>
       {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); toggle(peek); }}>{selected.has(peek.name) ? 'Unpick' : 'Pick This'}</button><button className="btn ghost" onClick={() => { setPeek(null); toggle(peek, true); }}>★ Perfect Fit</button></>} /></Sheet>}
     </div>
   );
+}
+
+/** What a signpost card stands for, shown under it: its themes, or failing that the job it does (so no card goes unlabeled). */
+function CardTags({ card, pool }: { card: Card; pool?: Card[] }) {
+  let t = cardThemes(card, pool).map(chipLabel);
+  if (!t.length) {
+    const role = tuning.roles.find((r) => rolesOf(card).includes(r.key));
+    if (role) t = [role.label];
+  }
+  return t.length ? <div className="card-themes">{t.join(' · ')}</div> : null;
 }
 
 /** Small summary on the Overview tab with a way back into the rounds. */
@@ -412,7 +425,7 @@ function GoalEditor() {
   return (
     <label className="field">What this deck should do
       <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">Looking for: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
+      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">{deck.vision?.goal?.trim() ? 'Looking for' : 'Added from your swipes'}: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
     </label>
   );
 }

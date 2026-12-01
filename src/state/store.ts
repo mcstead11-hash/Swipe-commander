@@ -1,3 +1,4 @@
+import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
@@ -90,6 +91,9 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** Write any pending save right away (before a reload, or when the app goes to the background). */
 export let flushSave: () => Promise<void> = () => Promise.resolve();
 let comboTimer: ReturnType<typeof setTimeout> | undefined;
+/** Bumped by every openDeck: work started for an earlier open checks it and drops its results. */
+let loadGen = 0;
+let loadWatchdog: ReturnType<typeof setTimeout> | undefined;
 const pulledTags = new Set<string>(); // otags whose cards were pulled into this deck's pool
 
 export const useStore = create<Store>((set, get) => {
@@ -124,7 +128,8 @@ export const useStore = create<Store>((set, get) => {
     lookupOtags(card).then((tags) => {
       const cur = deck();
       if (!cur?.vision || !tags.length || !cur.vision.perfect?.includes(card.name)) return;
-      const tf = tags.map((t) => 'otag:' + t);
+      const tf = tags.map((t) => 'otag:' + t).filter(isVisionTheme); // only tags that are a real theme (not Mana Rock)
+      if (!tf.length) return;
       const v2 = cur.vision;
       set({ decks: get().decks.map((x) => (x.id === cur.id ? { ...x, vision: { ...v2, features: [...new Set([...tf, ...v2.features])], starred: [...new Set([...tf, ...(v2.starred || [])])] } } : x)) });
       persist();
@@ -157,7 +162,15 @@ export const useStore = create<Store>((set, get) => {
     }).catch(() => undefined);
   };
 
-  const mergeCandidates = async (cands: Candidate[]) => {
+  /** Show a loading step, unless the open that asked has been replaced (or the watchdog already gave up on the loader). */
+  const step = (gen: number, label: string) => { if (gen === loadGen && get().loading) set({ loading: label }); };
+
+  const mergeCandidates = async (cands: Candidate[], gen = loadGen) => {
+    if (gen !== loadGen) return;
+    const names = cands.map((c) => c.name);
+    const db = await getCards(names);
+    // The deck was reopened (or another opened) while these cards were fetched: they belong to the old pool.
+    if (gen !== loadGen) return;
     const pool = new Map(get().pool);
     for (const c of cands) {
       const prev = pool.get(c.name);
@@ -165,8 +178,6 @@ export const useStore = create<Store>((set, get) => {
       for (const [k, v] of Object.entries(c.signals)) prev.signals[k] = Math.max(prev.signals[k] ?? -Infinity, v);
       for (const r of c.reasons) if (!prev.reasons.includes(r)) prev.reasons.push(r);
     }
-    const names = cands.map((c) => c.name);
-    const db = await getCards(names);
     const have = new Set(get().poolCards.map((c) => c.name));
     const haveLands = new Set(get().landCards.map((c) => c.name));
     const ci = get().identity;
@@ -184,7 +195,7 @@ export const useStore = create<Store>((set, get) => {
     async hydrate() {
       void requestPersistence();
       const saved = await kvGet<Persisted>('app', 'state');
-      if (saved) set({ ...saved, packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      if (saved) set({ ...saved, decks: (saved.decks || []).map((d) => (d.vision ? { ...d, vision: cleanVision(d.vision) } : d)), packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
       // Role counting has changed since this baseline was learned: relearn it quietly.
       if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
         computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
@@ -217,50 +228,72 @@ export const useStore = create<Store>((set, get) => {
       if (id) set({ currentDeckId: id });
       const d = deck();
       if (!d) return;
+      // Each open gets a number; an older open (or loadMore) still finishing never writes over this one.
+      const gen = ++loadGen;
+      const current = () => gen === loadGen && get().currentDeckId === d.id;
+      // Another deck took over without reopening (new deck, deleted deck): don't leave its loader spinning.
+      const abandon = () => { if (gen === loadGen) { clearTimeout(loadWatchdog); set({ loading: '' }); } };
       pulledTags.clear();
       const failedBefore = scryfallFailures;
       let sourceFailed = false;
       set({ loadWarning: false, pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
-      const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
-      const db = await getCards(names);
-      const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
-      set({ identity });
-      const ctx = sourceCtx()!;
-      set({ loading: 'Gathering suggestions…' });
-      const results = await Promise.all(
-        sources.map(async (s) => {
-          try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; return []; }
-        }),
-      );
-      await mergeCandidates(results.flat());
-      set({ loading: 'Loading lands…' });
-      const lands = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
-      await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })));
-      // Basics are always available in the lands section.
-      await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
+      // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
+      // Whatever arrives later still lands in the feed.
+      clearTimeout(loadWatchdog);
+      loadWatchdog = setTimeout(() => { if (current() && get().loading) set({ loading: '', loadWarning: true }); }, tuning.network.loadTimeoutMs);
+      try {
+        const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
+        const db = await getCards(names);
+        if (!current()) return abandon();
+        const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
+        set({ identity });
+        const ctx = sourceCtx()!;
+        step(gen, 'Gathering suggestions…');
+        const results = await Promise.all(
+          sources.map(async (s) => {
+            try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; return []; }
+          }),
+        );
+        if (!current()) return abandon();
+        await mergeCandidates(results.flat(), gen);
+        step(gen, 'Loading lands…');
+        const lands = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
+        if (!current()) return abandon();
+        await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })), gen);
+        // Basics are always available in the lands section.
+        await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
+      } catch (e) {
+        console.warn('deck load failed', e);
+        sourceFailed = true;
+      } finally {
+        if (gen === loadGen) clearTimeout(loadWatchdog);
+      }
+      if (!current()) return abandon();
       set({ loading: '', loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
       if (hasBudget(d)) lowPrices(d);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
-      tagPool(identityQuery(identity)).then((did) => {
-        if (did) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
-        if (scryfallFailures > failedBefore && get().currentDeckId === d.id) set({ loadWarning: true });
-      });
+      tagPool(identityQuery(get().identity)).then((did) => {
+        if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
+        if (scryfallFailures > failedBefore && current()) set({ loadWarning: true });
+      }).catch(() => undefined);
     },
 
     async loadGoalCards(features) {
       const ctx = sourceCtx();
       if (!ctx) return;
+      const gen = loadGen;
       const cands = await gatherGoal({ ...ctx, deck: { ...ctx.deck, vision: { picks: [], features: [], ...ctx.deck.vision, goalFeatures: features } } });
-      await mergeCandidates(cands);
+      await mergeCandidates(cands, gen);
       bumpOtagVersion();
     },
 
     async loadConceptCards(concept) {
       const ctx = sourceCtx();
       if (!ctx) return;
-      await mergeCandidates(await gatherConcept({ ...ctx, deck: { ...ctx.deck, concept } }));
+      const gen = loadGen;
+      await mergeCandidates(await gatherConcept({ ...ctx, deck: { ...ctx.deck, concept } }), gen);
     },
 
     updateDeck(patch) {
@@ -435,15 +468,21 @@ export const useStore = create<Store>((set, get) => {
       const ctx = sourceCtx();
       if (!ctx || get().loading) return;
       const page = get().page + 1;
+      const gen = loadGen;
       set({ page, loading: 'Finding more cards…' });
-      const results = await Promise.all(sources.filter((s) => s.more).map((s) => s.more!(ctx, page).catch(() => [])));
-      await mergeCandidates(results.flat());
-      set({ loading: '' });
+      try {
+        const results = await Promise.all(sources.filter((s) => s.more).map((s) => s.more!(ctx, page).catch(() => [])));
+        await mergeCandidates(results.flat(), gen);
+      } finally {
+        // A deck opened meanwhile owns the loader now.
+        if (gen === loadGen) set({ loading: '' });
+      }
     },
 
     async refreshCombos() {
       const d = deck();
       if (!d) return;
+      const gen = loadGen;
       const main = d.cards.filter((c) => c.board === 'main').map((c) => c.name);
       const combos = await findCombos(d.commanders, main, get().settings.corsProxy).catch(() => ({ included: [], almost: [], available: false }));
       set({ combos });
@@ -452,7 +491,7 @@ export const useStore = create<Store>((set, get) => {
       for (const s of sources) {
         if (!s.refresh) continue;
         const c = await s.refresh(ctx).catch(() => []);
-        if (c.length) await mergeCandidates(c);
+        if (c.length) await mergeCandidates(c, gen);
       }
     },
 

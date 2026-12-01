@@ -58,7 +58,7 @@ export async function tagPool(identityQ: string): Promise<boolean> {
   const S = tuning.steering;
   for (const t of new Set([...S.otags, ...themeOtags()])) {
     try {
-      const cards = await search(`otag:${t} id<=${identityQ} f:commander -t:land`, S.tagPages);
+      const cards = await search(`otag:${t} id<=${identityQ} f:commander -t:land`, S.tagPages, 'edhrec', { background: true });
       for (const c of cards) addCardOtags(c.name, [t]);
       tagMembers.set(t, cards.map((c) => c.name));
     } catch { /* offline: skip */ }

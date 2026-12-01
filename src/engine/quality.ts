@@ -3,7 +3,7 @@ import type { Card, Deck } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { cached } from '../data/cards';
 import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, cardStamp } from './roles';
-import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel } from './themes';
+import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
 
 /**
@@ -36,6 +36,9 @@ export interface Grades {
   peerJob?: string; // the job it was compared on (theme:landfall, role:removal, sub:elf)
   fitKey?: string; // the deck theme it fits best
   fitLevel: FitLevel;
+  themeFitKey?: string; // when Fit comes from outside your themes (🎯, EDHREC), the deck theme it touches anyway
+  themeFitLevel?: FitLevel;
+  similarTo?: string; // the 🎯 card it's like (set by scoreCard)
   themeKeys: string[]; // keys the learned quality bar applies to (its themes, matched deck themes)
 }
 
@@ -151,7 +154,7 @@ export function deckThemes(deck: Deck): DeckThemes {
     for (const f of steeringFeatures(c)) if (f.startsWith('sub:') && caresAboutType(caring, f)) add(f);
   }
   const A = Q().fit.affinityActiveAt;
-  for (const [f, val] of Object.entries(deck.affinity || {})) if (val >= A && (f.startsWith('theme:') || f.startsWith('otag:')) && themeOfFeature(f)) add(f);
+  for (const [f, val] of Object.entries(deck.affinity || {})) if (val >= A && (f.startsWith('theme:') || (f.startsWith('otag:') && !isWeakOtag(f.slice(5)))) && themeOfFeature(f)) add(f);
   for (const k of off) keys.delete(k);
   // Same themes as last time (most swipes don't change them): reuse the object so per-card caches keep working.
   const sig = [...keys.entries()].map(([k, f]) => k + '=' + f.join(',')).sort().join('|');
@@ -209,7 +212,7 @@ function themeHits(card: Card, dt: DeckThemes): Hit[] {
 }
 
 /** Fit 0-1 with the theme it fits best, or undefined when the deck has no themes yet. */
-export function fitOf(card: Card, deck: Deck, signals: Sig = {}): { v?: number; key?: string; level: FitLevel; matched: string[] } {
+export function fitOf(card: Card, deck: Deck, signals: Sig = {}): { v?: number; key?: string; level: FitLevel; matched: string[]; themeKey?: string; themeLevel?: FitLevel } {
   const F = Q().fit;
   const dt = deckThemes(deck);
   const hits = themeHits(card, dt);
@@ -217,14 +220,14 @@ export function fitOf(card: Card, deck: Deck, signals: Sig = {}): { v?: number; 
   let level: FitLevel = hits[0]?.level ?? 'none';
   let key: string | undefined = hits[0]?.k;
   const other: [number, FitLevel][] = [
-    [signals.lookingFor ?? 0, 'similar'],
+    [(signals.lookingFor ?? 0) >= tuning.lookingFor.minToShow ? signals.lookingFor! : 0, 'similar'],
     [signals.concept ?? 0, 'concept'],
     [(signals['edhrec.theme'] ?? 0) > 0 ? F.themePage + (signals['edhrec.theme'] ?? 0) : 0, 'page'],
     [(signals['edhrec.synergy'] ?? 0) >= F.synergyFrom ? F.synergyBase + (signals['edhrec.synergy'] ?? 0) : 0, 'synergy'],
   ];
   for (const [x, l] of other) if (x > v + 1e-9) { v = clamp01(x); level = l; key = undefined; }
   const known = dt.keys.size > 0 || other.some(([x]) => x > 0);
-  return { v: known ? v : undefined, key, level, matched: hits.map((h) => h.k) };
+  return { v: known ? v : undefined, key, level, matched: hits.map((h) => h.k), themeKey: hits[0]?.k, themeLevel: hits[0]?.level };
 }
 
 /* ---------- Grades ---------- */
@@ -264,7 +267,7 @@ export function gradeCard(card: Card, cand: Candidate | undefined, deck: Deck, s
   const F = C.fit;
   const fv = fit.v === undefined ? undefined : 10 * fit.v;
   const fGate = fv === undefined ? 1 : F.gateFloor + (1 - F.gateFloor) * sigmoid((fv - F.bar) / F.gateWidth);
-  return { quality, fit: fv, bar, qGate, fGate, pop: p.v, popWhy: p.why, inclusion: p.inclusion, rel, peerJob, fitKey: fit.key, fitLevel: fit.level, themeKeys };
+  return { quality, fit: fv, bar, qGate, fGate, pop: p.v, popWhy: p.why, inclusion: p.inclusion, rel, peerJob, fitKey: fit.key, fitLevel: fit.level, themeFitKey: fit.themeKey, themeFitLevel: fit.themeLevel, themeKeys };
 }
 
 /* ---------- Learning: blame the weaker grade ---------- */
@@ -329,20 +332,33 @@ export function gradeWords(card: Card, g: Grades): { quality: string; fit: strin
     else if (g.rel <= 0.25) q += `, less played than most ${mv}-mana ${job} cards`;
   }
   if (card.gameChanger) q += ' (Game Changer)';
-  const t = keyLabel(g.fitKey);
-  const f = g.fit === undefined ? 'No themes picked yet'
-    : g.fitLevel === 'payoff' ? `A real ${t} card`
-      : g.fitLevel === 'enabler' ? `Helps your ${t} cards happen`
-      : g.fitLevel === 'leans' ? `Built around ${t}`
-        : g.fitLevel === 'touches' ? `Touches on ${t}, but it's not what the card is about`
-          : g.fitLevel === 'once' ? `Only a passing nod to ${t}`
-            : g.fitLevel === 'tribe' ? `Cares about ${t}s`
-              : g.fitLevel === 'body' ? `Is a ${t}, but doesn't care about ${t}s`
-                : g.fitLevel === 'tag' ? `Shares ${t} with your vision`
-                  : g.fitLevel === 'page' ? 'Popular in builds on your theme'
-                    : g.fitLevel === 'synergy' ? 'High synergy with your commander'
-                      : g.fitLevel === 'similar' ? 'Like your 🎯 card'
-                        : g.fitLevel === 'concept' ? 'Fits your concept'
-                          : 'Off your themes';
+  const themeWords = (lvl: FitLevel | undefined, t: string) =>
+    lvl === 'payoff' ? `A real ${t} card`
+      : lvl === 'enabler' ? `Helps your ${t} cards happen`
+        : lvl === 'leans' ? `Built around ${t}`
+          : lvl === 'touches' ? `Touches on ${t}, but it's not what the card is about`
+            : lvl === 'once' ? `Only a passing nod to ${t}`
+              : lvl === 'tribe' ? `Cares about ${t}s`
+                : lvl === 'body' ? `Is a ${t}, but doesn't care about ${t}s`
+                  : lvl === 'tag' ? `Shares ${t} with your vision`
+                    : undefined;
+  let f: string;
+  if (g.fit === undefined) f = 'No themes picked yet';
+  else {
+    const own = themeWords(g.fitLevel, keyLabel(g.fitKey));
+    if (own) f = own;
+    else {
+      // Fit came from outside your themes: say where, then how it sits with your themes.
+      f = g.fitLevel === 'page' ? 'Popular in builds on your theme'
+        : g.fitLevel === 'synergy' ? 'High synergy with your commander'
+          : g.fitLevel === 'similar' ? (g.similarTo ? `Like your 🎯 ${g.similarTo}` : 'Like your 🎯 card')
+            : g.fitLevel === 'concept' ? 'Fits your concept'
+              : 'Off your themes';
+      if (g.fitLevel !== 'none') {
+        const side = g.themeFitKey ? themeWords(g.themeFitLevel, keyLabel(g.themeFitKey)) : undefined;
+        f += side ? `. ${side}` : ", but it isn't on any of your themes";
+      }
+    }
+  }
   return { quality: q, fit: f };
 }

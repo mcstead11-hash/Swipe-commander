@@ -94,3 +94,36 @@ describe('roles on spell // land cards', () => {
     expect(heuristicRoles(card('Front // Back', { typeLine: 'Creature — Human // Creature — Horror', oracle: 'Vigilance\n//\nWhen this enters, destroy target artifact.' }))).toContain('removal');
   });
 });
+
+import { backsFeature, themeNames } from '../src/engine/score';
+import { themesOf } from '../src/engine/themes';
+import { gradeWords, type Grades } from '../src/engine/quality';
+describe('broad tags are not themes (Aetherworks Marvel)', () => {
+  const marvel = card('Aetherworks Marvel', { typeLine: 'Legendary Artifact', identity: [], mv: 4,
+    oracle: 'Whenever a permanent you control is put into a graveyard, you get {E} (an energy counter).\n{T}, Pay {E}{E}{E}{E}{E}{E}: Look at the top six cards of your library. You may cast a spell from among them without paying its mana cost. Put the rest on the bottom of your library in a random order.' });
+  const rejuv = card('Rampant Rejuvenator', { typeLine: 'Creature — Plant Hydra', identity: ['G'], mv: 4,
+    oracle: 'This creature enters with two +1/+1 counters on it.\nWhenever you gain life, put a +1/+1 counter on this creature.\nWhen this creature dies, search your library for up to X basic land cards, where X is its power, put them onto the battlefield, then shuffle.' });
+  const blood = card('Blood Artist', { typeLine: 'Creature — Vampire', identity: ['B'], mv: 2,
+    oracle: 'When Blood Artist dies or whenever another creature dies, target player loses 1 life and you gain 1 life.' });
+  seedCards([marvel, rejuv, blood]);
+  addCardOtags('Aetherworks Marvel', ['death-trigger']);
+  addCardOtags('Rampant Rejuvenator', ['death-trigger']);
+  addCardOtags('Blood Artist', ['death-trigger']);
+  it('a lone death-trigger tag is not Aristocrats', () => {
+    expect(themesOf(marvel)).not.toContain('aristocrats');
+    expect(backsFeature(marvel, 'otag:death-trigger')).toBe(false);
+    expect(backsFeature(rejuv, 'otag:death-trigger')).toBe(false);
+    expect(themeNames(['otag:death-trigger'], marvel)).toEqual([]);
+    expect(themesOf(blood)).toContain('aristocrats');
+    expect(backsFeature(blood, 'otag:death-trigger')).toBe(true);
+    expect(themeNames(['otag:death-trigger'], blood)).toEqual(['Aristocrats']);
+  });
+  it('one shared broad tag does not make two cards alike', () => {
+    expect(cardSimilarity(marvel, rejuv)).toBeLessThan(0.2);
+  });
+  it('Fit names the 🎯 card and says how it sits with your themes', () => {
+    const g = { quality: 8, fit: 5, bar: 4, qGate: 1, fGate: 1, pop: 0.6, popWhy: 'rank', fitLevel: 'similar', themeKeys: [] } as Grades;
+    expect(gradeWords(marvel, { ...g, similarTo: 'Rampant Rejuvenator' }).fit).toBe("Like your 🎯 Rampant Rejuvenator, but it isn't on any of your themes");
+    expect(gradeWords(marvel, { ...g, similarTo: 'X', themeFitKey: 'artifacts', themeFitLevel: 'touches' }).fit).toBe("Like your 🎯 X. Touches on Artifacts, but it's not what the card is about");
+  });
+});

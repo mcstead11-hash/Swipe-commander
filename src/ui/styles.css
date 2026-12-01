@@ -378,6 +378,8 @@ select.input { appearance: none; }
 .pills .flag-pill { position: static; transform: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .combo-pill { color: var(--maybe); border-color: rgba(106,168,255,.5); }
 .goal-q { font-size: 24px; line-height: 1.2; margin: 18px 0 12px; }
+.direction-q { font-size: 19px; line-height: 1.25; margin: 6px 0 4px; text-align: center; }
+.direction .direction-q { text-align: left; margin-top: 12px; }
 .goal-chips { margin: 12px 0; }
 .goal-line { font-style: italic; color: var(--muted); margin: 6px 0; }
 .goal-step .subhead { justify-content: space-between; }
@@ -518,7 +520,7 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
   box-shadow: 0 2px 8px rgba(0,0,0,.45); transform: rotate(-12deg); pointer-events: auto;
 }
 .price-tag {
-  position: absolute; bottom: -7px; right: -4px; z-index: 2; padding: 2px 8px; border-radius: 999px;
+  position: absolute; bottom: 8px; right: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px;
   font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.85);
   background: rgba(17,12,10,.78); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(3px); pointer-events: none;
 }
@@ -704,7 +706,7 @@ h5 { text-transform: none; letter-spacing: -.005em; font-size: 15px; font-weight
    browser re-composite the whole screen every frame, which is what was crashing phones. */
 body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .035;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.logo, .hero-title, .deck-name, .sheet-title, .goal-q, .action-card b, .challenge-tile b, .deck-card-body b, .btn { font-family: var(--display); }
+.logo, .hero-title, .deck-name, .sheet-title, .goal-q, .direction-q, .action-card b, .challenge-tile b, .deck-card-body b, .btn { font-family: var(--display); }
 h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(--text); opacity: .85; }
 .icon { display: block; flex: none; }
 
@@ -1035,3 +1037,26 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .deck-folder > summary .chev { margin-left: auto; }
 .deck-folder[open] > summary { margin-bottom: 12px; }
 .deck-folder[open] > summary .chev { transform: rotate(90deg); color: var(--accent); }
+
+/* Budget tracker (Overview, Stats, swipe pill) */
+.budget-track { background: var(--panel); border-radius: 12px; padding: 10px 12px; margin: 10px 0; box-shadow: inset 0 0 0 1px var(--hairline); }
+.budget-pop .budget-track { background: none; box-shadow: none; padding: 0; margin: 6px 0 0; }
+.budget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.budget-head b { font-size: 18px; }
+.budget-bar { position: relative; height: 7px; margin: 8px 0 7px; background: var(--panel-2); border-radius: 4px; }
+.budget-fill { height: 100%; background: var(--yes); border-radius: 4px; transition: width .3s; }
+.budget-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; transition: left .3s; }
+.pace-ahead .budget-fill { background: var(--accent); }
+.pace-over .budget-fill { background: var(--no); }
+.pace-over .budget-head b, .pace-over .budget-line { color: var(--no); }
+.budget-line { margin-bottom: 3px; }
+.budget-top { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid var(--line); }
+.budget-top li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 14px; cursor: pointer; }
+.budget-top .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-pill { flex-direction: column; align-items: stretch; gap: 3px; padding: 5px 12px 6px; font-size: 13px; }
+.budget-pill-bar { display: block; height: 2px; background: var(--panel-2); border-radius: 1px; overflow: hidden; }
+.budget-pill-bar span { display: block; height: 100%; background: var(--yes); }
+.budget-pill.pace-ahead .budget-pill-bar span { background: var(--accent); }
+.budget-pill.pace-over .budget-pill-bar span { background: var(--no); }
+.budget-pill.pace-over > span:first-child { color: var(--no); }
+.budget-pop { width: 270px; }

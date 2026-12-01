@@ -335,3 +335,21 @@ describe('cheapest printing', () => {
     expect(cached('Farseek')!.lowPriceAt).toBeUndefined();
   });
 });
+
+describe('budget tracker', () => {
+  it('reads pace from spend share vs deck-built share', async () => {
+    const { budgetTrack, budgetPaceLine } = await import('../src/engine/budget');
+    const d = { ...deck(), budgetDeck: 100 } as never;
+    expect(budgetTrack({ ...deck() } as never, { price: 10, size: 10, lands: 0 })).toBeNull();
+    expect(budgetTrack(d, { price: 40, size: 40, lands: 10 })!.pace).toBe('on');
+    expect(budgetTrack(d, { price: 60, size: 30, lands: 5 })!.pace).toBe('ahead');
+    expect(budgetTrack(d, { price: 10, size: 50, lands: 10 })!.pace).toBe('room');
+    const over = budgetTrack(d, { price: 112, size: 90, lands: 36 })!;
+    expect(over.pace).toBe('over');
+    expect(over.left).toBeCloseTo(-12);
+    expect(budgetPaceLine(over)).toMatch(/Over by \$12\.00/);
+    const on = budgetTrack(d, { price: 40, size: 40, lands: 10 })!;
+    expect(budgetPaceLine(on)).toBe('On pace: 40% of the budget for 40% of the deck.');
+    expect(on.perSlot).toBeCloseTo(60 / on.openSlots);
+  });
+});

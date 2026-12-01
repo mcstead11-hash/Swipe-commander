@@ -5,12 +5,12 @@ import { goalFeatures, goalPlan } from '../src/engine/goal';
 /** Abstract win plans: each step lists mechanics that would count as "understood" (any one is enough). */
 const PLANS: [string, string[][]][] = [
   ['i want to make a bunch of artifact tokens to use for value before animate them to swing out on my opponents',
-    [['theme:artifact-tokens', 'otag:synergy-artifact'], ['otag:sacrifice-outlet'], ['theme:animate'], ['theme:overrun', 'otag:anthem', 'otag:extra-combat']]],
+    [['theme:artifact-tokens', 'otag:synergy-artifact'], ['otag:sacrifice-outlet'], ['theme:animate'], ['theme:attack', 'otag:anthem', 'otag:extra-combat']]],
   ['ramp into huge creatures and stomp everyone', [['otag:land-ramp', 'otag:mana-rock'], ['theme:big']]],
   ['sacrifice my creatures to drain everyone out', [['otag:sacrifice-outlet', 'otag:death-trigger'], ['otag:life-drain']]],
   ['fill my graveyard then bring it all back at once', [['otag:self-mill'], ['otag:reanimate']]],
   ["steal my opponents' best creatures and beat them with their own stuff", [['otag:theft', 'otag:threaten'], ['theme:attack']]],
-  ['make tons of tokens then pump them all and attack', [['otag:synergy-token', 'theme:tokens'], ['otag:anthem', 'theme:overrun']]],
+  ['make tons of tokens then pump them all and attack', [['otag:synergy-token', 'theme:tokens'], ['otag:anthem', 'theme:attack']]],
   ['lock the table with taxes and win slowly with drain', [['otag:tax', 'theme:stax'], ['otag:life-drain']]],
   ['give my opponents bad permanents and punish them', [['otag:donate'], ['otag:punisher']]],
   ['copy my spells for a huge storm turn', [['otag:copy-spell', 'otag:copy'], ['theme:spells', 'otag:cast-trigger']]],
@@ -65,6 +65,7 @@ describe('signposts seed every step of the plan', async () => {
     ];
     seedCards(cards);
     for (let i = 0; i < 8; i++) addCardOtags(`Outlet ${i}`, ['sacrifice-outlet']);
+    for (let i = 0; i < 8; i++) addCardOtags(`Hoof ${i}`, ['anthem']); // Scryfall tags team pumps as anthem
     const cands = new Map(cards.map((c) => [c.name, { name: c.name, signals: { 'edhrec.synergy': c.name.startsWith('Filler') ? 0.4 : 0.05 }, reasons: [] }]));
     const seed = goalFeatures('i want to make a bunch of artifact tokens to use for value before animate them to swing out on my opponents');
     const shown = new Set<string>();
