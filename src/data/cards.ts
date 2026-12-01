@@ -1,6 +1,6 @@
 import type { Card, Color, Currency } from './types';
 import { tuning } from '../config/tuning';
-import { scryfallFetch } from './http';
+import { scryfallFetch, type FetchOpts } from './http';
 import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
 
 /** Card database backed by Scryfall with an IndexedDB cache. */
@@ -88,7 +88,7 @@ export function seedCards(cards: Card[]) {
 }
 
 /** Fetch many cards by name. Missing names are simply absent from the result. */
-export async function getCards(names: string[]): Promise<Map<string, Card>> {
+export async function getCards(names: string[], opts: FetchOpts = {}): Promise<Map<string, Card>> {
   const out = new Map<string, Card>();
   const want = [...new Set(names.map(norm))];
   let missing = want.filter((n) => !mem.has(n));
@@ -107,7 +107,7 @@ export async function getCards(names: string[]): Promise<Map<string, Card>> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifiers: batch.map((name) => ({ name })) }),
-      });
+      }, opts);
       if (!res.ok) continue;
       const json = await res.json();
       const cards = (json.data || []).map(trimCard) as Card[];
@@ -156,7 +156,7 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
     let answered = true;
     try {
       while (url) {
-        const res = await scryfallFetch(url);
+        const res = await scryfallFetch(url, undefined, { background: true }); // prices fill in behind whatever's on screen
         if (!res.ok) { answered = res.status === 404; break; } // 404 = none matched; anything else: try again next time
         const json: any = await res.json();
         for (const raw of json.data || []) {
@@ -184,11 +184,11 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
 }
 
 /** Run a Scryfall search; returns up to `pages` pages of trimmed cards. Cached for a day. */
-export async function search(query: string, pages = 1, order = 'edhrec'): Promise<Card[]> {
+export async function search(query: string, pages = 1, order = 'edhrec', opts: FetchOpts = {}): Promise<Card[]> {
   const key = `search:${order}:${pages}:${query}`;
   const hit = await kvGet<{ at: number; names: string[] }>('meta', key);
   if (hit && Date.now() - hit.at < 86400e3) {
-    const m = await getCards(hit.names);
+    const m = await getCards(hit.names, opts);
     return hit.names.map((n) => m.get(norm(n))).filter(Boolean) as Card[];
   }
   const out: Card[] = [];
@@ -196,7 +196,7 @@ export async function search(query: string, pages = 1, order = 'edhrec'): Promis
   let complete = true; // false when a page failed: don't cache a partial answer for a day
   for (let p = 0; p < pages && url; p++) {
     try {
-      const res = await scryfallFetch(url);
+      const res = await scryfallFetch(url, undefined, opts);
       if (!res.ok) { if (res.status !== 404) complete = false; break; } // 404 = no matches
       const json: any = await res.json();
       out.push(...(json.data || []).map(trimCard));

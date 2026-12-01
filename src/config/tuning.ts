@@ -913,6 +913,9 @@ export const tuning = {
     scryfallDelayMs: 100, // Scryfall asks for 50-100ms between requests
     retries: 3, // retries for a Scryfall request that comes back busy (429) or broken (5xx)
     retryBaseMs: 800, // first retry waits this long, then doubles (or Scryfall's Retry-After)
+    timeoutMs: 15_000, // a request that hasn't answered by then is dropped and retried (stalled phone connections otherwise hang for minutes)
+    cacheTimeoutMs: 4_000, // the on-device card cache (IndexedDB) counts as a miss if it hasn't answered by then
+    loadTimeoutMs: 45_000, // opening a deck stops showing the loader after this long and offers Retry (the load keeps going)
     // Moxfield blocks browser requests. Put a CORS proxy prefix here to
     // enable Moxfield link import (see proxy/worker.js), e.g.
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.

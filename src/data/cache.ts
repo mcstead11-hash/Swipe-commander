@@ -1,3 +1,4 @@
+import { tuning } from '../config/tuning';
 import { createStore, get, set, getMany, setMany, del, clear } from 'idb-keyval';
 
 /**
@@ -24,10 +25,24 @@ export async function requestPersistence(): Promise<boolean> {
   try { return (await navigator.storage?.persist?.()) ?? false; } catch { return false; }
 }
 
+const TIMED_OUT = Symbol('timeout');
+/**
+ * iPhone Safari's IndexedDB sometimes stops answering (often after the app comes back from the
+ * background) until the page reloads. The caches give up waiting after tuning.network.cacheTimeoutMs
+ * and carry on as a miss, so a deck never hangs on its loader. Saved decks ('app') always wait.
+ */
+function bounded<T>(store: StoreName, p: Promise<T>): Promise<T | typeof TIMED_OUT> {
+  const ms = tuning.network.cacheTimeoutMs;
+  if (store === 'app' || !(ms > 0)) return p;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<typeof TIMED_OUT>((r) => { timer = setTimeout(() => r(TIMED_OUT), ms); })]).finally(() => clearTimeout(timer));
+}
+
 async function attempt<T>(store: StoreName, fn: (s: NonNullable<typeof stores>[StoreName]) => Promise<T>, fallback: () => T, write = false): Promise<T> {
   if (stores && ok[store]) {
     try {
-      const v = await fn(stores[store]);
+      const v = await bounded(store, fn(stores[store]));
+      if (v === TIMED_OUT) return fallback(); // slow this time: don't give up on the cache for good
       if (write) report(store, true);
       return v;
     } catch (e) {
