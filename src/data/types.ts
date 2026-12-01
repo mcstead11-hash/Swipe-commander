@@ -52,7 +52,9 @@ export type DeckAction =
       /** Share of the normal learning signal applied (undo reverses the same amount). */
       learnScale?: number;
       /** deck.qualityBars before this swipe, when it changed them. */
-      prevBars?: Record<string, number> }
+      prevBars?: Record<string, number>;
+      /** settings.rejected[name] before this swipe, when it changed (null = had none). */
+      prevReject?: RejectEntry | null }
   | { kind: 'add'; name: string; features: string[] }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
@@ -152,11 +154,19 @@ export interface Baseline {
 export type DeckSite = 'moxfield' | 'archidekt';
 export type Currency = 'usd' | 'eur';
 
+/** A card you've said no to across decks (settings.rejected). */
+export interface RejectEntry {
+  decks: string[]; // deck ids it was skipped in
+  picks?: number; // times picked since, each forgiving tuning.rejected.pickForgives decks
+  at: number; // last touched (ms), so the oldest drop off first
+}
+
 export interface Settings {
   collectionOn: boolean;
   collection: string[]; // owned card names
   globalAffinity: Record<string, number>;
   pickCounts: Record<string, number>; // name -> times picked across decks
+  rejected?: Record<string, RejectEntry>; // name -> decks you skipped it in (engine/rejected.ts): pushes it down every feed
   gistId?: string;
   profileName?: string; // local display name until real accounts exist
   deckSite?: DeckSite; // where decks get exported to (default moxfield)

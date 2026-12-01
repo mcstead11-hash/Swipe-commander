@@ -21,6 +21,7 @@ import { momentum, steerScore, sideTheme, type Momentum } from './steer';
 import { decoyRelax } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
+import { rejectSteps, rejectCount } from './rejected';
 
 export interface Scored {
   card: Card;
@@ -375,6 +376,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const hits = featuresOf(card).filter((f) => avoid.includes(f));
     if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${themeNames(hits, card, 1)[0] ?? featureLabel(hits[0])}`); }
   }
+
+  // You've said no to it in other decks too: a little lower for each one (never hidden).
+  const rej = rejectSteps(ctx.settings, card.name);
+  if (rej) { signals.rejected = rej; full && reasons.push(`You've passed on it in ${rejectCount(ctx.settings.rejected?.[card.name])} decks`); }
 
   // Deck vision
   const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
