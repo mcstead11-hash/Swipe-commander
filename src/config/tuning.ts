@@ -748,6 +748,13 @@ export const tuning = {
     mdfcShare: 0.35,
     mdfcDepth: 120,
     topN: 4,
+    // Before spells fill every non-land slot (Matt 2026-12-01: "only highly synergistic lands before the 63 playable mark"),
+    // a land slot only takes a land with Fit at least this (0-1: landfall payoffs, theme lands, EDHREC synergy 0.35+),
+    // at most this share of the feed. No forced MDFC slot then; generic lands wait for the Lands tab.
+    onThemeFit: 0.75,
+    onThemeShare: 0.15,
+    // Once spells fill up, the swipe screen moves you to the Lands tab once (with a short note). Off = false.
+    autoSwitch: true,
     // Nudge on the swipe screen once your spells fill every slot that isn't for lands (Matt: around 62-63 nonland cards):
     // the open slots left are no more than the lands still needed. Off = false.
     alert: true,

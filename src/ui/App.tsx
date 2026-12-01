@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { useStats } from './hooks';
 import { Home } from './Home';
@@ -17,6 +17,8 @@ import { ProfileScreen } from './Profile';
 import { Icon } from './Icons';
 import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
+import { spellsFull } from '../engine/landFeed';
+import { tuning } from '../config/tuning';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -65,6 +67,23 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
   const { stats } = useStats();
+  // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
+  // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
+  const full = !!deck && !!stats && deck.mode !== 'upgrade' && spellsFull(stats);
+  const wasFull = useRef<{ id: string; full: boolean }>();
+  const moved = useRef(new Set<string>());
+  const [landsNote, setLandsNote] = useState(false);
+  useEffect(() => {
+    const prev = wasFull.current;
+    wasFull.current = deck ? { id: deck.id, full } : undefined;
+    if (!tuning.landFeed.autoSwitch || !deck || !prev || prev.id !== deck.id || prev.full || !full) return;
+    if (screen !== 'deck' || tab !== 'swipe' || moved.current.has(deck.id)) return;
+    moved.current.add(deck.id);
+    setTab('lands');
+    setLandsNote(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck?.id, full]);
+  useEffect(() => { if (tab !== 'lands') setLandsNote(false); }, [tab]);
 
   useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
   // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
@@ -102,7 +121,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
       <main className="content">
         {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} />)}
         {tab === 'stats' && <StatsView />}
-        {tab === 'lands' && <LandsView />}
+        {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
         {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} />}
       </main>

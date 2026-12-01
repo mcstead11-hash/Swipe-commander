@@ -10,7 +10,7 @@ import { isBasic } from '../data/cards';
 
 const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
 
-export function LandsView() {
+export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack?: () => void; onHideNote?: () => void } = {}) {
   const { deck, stats } = useStats();
   const { baseline, identity, swipe, undo, setQty } = useStore();
   const feed = useFeed({ kind: 'lands' });
@@ -34,8 +34,16 @@ export function LandsView() {
     });
   };
 
+  const toGo = Math.max(0, Math.ceil(want - stats.lands - 1e-9));
   return (
     <div className="lands">
+      {note && toGo > 0 && (
+        <div className="lands-nudge lands-arrived" role="status">
+          <span>Your spells are in, so it's land time. {toGo} to go.</span>
+          {onBack && <button className="link" onClick={onBack}>Back to Spells</button>}
+          {onHideNote && <button className="link muted" onClick={onHideNote} aria-label="Hide">✕</button>}
+        </div>
+      )}
       <div className="pad tight">
         <div className="land-summary">
           <b>{fmt(stats.lands)}</b> / {want} lands

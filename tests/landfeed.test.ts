@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { deckStats } from '../src/engine/stats';
-import { landShare, pickLandSlot, landThemed, landsNeeded } from '../src/engine/landFeed';
+import { landShare, pickLandSlot, landThemed, landsNeeded, spellsFull, onThemeLand } from '../src/engine/landFeed';
+import { tuning } from '../src/config/tuning';
 import { rank } from '../src/engine/score';
 import type { Card, DeckCard } from '../src/data/types';
 import { card, deck, settings, baseline } from './fixtures';
@@ -26,8 +27,12 @@ describe('lands in the main swipe feed', () => {
     const at75 = withSpells(74);
     const s56 = landShare(at56, deckStats(at56), id).share;
     const s75 = landShare(at75, deckStats(at75), id).share;
-    expect(s56).toBeGreaterThan(0.15);
-    expect(s56).toBeLessThan(0.4);
+    // Spells still filling: on-theme lands only, and only now and then.
+    expect(landShare(at56, deckStats(at56), id).onThemeOnly).toBe(true);
+    expect(s56).toBeGreaterThan(0.1);
+    expect(s56).toBeLessThanOrEqual(tuning.landFeed.onThemeShare);
+    // Spells full (75 cards, no lands): any good land can come up, more often.
+    expect(landShare(at75, deckStats(at75), id).onThemeOnly).toBe(false);
     expect(s75).toBeGreaterThan(s56);
   });
 
@@ -66,6 +71,43 @@ describe('lands in the main swipe feed', () => {
     expect(seen).toEqual(new Set(['mdfc', 'land']));
     // No room for nonbasics: only the MDFC can come up.
     expect(pickLandSlot(rankedSpells, rankedLands, stats, id, false, Math.random, () => true)?.card.name).toBe('Spell // Land');
+  });
+});
+
+describe('only on-theme lands before spells are full', () => {
+  const fetchy = card('Landfall Field', { typeLine: 'Land', isLand: true, producedMana: ['R'], identity: ['R'], manaCost: '', mv: 0,
+    oracle: 'Landfall — Whenever a land you control enters, Landfall Field deals 1 damage to each opponent.', edhrecRank: 2000 });
+  seedCards([fetchy]);
+
+  it('spells are full at 100 minus the land target', () => {
+    expect(spellsFull(deckStats(withSpells(60)))).toBe(false);
+    expect(spellsFull(deckStats(withSpells(61)))).toBe(true);
+  });
+
+  it('a generic dual is not on theme; a landfall land in a landfall deck is', () => {
+    const d = { ...withSpells(50), vision: { picks: [], features: ['otag:landfall'] } };
+    expect(onThemeLand(lands[0], d)).toBe(false);
+    expect(onThemeLand(fetchy, d)).toBe(true);
+    expect(onThemeLand(swamp, d)).toBe(false);
+    // Big EDHREC synergy with the commander counts too.
+    expect(onThemeLand(lands[1], withSpells(50), { 'edhrec.synergy': 0.4 })).toBe(true);
+    expect(onThemeLand(lands[1], withSpells(50), { 'edhrec.synergy': 0.1 })).toBe(false);
+  });
+
+  it('a land slot with the on-theme filter skips generic lands and the MDFC slot', () => {
+    const d = { ...withSpells(55), vision: { picks: [], features: ['otag:landfall'] } };
+    const stats = deckStats(d);
+    const ctx = { deck: d, stats, baseline, settings };
+    const rankedSpells = rank([...spells.slice(60), mdfc], new Map(), ctx, id);
+    const rankedLands = rank([...lands, fetchy], new Map(), ctx, id);
+    const onTheme = (r: { card: Card; signals: Record<string, number> }) => onThemeLand(r.card, d, r.signals);
+    for (let i = 0; i < 10; i++) {
+      const p = pickLandSlot(rankedSpells, rankedLands, stats, id, true, Math.random, () => true, onTheme);
+      expect(p?.card.name).toBe('Landfall Field');
+    }
+    // Nothing on theme: no land at all (the slot goes back to spells).
+    const plain = rank(lands, new Map(), ctx, id);
+    expect(pickLandSlot(rankedSpells, plain, stats, id, true, Math.random, () => true, onTheme)).toBeUndefined();
   });
 });
 

@@ -13,7 +13,7 @@ import { feedStaplesCapped } from '../engine/finish';
 import { comboPieces, comboBadge } from '../engine/combos';
 import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
-import { landShare, pickLandSlot } from '../engine/landFeed';
+import { landShare, pickLandSlot, onThemeLand } from '../engine/landFeed';
 import type { Color } from '../data/types';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
@@ -127,7 +127,8 @@ function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baselin
   // Once staples are phasing in, every few cards fills the role you're furthest behind on.
   const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
   // Past ~45 cards the main feed mixes in nonbasic lands and MDFCs, more as the deck fills (tuning.landFeed).
-  const land = filter.kind === 'main' ? landShare(deck, stats, identity) : { share: 0, nonbasicRoom: false };
+  // Until spells are full, only on-theme lands (generic ones wait for the Lands tab).
+  const land = filter.kind === 'main' ? landShare(deck, stats, identity) : { share: 0, nonbasicRoom: false, onThemeOnly: true };
   const lands: Scored[] = land.share > 0 && land.nonbasicRoom
     ? yield* rankSteps(landCards.filter((c) => !isBasic(c.name)), pool, { ...ctxM, momentum: null }, identity, sliceMs) : [];
   const byName = new Map(ranked.map((r) => [r.card.name, r]));
@@ -206,7 +207,8 @@ function useFeedInner(filter: FeedFilter) {
       if (land.share > 0) {
         const roll = seeded((n0 + offset + 1) * 104729 + 17);
         if (roll() < land.share) {
-          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid);
+          const onTheme = land.onThemeOnly ? (r: Scored) => onThemeLand(r.card, deck, r.signals) : undefined;
+          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid, onTheme);
           if (ls) return ls.card.name;
         }
       }
