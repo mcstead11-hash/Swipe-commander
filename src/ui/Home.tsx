@@ -13,9 +13,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
   // Decks still being built: open by default, since that's where the work is.
   const [showFoundry, setShowFoundry] = useState(() => readFlag(FOUNDRY_KEY, true));
   const toggleFoundry = (open: boolean) => { setShowFoundry(open); writeFlag(FOUNDRY_KEY, open); };
-  const sized = decks.map((d) => ({ d, size: deckSize(d) }));
-  const active = sized.filter((x) => x.size < 100).sort(byLastChange);
-  const finished = sized.filter((x) => x.size >= 100).sort(byLastChange);
+  const { recent, active, finished } = homeGroups(decks);
   const tile = ({ d, size }: { d: Deck; size: number }) => {
     const arts = d.commanders.map((n) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/')).filter(Boolean) as string[];
     return (
@@ -53,7 +51,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
         </header>
         <div className="hero-fan" aria-hidden>
           {[0, 1, 2].map((i) => {
-            const d = decks[i];
+            const d = recent[i]?.d;
             const img = d && cached(d.commanders[0])?.images[0];
             return <span key={i} className={'fan-card f' + i + (img ? '' : ' back')} style={img ? { backgroundImage: `url(${img})` } : undefined} />;
           })}
@@ -69,6 +67,12 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
           </button>
         </div>
       </section>
+      {recent.length > 0 && (
+        <section className="deck-folder recent-decks" aria-label="Recent decks">
+          <h3 className="folder-head"><span>Recent Decks</span></h3>
+          <ul className="deck-cards">{recent.map(tile)}</ul>
+        </section>
+      )}
       {active.length > 0 && (
         <details className="deck-folder foundry-decks" open={showFoundry} onToggle={(e) => toggleFoundry((e.currentTarget as HTMLDetailsElement).open)}>
           <summary><span>In The Foundry</span><span className="count">{active.length}</span><Icon name="chevron" size={16} className="chev" /></summary>
@@ -89,7 +93,18 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
 export const deckSize = (d: Deck) => d.cards.filter((x) => x.board === 'main').reduce((s, x) => s + x.qty, 0) + d.commanders.length;
 /** Most recently changed first; older saves without timestamps fall back to when they were made, then sink. */
 const lastChange = (d: Deck) => d.updatedAt || d.createdAt || 0;
-const byLastChange = (a: { d: Deck }, b: { d: Deck }) => lastChange(b.d) - lastChange(a.d);
+export const byLastChange = (a: { d: Deck }, b: { d: Deck }) => lastChange(b.d) - lastChange(a.d);
+
+/** How many of the latest-changed decks stay pinned at the top of Home. */
+export const RECENT_COUNT = 5;
+type Sized = { d: Deck; size: number };
+/** Home's deck groups: the 5 most recently changed decks on top, then the rest split into in-progress and finished (no repeats). */
+export function homeGroups(decks: Deck[]): { recent: Sized[]; active: Sized[]; finished: Sized[] } {
+  const sized = decks.map((d) => ({ d, size: deckSize(d) })).sort(byLastChange);
+  const recent = sized.slice(0, RECENT_COUNT);
+  const rest = sized.slice(RECENT_COUNT);
+  return { recent, active: rest.filter((x) => x.size < 100), finished: rest.filter((x) => x.size >= 100) };
+}
 
 const FINISHED_KEY = 'home.finishedOpen';
 const FOUNDRY_KEY = 'home.foundryOpen';
