@@ -6,6 +6,7 @@ import { isMechanic, learn } from './score';
 import { gradeCard, blameFor, themeShare, nextBars, type Grades } from './quality';
 import { cardThemes, isVisionTheme } from './direction';
 import { missesShared } from './contrast';
+import { noteReject, notePick } from './rejected';
 
 const ORDER = ['otag', 'theme', 'sub', 'kw'];
 
@@ -82,6 +83,9 @@ export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeD
     ...(blame ? { blame } : {}), ...(learnScale !== 1 ? { learnScale } : {}), ...(bars ? { prevBars: d.qualityBars || {} } : {}) };
   const nextSettings = { ...settings, globalAffinity: r.global };
   if (dir === 'right') nextSettings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
+  // Cross-deck record of cards you keep saying no to (engine/rejected.ts); a later pick wins some of it back.
+  const rejected = dir === 'left' ? noteReject(settings.rejected, name, d.id) : dir === 'right' ? notePick(settings.rejected, name) : settings.rejected;
+  if (rejected !== settings.rejected) { action.prevReject = settings.rejected?.[name] ?? null; nextSettings.rejected = rejected; }
   const cards = [...d.cards];
   const swipeCount = (d.swipeCount ?? 0) + 1;
   // A second skip blacklists; "definitely not" goes straight there.

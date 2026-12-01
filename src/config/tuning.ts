@@ -34,6 +34,7 @@ export const tuning = {
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
+    rejected: -1.5, // per step: you've skipped this card in other decks too (rejected below); never hidden
     goalAvoid: -4, // has a mechanic the goal says no to ("no sacrifice", "stop their recursion")
     visionPerfect: 6, // matches a starred (perfect fit) theme
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
@@ -820,6 +821,15 @@ export const tuning = {
     priceFactor: 1.5, // replacement price at most this x the original...
     priceSlack: 2, // ...plus this many dollars
     size: 12, // cards in the stack
+  },
+
+  /* ---------- Cards you keep saying no to, across decks (engine/rejected.ts) ---------- */
+  rejected: {
+    on: true,
+    minDecks: 2, // skipped in this many different decks before it counts (one deck's no is about that deck)
+    maxSteps: 4, // each extra deck adds a step of weights.rejected, up to this many (-1.5 at 2 decks ... -6 at 5+)
+    pickForgives: 2, // each later pick (yes swipe or add) takes this many decks off its count
+    maxCards: 3000, // cards remembered; the least recently touched drop off first
   },
 
   /* ---------- Feed ---------- */

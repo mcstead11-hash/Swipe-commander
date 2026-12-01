@@ -1,5 +1,6 @@
 import { useStore } from './store';
 import type { CardPackage, Deck, FavoriteDeck } from '../data/types';
+import { mergeRejected } from '../engine/rejected';
 
 /**
  * Desktop sync through a private GitHub Gist. Your phone and desktop both
@@ -43,6 +44,7 @@ export function mergeSnapshot(remote: Snap) {
       ...s.settings,
       ...(newerRemote ? remote.settings : {}),
       deletedDecks,
+      rejected: mergeRejected(s.settings.rejected, remote.settings?.rejected),
       gistId: s.settings.gistId,
       gistToken: s.settings.gistToken,
       lastSync: Date.now(),

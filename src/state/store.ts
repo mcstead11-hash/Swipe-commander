@@ -20,6 +20,7 @@ import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
+import { notePick, restoreReject } from '../engine/rejected';
 
 /** Basics and "any number of cards named …" cards can have several copies. */
 const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
@@ -326,7 +327,7 @@ export const useStore = create<Store>((set, get) => {
       if (!canHaveMany(card) && deck()?.cards.some((c) => c.name === card.name && c.board === board)) return; // Commander is singleton: already there
       const features = featuresOf(card);
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
-      set({ settings: { ...get().settings, globalAffinity: global } });
+      set({ settings: { ...get().settings, globalAffinity: global, ...(board === 'main' ? { rejected: notePick(get().settings.rejected, card.name) } : {}) } });
       mutateDeck((d) => {
         const cards = [...d.cards];
         if (board === 'main') { const m = cards.findIndex((c) => c.name === card.name && c.board === 'maybe'); if (m >= 0) cards.splice(m, 1); }
@@ -383,7 +384,7 @@ export const useStore = create<Store>((set, get) => {
       let { affinity, global } = applyLearning(features, tuning.learning.swapIn);
       const r2 = learn(affinity, global, outFeatures, tuning.learning.swapOut);
       affinity = r2.deck; global = r2.global;
-      set({ settings: { ...get().settings, globalAffinity: global } });
+      set({ settings: { ...get().settings, globalAffinity: global, rejected: notePick(get().settings.rejected, inName) } });
       mutateDeck((d) => {
         const out = d.cards.find((c) => c.name === outName);
         if (!out) return d;
@@ -419,6 +420,7 @@ export const useStore = create<Store>((set, get) => {
           skips = rest;
         }
         else cards = cards.filter((c) => c.name !== last.name);
+        if (last.prevReject !== undefined) settings.rejected = restoreReject(settings.rejected, last.name, last.prevReject);
         if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
       } else if (last.kind === 'add') {
         ({ affinity, global } = reverse(last.features, L.manualAdd));
