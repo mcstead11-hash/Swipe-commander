@@ -26,6 +26,8 @@ const compiled: Compiled[] = THEMES.map((def) => ({
 const byKey = new Map(THEMES.map((d) => [d.key, d]));
 const byOtag = new Map<string, string>();
 const byKeyword = new Map<string, string>();
+const strongOtags = new Set<string>();
+for (const c of compiled) for (const t of c.otags) strongOtags.add(t);
 for (const c of compiled) {
   for (const t of [...c.otags, ...c.weak]) if (!byOtag.has(t)) byOtag.set(t, c.def.key);
   for (const k of c.kws) if (!byKeyword.has(k)) byKeyword.set(k, c.def.key);
@@ -36,6 +38,8 @@ export const isThemeKey = (key: string) => byKey.has(key);
 /** A theme that labels a card but isn't a deck direction on its own (Creature Spells). */
 export const isBroadTheme = (key: string) => !!byKey.get(key)?.broad;
 export const themeLabel = (key: string) => byKey.get(key)?.label ?? key;
+/** A broad Scryfall tag that only hints at a theme (death-trigger: "when this dies" isn't Aristocrats). */
+export const isWeakOtag = (tag: string) => byOtag.has(tag) && !strongOtags.has(tag);
 /** Every Scryfall tag the taxonomy reads, so the pool gets tagged with them. */
 export const themeOtags = (): string[] => [...byOtag.keys()];
 

@@ -1,6 +1,7 @@
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
 import { steeringFeatures, otagsOf, indexStamp } from './roles';
+import { isWeakOtag } from './themes';
 
 /**
  * "More like this": how much a card resembles a card you marked 🎯.
@@ -75,7 +76,11 @@ export function cardSimilarity(a: Card, b: Card): number {
   const tb = otagsOf(b);
   if (!tb.length) return base;
   const ta = new Set(otagsOf(a));
-  const tagShare = tb.filter((t) => ta.has(t)).length / tb.length;
+  // Broad tags (death-trigger) say little about what a card does: they count for less, and a card with
+  // only one or two tags can't be "like" another on a single shared tag.
+  const wt = (t: string) => (isWeakOtag(t) ? S.weakOtagWeight : 1);
+  const sharedTags = tb.filter((t) => ta.has(t)).reduce((x, t) => x + wt(t), 0);
+  const tagShare = sharedTags / Math.max(S.otagMinWeight, tb.reduce((x, t) => x + wt(t), 0));
   return Math.min(1, S.otagShare * Math.min(1, tagShare * 2) + (1 - S.otagShare) * base);
 }
 

@@ -2,7 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { search, identityQuery, norm } from '../data/cards';
 import { scryfallFailures } from '../data/http';
-import { themesOf } from './themes';
+import { themesOf, isWeakOtag, themeOfFeature } from './themes';
 import { EVERGREEN_KEYWORDS } from '../config/themes';
 
 /**
@@ -260,8 +260,11 @@ function computeFeatures(card: Card): string[] {
   f.push('mv:' + Math.min(6, Math.round(card.mv)));
   for (const k of card.keywords.slice(0, 6)) f.push('kw:' + k.toLowerCase());
   // Themes come only from the curated taxonomy (config/themes.ts).
-  for (const t of themesOf(card)) f.push('theme:' + t);
-  for (const t of otagsOf(card)) f.push('otag:' + t);
+  const themes = themesOf(card);
+  for (const t of themes) f.push('theme:' + t);
+  // A broad tag only counts when the card really has its theme: Scryfall's death-trigger is on every
+  // "when this dies" card, and Aetherworks Marvel ("a permanent is put into a graveyard") isn't Aristocrats.
+  for (const t of otagsOf(card)) if (!isWeakOtag(t) || themes.includes(themeOfFeature('otag:' + t)!)) f.push('otag:' + t);
   return f;
 }
 

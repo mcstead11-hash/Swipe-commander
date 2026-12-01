@@ -390,10 +390,12 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (bal) { signals.themeBalance = bal.value; full && reasons.unshift(bal.reason); }
 
   // 🎯 More like the cards you marked "what I'm looking for"
+  let similarTo: string | undefined;
   if (!card.isLand && ctx.deck.vision?.perfect?.length) {
     const targets = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean) as Card[];
     const m = lookingForMatch(card, targets);
     if (m.value > 0) signals.lookingFor = m.value;
+    if (m.target && m.value >= tuning.lookingFor.minToShow) similarTo = m.target.name;
     if (m.target && m.value >= tuning.lookingFor.minToShow) full && reasons.unshift(`Like your 🎯 ${m.target.name}`);
   }
 
@@ -515,6 +517,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   // Quality and Fit: a card has to clear both (tuning.quality).
   const grades = card.isLand ? undefined : gradeCard(card, cand, ctx.deck, signals, ctx.peers);
+  if (grades && similarTo && grades.fitLevel === 'similar') grades.similarTo = similarTo;
   const gated = tuning.quality.on && !!grades;
   const roleCard = roles.some((r) => tuning.phasing.stapleRoles.includes(r));
   const fGate = gated && !roleCard ? grades!.fGate : 1;
