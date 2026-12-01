@@ -124,3 +124,13 @@ export function definingThemes(card: Card, n = T.shown): string[] {
   const top = s[0]?.score || 0;
   return s.filter((t, i) => i < 2 || t.score >= top * T.thirdAt).slice(0, n).map((t) => t.key);
 }
+
+/**
+ * Does this card really have what the feature stands for? A broad Scryfall tag (death-trigger, self-mill)
+ * only stands for its theme when the card has that theme: death-trigger is on every "when this dies"
+ * card and on Aetherworks Marvel, and none of those are Aristocrats.
+ */
+export function backsFeature(card: Card, f: string): boolean {
+  if (!f.startsWith('otag:') || !isWeakOtag(f.slice(5))) return true;
+  return themesOf(card).includes(themeOfFeature(f)!);
+}

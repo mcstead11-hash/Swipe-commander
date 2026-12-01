@@ -2,7 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
 import { cached } from '../data/cards';
 import { steeringFeatures } from './roles';
-import { isThemeKey, isBroadTheme } from './themes';
+import { isThemeKey, isBroadTheme, backsFeature } from './themes';
 
 /**
  * Steering: your last few swipes push the feed right away.
@@ -14,7 +14,7 @@ import { isThemeKey, isBroadTheme } from './themes';
 
 /** Mechanic features a card is "about" for steering: otags, themes, keywords, cared-about tribes. */
 export function steerFeatures(card: Card): string[] {
-  return steeringFeatures(card).filter((f) => !f.startsWith('role:') && !f.startsWith('type:') && f !== 'theme:transform'); // card layout (DFC) isn't a deck direction
+  return steeringFeatures(card).filter((f) => !f.startsWith('role:') && !f.startsWith('type:') && f !== 'theme:transform' && backsFeature(card, f)); // card layout (DFC) isn't a deck direction
 }
 
 const dfCache = new WeakMap<Card[], { n: number; df: Map<string, number>; otagKey: number }>();

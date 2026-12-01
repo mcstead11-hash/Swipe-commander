@@ -3,7 +3,7 @@ import type { Card, Deck } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { cached } from '../data/cards';
 import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, cardStamp } from './roles';
-import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel } from './themes';
+import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
 
 /**
@@ -154,7 +154,7 @@ export function deckThemes(deck: Deck): DeckThemes {
     for (const f of steeringFeatures(c)) if (f.startsWith('sub:') && caresAboutType(caring, f)) add(f);
   }
   const A = Q().fit.affinityActiveAt;
-  for (const [f, val] of Object.entries(deck.affinity || {})) if (val >= A && (f.startsWith('theme:') || f.startsWith('otag:')) && themeOfFeature(f)) add(f);
+  for (const [f, val] of Object.entries(deck.affinity || {})) if (val >= A && (f.startsWith('theme:') || (f.startsWith('otag:') && !isWeakOtag(f.slice(5)))) && themeOfFeature(f)) add(f);
   for (const k of off) keys.delete(k);
   // Same themes as last time (most swipes don't change them): reuse the object so per-card caches keep working.
   const sig = [...keys.entries()].map(([k, f]) => k + '=' + f.join(',')).sort().join('|');

@@ -95,7 +95,7 @@ describe('roles on spell // land cards', () => {
   });
 });
 
-import { featuresOf } from '../src/engine/roles';
+import { backsFeature, themeNames } from '../src/engine/score';
 import { themesOf } from '../src/engine/themes';
 import { gradeWords, type Grades } from '../src/engine/quality';
 describe('broad tags are not themes (Aetherworks Marvel)', () => {
@@ -111,10 +111,12 @@ describe('broad tags are not themes (Aetherworks Marvel)', () => {
   addCardOtags('Blood Artist', ['death-trigger']);
   it('a lone death-trigger tag is not Aristocrats', () => {
     expect(themesOf(marvel)).not.toContain('aristocrats');
-    expect(featuresOf(marvel)).not.toContain('otag:death-trigger');
-    expect(featuresOf(rejuv)).not.toContain('otag:death-trigger');
+    expect(backsFeature(marvel, 'otag:death-trigger')).toBe(false);
+    expect(backsFeature(rejuv, 'otag:death-trigger')).toBe(false);
+    expect(themeNames(['otag:death-trigger'], marvel)).toEqual([]);
     expect(themesOf(blood)).toContain('aristocrats');
-    expect(featuresOf(blood)).toContain('otag:death-trigger');
+    expect(backsFeature(blood, 'otag:death-trigger')).toBe(true);
+    expect(themeNames(['otag:death-trigger'], blood)).toEqual(['Aristocrats']);
   });
   it('one shared broad tag does not make two cards alike', () => {
     expect(cardSimilarity(marvel, rejuv)).toBeLessThan(0.2);
