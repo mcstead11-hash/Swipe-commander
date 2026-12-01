@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { analyze, type Level } from '../engine/analytics';
-import { fmt, colorName } from '../engine/stats';
+import { fmt, colorName, needsCleanWipe } from '../engine/stats';
 import { ManaCost, ManaSymbol } from './Mana';
 import { tuning } from '../config/tuning';
 import { cached } from '../data/cards';
@@ -73,6 +73,13 @@ export function StatsView() {
   const openCard = card ? cached(card) : undefined;
   const balance = themeBalance(deck);
   const tag = (l: Level) => (LEVEL[l] ? <span className={'level ' + l}>{LEVEL[l]}</span> : null);
+  // Board wipes: at least one should clear every creature, no exceptions for flying or toughness (tuning.wipes).
+  const wipeRow = a.roles.find((x) => x.key === 'wipe');
+  const clean = a.stats.cleanWipes || [];
+  const noCleanWipe = !!wipeRow && needsCleanWipe(a.stats, wipeRow.target) && a.stats.size >= tuning.wipes.noteFrom;
+  const wipeNote = !wipeRow || !wipeRow.target ? ''
+    : clean.length ? `Clears every creature: ${clean.join(', ')}.`
+    : `${wipeRow.cards.length ? 'None of these clears every creature. ' : ''}Most decks want at least one wipe that destroys or exiles all creatures, flyers and big ones too. Swiping more board wipes leads with those.`;
 
   return (
     <div className="pad">
@@ -89,7 +96,7 @@ export function StatsView() {
       {a.roles.map((r) => (
         <div key={r.key}>
           <button className={'bar-button' + (open === 'role:' + r.key ? ' on' : '')} onClick={() => toggle('role:' + r.key)}>
-            <Bar have={r.count} want={r.target} label={<>{r.label} {tag(r.level)}</>} />
+            <Bar have={r.count} want={r.target} label={<>{r.label} {tag(r.level)}{r.key === 'wipe' && noCleanWipe && r.level !== 'light' && <span className="level light">No Full Wipe</span>}</>} />
           </button>
           {open === 'role:' + r.key && (
             <div className="stats-drawer">
@@ -97,6 +104,7 @@ export function StatsView() {
               <div className="row">
                 <button className="btn ghost wide" onClick={() => setSwipeRole(r.key)}>Swipe More {r.label}</button>
               </div>
+              {r.key === 'wipe' && wipeNote && <p className="muted small">{wipeNote}</p>}
               {r.key === 'removal' && a.stats.removalFromCounters > 0 && <p className="muted small">Includes {+a.stats.removalFromCounters.toFixed(1)} from counterspells: in blue, each one past the first {tuning.roles.find((x) => x.key === 'counter')?.target ?? 2} counts as half a removal.</p>}
               {r.cards.length > 0 && <p className="muted small">{r.fromOtags} of {r.cards.length} tagged by Scryfall, the rest read from card text.</p>}
             </div>

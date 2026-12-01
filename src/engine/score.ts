@@ -5,10 +5,10 @@ import type { Baseline, Card, Deck, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
-import { rolesOf, featuresOf, caresAboutType } from './roles';
+import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey, backsFeature } from './themes';
 export { backsFeature };
-import { targets, isControlDeck, type DeckStats } from './stats';
+import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf } from './staples';
 import { failedChecks, checksOf } from './checks';
@@ -54,7 +54,7 @@ export interface ScoreContext {
  * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
  */
 export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
-  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
+  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
@@ -292,6 +292,11 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const label = tuning.roles.find((r) => r.key === gapRole)!.label;
     full && reasons.push(`Fills ${label.toLowerCase()} (${+ctx.stats.roles[gapRole].toFixed(1)} of ${t.roles[gapRole]})`);
   }
+  // No wipe that clears every creature yet (Matt 2026-12-01): unconditional wipes get a nudge.
+  if (roles.includes('wipe') && needsCleanWipe(ctx.stats, t.roles.wipe || 0) && unconditionalWipe(card)) {
+    signals.cleanWipe = 1;
+    full && reasons.push('Wipes every creature, and the deck has no wipe like that yet');
+  }
   if (!roles.length && !card.isLand) signals.noRole = 1;
   // Not a control deck and the counterspells are covered: prefer real removal over more counters.
   if (roles.includes('counter') && !roles.includes('removal') && (ctx.stats.roles.counter || 0) >= (t.roles.counter || 0) && !isControlDeck(ctx.deck)) signals.extraCounter = 1;
@@ -474,6 +479,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const late = tutor ? (tutorCount(ctx.deck) >= T.cap ? P.tutorPenalty : T.late) : P.latePenalty;
     if (!tutor && power.value > 0 && B.phaseRelief[br] !== undefined) early *= B.phaseRelief[br]; // tutors use their own table above
     w.staplePhase = early * (1 - ctx.phase) + late * ctx.phase;
+    if (signals.cleanWipe) {
+      signals.cleanWipe *= ctx.phase;
+      if (!signals.cleanWipe) reasons.splice(reasons.findIndex((r) => r.startsWith('Wipes every')), 1);
+    }
     if (signals.roleGap) {
       signals.roleGap *= ctx.phase;
       if (!signals.roleGap) reasons.splice(reasons.findIndex((r) => r.startsWith('Fills')), 1);

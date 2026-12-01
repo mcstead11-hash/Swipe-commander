@@ -103,6 +103,7 @@ const WIPES_CREATURES = [
   /\bcreatures (?:your opponents control|you don't control)\b[^.]*?\bgets?\s+[-−]/i,
   /\bdamage to each (?:other )?(?:[\w-]+ )?creature|\beach (?:other )?creature deals\b/i,
   /\bsacrifices? all\b[^.]*?\bcreatures?\b/i,
+  /[-−]1\/[-−]1 counters? on each (?:other )?(?:[\w-]+ )?creature/i, // Black Sun's Zenith
 ];
 export function wipesCreatures(card: Card): boolean {
   const text = spellText(card).replace(/\([^)]*\)/g, '');
@@ -111,11 +112,80 @@ export function wipesCreatures(card: Card): boolean {
   return /\boverload\b/i.test(card.oracle) && /\b(?:destroy|exile|return|damage to)\b[^.]*?\btarget (?:[\w-]+ )*?(?:creature|permanent)\b(?!\s+cards?)/i.test(text);
 }
 
+/**
+ * Real card advantage (Matt 2026-12-01): one card has to give you 2+ cards back. Cycling, looting,
+ * rummaging and one-shot cantrips only replace themselves, so they aren't Card Draw. Counts when the card
+ * draws 2+ (or a variable number: "for each", "equal to", X), or draws again and again (whenever /
+ * at the beginning of / an activated ability) without discarding as much. Impulse draw ("exile the top
+ * card ... you may play it") reads the same way. Scryfall's draw tag is broad (cycling and loot
+ * cards carry it), so this runs on tagged cards too. A tagged card whose text never says "draw"
+ * (Fact or Fiction) keeps its tag, unless all it has is cycling.
+ */
+const NUM: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const CYCLING_LINE = /^(?:[\w-]+ )*?(?:[\w-]*cycling)\b(?! abilit)[^.:]*$/i; // Cycling {2}, Basic landcycling {1}{G}, Swampcycling {2}
+const DRAW_AT = /\bdraws? (?:up to )?(?:(that many|an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|x|half(?: that many)?) )?(?:additional )?cards?\b([^.]*)/gi;
+const IMPULSE_AT = /\bexile the top (?:(two|three|four|five|six|seven|x|\d+) )?cards? of (?:your|their|each player's) librar(?:y|ies)[^.]*\.?[^.]*\byou may (?:play|cast)/gi;
+const DISCARD_AT = /\bdiscards? (a|an|one|two|three|four|\d+) cards?/gi;
+const count = (w: string) => NUM[w.toLowerCase()] ?? (Number(w) || 1);
+function lineDraws(line: string): { n: number; variable: boolean } {
+  let n = 0, variable = false;
+  for (const m of line.matchAll(DRAW_AT)) {
+    const w = (m[1] || '').toLowerCase();
+    if (!w || w === 'x' || w.startsWith('that many') || w.startsWith('half') || /^\s*(?:for each|equal to)/i.test(m[2] || '') || /^ equal/.test(m[2] || '')) variable = true;
+    else n += count(w);
+  }
+  for (const m of line.matchAll(IMPULSE_AT)) {
+    if ((m[1] || '').toLowerCase() === 'x') variable = true; else n += m[1] ? count(m[1]) : 1;
+  }
+  return { n, variable };
+}
+export function realDraw(card: Card): boolean | undefined {
+  const raw = spellText(card).replace(/\([^)]*\)/g, '');
+  const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+  const cycles = lines.some((l) => CYCLING_LINE.test(l));
+  const rest = lines.filter((l) => !CYCLING_LINE.test(l));
+  let any = false;
+  // "As an additional cost to cast this spell, discard a card" (Tormenting Voice) costs a card too.
+  const cost = rest.filter((l) => /additional cost/i.test(l)).reduce((t, l) => t + [...l.matchAll(DISCARD_AT)].reduce((u, m) => u + count(m[1]), 0), 0);
+  for (const line of rest) {
+    const { n, variable } = lineDraws(line);
+    if (!n && !variable) continue;
+    any = true;
+    let discards = /additional cost/i.test(line) ? 0 : cost;
+    for (const m of line.matchAll(DISCARD_AT)) discards += count(m[1]);
+    if (variable) return true; // Greater Good, Return of the Wildspeaker, wheels
+    const net = n - discards;
+    if (net >= 2 || (net >= 1 && REPEATS.test(line))) return true;
+  }
+  if (any) return false; // it draws, but only a card for a card (cantrip, loot, rummage)
+  return cycles ? false : undefined; // cycling is all it has; no draw text at all: trust the tag
+}
+
+/**
+ * Unconditional wipe (Matt 2026-12-01): destroys or exiles every creature (or every creature your
+ * opponents control), with no exceptions for flying, toughness, power, color or mana value. Damage and
+ * fixed -N/-N wipes are conditional (toughness); -X/-X with your choice of X (Toxic Deluge) counts.
+ * Bounce doesn't. Conditional wipes are still board wipes, they just don't cover the deck's one must-have.
+ */
+const SWEEP_TYPES = '(?:(?:artifacts?|enchantments?|planeswalkers?|battles?|lands?|tokens?),? (?:and |or )?)*';
+const CLEAN_WIPES = [
+  new RegExp(`\\b(?:destroy|exile)s? (?:all|each) (?:other )?${SWEEP_TYPES}(?:creatures?|nonland permanents?|permanents?)(?:,? (?:and |or )?${SWEEP_TYPES.slice(0, -1)})?(?: (?:your opponents control|you don't control|on the battlefield|target (?:player|opponent) controls))?(?=\\s*(?:[.,;]|and\\b|then\\b|$))`, 'i'),
+  /\b(?:all|each) (?:other )?creatures?(?: your opponents control| you don't control)? gets? [-−]x\/[-−]x\b/i,
+  /\bput (?:x|that many) [-−]1\/[-−]1 counters on each (?:other )?creature\b(?! (?:with|that|without))/i,
+  /\b(?:each player|each opponent|all players|your opponents) sacrifices? all (?:other )?(?:creatures|nonland permanents|permanents)(?: (?:they|you) control)?(?=\s*[.,;])/i,
+];
+export function unconditionalWipe(card: Card): boolean {
+  if (!wipesCreatures(card)) return false;
+  const text = spellText(card).replace(/\([^)]*\)/g, '');
+  return text.split('\n').some((l) => CLEAN_WIPES.some((re) => re.test(l)));
+}
+
 function notReally(card: Card, roles: string[]): string[] {
   const text = spellText(card).replace(/\([^)]*\)/g, '');
   const out = roles.filter((r) => {
     if (r === 'tutor') return !searchesOnlyLands(card); // finding lands is ramp
     if (r === 'wipe') return wipesCreatures(card);
+    if (r === 'draw') return realDraw(card) !== false;
     if (r === 'removal') return !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
     if (r === 'recursion') return !(LAND_BACK.test(text) && !OTHER_BACK.test(text));
     return true;

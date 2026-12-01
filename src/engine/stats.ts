@@ -2,7 +2,7 @@ import { priceOf, isBasicLand } from './budget';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
-import { rolesOf, bracketFlagsOf } from './roles';
+import { rolesOf, bracketFlagsOf, unconditionalWipe } from './roles';
 import type { Combo } from '../sources/spellbook';
 import { relevantCombos } from './combos';
 import { bigManaOf, bigManaWords, type BigMana } from './ramp';
@@ -26,6 +26,8 @@ export interface DeckStats {
   massLandDenial: string[];
   extraTurns: string[];
   tutors: string[];
+  /** Wipes that destroy or exile every creature, no exceptions for flying or toughness (tuning.wipes). */
+  cleanWipes?: string[];
   bigMana?: BigMana; // how top-heavy the deck is (engine/ramp.ts): more and bigger ramp
 }
 
@@ -52,7 +54,7 @@ export function deckStats(deck: Deck): DeckStats {
   const sources: Record<string, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   let realLands = 0, mdfcs = 0, price = 0, mvSum = 0, nonlandCount = 0;
   const nonland: Card[] = [];
-  const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [];
+  const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [], cleanWipes: string[] = [];
   const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n)!, qty: 1 })).filter((x) => x.card)];
   const skipCmdr = deck.budgetSkipCommander ? new Set(deck.commanders) : null;
   for (const { card, qty } of all) {
@@ -79,6 +81,7 @@ export function deckStats(deck: Deck): DeckStats {
     mvSum += card.mv * qty;
     curve[Math.min(6, Math.round(card.mv))] += qty;
     for (const r of rolesOf(card)) if (r in roles) roles[r] += qty;
+    if (unconditionalWipe(card)) cleanWipes.push(card.name);
     for (const sym of card.manaCost.match(/\{[^}]+\}/g) || []) {
       for (const c of 'WUBRG') if (sym.includes(c)) pips[c] += qty;
     }
@@ -95,7 +98,7 @@ export function deckStats(deck: Deck): DeckStats {
     size, nonland, roles, removalFromCounters, curve, realLands, mdfcs,
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
-    gameChangers, massLandDenial, extraTurns, tutors,
+    gameChangers, massLandDenial, extraTurns, tutors, cleanWipes,
     bigMana: bigManaOf(nonland, deck.commanders.map((n) => cached(n)).filter((c): c is Card => !!c)),
   };
 }
@@ -129,6 +132,15 @@ export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'n
   };
 }
 
+/**
+ * The deck still wants a wipe that clears every creature (Matt 2026-12-01: at least 1, tuning.wipes).
+ * A nudge only: the feed and Finish lean toward one, Stats says so, nothing is forced. False when the
+ * deck's board wipe target is 0 or the stats don't know.
+ */
+export function needsCleanWipe(stats: Pick<DeckStats, 'cleanWipes'>, wipeTarget: number): boolean {
+  return !!stats.cleanWipes && wipeTarget > 0 && stats.cleanWipes.length < tuning.wipes.unconditionalMin;
+}
+
 /* ---------- Notes ("light on draw", "heavy on 3-drops") ---------- */
 
 export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: string[]): string[] {
@@ -144,6 +156,7 @@ export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: strin
     if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
     else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`);
   }
+  if (stats.size >= tuning.wipes.noteFrom && needsCleanWipe(stats, t.roles.wipe || 0)) notes.push(tuning.wipes.note);
   const bm = stats.bigMana;
   if (bm?.extraRamp && roleFits('ramp', identity)) notes.push(`Top-heavy (${bigManaWords(bm)}), so aiming for ${t.roles.ramp} ramp and leaning on bigger pieces`);
   stats.curve.forEach((n, mv) => {

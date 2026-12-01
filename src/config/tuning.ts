@@ -24,6 +24,7 @@ export const tuning = {
 
     // Engine signals (computed in src/engine/score.ts)
     roleGap: 3.0, // fills a role that's below its target
+    cleanWipe: 3.0, // wipes every creature and the deck has no such wipe yet (wipes below); phased in like roleGap
     curveFit: 1.0, // its mana value bucket is below the target curve
     curveOver: -1.0, // its mana value bucket is already over target
     affinity: 1.5, // learned from your swipes (this deck + global)
@@ -668,6 +669,20 @@ export const tuning = {
    * oracle-text patterns as a fallback. `target` is the default count
    * used until you import favorite decks (then your average is used).
    */
+  /* ---------- Unconditional board wipes (Matt 2026-12-01) ----------
+   * A deck wants at least one wipe that destroys or exiles every creature, with no exceptions for
+   * flying, toughness and the like (roles.ts unconditionalWipe). Conditional wipes (Whiptongue Hydra,
+   * damage sweepers) still count as board wipes, they just don't cover this one. A nudge, never forced:
+   * with none in the deck, unconditional wipes rank higher in the feed (weights.cleanWipe, phased in
+   * like other staples), Finish treats the wipe role as short and its pick round leads with one,
+   * and Stats says so.
+   */
+  wipes: {
+    unconditionalMin: 1,
+    noteFrom: 60, // deck size before the Overview note shows
+    note: 'No board wipe that clears every creature yet',
+  },
+
   roles: [
     { key: 'ramp', label: 'Ramp', otags: ['ramp'], target: 10,
       patterns: ['add \\{[wubrgc]', 'search your library for (a|up to \\w+) (basic )?lands?', 'add (one|two|three) mana', 'put (a|that) land card onto the battlefield',
@@ -677,7 +692,7 @@ export const tuning = {
     // Cultivate and Path to Exile; otag:card-advantage includes recursion;
     // otag:draw includes one-shot cantrips like Opt or Pentarch Ward).
     { key: 'draw', label: 'Card Draw', otags: ['draw', 'impulse-draw'], excludeOtags: ['cantrip'], target: 10,
-      patterns: ['draw (a|two|three|\\w+) cards?', 'draws? cards? equal', 'exile the top .* you may play'] },
+      patterns: ['draw (a|two|three|\\w+) cards?', 'draws? \\w+ additional cards?', 'draws? cards? equal', 'exile the top .* you may play'] },
     { key: 'removal', label: 'Removal', otags: ['spot-removal', 'removal'], excludeOtags: ['board-wipe', 'sweeper'], target: 8,
       patterns: ['destroy target', 'exile target (creature|artifact|enchantment|permanent|nonland)', 'deals? \\d+ damage to (any )?target', 'return target .* to its owner\'s hand'] },
     { key: 'wipe', label: 'Board Wipes', otags: ['board-wipe', 'sweeper'], target: 3,
