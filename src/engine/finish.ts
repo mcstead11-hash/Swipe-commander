@@ -4,11 +4,11 @@ import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/ty
 import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
-import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck } from './stats';
+import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck, needsCleanWipe } from './stats';
 import { rank, scoreCard, deckFeatureCounts, spiceLevel, type Scored, type ScoreContext } from './score';
 import { popularityOf, themeFitOf, offThemeStaple, freeAllowance, uncappedRole, rampFits, commanderMvOf } from './staples';
 import { comboPieces, comboMode } from './combos';
-import { rolesOf } from './roles';
+import { rolesOf, unconditionalWipe } from './roles';
 
 /** "Finish my deck": fill open slots to 100 with spells (toward role targets), then lands. */
 
@@ -209,7 +209,8 @@ function passesBar(s: Scored, role: string | undefined, spice: number): boolean 
 /** Core roles still under their target (counterspells only in blue control decks). */
 function shortRoles(input: FinishInput, deck: Deck, stats: ReturnType<typeof deckStats>): string[] {
   const t = targets(input.baseline, stats, input.identity);
-  return tuning.balance.roles.filter((r) => (r !== 'counter' || (input.identity.includes('U') && isControlDeck(input.deck))) && (t.roles[r] || 0) > (stats.roles[r] || 0));
+  return tuning.balance.roles.filter((r) => (r !== 'counter' || (input.identity.includes('U') && isControlDeck(input.deck)))
+    && ((t.roles[r] || 0) > (stats.roles[r] || 0) || (r === 'wipe' && needsCleanWipe(stats, t.roles.wipe || 0)))); // no wipe that clears every creature yet
 }
 
 /** A less-played, more on-theme card that can take this staple's slot, or undefined. */
@@ -449,7 +450,7 @@ export function stapleRoles(input: FinishInput, picked: string[] = []): StapleRo
   return R.roles
     .filter((r) => r !== 'counter' || blueControl) // outside control, blue decks lean on real removal
     .map((role) => ({ role, label: tuning.roles.find((x) => x.key === role)?.label || role, have: +(stats.roles[role] || 0).toFixed(1), want: t.roles[role] || 0 }))
-    .filter((r) => r.want > 0 && r.want - r.have >= R.minShort);
+    .filter((r) => r.want > 0 && (r.want - r.have >= R.minShort || (r.role === 'wipe' && needsCleanWipe(stats, r.want))));
 }
 
 /**
@@ -486,7 +487,13 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
   // dip below the bar just enough to fill the round when the pool is thin.
   const n = tuning.finish.rounds.options;
   const good = all.filter((x) => x.ok);
-  return [...good, ...all.filter((x) => !x.ok)].slice(0, n).map((x) => x.s);
+  const out = [...good, ...all.filter((x) => !x.ok)].slice(0, n);
+  // No wipe that clears every creature yet: the round shows at least one (the best one), if the pool has any.
+  if (role === 'wipe' && needsCleanWipe(stats, targets(input.baseline, stats, input.identity).roles.wipe || 0) && !out.some((x) => unconditionalWipe(x.s.card))) {
+    const clean = all.find((x) => x.ok && unconditionalWipe(x.s.card)) || all.find((x) => unconditionalWipe(x.s.card));
+    if (clean) out.splice(Math.min(out.length, n) - (out.length >= n ? 1 : 0), out.length >= n ? 1 : 0, clean);
+  }
+  return out.map((x) => x.s);
 }
 
 /** Merge the accepted adds into the deck's card list (basics stack onto existing copies). */
