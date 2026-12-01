@@ -48,6 +48,7 @@ export const tuning = {
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
     checkGap: 3, // Guided mode: fixes a failed deck check (no win conditions, no answer to indestructible...); see checks below
+    bigRamp: 3, // top-heavy deck (lots of 6+ drops or X spells): ramp that makes 2+ mana or puts lands onto the battlefield goes up, one-mana dorks a bit down (bigMana below)
     rampMisfit: -1, // ramp that doesn't fit the deck: costs as much as the commander, or Cultivate-style fixing in a 1-2 color deck (finish.staples.rampFit)
     stapleCap: -3, // swipe feed: off-theme staple once the deck has its spice share of them (finish.staples.capBySpice); lowered, never hidden
     bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
@@ -342,6 +343,28 @@ export const tuning = {
       rampFit: { anyMvFrom: 6, fixingColors: 3, fixingTopEnd: 4 },
     },
   },
+  /* ---------- Big mana: ramp that scales with the curve (engine/ramp.ts) ----------
+   * Matt 2026-12-01: a deck full of big spells or X spells should ramp more, and ramp bigger (land ramp,
+   * mana doublers, rocks that tap for 2+) to reach high mana. `need` (0-1) rises with the average mana value
+   * of your non-ramp spells (avgFrom to avgFull) or the share of them that are 6+ drops or X spells (shareFrom
+   * to shareFull; an X spell counts xWeight). A commander with {X} in its cost adds commanderX. Judged once
+   * you have minSpells spells. The ramp target grows by up to extraRamp (rounded need × extraRamp), big ramp
+   * scores weights.bigRamp × need (land ramp landShare of that), one-mana dorks smallPenalty × need, and from
+   * relaxFitAt ramp costing as much as the commander still fits (you're ramping into the top end). Nudges only.
+   */
+  bigMana: {
+    minSpells: 12,
+    topMv: 6,
+    xWeight: 1,
+    avgFrom: 3.3, avgFull: 4.3,
+    shareFrom: 0.12, shareFull: 0.3,
+    commanderX: 0.25,
+    extraRamp: 3,
+    landShare: 0.7,
+    smallPenalty: -0.3,
+    relaxFitAt: 0.5,
+  },
+
   /* ---------- Balance: keep the basics on track while you swipe ----------
    * Once staples have started phasing in, every Nth card in the main feed is
    * the best card for the role you're furthest behind on (removal, ramp...),
@@ -566,7 +589,7 @@ export const tuning = {
   /* ---------- Payoffs vs enablers, per theme (engine/themeBalance.ts) ----------
    * Many themes need two kinds of cards: payoffs that reward the thing happening (landfall triggers,
    * death triggers, magecraft) and enablers that make it happen (extra land drops, fetching lands,
-   * sacrifice outlets, cheap spells). For your active themes (goal, vision), the deck's count of each
+   * sacrifice outlets, cheap spells). For your active themes (goal, vision, and themes your own cards show: fromDeck), the deck's count of each
    * is compared with `ratio` (enablers per payoff). When one side runs short, its cards get a boost
    * (weights.themeBalance, gated by Quality like any theme signal) and a "Why this card" line.
    * You can also ask for one side ("More Enablers" / "More Payoffs") from a card's details or the
@@ -577,6 +600,11 @@ export const tuning = {
     minCards: 4, // theme cards in the deck before the balance is judged
     slack: 0.25, // a side within this share of its target isn't short
     manualNeed: 1, // boost (0-1) for the side you asked for
+    // Themes the deck's own cards show, even when you never picked them as a direction (an imported list, Finish,
+    // search adds): a theme that's defining for at least `min` of your spells, and `share` of them, counts as one of
+    // your themes, so its cards fit and its short side (sac outlets for a pile of death triggers) gets surfaced.
+    // At most `max` such themes, most cards first. Broad themes (Creature Spells) never count; themes you turned off stay off.
+    fromDeck: { min: 5, share: 0.12, max: 3 },
     themes: {
       landfall: {
         ratio: 1,
@@ -588,6 +616,13 @@ export const tuning = {
         ratio: 2,
         payoff: { otags: ['token-doubler'], text: ['creature tokens? you control (?:get|have)', 'tokens? you control get', 'whenever (?:you create|one or more) [^.]*tokens?', 'for each (?:creature )?token you control', 'creates? twice that many', 'that many [^.]*tokens are created instead', 'tokens? that\'s a copy of (?:each|that creature)', 'creatures you control get \\+'] },
         enabler: { otags: [], text: ['create (?:a|an|one|two|three|four|five|x|that many|\\d+|a number of)[^.]*creature tokens?', '\\bpopulate\\b'] },
+      },
+      // Death triggers (Blood Artist, Zulaport Cutthroat) need things to die: sac outlets and fodder (creature tokens).
+      // A lone Scryfall death-trigger tag only counts when the card really is Aristocrats ("when this dies" isn't).
+      aristocrats: {
+        ratio: 1.5,
+        payoff: { otags: ['death-trigger'], text: ['whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)', 'whenever a creature dies', 'whenever [^.]*another creature (?:you control )?dies', 'whenever [^.]* or another creature (?:you control )?dies', 'whenever [^.]*\\banother creature\\b[^.]*\\b(?:dies|die)\\b', 'whenever (?:you sacrifice|a player sacrifices) (?:a|another) creature'] },
+        enabler: { otags: ['sacrifice-outlet', 'free-sacrifice-outlet'], text: ['sacrifice (?:another|a|an|x|two) (?:other )?(?:nontoken )?(?:creature|artifact|permanent)s?(?:[^.]*)?:', 'as an additional cost to cast this spell, sacrifice a creature', 'create (?:a|an|one|two|three|four|five|x|that many|\\d+|a number of)[^.]*creature tokens?', '\\bexploit\\b', '\\bcasualty\\b'] },
       },
       sacrifice: {
         ratio: 1.5,
@@ -634,7 +669,8 @@ export const tuning = {
    */
   roles: [
     { key: 'ramp', label: 'Ramp', otags: ['ramp'], target: 10,
-      patterns: ['add \\{[wubrgc]', 'search your library for (a|up to \\w+) (basic )?lands?', 'add (one|two|three) mana', 'put (a|that) land card onto the battlefield'] },
+      patterns: ['add \\{[wubrgc]', 'search your library for (a|up to \\w+) (basic )?lands?', 'add (one|two|three) mana', 'put (a|that) land card onto the battlefield',
+        'twice as much (?:of that )?mana', 'tapped for mana, [^.]*adds? (?:an )?additional', 'adds? (?:one )?additional (?:mana|\\{)'] }, // mana doublers (Mana Reflection, Mirari's Wake)
     // excludeOtags: Scryfall tags are hierarchical, so a parent tag pulls in
     // children we don't want counted (otag:tutor includes land tutors like
     // Cultivate and Path to Exile; otag:card-advantage includes recursion;

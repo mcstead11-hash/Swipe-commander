@@ -21,6 +21,7 @@ import { momentum, steerScore, sideTheme, type Momentum } from './steer';
 import { decoyRelax } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
+import { bigRampSignal, bigManaWords } from './ramp';
 
 export interface Scored {
   card: Card;
@@ -517,8 +518,17 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
   // Ramp that doesn't fit (costs as much as the commander, or Cultivate-style fixing in 1-2 colors) drops a little, unless it's on theme.
+  const bm = ctx.stats.bigMana;
   if (roles.includes('ramp') && themeFitOf(signals) < tuning.finish.staples.onThemeAt
-    && !rampFits(card, commanderMvOf(ctx.deck.commanders, cached), (ctx.identity ?? []).length, ctx.stats.curve[6] || 0)) signals.rampMisfit = 1;
+    && !rampFits(card, commanderMvOf(ctx.deck.commanders, cached), (ctx.identity ?? []).length, ctx.stats.curve[6] || 0, bm?.need)) signals.rampMisfit = 1;
+  // A top-heavy deck (6+ drops, X spells) leans on ramp that makes 2+ mana or puts lands down over one-mana dorks.
+  if (bm && roles.includes('ramp')) {
+    const big = bigRampSignal(card, bm);
+    if (big) {
+      signals.bigRamp = big;
+      if (full && big > 0) reasons.push(`Big ramp for your ${bigManaWords(bm)}`);
+    }
+  }
 
   signals.jitter = hash(card.name + ctx.deck.id + Math.floor(ctx.deck.history.length / tuning.feed.jitterReshuffleEvery));
 

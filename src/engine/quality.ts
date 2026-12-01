@@ -3,7 +3,7 @@ import type { Card, Deck } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { cached } from '../data/cards';
 import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, cardStamp } from './roles';
-import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag } from './themes';
+import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag, isBroadTheme } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
 
 /**
@@ -155,6 +155,7 @@ export function deckThemes(deck: Deck): DeckThemes {
   }
   const A = Q().fit.affinityActiveAt;
   for (const [f, val] of Object.entries(deck.affinity || {})) if (val >= A && (f.startsWith('theme:') || (f.startsWith('otag:') && !isWeakOtag(f.slice(5)))) && themeOfFeature(f)) add(f);
+  for (const k of deckContentThemes(deck)) add('theme:' + k);
   for (const k of off) keys.delete(k);
   // Same themes as last time (most swipes don't change them): reuse the object so per-card caches keep working.
   const sig = [...keys.entries()].map(([k, f]) => k + '=' + f.join(',')).sort().join('|');
@@ -165,6 +166,29 @@ export function deckThemes(deck: Deck): DeckThemes {
   }
   deckThemeCache.set(deck, out);
   return out;
+}
+
+/**
+ * Themes the deck's own spells show (tuning.themeBalance.fromDeck): a theme defining at least `min` of them, and
+ * `share` of them, most cards first. So an imported list or a pile of death triggers you added by search is read
+ * as an Aristocrats deck even if you never picked Aristocrats. Broad themes never count.
+ */
+export function deckContentThemes(deck: Deck, lookup: (n: string) => Card | undefined = cached): string[] {
+  const D = tuning.themeBalance.fromDeck;
+  const counts = new Map<string, number>();
+  let spells = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = lookup(dc.name);
+    if (!c || c.isLand) continue;
+    spells += dc.qty;
+    for (const k of definingThemes(c)) if (!isBroadTheme(k)) counts.set(k, (counts.get(k) || 0) + dc.qty);
+  }
+  return [...counts.entries()]
+    .filter(([, n]) => n >= D.min && n >= D.share * spells)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, D.max)
+    .map(([k]) => k);
 }
 
 /** How strongly a card fits one deck theme (0-1) and how. */

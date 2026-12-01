@@ -10,7 +10,7 @@ import type { Deck } from '../data/types';
  */
 export function biggestGap(stats: DeckStats, baseline: Baseline, identity: string[], deck: Deck): { role: string; have: number; want: number } | undefined {
   const B = tuning.balance;
-  const t = targets(baseline, undefined, identity);
+  const t = targets(baseline, stats, identity); // stats: a top-heavy deck wants more ramp (tuning.bigMana)
   const progress = Math.min(1, stats.nonland.length / B.fullAt);
   let best: { role: string; have: number; want: number } | undefined;
   let bestD = 0;
