@@ -412,6 +412,8 @@ export const tuning = {
     searchesPerCard: 4, // Scryfall searches run from each 🎯 card to find more like it
     targets: 'perfect', // which vision picks count as 🎯 targets: 'perfect' (starred) picks
     otagShare: 0.5, // in similarity, how much shared Scryfall otags count (the rest is features + phrases)
+    weakOtagWeight: 0.25, // a broad tag (a theme's weak otag, e.g. death-trigger) counts this much of a specific one
+    otagMinWeight: 2, // tag share is out of at least this many tags, so one shared tag on a lightly tagged card isn't a match
     otagGroupSize: 8, // tags tested per lookup search (bigger = fewer searches for cards with few tags)
     maxOtagSearches: 5, // otag searches run per 🎯 card to find more like it
     // Scryfall oracle tags checked for 🎯 cards (tagger.scryfall.com). Unknown names just never match.

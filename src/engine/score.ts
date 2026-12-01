@@ -6,7 +6,8 @@ import type { Candidate } from '../sources/types';
 import { fitsIdentity, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf, caresAboutType } from './roles';
-import { themeOfFeature, themeLabel, isThemeKey } from './themes';
+import { themeOfFeature, themeLabel, isThemeKey, backsFeature } from './themes';
+export { backsFeature };
 import { targets, isControlDeck, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf } from './staples';
@@ -73,11 +74,11 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
     if (dc.board !== 'main') continue;
     const c = lookup(dc.name);
     if (!c || c.isLand) continue;
-    for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + dc.qty);
+    for (const f of featuresOf(c)) if (isMechanic(f) && backsFeature(c, f)) m.set(f, (m.get(f) || 0) + dc.qty);
   }
   for (const n of deck.commanders) {
     const c = lookup(n);
-    if (c) for (const f of featuresOf(c)) if (isMechanic(f)) m.set(f, (m.get(f) || 0) + 3); // commander counts extra
+    if (c) for (const f of featuresOf(c)) if (isMechanic(f) && backsFeature(c, f)) m.set(f, (m.get(f) || 0) + 3); // commander counts extra
   }
   const starred = new Set(deck.vision?.starred || []);
   for (const f of [...(deck.vision?.features || []), ...(deck.vision?.goalFeatures || [])]) {
@@ -182,6 +183,7 @@ export const chipKey = (f: string) => {
 export function themeNames(features: string[], card?: Card, max = 3, chosen = false): string[] {
   const seen = new Set<string>(), out: string[] = [];
   for (const f of features) {
+    if (card && !chosen && !backsFeature(card, f)) continue;
     const kind = f.slice(0, f.indexOf(':'));
     const ok = !!themeOfFeature(f) || kind === 'otag' || (kind === 'sub' && (chosen || (!!card && caresAboutType(card, f))));
     if (!ok) continue;
@@ -323,7 +325,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   // Mechanic overlap with your picks (what makes spicy picks still fit)
   if (ctx.deckFeatures && ctx.deckFeatures.size) {
-    const mine = featuresOf(card).filter(isMechanic);
+    const mine = featuresOf(card).filter((f) => isMechanic(f) && backsFeature(card, f));
     let sum = 0;
     const shared: string[] = [];
     for (const f of mine) {
@@ -390,10 +392,12 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (bal) { signals.themeBalance = bal.value; full && reasons.unshift(bal.reason); }
 
   // 🎯 More like the cards you marked "what I'm looking for"
+  let similarTo: string | undefined;
   if (!card.isLand && ctx.deck.vision?.perfect?.length) {
     const targets = ctx.deck.vision.perfect.map((n) => cached(n)).filter(Boolean) as Card[];
     const m = lookingForMatch(card, targets);
     if (m.value > 0) signals.lookingFor = m.value;
+    if (m.target && m.value >= tuning.lookingFor.minToShow) similarTo = m.target.name;
     if (m.target && m.value >= tuning.lookingFor.minToShow) full && reasons.unshift(`Like your 🎯 ${m.target.name}`);
   }
 
@@ -515,6 +519,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   // Quality and Fit: a card has to clear both (tuning.quality).
   const grades = card.isLand ? undefined : gradeCard(card, cand, ctx.deck, signals, ctx.peers);
+  if (grades && similarTo && grades.fitLevel === 'similar') grades.similarTo = similarTo;
   const gated = tuning.quality.on && !!grades;
   const roleCard = roles.some((r) => tuning.phasing.stapleRoles.includes(r));
   const fGate = gated && !roleCard ? grades!.fGate : 1;
