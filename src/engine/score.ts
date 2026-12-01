@@ -553,7 +553,9 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   if (gated) score += want * grades!.qGate + popular * fGate;
   // At higher spice, lead the "why" with synergy and put popularity last.
   if (!full) return { card, score, signals, reasons, roles, grades };
-  const all = [...(cand?.reasons || []), ...tidyReasons(reasons)];
+  // A source line that already names your 🎯 card ("Tagged … like your 🎯 X") makes "Like your 🎯 X" a repeat.
+  const fromSources = cand?.reasons || [];
+  const all = [...fromSources, ...tidyReasons(reasons).filter((r) => !(r.startsWith('Like your 🎯 ') && fromSources.some((s) => s.includes(r.slice(5)))))];
   const ordered = spiceLevel(ctx.deck) >= 3
     ? [...all.filter((r) => !/EDHREC decks|budget list/.test(r)), ...all.filter((r) => /EDHREC decks|budget list/.test(r))]
     : all;

@@ -22,13 +22,27 @@ export function addCardOtags(name: string, tags: string[]) {
   if (!cardOtags.has(n)) cardOtags.set(n, new Set());
   for (const t of tags) cardOtags.get(n)!.add(t);
 }
+/**
+ * Every "search your library for ..." on the card only finds lands (Cultivate, Invasion of Zendikar,
+ * Rampant Rejuvenator). That's ramp, not a tutor. Scryfall's tutor tag covers land searches too
+ * (tutor-land sits under it), so the tag alone can't tell.
+ */
+const SEARCH = /search (?:your|their|his or her) library for ([^.]*?)(?:,|\band\b|\bput\b|\breveal\b|\bthen\b|\.|$)/gim;
+const FINDS_LAND = /\b(?:lands?|forests?|plains|islands?|swamps?|mountains?|deserts?|gates?|caves?)\b/i;
+const FINDS_OTHER = /\b(?:nonland|creature|artifact|enchantment|instant|sorcery|planeswalker|battle|permanent|equipment|aura|legendary|spell)s?\b|^(?:a|an|any|one|up to \w+) cards?\b/i;
+export function searchesOnlyLands(card: Card): boolean {
+  const finds = [...card.oracle.replace(/\([^)]*\)/g, '').matchAll(SEARCH)].map((m) => m[1].trim());
+  return finds.length > 0 && finds.every((f) => FINDS_LAND.test(f) && !FINDS_OTHER.test(f.replace(/\b(?:land|basic land) cards?\b/gi, 'land')));
+}
+
 const otagCache = new WeakMap<Card, { v: number; t: string[] }>();
-/** The card's known otags (shared array: don't mutate). */
+/** The card's known otags (shared array: don't mutate). A land search's "tutor" tag reads as tutor-land. */
 export function otagsOf(card: Card): string[] {
   const hit = otagCache.get(card);
   const v = cardStamp(card);
   if (hit && hit.v === v) return hit.t;
-  const t = [...(cardOtags.get(norm(card.name)) || [])];
+  let t = [...(cardOtags.get(norm(card.name)) || [])];
+  if (t.includes('tutor') && searchesOnlyLands(card)) t = [...new Set(t.map((x) => (x === 'tutor' ? 'tutor-land' : x)))];
   otagCache.set(card, { v, t });
   return t;
 }
@@ -100,6 +114,7 @@ export function wipesCreatures(card: Card): boolean {
 function notReally(card: Card, roles: string[]): string[] {
   const text = spellText(card).replace(/\([^)]*\)/g, '');
   const out = roles.filter((r) => {
+    if (r === 'tutor') return !searchesOnlyLands(card); // finding lands is ramp
     if (r === 'wipe') return wipesCreatures(card);
     if (r === 'removal') return !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
     if (r === 'recursion') return !(LAND_BACK.test(text) && !OTHER_BACK.test(text));
