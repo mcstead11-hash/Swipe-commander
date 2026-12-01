@@ -3,6 +3,7 @@ import type { Card, Deck } from '../data/types';
 import { cached } from '../data/cards';
 import { steeringFeatures } from './roles';
 import { isThemeKey, isBroadTheme, backsFeature } from './themes';
+import { contrast, contrastScore, type Contrast } from './contrast';
 
 /**
  * Steering: your last few swipes push the feed right away.
@@ -38,6 +39,8 @@ export interface Momentum {
   /** Recent accepted cards with their weight and mechanics, for "because you added X". */
   accepts: { name: string; w: number; feats: Set<string> }[];
   idf: (f: string) => number;
+  /** Which of your picks' shared traits you want, learned from skips that had some of them but not all (engine/contrast.ts). */
+  contrast?: Contrast;
 }
 
 export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
@@ -68,20 +71,25 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
     age++;
   }
   if (!pull.size) return undefined;
-  return { pull, accepts, idf };
+  // Picks share a trait the skips had too (an {X} cost on Hydras and on the skipped non-Hydras): that trait's pull fades.
+  const c = contrast(deck);
+  if (c) for (const [f, d] of c.decoy) { const p = pull.get(f); if (p && p > 0) pull.set(f, p * (1 - S.contrast.damp * d)); }
+  return { pull, accepts, idf, ...(c ? { contrast: c } : {}) };
 }
 
 /** Steering value for a card (-1..1) and the recent accept that pulled it most. */
-export function steerScore(card: Card, m: Momentum): { value: number; because?: string; via?: string } {
+export function steerScore(card: Card, m: Momentum): { value: number; because?: string; via?: string; wanted?: string } {
   const S = tuning.steering;
   const feats = steerFeatures(card);
-  if (!feats.length) return { value: 0 };
+  const ct = m.contrast ? contrastScore(card, m.contrast) : { value: 0 };
+  if (!feats.length && !ct.value) return { value: 0 };
   let s = 0;
   for (const f of feats) {
     const p = m.pull.get(f);
     if (p) s += p * m.idf(f);
   }
-  const value = Math.tanh(s / S.scale);
+  const value = Math.tanh(s / S.scale + ct.value);
+  if (ct.trait && ct.value > 0 && value > 0) return { value, wanted: ct.trait };
   let because: string | undefined, via: string | undefined, best = 0;
   for (const a of m.accepts) {
     let c = 0, top = 0, topF = '';
