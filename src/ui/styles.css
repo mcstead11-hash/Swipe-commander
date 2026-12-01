@@ -576,6 +576,8 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .lands-nudge { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px; margin: 6px 16px 0; padding: 6px 10px; border-radius: 12px;
   font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
 .lands-nudge .link { font-size: 13px; padding: 4px 6px; }
+.lands-arrived { margin-bottom: 4px; animation: lands-in .35s ease-out; }
+@keyframes lands-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .side-theme .link { font-size: 13px; padding: 4px 6px; }
 .side-timer { position: absolute; left: 25%; bottom: 0; width: 50%; height: 2px; border-radius: 2px; background: var(--accent); opacity: .6; transform-origin: left; animation: side-drain linear forwards; }
 @keyframes side-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }

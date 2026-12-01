@@ -80,8 +80,8 @@ const allScores = (card: Card) => cachedScores(card).all;
 /** Every theme the card qualifies for, strongest first, with what earned it. */
 export const themeScores = (card: Card): ThemeScore[] => cachedScores(card).s;
 
-function compute(card: Card): ThemeScore[] {
-  if (card.isLand) return [];
+function compute(card: Card, landsToo = false): ThemeScore[] {
+  if (card.isLand && !landsToo) return [];
   const text = themeText(card);
   const tags = new Set(otagsOf(card));
   const kws = new Set(card.keywords.map((k) => k.toLowerCase()));
@@ -111,6 +111,12 @@ function compute(card: Card): ThemeScore[] {
   });
   return out.sort((a, b) => b.score - a.score);
 }
+
+/**
+ * A land's themes (lands are left out of themeScores so they never define a deck's themes). Used only to tell
+ * whether a land belongs to themes the deck already has, such as a landfall land in a landfall deck.
+ */
+export const landThemes = (card: Card): string[] => card.isLand ? compute(card, true).filter((t) => t.raw >= T.min).map((t) => t.key) : [];
 
 /** Every theme the card has any hint of, even below the bar (a label of last resort). */
 export const weakThemeScores = (card: Card): ThemeScore[] => allScores(card);

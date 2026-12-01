@@ -1,11 +1,13 @@
 import { tuning } from '../config/tuning';
-import type { Color, Deck } from '../data/types';
+import type { Card, Color, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
 import type { DeckStats } from './stats';
 import { landTarget } from './stats';
 import type { Scored } from './score';
 import { featuresOf } from './roles';
 import { pickFixingLands } from './finish';
+import { fitOf, deckThemes } from './quality';
+import { landThemes } from './themes';
 
 /** Nonbasic lands already in the main deck. */
 function nonbasicCount(deck: Deck): number {
@@ -31,17 +33,40 @@ export function landThemed(deck: Deck): boolean {
  * as the deck fills, never past the share of open slots that still need to be lands.
  * `nonbasicRoom` = false once nonbasics are at their cap (an MDFC can still come up).
  */
-export function landShare(deck: Deck, stats: DeckStats, identity: readonly string[]): { share: number; nonbasicRoom: boolean } {
+export function landShare(deck: Deck, stats: DeckStats, identity: readonly string[]): { share: number; nonbasicRoom: boolean; onThemeOnly: boolean } {
   const L = tuning.landFeed;
-  if (stats.size < L.startAt) return { share: 0, nonbasicRoom: false };
+  const onThemeOnly = !spellsFull(stats);
+  if (stats.size < L.startAt) return { share: 0, nonbasicRoom: false, onThemeOnly };
   const target = landTarget(stats);
   const need = target - stats.lands;
   const open = 100 - stats.size;
-  if (need <= 0 || open <= 0) return { share: 0, nonbasicRoom: false };
+  if (need <= 0 || open <= 0) return { share: 0, nonbasicRoom: false, onThemeOnly };
   const t = Math.min(1, (stats.size - L.startAt) / Math.max(1, L.fullAt - L.startAt));
-  const share = Math.min(L.startShare + (L.endShare - L.startShare) * t, need / open);
+  let share = Math.min(L.startShare + (L.endShare - L.startShare) * t, need / open);
+  // While spells are still filling up, only on-theme lands show, and only now and then.
+  if (onThemeOnly) share = Math.min(share, L.onThemeShare);
   const cap = landThemed(deck) ? L.themedMaxNonbasic : identity.length <= 1 ? L.maxNonbasic.mono : L.maxNonbasic.multi;
-  return { share, nonbasicRoom: nonbasicCount(deck) < Math.round(target * cap) };
+  return { share, nonbasicRoom: nonbasicCount(deck) < Math.round(target * cap), onThemeOnly };
+}
+
+/**
+ * Spells fill every slot that isn't for lands: the open slots are no more than the lands still needed
+ * (MDFCs counting 0.5). Derived from the land target, so 38 lands = 62 cards with the commander.
+ */
+export function spellsFull(stats: DeckStats): boolean {
+  const need = Math.ceil(landTarget(stats) - stats.lands - 1e-9);
+  return need > 0 && 100 - stats.size <= need;
+}
+
+/**
+ * A land that's really part of the deck's plan (Fit at least tuning.landFeed.onThemeFit): a landfall payoff,
+ * a land your themes use, or a land with high EDHREC synergy for your commander. Generic duals don't count.
+ */
+export function onThemeLand(card: Card, deck: Deck, signals: Record<string, number> = {}): boolean {
+  if (!card.isLand || isBasic(card.name)) return false;
+  const keys = deckThemes(deck).keys;
+  if (landThemes(card).some((k) => keys.has(k))) return true;
+  return (fitOf(card, deck, signals).v ?? 0) >= tuning.landFeed.onThemeFit - 1e-9;
 }
 
 /**
@@ -49,22 +74,22 @@ export function landShare(deck: Deck, stats: DeckStats, identity: readonly strin
  * than lands still needed, MDFCs counting 0.5), how many lands are still missing. Undefined otherwise.
  */
 export function landsNeeded(stats: DeckStats): number | undefined {
-  if (!tuning.landFeed.alert) return undefined;
-  const need = Math.ceil(landTarget(stats) - stats.lands - 1e-9);
-  const open = 100 - stats.size;
-  return need > 0 && open <= need ? need : undefined;
+  if (!tuning.landFeed.alert || !spellsFull(stats)) return undefined;
+  return Math.ceil(landTarget(stats) - stats.lands - 1e-9);
 }
 
 /**
  * A land slot's card: sometimes a good MDFC from the spell ranking, otherwise one of the best nonbasic
  * lands (fixing-nudged). `valid` filters out anything the feed can't show right now.
+ * `onTheme` (before spells are full): only lands passing it, and no MDFC slot (MDFCs still come up as spells).
  */
 export function pickLandSlot(
   spells: Scored[], lands: Scored[], stats: DeckStats, identity: Color[], nonbasicRoom: boolean,
-  rng: () => number, valid: (name: string) => boolean,
+  rng: () => number, valid: (name: string) => boolean, onTheme?: (r: Scored) => boolean,
 ): Scored | undefined {
   const L = tuning.landFeed;
-  const mdfc = spells.slice(0, L.mdfcDepth).find((r) => r.card.isMdfcLand && valid(r.card.name));
+  if (onTheme) lands = lands.filter(onTheme);
+  const mdfc = onTheme ? undefined : spells.slice(0, L.mdfcDepth).find((r) => r.card.isMdfcLand && valid(r.card.name));
   const okLands = nonbasicRoom ? lands.filter((r) => r.card.isLand && !isBasic(r.card.name) && valid(r.card.name)) : [];
   if (mdfc && (!okLands.length || rng() < L.mdfcShare)) return mdfc;
   if (!okLands.length) return undefined;
