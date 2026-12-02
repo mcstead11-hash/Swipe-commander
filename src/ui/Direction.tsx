@@ -23,7 +23,7 @@ import type { DeckConcept } from '../data/types';
 export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
   const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)"><Icon name="home" size={18} /> Home</button>;
   const deck = useDeck();
-  const { poolCards, pool, loading, updateDeck, addCard, loadGoalCards, loadConceptCards } = useStore();
+  const { poolCards, pool, loading, loadProgress, updateDeck, addCard, loadGoalCards, loadConceptCards } = useStore();
   const [concept, setConcept] = useState<DeckConcept>(deck?.concept || { text: '', rules: [] });
   const [goalLoading, setGoalLoading] = useState(false);
   const [picks, setPicks] = useState<Card[]>([]);
@@ -101,10 +101,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   // Hold the round until every option's image has loaded, so the three appear together.
   const optKey = options.map((o) => o.name).join('|');
   const [imgsReady, setImgsReady] = useState('');
+  const [imgsLoaded, setImgsLoaded] = useState(0);
   useEffect(() => {
+    setImgsLoaded(0);
     if (!options.length) return setImgsReady(optKey);
     let left = options.length, alive = true;
-    const doneOne = () => { if (--left <= 0 && alive) setImgsReady(optKey); };
+    const doneOne = () => { if (!alive) return; setImgsLoaded((n) => n + 1); if (--left <= 0) setImgsReady(optKey); };
     for (const o of options) { const im = new Image(); im.onload = im.onerror = doneOne; im.src = o.images[0] || ''; if (!o.images[0]) doneOne(); }
     const t = setTimeout(() => alive && setImgsReady(optKey), 8000);
     return () => { alive = false; clearTimeout(t); };
@@ -278,7 +280,11 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }
 
   if (!restored || !ready || imgsReady !== optKey) {
-    return <div className="direction-screen"><Loader full text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} /></div>;
+    // Real progress: the deck's card pool is most of the wait, then this round's three card images.
+    const poolPart = ready ? 1 : loading ? loadProgress : 0;
+    const imgPart = ready && options.length ? imgsLoaded / options.length : 0;
+    const progress = round === 0 ? 0.85 * poolPart + 0.15 * imgPart : imgPart;
+    return <div className="direction-screen"><Loader full progress={progress} text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} /></div>;
   }
 
   return (

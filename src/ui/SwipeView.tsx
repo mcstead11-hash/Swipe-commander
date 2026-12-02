@@ -15,7 +15,7 @@ import { landsNeeded } from '../engine/landFeed';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void }) {
   const feed = useFeed(filter);
-  const { swipe, undo, loading, loadMore, superLike, updateDeck } = useStore();
+  const { swipe, undo, loading, loadProgress, loadMore, superLike, updateDeck } = useStore();
   const { stats } = useStats();
   const deck = useDeck();
   const side = feed.side;
@@ -73,7 +73,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter:
         upStrong
         onSwipe={(dir, strong) => cur && swipe(cur.card.name, dir, strong)}
         overlay={
-          loading ? <Loader /> : <div className="empty-note">
+          loading ? <Loader progress={loadProgress} /> : <div className="empty-note">
             {'Nothing left in this feed.'}
             {!loading && filter.kind !== 'lands' && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
           </div>
