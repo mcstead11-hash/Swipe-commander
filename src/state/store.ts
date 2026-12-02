@@ -42,6 +42,7 @@ interface Session {
   poolVersion: number;
   page: number;
   loading: string; // status text while loading, '' when idle
+  loadProgress: number; // 0..1, how far the current load has really got (drives the loader's progress bar)
   loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
   combos: ComboResult;
   identity: Color[];
@@ -165,6 +166,13 @@ export const useStore = create<Store>((set, get) => {
 
   /** Show a loading step, unless the open that asked has been replaced (or the watchdog already gave up on the loader). */
   const step = (gen: number, label: string) => { if (gen === loadGen && get().loading) set({ loading: label }); };
+  /** Move the progress bar forward (never back) for the load that owns the loader. */
+  const progress = (gen: number, p: number) => { if (gen === loadGen && get().loading && p > get().loadProgress) set({ loadProgress: Math.min(1, p) }); };
+  /** Run tasks in parallel, nudging the bar from `from` to `to` as each one settles. */
+  const tracked = <T,>(gen: number, tasks: Promise<T>[], from: number, to: number) => {
+    let done = 0;
+    return Promise.all(tasks.map((t) => t.finally(() => progress(gen, from + ((to - from) * ++done) / tasks.length))));
+  };
 
   const mergeCandidates = async (cands: Candidate[], gen = loadGen) => {
     if (gen !== loadGen) return;
@@ -190,7 +198,7 @@ export const useStore = create<Store>((set, get) => {
 
   return {
     decks: [], favorites: [], packages: STARTER_PACKAGES, baseline: emptyBaseline, settings: defaultSettings,
-    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadWarning: false,
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, loadWarning: false,
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
@@ -237,7 +245,7 @@ export const useStore = create<Store>((set, get) => {
       pulledTags.clear();
       const failedBefore = scryfallFailures;
       let sourceFailed = false;
-      set({ loadWarning: false, pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      set({ loadWarning: false, pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
@@ -247,20 +255,24 @@ export const useStore = create<Store>((set, get) => {
         const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
         const db = await getCards(names);
         if (!current()) return abandon();
+        progress(gen, 0.15);
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
         const ctx = sourceCtx()!;
         step(gen, 'Gathering suggestions…');
-        const results = await Promise.all(
+        const results = await tracked(gen,
           sources.map(async (s) => {
             try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; return []; }
           }),
+          0.15, 0.65,
         );
         if (!current()) return abandon();
         await mergeCandidates(results.flat(), gen);
+        progress(gen, 0.78);
         step(gen, 'Loading lands…');
         const lands = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
         if (!current()) return abandon();
+        progress(gen, 0.9);
         await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })), gen);
         // Basics are always available in the lands section.
         await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
@@ -271,7 +283,7 @@ export const useStore = create<Store>((set, get) => {
         if (gen === loadGen) clearTimeout(loadWatchdog);
       }
       if (!current()) return abandon();
-      set({ loading: '', loadWarning: sourceFailed || scryfallFailures > failedBefore });
+      set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
       if (hasBudget(d)) lowPrices(d);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
@@ -471,13 +483,13 @@ export const useStore = create<Store>((set, get) => {
       if (!ctx || get().loading) return;
       const page = get().page + 1;
       const gen = loadGen;
-      set({ page, loading: 'Finding more cards…' });
+      set({ page, loading: 'Finding more cards…', loadProgress: 0.05 });
       try {
-        const results = await Promise.all(sources.filter((s) => s.more).map((s) => s.more!(ctx, page).catch(() => [])));
+        const results = await tracked(gen, sources.filter((s) => s.more).map((s) => s.more!(ctx, page).catch(() => [])), 0.05, 0.85);
         await mergeCandidates(results.flat(), gen);
       } finally {
         // A deck opened meanwhile owns the loader now.
-        if (gen === loadGen) set({ loading: '' });
+        if (gen === loadGen) set({ loading: '', loadProgress: 1 });
       }
     },
 
@@ -499,9 +511,9 @@ export const useStore = create<Store>((set, get) => {
 
     async addFavorite(f) {
       const favorites = [...get().favorites, { ...f, id: uid() }];
-      set({ favorites, loading: 'Learning from your decks…' });
+      set({ favorites, loading: 'Learning from your decks…', loadProgress: 0.4 });
       const baseline = await computeBaseline(favorites);
-      set({ baseline, loading: '' });
+      set({ baseline, loading: '', loadProgress: 1 });
       persist();
     },
 

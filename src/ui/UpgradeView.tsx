@@ -18,7 +18,7 @@ import { CopyExport } from './CopyExport';
 /** Swipe through cut/add pairs for the deck's upgrade goal. */
 export function UpgradeView() {
   const { deck, stats } = useStats();
-  const { pool, poolCards, baseline, settings, identity, upgradeDismissed, acceptUpgrade, rejectUpgrade, addCard, removeCard, undo, updateDeck, loading } = useStore();
+  const { pool, poolCards, baseline, settings, identity, upgradeDismissed, acceptUpgrade, rejectUpgrade, addCard, removeCard, undo, updateDeck, loading, loadProgress } = useStore();
   const [details, setDetails] = useState(false);
   const [finish, setFinish] = useState(false);
   const [override, setOverride] = useState<Record<string, string>>({});
@@ -63,7 +63,7 @@ export function UpgradeView() {
         labels={{ right: 'Swap', left: 'Keep', up: 'Add, cut later' }}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
-        overlay={loading ? <Loader /> : <div className="empty-note">No more swaps for this goal. Try another goal, or the Swipe tab.</div>}
+        overlay={loading ? <Loader progress={loadProgress} /> : <div className="empty-note">No more swaps for this goal. Try another goal, or the Swipe tab.</div>}
       />
       <div className="swipe-buttons">
         <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo last action">↺</button></Cap>
