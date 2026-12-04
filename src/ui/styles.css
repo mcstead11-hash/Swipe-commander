@@ -25,6 +25,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+/* No double-tap zoom on iPhone: a quick second tap on a row or button used to zoom the page and push the tab bar off screen. */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { font: 15px/1.4 var(--font); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:disabled { opacity: .35; }
@@ -62,7 +64,11 @@ textarea.input { resize: vertical; }
 .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 
 /* App shell */
-.app { display: flex; flex-direction: column; height: 100%; }
+/* Deck screens are pinned to the screen, so the tab bar stays at the bottom even if iPhone Safari scrolls the page
+   (leftover scroll from Home, or the keyboard pushing the page up and not putting it back). Only .content scrolls. */
+.app { display: flex; flex-direction: column; position: fixed; inset: 0; overflow: hidden; }
+.app > .topbar, .app > .tabbar { flex: none; }
+.app > .content { min-height: 0; overscroll-behavior: contain; }
 .topbar { display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; border-bottom: 1px solid var(--line); }
 .topbar .link { font-size: 22px; min-width: 40px; }
 .topbar .title { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -776,6 +782,7 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 .forge-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity .4s; }
 /* Sparks live behind every screen: everything in the app sits above the canvas. */
 #root > :not(.forge-embers) { position: relative; z-index: 1; }
+#root > .app { position: fixed; } /* stays pinned (see .app above), still above the embers */
 body[data-embers='off'] .forge-embers { opacity: 0; }
 
 /* Hammer strike when a card is added. The hammer follows the drag and lands at the Add point. */
