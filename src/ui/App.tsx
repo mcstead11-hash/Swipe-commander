@@ -38,6 +38,26 @@ function LoadWarning({ on }: { on: boolean }) {
   );
 }
 
+/**
+ * iPhone Safari scrolls the whole page to make room for the keyboard and sometimes leaves it scrolled
+ * after the keyboard closes, which hid the tab bar. On the deck screens (which never scroll the page
+ * themselves) put the page back once the keyboard is gone or a field loses focus.
+ */
+function keepPagePinned() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reset = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const editing = document.activeElement?.matches('input, textarea, select, [contenteditable]');
+      if (!editing && document.querySelector('.app') && (window.scrollY || window.scrollX)) window.scrollTo(0, 0);
+    }, 120);
+  };
+  const vv = window.visualViewport;
+  document.addEventListener('focusout', reset);
+  vv?.addEventListener('resize', reset);
+  return () => { clearTimeout(timer); document.removeEventListener('focusout', reset); vv?.removeEventListener('resize', reset); };
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const updateDeck = useStore((s) => s.updateDeck);
@@ -46,6 +66,9 @@ export function App() {
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
+  // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
+  useEffect(() => keepPagePinned(), []);
   return (
     <>
     <LoadWarning on={screen === 'deck'} />
