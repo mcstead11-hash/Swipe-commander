@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { autocomplete, getCard, cached } from '../data/cards';
 import type { Card } from '../data/types';
-import { steeringFeatures } from '../engine/roles';
-import { keyPhrases } from '../engine/similar';
 import { lookupOtags } from '../engine/otags';
-import { isMechanic, featureLabel } from '../engine/score';
+import { lookingForSummary } from '../engine/lookingForSummary';
 import { Sheet, CardDetails } from './Sheets';
 import { CardImage } from './SwipeStack';
 
@@ -28,8 +26,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
   }, [q]);
   if (!deck) return null;
   const perfect = deck.vision?.perfect || [];
-  const themes = preview ? steeringFeatures(preview).filter(isMechanic).slice(0, 5) : [];
-  const phrases = preview ? keyPhrases(preview, 3) : [];
+  const summary = preview ? lookingForSummary(preview, tags || []) : { themes: [], tags: [] };
   return (
     <Sheet onClose={onClose} title="What are you looking for?">
       <p className="muted small">Pick any card that captures what you want. Its themes get perfect-fit weight, so the next cards steer toward it.</p>
@@ -44,8 +41,8 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
           <>
             {preview && (
               <div className="muted small" style={{ width: '100%' }}>
-                {tags === null ? 'Looking up Scryfall tags… ' : tags.length ? <>Scryfall tags: <b>{tags.map((t) => featureLabel('otag:' + t)).join(', ')}</b>. </> : 'No Scryfall tags found. '}
-                Also steers toward: {[...themes.filter((f) => !f.startsWith('otag:')).map(featureLabel), ...phrases.map((p) => `“${p.replace(/~/g, 'this')}”`)].join(', ')}.
+                {summary.themes.length > 0 && <>Steers toward: <b>{summary.themes.join(', ')}</b>. </>}
+                {tags === null ? 'Looking up Scryfall tags…' : summary.tags.length ? <>Scryfall tags: {summary.tags.join(', ')}.</> : !summary.themes.length ? 'Steers toward cards with similar text.' : null}
               </div>
             )}
             <label className="toggle small" style={{ width: '100%' }}><input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />Also add it to the deck</label>

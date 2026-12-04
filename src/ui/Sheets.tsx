@@ -5,6 +5,7 @@ import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached } from '../data/cards';
 import { rolesOf, roleSource } from '../engine/roles';
+import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
 import type { Side } from '../engine/themeBalance';
 import { useStore } from '../state/store';
@@ -57,6 +58,7 @@ const roleLabel = (k: string) => tuning.roles.find((r) => r.key === k)?.label ||
 /** The drill-down: why this card, role tags, price, stats. */
 export function CardDetails({ card, scored, flags = [], actions }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode }) {
   const roles = rolesOf(card);
+  const themes = definingThemes(card);
   return (
     <div className="details">
       <div className="details-head">
@@ -87,6 +89,12 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
         <>
           <h5>Roles <span className="muted small">({roleSource(card) === 'otag' ? 'Scryfall tags' : 'from card text'})</span></h5>
           <div className="tags">{roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>)}</div>
+        </>
+      )}
+      {themes.length > 0 && (
+        <>
+          <h5>Themes</h5>
+          <div className="tags">{themes.map((t) => <span key={t} className="tag">{themeLabel(t)}</span>)}</div>
         </>
       )}
       <p className="oracle"><ManaText text={card.oracle} /></p>
