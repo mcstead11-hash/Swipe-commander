@@ -752,6 +752,15 @@ export const tuning = {
     lowCurveStep: 0.2,
     lowCurveMinSpells: 30,
     minTarget: 36,
+    // Land quality (Matt 2026-12-04: "good lands should still surface, spice should just adjust the variety").
+    // Lands rank on how widely they're played (EDHREC inclusion for this commander, or overall EDHREC rank),
+    // the same at every spice level, so fetches, shocks and other staple duals stay on top. Spice's popularity
+    // and deep-cut weights don't apply to lands. qualityWeight: how much that counts in a land's score.
+    qualityWeight: 4,
+    // Spice only changes variety: this share of land cards (Lands tab and land slots in the main feed) comes from
+    // a little deeper in the land ranking (past the top few, up to varietyDepth) instead of the very best one.
+    varietyBySpice: { 1: 0, 2: 0.1, 3: 0.2, 4: 0.3, 5: 0.4 } as Record<number, number>,
+    varietyDepth: 30,
   },
 
   /* ---------- Lands in the main swipe feed ----------

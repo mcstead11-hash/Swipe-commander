@@ -79,13 +79,26 @@ export function landsNeeded(stats: DeckStats): number | undefined {
 }
 
 /**
+ * Spice only changes land variety, never which lands are good (Matt 2026-12-04): this share of land picks
+ * (tuning.lands.varietyBySpice) comes from a little deeper in the ranking, past the first `skip`, up to
+ * tuning.lands.varietyDepth. Returns that deeper land, or undefined to take the usual best one.
+ * `ranked` is already filtered to lands the feed can show, best first.
+ */
+export function varietyLand<T>(ranked: T[], spice: number, rng: () => number, skip: number): T | undefined {
+  const share = tuning.lands.varietyBySpice[spice] ?? 0;
+  const deep = ranked.slice(skip, tuning.lands.varietyDepth);
+  if (!deep.length || rng() >= share) return undefined;
+  return deep[Math.floor(rng() * deep.length)];
+}
+
+/**
  * A land slot's card: sometimes a good MDFC from the spell ranking, otherwise one of the best nonbasic
  * lands (fixing-nudged). `valid` filters out anything the feed can't show right now.
  * `onTheme` (before spells are full): only lands passing it, and no MDFC slot (MDFCs still come up as spells).
  */
 export function pickLandSlot(
   spells: Scored[], lands: Scored[], stats: DeckStats, identity: Color[], nonbasicRoom: boolean,
-  rng: () => number, valid: (name: string) => boolean, onTheme?: (r: Scored) => boolean,
+  rng: () => number, valid: (name: string) => boolean, onTheme?: (r: Scored) => boolean, spice = 1,
 ): Scored | undefined {
   const L = tuning.landFeed;
   if (onTheme) lands = lands.filter(onTheme);
@@ -93,6 +106,8 @@ export function pickLandSlot(
   const okLands = nonbasicRoom ? lands.filter((r) => r.card.isLand && !isBasic(r.card.name) && valid(r.card.name)) : [];
   if (mdfc && (!okLands.length || rng() < L.mdfcShare)) return mdfc;
   if (!okLands.length) return undefined;
+  const odd = varietyLand(okLands, spice, rng, L.topN);
+  if (odd) return odd;
   const top = pickFixingLands(okLands, L.topN, identity, stats).map((x) => x.s);
   // Best first, but not always the same one: weights 1, 1/2, 1/3...
   const w = top.map((_, i) => 1 / (i + 1));

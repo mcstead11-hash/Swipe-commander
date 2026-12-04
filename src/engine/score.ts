@@ -10,7 +10,7 @@ import { themeOfFeature, themeLabel, isThemeKey, backsFeature } from './themes';
 export { backsFeature };
 import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
-import { offThemeStaple, uncappedRole, rampFits, commanderMvOf } from './staples';
+import { offThemeStaple, uncappedRole, rampFits, commanderMvOf, popularityOf } from './staples';
 import { failedChecks, checksOf } from './checks';
 import { bracketPower, bracketOf, POWER_LABELS } from './power';
 import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept';
@@ -278,6 +278,15 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const reasons: string[] = [];
   const t = targets(ctx.baseline, ctx.stats, ctx.identity);
   const roles = rolesOf(card);
+  // Lands: quality doesn't move with spice (fetches and shocks always surface); spice only adds variety (landFeed.ts).
+  if (card.isLand) {
+    // Popularity counts once, through landQuality; deep cuts and random jitter get no spice boost.
+    for (const k of POPULAR_SIGNALS) w[k] = 0;
+    w['spice.deepcut'] = 0;
+    w.jitter = tuning.weights.jitter;
+    signals.landQuality = popularityOf(card, signals);
+    w.landQuality = tuning.lands.qualityWeight;
+  }
 
   // Role gaps
   let gap = 0, gapRole = '';
@@ -420,7 +429,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Deep cut
   if (!card.edhrecRank || card.edhrecRank > tuning.spice.deepCutRank) {
     signals['spice.deepcut'] = 1;
-    if (spiceLevel(ctx.deck) >= 3) full && reasons.push('Deep cut: rarely played');
+    if (spiceLevel(ctx.deck) >= 3 && !card.isLand) full && reasons.push('Deep cut: rarely played');
   }
 
   // Theme notes

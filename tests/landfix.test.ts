@@ -34,7 +34,8 @@ describe('finish land fixing', () => {
     const nonbasics = plan.adds.filter((a) => a.kind === 'land').map((a) => a.name);
     const fixers = nonbasics.filter((n) => n.startsWith('UB Dual') || n === 'Blue Fetch').length;
     expect(fixers).toBeGreaterThan(nonbasics.length / 2); // the blue duals beat more popular colorless/red lands
-    expect(nonbasics.filter((n) => n.startsWith('Utility')).length).toBeLessThanOrEqual(3);
+    // Land quality ranks top-10 utility lands high now (spice-proof), so a few more of them make it; duals still lead.
+    expect(nonbasics.filter((n) => n.startsWith('Utility')).length).toBeLessThanOrEqual(4);
     const after = deckStats({ ...d, cards: applyAdds(d.cards, plan.adds) });
     expect(after.size).toBe(100);
     expect(after.sources.U).toBeGreaterThan(after.sources.R);
