@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
-import { rankSteps, finish, pickFeed, spiceOf, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
+import { rankSteps, finish, pickFeed, spiceOf, spiceLevel, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
 import { cached, isBasic } from '../data/cards';
 import type { Card, Deck, Baseline, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -13,7 +13,7 @@ import { feedStaplesCapped } from '../engine/finish';
 import { comboPieces, comboBadge } from '../engine/combos';
 import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
-import { landShare, pickLandSlot, onThemeLand } from '../engine/landFeed';
+import { landShare, pickLandSlot, onThemeLand, varietyLand } from '../engine/landFeed';
 import type { Color } from '../data/types';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
@@ -201,14 +201,23 @@ function useFeedInner(filter: FeedFilter) {
     const n0 = deck.swipeCount ?? 0;
     const pick = (taken: Set<string>, offset: number) => {
       const avail = ranked.filter((r) => !taken.has(r.card.name));
-      if (lands) return avail.find((r) => !isBasic(r.card.name) && valid(r.card.name))?.card.name;
+      if (lands) {
+        // Best land first; at higher spice some picks come from a little deeper in the list (variety, not worse lands).
+        const ok: Scored[] = [];
+        for (const r of avail) {
+          if (!isBasic(r.card.name) && valid(r.card.name)) ok.push(r);
+          if (ok.length >= tuning.lands.varietyDepth) break;
+        }
+        const odd = varietyLand(ok, spiceLevel(deck), seeded((n0 + offset + 1) * 15485863 + 29), 3);
+        return (odd ?? ok[0])?.card.name;
+      }
       const d = offset ? { ...deck, swipeCount: n0 + offset } : deck;
       // Land slot: its own roll per swipe position, so undo and re-ranks land on the same answer.
       if (land.share > 0) {
         const roll = seeded((n0 + offset + 1) * 104729 + 17);
         if (roll() < land.share) {
           const onTheme = land.onThemeOnly ? (r: Scored) => onThemeLand(r.card, deck, r.signals) : undefined;
-          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid, onTheme);
+          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid, onTheme, spiceLevel(deck));
           if (ls) return ls.card.name;
         }
       }
