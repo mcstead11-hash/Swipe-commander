@@ -457,6 +457,19 @@ export const tuning = {
    * toward their mechanics (Scryfall otags, text themes, keywords), skips push away,
    * newer swipes count more. Weight: weights.steer. Tested with tools/eval (live data).
    */
+  /* ---------- Halfway check-in ----------
+   * Once per deck, when about half the spell slots are filled from the swipe feed, a sheet shows what the
+   * deck leans toward so far (its top themes, from the cards in it) next to the themes you chose, so you can
+   * keep going, steer toward or away from a theme, or redo the direction. A nudge: one tap closes it for good.
+   */
+  halfway: {
+    on: true,
+    at: 0.5, // share of the spell slots (100 - commanders - land target) filled when it shows
+    skipPast: 0.75, // a deck already past this share when the feed opens (an import) never gets it
+    themes: 5, // deck themes shown at most
+    thinBelow: 3, // a theme you chose with fewer cards than this is called out as still light
+  },
+
   steering: {
     halfLife: 3, // a swipe this many swipes ago counts half as much as the newest one
     window: 20, // swipes looked back at
