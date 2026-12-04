@@ -399,8 +399,8 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
  * Theme chips: on ones are filled with a ☆ for extra weight, off ones are greyed
  * and a tap turns them on. Off just means "don't prioritize": it never hides cards.
  */
-function ThemeChips({ items, onToggle, onStar }: {
-  items: { key: string; label: string; on: boolean; starred: boolean }[];
+export function ThemeChips({ items, onToggle, onStar }: {
+  items: { key: string; label: string; on: boolean; starred: boolean; count?: number }[];
   onToggle: (key: string, on: boolean) => void;
   onStar: (key: string, star: boolean) => void;
 }) {
@@ -408,7 +408,7 @@ function ThemeChips({ items, onToggle, onStar }: {
     <div className="chips theme-chips">
       {items.map((t) => (
         <span key={t.key} className={'chip theme-chip' + (t.on ? ' on' : ' off') + (t.starred ? ' star' : '')}>
-          <button aria-pressed={t.on} onClick={() => onToggle(t.key, !t.on)}>{t.label}</button>
+          <button aria-pressed={t.on} onClick={() => onToggle(t.key, !t.on)}>{t.label}{t.count !== undefined && <span className="chip-count">{t.count}</span>}</button>
           {t.on && <button className="theme-star" aria-label={t.starred ? `Remove extra weight from ${t.label}` : `Give ${t.label} extra weight`} onClick={() => onStar(t.key, !t.starred)}>{t.starred ? '★' : '☆'}</button>}
         </span>
       ))}

@@ -119,7 +119,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
       <main className="content">
-        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} />)}
+        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} onEditVision={() => setScreen('direction')} />)}
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}

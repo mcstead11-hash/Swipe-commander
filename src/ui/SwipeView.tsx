@@ -1,5 +1,5 @@
 import { hasBudget, priceLabel, priceTone } from '../engine/budget';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
@@ -12,8 +12,10 @@ import { SpiceControl } from './Spice';
 import { BudgetPill } from './Budget';
 import { useStats } from './hooks';
 import { landsNeeded } from '../engine/landFeed';
+import { halfwayDue } from '../engine/halfway';
+import { HalfwayCheck } from './Halfway';
 
-export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void }) {
+export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
   const { swipe, undo, loading, loadProgress, loadMore, superLike, updateDeck } = useStore();
   const { stats } = useStats();
@@ -29,6 +31,14 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter:
       : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
   };
   const [details, setDetails] = useState(false);
+  // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).
+  const [halfway, setHalfway] = useState(false);
+  const halfwayNow = filter.kind === 'main' && !!deck && !!stats && !details && !loading && halfwayDue(deck, stats);
+  useEffect(() => {
+    if (!halfwayNow) return;
+    setHalfway(true);
+    updateDeck({ halfwayCheck: true });
+  }, [halfwayNow]);
   // Spells are full: the rest of the deck is lands. Hidden with ✕ until the number changes.
   const needLands = filter.kind === 'main' && stats ? landsNeeded(stats) : undefined;
   const [hideLandsAt, setHideLandsAt] = useState<number>();
@@ -94,6 +104,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands }: { filter:
         <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile" disabled={!cur}>?</button></Cap>
         <Cap label="Add"><button className="round yes" {...addPress} aria-label="Add" title="Add to deck (swipe right). Hold or swipe up: definitely yes, more like this" disabled={!cur}>✓</button></Cap>
       </div>
+      {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} />}
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={cur} flags={flags} actions={

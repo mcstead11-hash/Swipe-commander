@@ -1069,3 +1069,10 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .budget-pill.pace-over .budget-pill-bar span { background: var(--no); }
 .budget-pill.pace-over > span:first-child { color: var(--no); }
 .budget-pop { width: 270px; }
+
+/* Halfway check-in */
+.halfway p { margin: 0 0 12px; }
+.halfway .theme-chips { margin-bottom: 12px; }
+.chip-count { margin-left: 6px; font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
+.halfway-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.halfway-actions .btn { width: 100%; }
