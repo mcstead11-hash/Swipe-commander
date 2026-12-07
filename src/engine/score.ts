@@ -3,7 +3,7 @@ import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
-import { fitsIdentity, norm, cached } from '../data/cards';
+import { fitsIdentity, isPlayable, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey, backsFeature } from './themes';
@@ -260,7 +260,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
   if (passedSignpost(deck, card.name)) return 'passed signpost';
   if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
   if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
-  if (!card.legalCommander) return 'not legal';
+  if (!isPlayable(card)) return 'not legal'; // sticker sheets, tokens, Attractions, banned... (data/cards.ts)
   if (deck.companion) {
     const others = deck.companion.startsWith('Umori') ? deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c) : [];
     const why = companionBlock(card, deck.companion, others);

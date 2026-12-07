@@ -62,6 +62,7 @@ export function trimCard(c: any): Card {
     isMdfcLand: c.layout === 'modal_dfc' && !isLand && /\bLand\b/.test(backType),
     producedMana: c.produced_mana || [],
     legalCommander: c.legalities?.commander === 'legal',
+    layout: c.layout || undefined,
     scryfallUri: c.scryfall_uri || '',
     rarity: c.rarity || undefined,
     set: c.set || undefined,
@@ -71,8 +72,46 @@ export function trimCard(c: any): Card {
   };
 }
 
+
+/* ---------- playable cards ---------- */
+
+/**
+ * Scryfall objects that aren't cards you can put in a deck: sticker sheets, Attractions, tokens,
+ * emblems, art series, oversized and Un (acorn) printings, planes, schemes, dungeons...
+ * They never enter the app's card pool (getCards, search, randomCard, autocomplete drop them).
+ */
+const JUNK_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'planar', 'scheme', 'augment', 'host']);
+const JUNK_TYPES = /\b(Stickers?|Attraction|Contraption|Token|Emblem|Dungeon|Plane|Phenomenon|Scheme|Vanguard|Conspiracy)\b|^Card\b/;
+
+/** Not a real deck card (works on raw Scryfall JSON and on trimmed cards, including old cached ones). */
+export function isJunk(c: { layout?: string; typeLine?: string; type_line?: string; set_type?: string; security_stamp?: string; oversized?: boolean; border_color?: string }): boolean {
+  if (c.layout && JUNK_LAYOUTS.has(c.layout)) return true;
+  if (JUNK_TYPES.test(c.typeLine ?? c.type_line ?? '')) return true;
+  if (c.set_type === 'token' || c.set_type === 'minigame') return true;
+  if (c.security_stamp === 'acorn' || c.oversized || c.border_color === 'silver') return true;
+  return false;
+}
+
+/** The one rule for what may ever be shown or suggested: a real card that's legal in Commander. */
+export function isPlayable(c: Card): boolean {
+  return !isJunk(c) && c.legalCommander;
+}
+
+/** Names seen to be junk, so autocomplete can drop them too. */
+const junkNames = new Set<string>();
+/** Trim raw Scryfall cards, dropping the ones that aren't real deck cards. */
+function trimReal(raw: any[]): Card[] {
+  const out: Card[] = [];
+  for (const r of raw) {
+    if (isJunk(r)) { junkNames.add(norm(r.name || '')); continue; }
+    out.push(trimCard(r));
+  }
+  return out;
+}
+
 function remember(cards: Card[]) {
   for (const c of cards) {
+    if (isJunk(c)) { junkNames.add(norm(c.name)); continue; } // e.g. cached before this filter existed
     mem.set(norm(c.name), c);
     mem.set(norm(frontFace(c.name)), c);
   }
@@ -98,7 +137,7 @@ export async function getCards(names: string[], opts: FetchOpts = {}): Promise<M
     // Cards cached before printing details existed, or whose prices are over a week old, are fetched
     // again; if that fails (offline) the cached copy is still used.
     const stale = new Set(fromDb.filter((c) => isStale(c)).map((c) => norm(c.name)));
-    missing = missing.filter((n) => !mem.has(n) || stale.has(n));
+    missing = missing.filter((n) => (!mem.has(n) && !junkNames.has(n)) || stale.has(n)); // known junk isn't fetched again
   }
   for (let i = 0; i < missing.length; i += 75) {
     const batch = missing.slice(i, i + 75);
@@ -110,7 +149,7 @@ export async function getCards(names: string[], opts: FetchOpts = {}): Promise<M
       }, opts);
       if (!res.ok) continue;
       const json = await res.json();
-      const cards = (json.data || []).map(trimCard) as Card[];
+      const cards = trimReal(json.data || []);
       remember(cards);
       await kvSetMany('cards', cards.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
     } catch {
@@ -199,7 +238,7 @@ export async function search(query: string, pages = 1, order = 'edhrec', opts: F
       const res = await scryfallFetch(url, undefined, opts);
       if (!res.ok) { if (res.status !== 404) complete = false; break; } // 404 = no matches
       const json: any = await res.json();
-      out.push(...(json.data || []).map(trimCard));
+      out.push(...trimReal(json.data || []));
       url = json.has_more ? json.next_page : null;
     } catch {
       complete = false;
@@ -219,7 +258,9 @@ export async function randomCard(query: string): Promise<Card | undefined> {
   try {
     const res = await scryfallFetch(`${API}/cards/random?q=${encodeURIComponent(query)}`);
     if (!res.ok) return undefined;
-    const c = trimCard(await res.json());
+    const raw = await res.json();
+    if (isJunk(raw)) return undefined;
+    const c = trimCard(raw);
     remember([c]);
     return c;
   } catch {
@@ -240,6 +281,7 @@ export async function autocomplete(q: string): Promise<string[]> {
     names = [...new Set([...names, ...more])];
   }
   const f = fold(q);
+  names = names.filter((n) => !junkNames.has(norm(n)) && !(mem.get(norm(n)) && isJunk(mem.get(norm(n))!)));
   return names.sort((a, b) => Number(!fold(a).startsWith(f)) - Number(!fold(b).startsWith(f))).slice(0, 20);
 }
 
