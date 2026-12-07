@@ -63,7 +63,10 @@ export type DeckAction =
   | { kind: 'finish'; before: DeckCard[]; added: number }
   | { kind: 'superLike'; name: string; prevVision?: DeckVision; added: boolean; features: string[] }
   /** Moved between the deck and the Maybe Deck (moving to Maybe also takes off a ★). */
-  | { kind: 'board'; name: string; from: 'main' | 'maybe'; prevVision?: DeckVision };
+  | { kind: 'board'; name: string; from: 'main' | 'maybe'; prevVision?: DeckVision }
+  /** Cut mode: a card cut (to the Maybe Deck, or one copy of a basic) or kept. `before` is the deck entry as it was. */
+  | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; prevVision?: DeckVision }
+  | { kind: 'keep'; name: string };
 
 /** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
 export interface CardPackage {
@@ -110,6 +113,8 @@ export interface Deck {
   directionDraft?: DirectionDraft;
   dismissedThemes?: string[]; // off-goal themes you said no to adding to the goal
   themePrompts?: Record<string, { n: number; at: number }>; // "You keep picking X" declined (✕ or timed out) n times, with at = deck cards in that theme then
+  /** Cut mode: cards you chose to keep while cutting down to 100 (cleared once the deck is back to 100). */
+  cutKept?: string[];
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];

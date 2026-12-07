@@ -1083,3 +1083,8 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .chip-count { margin-left: 6px; font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
 .halfway-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .halfway-actions .btn { width: 100%; }
+/* Cut mode (deck over 100): the Swipe tab shows the deck's own cards, easiest cuts first */
+.cut-count { font-size: 14px; color: var(--muted); }
+.cut-count b { color: var(--accent); font-size: 18px; font-weight: 700; margin-right: 2px; }
+.cut-intro { margin: 8px 20px 0; text-align: center; line-height: 1.35; }
+.cut-why { margin: 2px 20px 0; text-align: center; min-height: 1.4em; line-height: 1.35; }

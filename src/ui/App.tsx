@@ -19,6 +19,8 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
+import { CutView } from './CutView';
+import { cutMode } from '../engine/cut';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -107,6 +109,10 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck?.id, full]);
   useEffect(() => { if (tab !== 'lands') setLandsNote(false); }, [tab]);
+  // Over 100: the Swipe tab becomes cut mode. Once back to 100, forget what was kept so a later cut starts fresh.
+  const cutting = !!deck && !!stats && cutMode(deck, stats);
+  const updateDeck = useStore((s) => s.updateDeck);
+  useEffect(() => { if (deck && stats && !cutting && deck.cutKept) updateDeck({ cutKept: undefined }); }, [cutting, deck?.id]);
 
   useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
   // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
@@ -130,7 +136,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   if (screen === 'home' || !deck)
     return <Home onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished) => { setTab(finished ? 'deck' : 'swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
 
-  const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
+  const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : cutting ? 'Cut' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
     <div className="app">
       <header className="topbar">
@@ -142,7 +148,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
       <main className="content">
-        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} onEditVision={() => setScreen('direction')} />)}
+        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} onEditVision={() => setScreen('direction')} />)}
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}

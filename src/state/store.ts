@@ -61,6 +61,9 @@ interface Actions {
   removeCard(name: string): void;
   setQty(name: string, qty: number): void;
   moveBoard(name: string, board: 'main' | 'maybe'): void;
+  /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
+  cutCard(name: string): void;
+  keepCard(name: string): void;
   /** Takes the ★ off a star pick (no longer a perfect fit). */
   unstar(name: string): void;
   swapCard(outName: string, inName: string): void;
@@ -311,7 +314,7 @@ export const useStore = create<Store>((set, get) => {
 
     updateDeck(patch) {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
-      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned');
+      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept');
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
     },
 
@@ -385,6 +388,26 @@ export const useStore = create<Store>((set, get) => {
       });
     },
 
+    cutCard(name) {
+      mutateDeck((d) => {
+        const dc = d.cards.find((c) => c.name === name && c.board === 'main');
+        if (!dc) return d;
+        const card = cached(name);
+        const many = !!card && canHaveMany(card);
+        let cards: DeckCard[];
+        let toMaybe = false;
+        if (many && dc.qty > 1) cards = d.cards.map((c) => (c === dc ? { ...c, qty: c.qty - 1 } : c));
+        else if (many || d.cards.some((c) => c.name === name && c.board === 'maybe')) cards = d.cards.filter((c) => c !== dc);
+        else { cards = d.cards.map((c) => (c === dc ? { ...c, board: 'maybe' as const } : c)); toMaybe = true; }
+        const vision = unstarVision(d.vision, name);
+        return { ...d, cards, vision, history: [...d.history, { kind: 'cut', name, before: dc, toMaybe, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }] };
+      });
+    },
+
+    keepCard(name) {
+      mutateDeck((d) => ({ ...d, cutKept: [...new Set([...(d.cutKept || []), name])], history: [...d.history, { kind: 'keep', name }] }), false);
+    },
+
     unstar(name) {
       mutateDeck((d) => ({ ...d, vision: unstarVision(d.vision, name) }));
     },
@@ -419,6 +442,7 @@ export const useStore = create<Store>((set, get) => {
       let swipeCount = d.swipeCount ?? 0;
       let vision = d.vision;
       let qualityBars = d.qualityBars;
+      let cutKept = d.cutKept;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
         ({ affinity, global } = reverse(last.features, swipeSignal(last.dir, last.strong) * (last.learnScale ?? 1)));
@@ -455,12 +479,18 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'board') {
         cards = cards.map((c) => (c.name === last.name ? { ...c, board: last.from } : c));
         if (last.prevVision) vision = last.prevVision;
+      } else if (last.kind === 'cut') {
+        const i = cards.findIndex((c) => c.name === last.name && (c.board === 'main' || (last.toMaybe && c.board === 'maybe')));
+        cards = i >= 0 ? cards.map((c, j) => (j === i ? last.before : c)).filter((c, j) => j === i || !(c.name === last.name && c.board === 'main')) : [...cards, last.before];
+        if (last.prevVision) vision = last.prevVision;
+      } else if (last.kind === 'keep') {
+        cutKept = (cutKept || []).filter((n) => n !== last.name);
       } else if (last.kind === 'upgradePair') {
         if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
       set({ settings: { ...settings, globalAffinity: global } });
-      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, history: d.history.slice(0, -1) }));
+      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, history: d.history.slice(0, -1) }));
     },
 
     acceptUpgrade(cut, add) {
