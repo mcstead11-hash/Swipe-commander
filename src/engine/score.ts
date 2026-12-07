@@ -18,7 +18,7 @@ import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { momentum, steerScore, sideTheme, type Momentum } from './steer';
-import { decoyRelax } from './contrast';
+import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
 import { bigRampSignal, bigManaWords } from './ramp';
@@ -642,7 +642,7 @@ export function pickNext(
  * card comes from the strongest theme you're picking outside your deck goal,
  * so a side theme isn't drowned out by the goal boost.
  */
-export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string): Scored | undefined {
+export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string, ahead = 0): Scored | undefined {
   const S = tuning.steering;
   const n = deck.swipeCount ?? 0;
   // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
@@ -663,6 +663,14 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
       const pick = pickNext(off, rng, 0, 1, tuning.feed.sampleTopN * 2);
       if (pick) return pick;
     }
+  }
+  // Split probe: after a pick with several themes, its themes take turns, then lean toward the one you take.
+  const probe = splitProbe(deck);
+  const pt = probe && probeTheme(probe, ahead);
+  if (pt) {
+    const pool = ranked.slice(0, tuning.steering.contrast.probe.reach).filter((r) => !r.card.isLand && hasTheme(r.card, pt));
+    const pick = pickNext(pool, rng, 0, 1);
+    if (pick) return pick;
   }
   return pickNext(ranked, rng, explore, depth);
 }

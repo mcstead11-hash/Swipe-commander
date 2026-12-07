@@ -510,13 +510,26 @@ export const tuning = {
     // types, mechanics, themes, an {X} cost. Steers only, never hides.
     contrast: {
       on: true,
-      minPicks: 2, // recent picks needed before their shared traits count...
-      coreShare: 0.6, // ...and a trait must be on this share of them (recent picks weigh more)
-      fullAt: 1.5, // skip weight (about two recent skips) that share some of those traits but miss another, for full strength
+      window: 30, // swipes looked back at
+      minSkips: 2, // skips that share the same part of a pick before it's learned (a "definitely not" counts alone)
+      blameAt: 0.5, // once the lesson is this strong, a no on a card with only the not-enough part is blamed on fit, not quality
+      pickHalfLife: 12, // a pick this many swipes ago counts half (picks fade slowly: you're still after them)
+      fullAt: 0.9, // skip weight for full strength: one fresh skip that matches part of a pick nearly does it, two do
+      counter: 0.6, // a pick with the not-enough trait but none of the wanted ones weakens the lesson by this much of its weight
       pull: 1.2, // cards with the trait you want get this much extra steering (before tanh, like scale)
       push: 1.2, // cards with only the not-enough trait get pushed this much
       damp: 0.8, // that trait's pull from your picks fades by this share
       relaxFloor: 0.35, // goal/vision boosts on only that trait back off down to this share
+      // After you pick a card with two or more themes, the feed shows each theme in turn (evenly at first), then
+      // leans toward the one you keep taking. Matt: "show equal amounts of either portion, then weight toward one".
+      probe: {
+        on: true,
+        length: 14, // swipes after the pick that the split lasts
+        maxThemes: 3, // themes of the pick that take turns (its strongest ones)
+        newThemeUnder: 3, // a normal pick starts a split when one of its themes has this many deck cards or fewer (swipe up / 🎯 always do)
+        settledAt: 0.72, // once one theme has this share of the split, it's settled: steering takes over
+        reach: 60, // how far down the ranked feed a probe card can come from
+      },
     },
     tagPages: 1, // Scryfall pages (175 most-played) per otag when tagging the pool
     // Mechanic otags looked up for the whole pool when a deck opens, so steering can see them.
