@@ -931,6 +931,8 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .load-warning { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 900; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); box-shadow: var(--shadow-2); font-size: 13px; }
 .load-warning span { flex: 1; }
 .load-warning .link { white-space: nowrap; }
+.land-note { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 899; padding: 7px 14px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 13px; white-space: nowrap; pointer-events: none; animation: land-note-in .2s ease-out; }
+@keyframes land-note-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 /* Finish: staple pick rounds (all 3 cards side by side; hold for details) */
 .staple-head { justify-content: space-between; padding: 0 0 4px; }
 .staple-title { text-align: center; margin: 4px 0 2px; font-size: 20px; }
