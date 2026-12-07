@@ -4,7 +4,8 @@ import { deckStats } from '../src/engine/stats';
 import { seedCards } from '../src/data/cards';
 import { swipeDeck } from '../src/engine/swipe';
 import { bumpOtagVersion, momentum } from '../src/engine/steer';
-import { contrast } from '../src/engine/contrast';
+import { contrast, splitProbe, probeTheme } from '../src/engine/contrast';
+import { pickFeed } from '../src/engine/score';
 import { card, deck, settings, baseline } from './fixtures';
 import type { Candidate } from '../src/sources/types';
 import type { Deck } from '../src/data/types';
@@ -69,10 +70,10 @@ describe('trait contrast: learning which part of your picks you want', () => {
     expect(pos('X Beast 5')).toBeLessThan(pos('Plain Hydra 3'));
   });
 
-  it('a skip that matched one part of your picks and missed another is blamed on fit, not quality', () => {
+  it('once the lesson is clear, a skip with only the not-enough part is blamed on fit, not quality', () => {
     pool();
-    let d = go(deck({ spice: 2 }), [['X Hydra 0', 'right'], ['X Hydra 1', 'right']]);
-    ({ deck: d } = swipeDeck(d, settings, 'X Beast 0', 'left'));
+    let d = go(deck({ spice: 2 }), [['X Hydra 0', 'right'], ['X Hydra 1', 'right'], ['X Burn 0', 'left'], ['X Beast 0', 'left']]);
+    ({ deck: d } = swipeDeck(d, settings, 'X Beast 1', 'left'));
     const last = d.history[d.history.length - 1];
     expect(last.kind === 'swipe' && last.blame).toBe('fit');
   });
@@ -90,5 +91,68 @@ describe('trait contrast: learning which part of your picks you want', () => {
     const picked = go(deck({ spice: 2 }), [['X Hydra 0', 'right'], ['X Hydra 1', 'right'], ['X Hydra 2', 'right']]);
     const d = go(picked, [['X Burn 0', 'left'], ['X Beast 0', 'left']]);
     expect(momentum(d, cards)!.contrast).toBeDefined();
+  });
+
+  it('one pick is enough: a two-mechanic card, then skips that only share one mechanic, teach the other fast', () => {
+    const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
+    for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
+    for (let i = 0; i < 20; i++) cards.push(card(`Counter Card ${i}`, { typeLine: 'Instant', oracle: 'Proliferate. Draw a card.', mv: 2 }));
+    for (let i = 0; i < 60; i++) cards.push(card(`Elf ${i}`, { typeLine: 'Creature — Elf', oracle: 'Vigilance.', mv: 2 }));
+    seedCards(cards);
+    bumpOtagVersion();
+    const cands = new Map<string, Candidate>(cards.map((c) => [c.name, { name: c.name, signals: { 'edhrec.inclusion': 0.3 }, reasons: [] }]));
+    // The pick was a while back, with unrelated swipes after it.
+    let d = go(deck({ spice: 2 }), [['Both Card', 'right'], ['Elf 0', 'left'], ['Elf 1', 'left'], ['Elf 2', 'left'], ['Elf 3', 'left'], ['Elf 4', 'left']]);
+    d = go(d, [['Land Payoff 0', 'left']]);
+    expect(contrast(d)).toBeUndefined(); // one skip could be about that card
+    d = go(d, [['Land Payoff 1', 'left']]);
+    const c1 = contrast(d)!;
+    expect([...c1.want.keys()].some((t) => /prolif/.test(t))).toBe(true);
+    expect(c1.want.has('sub:elf')).toBe(false); // one Elf pick isn't a vote for Elves
+    const r = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []);
+    const top = r.slice(0, 8).map((x) => x.card.name);
+    expect(top.every((n) => n.startsWith('Counter Card'))).toBe(true);
+    expect(r.some((x) => x.card.name === 'Land Payoff 5')).toBe(true); // never hidden
+  });
+
+  it('split probe: after a two-theme pick both themes take turns, then the feed leans toward the one you take', () => {
+    const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
+    for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
+    for (let i = 0; i < 20; i++) cards.push(card(`Counter Card ${i}`, { typeLine: 'Instant', oracle: 'Proliferate. Draw a card.', mv: 2 }));
+    seedCards(cards);
+    bumpOtagVersion();
+    // Landfall cards rank far above proliferate ones (popularity), as in a landfall-heavy pool.
+    const cands = new Map<string, Candidate>(cards.map((c) => [c.name, { name: c.name, signals: { 'edhrec.inclusion': c.name.startsWith('Land') ? 0.9 : 0.05 }, reasons: [] }]));
+    let d = deck({ spice: 2 });
+    ({ deck: d } = swipeDeck(d, settings, 'Both Card', 'right', true)); // swipe up: a strong pick
+    const p0 = splitProbe(d)!;
+    expect(p0.themes).toEqual(expect.arrayContaining(['landfall', 'proliferate']));
+    expect(p0.share[0]).toBeCloseTo(0.5);
+    const feed = (x: typeof d) => rank(cards, cands, { deck: x, stats: deckStats(x), baseline, settings }, []);
+    // The next three cards (current + queued) alternate between the two themes.
+    const r = feed(d);
+    const next = [0, 1, 2, 3].map((k) => pickFeed(r, d, null, () => 0.5, 0, 1, undefined, k)!.card.name);
+    expect(next.filter((n) => n.startsWith('Counter')).length).toBe(2);
+    // Say no to landfall cards and yes to a proliferate one: the split leans to proliferate, then settles.
+    d = go(d, [['Land Payoff 0', 'left'], ['Counter Card 0', 'right']]);
+    const p1 = splitProbe(d)!;
+    const prol = p1.themes.indexOf('proliferate');
+    expect(p1.share[prol]).toBeGreaterThan(0.6);
+    d = go(d, [['Land Payoff 1', 'left'], ['Counter Card 1', 'right']]);
+    const r2 = feed(d);
+    const lean = [0, 1, 2, 3].map((k) => pickFeed(r2, d, null, () => 0.5, 0, 1, undefined, k)!.card.name);
+    expect(lean.filter((n) => n.startsWith('Counter')).length).toBeGreaterThanOrEqual(3); // weighted toward proliferate
+    d = go(d, [['Land Payoff 2', 'left']]);
+    expect(probeTheme(splitProbe(d)!)).toBeUndefined(); // settled: steering + contrast take over
+    const top = feed(d).slice(0, 6).map((x) => x.card.name);
+    expect(top.filter((n) => n.startsWith('Counter')).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('a normal pick whose themes the deck already has plenty of starts no split', () => {
+    const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
+    for (let i = 0; i < 8; i++) cards.push(card(`Land Prolif ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 }));
+    seedCards(cards);
+    const d = go(deck({ spice: 2, cards: Array.from({ length: 8 }, (_, i) => ({ name: `Land Prolif ${i}`, qty: 1, board: 'main' as const })) }), [['Both Card', 'right']]);
+    expect(splitProbe(d)).toBeUndefined();
   });
 });

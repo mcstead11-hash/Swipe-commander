@@ -222,7 +222,7 @@ function useFeedInner(filter: FeedFilter) {
         }
       }
       for (let tries = 0; tries < 4; tries++) {
-        const p = pickFeed(avail, d, m, seeded((deck.history.length + offset) * 7919 + poolVersion + tries), sp.explore, sp.exploreDepth, gapRole)?.card.name;
+        const p = pickFeed(avail, d, m, seeded((deck.history.length + offset) * 7919 + poolVersion + tries), sp.explore, sp.exploreDepth, gapRole, offset)?.card.name;
         if (!p || valid(p)) return p;
         taken.add(p);
         const i = avail.findIndex((r) => r.card.name === p);
