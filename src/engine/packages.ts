@@ -1,7 +1,7 @@
 import { priceOf, money } from './budget';
 import { deckStats } from './stats';
 import type { Card, CardPackage, Deck } from '../data/types';
-import { cached, fitsIdentity, norm } from '../data/cards';
+import { cached, fitsIdentity, isPlayable, norm } from '../data/cards';
 
 /** Base packages: reusable card bundles that drop into any deck whose colors allow them. */
 
@@ -22,7 +22,7 @@ export function planPackage(pkg: CardPackage, deck: Deck, identity: string[]): P
     const card = cached(name);
     if (!card) { plan.unknown.push(name); continue; }
     if (inDeck.has(norm(card.name))) plan.inDeck.push(card.name);
-    else if (!fitsIdentity(card, identity as Card['identity']) || !card.legalCommander) plan.offColor.push(card.name);
+    else if (!fitsIdentity(card, identity as Card['identity']) || !isPlayable(card)) plan.offColor.push(card.name);
     else if (deck.budgetCard && (priceOf(card) ?? 0) > deck.budgetCard) plan.overBudget.push(card.name);
     else plan.add.push(card);
   }

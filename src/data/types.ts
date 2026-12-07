@@ -24,6 +24,8 @@ export interface Card {
   isMdfcLand: boolean; // spell front, land back
   producedMana: string[];
   legalCommander: boolean;
+  /** Scryfall layout (normal, transform, token, art_series...); left out on cards cached before it existed. */
+  layout?: string;
   scryfallUri: string;
   // Printing details for bracket 1 concept rules (left out on cards cached before they existed).
   rarity?: string; // common | uncommon | rare | mythic | special | bonus
