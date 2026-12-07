@@ -54,8 +54,10 @@ export type DeckAction =
       /** deck.qualityBars before this swipe, when it changed them. */
       prevBars?: Record<string, number>;
       /** settings.rejected[name] before this swipe, when it changed (null = had none). */
-      prevReject?: RejectEntry | null }
-  | { kind: 'add'; name: string; features: string[] }
+      prevReject?: RejectEntry | null;
+      /** A basic auto-cut to keep the land count when this added a nonbasic land (engine/basicCut.ts); undo puts it back. */
+      basicCut?: DeckCard }
+  | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
   | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean }

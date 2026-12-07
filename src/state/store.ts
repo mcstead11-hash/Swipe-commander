@@ -21,6 +21,7 @@ import { bumpOtagVersion } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
+import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 
 /** Basics and "any number of cards named …" cards can have several copies. */
 const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
@@ -44,6 +45,8 @@ interface Session {
   loading: string; // status text while loading, '' when idle
   loadProgress: number; // 0..1, how far the current load has really got (drives the loader's progress bar)
   loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
+  /** Quiet note after a basic was auto-cut for a new nonbasic land ("Swapped out a Swamp…"); at = when. */
+  landNote?: { text: string; at: number };
   combos: ComboResult;
   identity: Color[];
   upgradeDismissed: Set<string>;
@@ -324,7 +327,9 @@ export const useStore = create<Store>((set, get) => {
       const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
       const r = swipeDeck(deck()!, get().settings, name, dir, strong, grades);
       set({ settings: r.settings });
-      mutateDeck(() => r.deck);
+      const ac = dir === 'right' && sc ? autoCutBasic(r.deck, sc, get().identity) : { deck: r.deck };
+      mutateDeck(() => ac.deck);
+      if (ac.cut) set({ landNote: { text: basicCutNote(ac.cut), at: Date.now() } });
       if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }
       // Steering pulls in more cards: accepting a card brings its mechanics' other cards into the pool.
       if (dir !== 'left') {
@@ -343,14 +348,20 @@ export const useStore = create<Store>((set, get) => {
       const features = featuresOf(card);
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
       set({ settings: { ...get().settings, globalAffinity: global, ...(board === 'main' ? { rejected: notePick(get().settings.rejected, card.name) } : {}) } });
+      let cut: string | undefined;
       mutateDeck((d) => {
         const cards = [...d.cards];
         if (board === 'main') { const m = cards.findIndex((c) => c.name === card.name && c.board === 'maybe'); if (m >= 0) cards.splice(m, 1); }
         const j = cards.findIndex((c) => c.name === card.name && c.board === board);
         if (j >= 0) cards[j] = { ...cards[j], qty: cards[j].qty + 1 };
         else cards.push({ name: card.name, qty: 1, board, addedBy: by });
-        return { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features } as DeckAction] };
+        const next = { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features } as DeckAction] };
+        if (board !== 'main') return next;
+        const ac = autoCutBasic(next, card, get().identity);
+        if (ac.cut) cut = ac.cut;
+        return ac.deck;
       });
+      if (cut) set({ landNote: { text: basicCutNote(cut), at: Date.now() } });
     },
 
     removeCard(name) {
@@ -489,6 +500,7 @@ export const useStore = create<Store>((set, get) => {
         if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
+      if ((last.kind === 'swipe' || last.kind === 'add') && last.basicCut) cards = restoreBasic(cards, last.basicCut);
       set({ settings: { ...settings, globalAffinity: global } });
       mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, history: d.history.slice(0, -1) }));
     },

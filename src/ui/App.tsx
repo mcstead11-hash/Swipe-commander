@@ -40,6 +40,20 @@ function LoadWarning({ on }: { on: boolean }) {
   );
 }
 
+/** Quiet note after a basic was auto-cut for a new nonbasic land (engine/basicCut.ts). Fades on its own. */
+function LandNote({ on }: { on: boolean }) {
+  const note = useStore((s) => s.landNote);
+  const [shown, setShown] = useState<number | undefined>();
+  useEffect(() => {
+    if (!note) return;
+    setShown(note.at);
+    const t = setTimeout(() => setShown(undefined), tuning.lands.autoCutBasics.noteMs);
+    return () => clearTimeout(t);
+  }, [note]);
+  if (!on || !note || shown !== note.at) return null;
+  return <div className="land-note" role="status">{note.text}</div>;
+}
+
 /**
  * iPhone Safari scrolls the whole page to make room for the keyboard and sometimes leaves it scrolled
  * after the keyboard closes, which hid the tab bar. On the deck screens (which never scroll the page
@@ -74,6 +88,7 @@ export function App() {
   return (
     <>
     <LoadWarning on={screen === 'deck'} />
+    <LandNote on={screen === 'deck'} />
     {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device right now. Keep this tab open and download a backup from your Profile.</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}

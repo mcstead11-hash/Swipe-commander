@@ -313,7 +313,7 @@ export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], 
 }
 
 /** Pips per color for the basics split: the spells' pips plus the commanders' (weighted, you cast them a lot). */
-function basicPips(stats: ReturnType<typeof deckStats>, commanders: string[]): Record<string, number> {
+export function basicPips(stats: ReturnType<typeof deckStats>, commanders: string[]): Record<string, number> {
   const pips = { ...stats.pips };
   const w = tuning.finish.basics.commanderPipWeight;
   for (const n of commanders) {

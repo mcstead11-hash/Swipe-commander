@@ -772,6 +772,10 @@ export const tuning = {
     // a little deeper in the land ranking (past the top few, up to varietyDepth) instead of the very best one.
     varietyBySpice: { 1: 0, 2: 0.1, 3: 0.2, 4: 0.3, 5: 0.4 } as Record<number, number>,
     varietyDepth: 30,
+    // Auto-cut a basic (Matt 2026-12-07): adding a nonbasic land or MDFC to a deck already at its land target
+    // takes one basic out (Lands tab, main feed, search adds). Pip weighted: the basic whose color has the most
+    // sources over its pip-share target goes; colors you cast keep finish.basics.minEach. Undo puts it back.
+    autoCutBasics: { on: true, noteMs: 2600 },
   },
 
   /* ---------- Lands in the main swipe feed ----------
