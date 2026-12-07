@@ -19,8 +19,11 @@ const paths: Record<string, string> = {
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
   back: 'M15 6l-6 6 6 6',
   close: 'M6 6l12 12M18 6L6 18',
+  more: '',
+  view: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
+  down: 'M6 9l6 6 6-6',
 };
-const dots: Record<string, [number, number][]> = { dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
+const dots: Record<string, [number, number][]> = { more: [[6, 12], [12, 12], [18, 12]], dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
 
 export function Icon({ name, size = 22, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
   return (

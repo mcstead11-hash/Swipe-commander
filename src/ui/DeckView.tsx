@@ -1,28 +1,88 @@
 import { useState } from 'react';
 import { useStore } from '../state/store';
-import { cached } from '../data/cards';
+import { cached, fold } from '../data/cards';
 import type { Card, DeckCard } from '../data/types';
 import { useStats, longPress } from './hooks';
 import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
-import { CardImage, GcStamp, Zoomable } from './SwipeStack';
+import { GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
-import { CopyExport } from './CopyExport';
+import { useCopyDeck } from './CopyExport';
 import { LookingForSheet } from './LookingFor';
 import { companionRule, companionBlock } from '../engine/companion';
 import { FinishSheet } from './Finish';
 import { isStarPick } from '../engine/swipe';
+import { rolesOf } from '../engine/roles';
+import { fmt } from '../engine/stats';
+import { money } from '../engine/budget';
+import { tuning } from '../config/tuning';
 import { ManaCost } from './Mana';
+import { Icon } from './Icons';
 
-const GROUPS = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land'];
-function groupOf(c?: Card) {
-  if (!c) return 'Other';
-  const front = c.typeLine.split(' // ')[0];
-  return GROUPS.find((g) => front.includes(g)) || 'Other';
+/* ---------- grouping (like a deck site: by type, mana value or job) ---------- */
+
+export type GroupBy = 'type' | 'mv' | 'role';
+export type SortBy = 'mv' | 'name';
+export type DeckLayout = 'list' | 'grid' | 'stacks';
+
+const TYPES: [string, string][] = [
+  ['Creature', 'Creatures'], ['Planeswalker', 'Planeswalkers'], ['Battle', 'Battles'], ['Instant', 'Instants'],
+  ['Sorcery', 'Sorceries'], ['Artifact', 'Artifacts'], ['Enchantment', 'Enchantments'], ['Land', 'Lands'],
+];
+const frontType = (c: Card) => c.typeLine.split(' // ')[0];
+const isLandCard = (c: Card) => /\bLand\b/.test(frontType(c));
+
+/** The group a card sits in, and that group's sort position. */
+export function groupOf(c: Card | undefined, by: GroupBy): { key: string; order: number } {
+  if (!c) return { key: 'Other', order: 99 };
+  if (by === 'type') {
+    const i = TYPES.findIndex(([t]) => frontType(c).includes(t));
+    return i < 0 ? { key: 'Other', order: 98 } : { key: TYPES[i][1], order: i };
+  }
+  if (isLandCard(c)) return { key: 'Lands', order: 90 };
+  if (by === 'mv') {
+    const mv = Math.min(7, Math.floor(c.mv || 0));
+    return { key: mv === 7 ? 'Mana Value 7+' : `Mana Value ${mv}`, order: mv };
+  }
+  const roles = rolesOf(c);
+  const i = tuning.roles.findIndex((r) => roles.includes(r.key));
+  return i < 0 ? { key: 'Other Spells', order: 80 } : { key: tuning.roles[i].label, order: i };
 }
 
-/** Small art from Scryfall's tiny card image (a few KB), cropped to the art box. */
-const thumbOf = (c?: Card) => c?.images[0]?.replace('/normal/', '/small/');
+export function groupCards(cards: DeckCard[], by: GroupBy, sort: SortBy): { key: string; cards: DeckCard[]; count: number }[] {
+  const groups = new Map<string, { key: string; order: number; cards: DeckCard[] }>();
+  for (const dc of cards) {
+    const g = groupOf(cached(dc.name), by);
+    if (!groups.has(g.key)) groups.set(g.key, { ...g, cards: [] });
+    groups.get(g.key)!.cards.push(dc);
+  }
+  const byName = (a: DeckCard, b: DeckCard) => a.name.localeCompare(b.name);
+  const cmp = sort === 'name' ? byName : (a: DeckCard, b: DeckCard) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0) || byName(a, b);
+  return [...groups.values()].sort((a, b) => a.order - b.order)
+    .map((g) => ({ key: g.key, cards: g.cards.sort(cmp), count: g.cards.reduce((s, c) => s + c.qty, 0) }));
+}
+
+/* ---------- saved view choices ---------- */
+
+type ViewPrefs = { layout: DeckLayout; group: GroupBy; sort: SortBy };
+const PREFS_KEY = 'sf.deckView';
+function loadPrefs(): ViewPrefs {
+  const d: ViewPrefs = { layout: 'list', group: 'type', sort: 'mv' };
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+    const old = localStorage.getItem('sf.deckLayout'); // earlier List / Stacks toggle
+    return {
+      layout: ['list', 'grid', 'stacks'].includes(p.layout) ? p.layout : old === 'stacks' ? 'stacks' : d.layout,
+      group: ['type', 'mv', 'role'].includes(p.group) ? p.group : d.group,
+      sort: ['mv', 'name'].includes(p.sort) ? p.sort : d.sort,
+    };
+  } catch { return d; }
+}
+
+/* ---------- small pieces ---------- */
+
+/** Scryfall's art crop for a card image URL. */
+const artOf = (c?: Card) => c?.images[0]?.replace('/normal/', '/art_crop/');
 
 /** Quiet ★ for star picks (definitely yes, ★ perfect fit, 🎯). */
 const StarMark = () => <span className="star-pick" title="Star pick: a perfect fit that steers your suggestions" aria-label="Star pick">★</span>;
@@ -39,24 +99,27 @@ function MoveBtn({ to, onMove }: { to: 'main' | 'maybe'; onMove: () => void }) {
   );
 }
 
-function Row({ dc, star, onTap, onLong, onHover, onMove }: { dc: DeckCard; star?: boolean; onTap: () => void; onLong: () => void; onHover: (name: string | null, e?: React.MouseEvent) => void; onMove?: () => void }) {
+type CardHandlers = { onTap: () => void; onLong?: () => void; onMove?: () => void };
+
+function Row({ dc, star, onTap, onLong, onHover, onMove }: CardHandlers & { dc: DeckCard; star?: boolean; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
   const card = cached(dc.name);
-  const thumb = thumbOf(card);
+  const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
-    <li className="deck-row" {...longPress(onLong, onTap)} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
-      <Zoomable card={thumb ? card : undefined} className="row-art">{thumb && <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} />}</Zoomable>
-      <span className="name">{dc.qty > 1 && <span className="qty">{dc.qty}×</span>}{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}</span>
+    <li className="deck-row" {...press} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
+      <span className="qty">{dc.qty}</span>
+      <span className="name">{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}</span>
       {card && <ManaCost cost={card.manaCost} />}
       {onMove && <MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} />}
     </li>
   );
 }
 
-/** Stacked view: overlapping card images with the title bar showing; hover lifts the stack below to reveal a card. */
-function StackCard({ dc, star, onTap, onLong, onMove }: { dc: DeckCard; star?: boolean; onTap: () => void; onLong: () => void; onMove?: () => void }) {
+/** Full card image, for the Grid and Stacks views. */
+function Tile({ dc, star, onTap, onLong, onMove, className }: CardHandlers & { dc: DeckCard; star?: boolean; className: string }) {
   const card = cached(dc.name);
+  const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
-    <li className="sc" {...longPress(onLong, onTap)} title={dc.name}>
+    <li className={className} {...press} title={dc.name}>
       {card?.images[0] ? <img src={card.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} /> : <span className="sc-fallback">{dc.name}</span>}
       {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
       {star && <span className="sc-star"><StarMark /></span>}
@@ -64,10 +127,6 @@ function StackCard({ dc, star, onTap, onLong, onMove }: { dc: DeckCard; star?: b
     </li>
   );
 }
-
-type DeckLayout = 'list' | 'stacks';
-const LAYOUT_KEY = 'sf.deckLayout';
-const loadLayout = (): DeckLayout => { try { return localStorage.getItem(LAYOUT_KEY) === 'stacks' ? 'stacks' : 'list'; } catch { return 'list'; } };
 
 /** Desktop only: hovering a row shows the card next to the cursor. */
 function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
@@ -78,115 +137,163 @@ function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
   return <img className="hover-preview" src={card.images[0]} alt="" style={{ left, top }} />;
 }
 
+/** A toolbar button that drops down a small menu; tapping outside closes it. */
+function Menu({ label, icon, open, setOpen, align = 'right', children, primary }: {
+  label: string; icon: string; open: boolean; setOpen: (v: boolean) => void; align?: 'left' | 'right'; children: React.ReactNode; primary?: boolean;
+}) {
+  return (
+    <div className="menu-wrap">
+      <button className={'tool-btn' + (primary ? ' primary' : '') + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
+        <Icon name={icon} size={18} />{primary && <span>{label}</span>}
+      </button>
+      {open && (
+        <>
+          <div className="menu-catch" onClick={() => setOpen(false)} />
+          <div className={'menu ' + align} role="menu" onClick={(e) => { if ((e.target as HTMLElement).closest('[data-close]')) setOpen(false); }}>{children}</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MenuItem({ icon, title, sub, onClick }: { icon: string; title: string; sub?: string; onClick: () => void }) {
+  return (
+    <button className="menu-item" role="menuitem" data-close onClick={onClick}>
+      <span className="menu-icon" aria-hidden>{icon}</span>
+      <span><b>{title}</b>{sub && <span className="muted small">{sub}</span>}</span>
+    </button>
+  );
+}
+
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="menu-choice">
+      <span className="muted small">{label}</span>
+      <div className="seg" role="radiogroup" aria-label={label}>
+        {options.map(([v, l]) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- the Deck tab ---------- */
+
 export function DeckView() {
   const { deck, stats } = useStats();
   const { removeCard, moveBoard, undo, unstar } = useStore();
   const toggle = (dc: DeckCard) => moveBoard(dc.name, dc.board === 'maybe' ? 'main' : 'maybe');
   const [open, setOpen] = useState<string | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
-  const [search, setSearch] = useState(false);
-  const [pkgs, setPkgs] = useState(false);
-  const [playtest, setPlaytest] = useState(false);
-  const [lookingFor, setLookingFor] = useState(false);
-  const [finish, setFinish] = useState(false);
-  const [layout, setLayoutState] = useState<DeckLayout>(loadLayout);
-  const setLayout = (l: DeckLayout) => { setLayoutState(l); try { localStorage.setItem(LAYOUT_KEY, l); } catch { /* private mode */ } };
+  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish'>(null);
+  const [menu, setMenu] = useState<null | 'add' | 'view' | 'more'>(null);
+  const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
+  const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode */ } };
+  const [filter, setFilter] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const flip = (k: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
+  const { copy, copied, label: siteLabel } = useCopyDeck();
   if (!deck || !stats) return null;
-  const main = deck.cards.filter((c) => c.board === 'main');
-  const maybe = deck.cards.filter((c) => c.board === 'maybe');
-  const grouped = new Map<string, DeckCard[]>();
-  for (const dc of main) {
-    const g = groupOf(cached(dc.name));
-    grouped.set(g, [...(grouped.get(g) || []), dc]);
-  }
+
+  const q = fold(filter);
+  const match = (name: string) => !q || fold(name).includes(q);
+  const main = deck.cards.filter((c) => c.board === 'main' && match(c.name));
+  const maybe = deck.cards.filter((c) => c.board === 'maybe' && match(c.name));
+  const cmdrs: DeckCard[] = deck.commanders.filter(match).map((name) => ({ name, qty: 1, board: 'main' } as DeckCard));
+  const groups = [
+    ...(cmdrs.length ? [{ key: deck.commanders.length > 1 ? 'Commanders' : 'Commander', cards: cmdrs, count: cmdrs.length, cmdr: true }] : []),
+    ...groupCards(main, prefs.group, prefs.sort),
+  ];
+  const maybeGroup = { key: 'Maybe Deck', cards: groupCards(maybe, 'type', prefs.sort).flatMap((g) => g.cards), count: maybe.reduce((s, c) => s + c.qty, 0) };
   const star = (name: string) => isStarPick(deck, name);
   const openCard = open ? cached(open) : undefined;
   const openDc = deck.cards.find((c) => c.name === open);
-  return (
-    <div className="pad">
-      <div className="commanders">
-        {deck.commanders.map((n) => {
-          const c = cached(n);
-          return c ? <div key={n} className="cmdr" onClick={() => setOpen(n)}><CardImage card={c} className="thumb" /><span>{n}</span></div> : <div key={n}>{n}</div>;
-        })}
-        {deck.companion && <div className="muted small">Companion: {deck.companion}{companionRule(deck.companion) ? ` · ${companionRule(deck.companion)!.rule}` : ''}</div>}
+  const arts = deck.commanders.map((n) => artOf(cached(n))).filter(Boolean) as string[];
+  const last = deck.history[deck.history.length - 1];
+  const handlers = (dc: DeckCard, cmdr?: boolean): CardHandlers => cmdr
+    ? { onTap: () => setOpen(dc.name) }
+    : { onTap: () => setOpen(dc.name), onLong: () => setSwap(dc.name), onMove: dc.board === 'maybe' || canHover ? () => toggle(dc) : undefined };
+
+  const companionWarning = (() => {
+    if (!companionRule(deck.companion)) return null;
+    const all = [...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)].map((n) => cached(n)).filter((c): c is NonNullable<typeof c> => !!c);
+    const bad = all.map((c) => [c.name, companionBlock(c, deck.companion, all)] as const).filter(([, why]) => why);
+    return bad.length ? (
+      <div className="flag-box">
+        {bad.length} card{bad.length > 1 ? 's' : ''} break {deck.companion!.split(',')[0]}'s rule: {bad.map(([n, why]) => `${n} (${why})`).join(', ')}
       </div>
-      {(() => {
-        if (!companionRule(deck.companion)) return null;
-        const all = [...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)].map((n) => cached(n)).filter((c): c is NonNullable<typeof c> => !!c);
-        const bad = all.map((c) => [c.name, companionBlock(c, deck.companion, all)] as const).filter(([, why]) => why);
-        return bad.length ? (
-          <div className="flag-box">
-            {bad.length} card{bad.length > 1 ? 's' : ''} break {deck.companion!.split(',')[0]}'s rule: {bad.map(([n, why]) => `${n} (${why})`).join(', ')}
-          </div>
-        ) : null;
-      })()}
-      <button className="btn find-btn wide" onClick={() => setLookingFor(true)}>🎯 Find What I'm Looking For<span className="muted small">Search a card, get more like it</span></button>
-      <div className="row">
-        <button className="btn ghost wide" onClick={() => setSearch(true)}>+ Search a Card</button>
-        <button className="btn ghost wide" onClick={() => setPkgs(true)}>+ Add a Package</button>
-      </div>
-      <div className="row">
-        <button className="btn ghost wide" onClick={() => setFinish(true)}>✨ Finish My Deck</button>
-        <button className="btn ghost wide" onClick={() => setPlaytest(true)}>🃏 Playtest Hand</button>
-      </div>
-      <CopyExport />
-      {deck.history[deck.history.length - 1]?.kind === 'finish' && (
-        <button className="link small" onClick={undo}>Undo Finish (remove the {(deck.history[deck.history.length - 1] as { added: number }).added} cards it added)</button>
-      )}
-      {(() => {
-        const last = deck.history[deck.history.length - 1];
-        return last?.kind === 'board'
-          ? <button className="link small" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : 'the Maybe Deck'}</button>
-          : null;
-      })()}
-      <div className="deck-view-bar">
-        <p className="muted small">Tap a card for details. Long-press to find a replacement. ↓ moves it to the Maybe Deck.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
-        <div className="seg" role="tablist" aria-label="Deck view">
-          <button role="tab" aria-selected={layout === 'list'} className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')}>List</button>
-          <button role="tab" aria-selected={layout === 'stacks'} className={layout === 'stacks' ? 'on' : ''} onClick={() => setLayout('stacks')}>Stacks</button>
-        </div>
-      </div>
-      {layout === 'stacks' ? (
-        <div className="deck-stacks">
-          {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
-            <section key={g} className="stack-col">
-              <h5>{g} <span className="muted">{grouped.get(g)!.reduce((s, c) => s + c.qty, 0)}</span></h5>
-              <ul>{grouped.get(g)!.sort((a, b) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0)).map((dc) => <StackCard key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} />)}</ul>
-            </section>
-          ))}
-          {maybe.length > 0 && (
-            <section className="stack-col maybe">
-              <h5>Maybe Deck <span className="muted">{maybe.length}</span></h5>
-              <ul>{maybe.map((dc) => <StackCard key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onMove={() => toggle(dc)} />)}</ul>
-            </section>
-          )}
-        </div>
-      ) : (
-      <div className="deck-groups">
-      {[...GROUPS, 'Other'].filter((g) => grouped.has(g)).map((g) => (
-        <section key={g} className="deck-group">
-          <h5>{g} <span className="muted">{grouped.get(g)!.reduce((s, c) => s + c.qty, 0)}</span></h5>
-          <ul className="deck-list">
-            {grouped.get(g)!.sort((a, b) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0)).map((dc) => (
-              <Row key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} onMove={() => toggle(dc)} />
-            ))}
-          </ul>
-        </section>
-      ))}
-      <section className="deck-group maybe-deck">
-          <h5>Maybe Deck <span className="muted">{maybe.length}</span></h5>
-          {!maybe.length && <p className="muted small">Cards you mark Maybe land here. Tap ↓ on a deck card to move it here, ↑ to move it back.</p>}
-          <ul className="deck-list maybe">
-            {maybe.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onTap={() => setOpen(dc.name)} onLong={() => setSwap(dc.name)} onHover={onHover} onMove={() => toggle(dc)} />)}
-          </ul>
+    ) : null;
+  })();
+
+  const renderGroup = (g: { key: string; cards: DeckCard[]; count: number; cmdr?: boolean }, extra?: string) => {
+    const shut = collapsed.has(g.key) && !q;
+    return (
+      <section key={g.key} className={'deck-group' + (extra ? ' ' + extra : '') + (shut ? ' shut' : '')}>
+        <button className="group-head" onClick={() => flip(g.key)} aria-expanded={!shut}>
+          <span>{g.key}</span><span className="group-count">{g.count}</span><Icon name="down" size={16} className="group-chev" />
+        </button>
+        {!shut && (prefs.layout === 'list'
+          ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={!g.cmdr && star(dc.name)} onHover={onHover} {...handlers(dc, g.cmdr)} />)}</ul>
+          : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={!g.cmdr && star(dc.name)} {...handlers(dc, g.cmdr)} />)}</ul>)}
+        {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{q ? 'No matches.' : 'Cards you mark Maybe land here. Open a deck card and tap To Maybe to park it here.'}</p>}
       </section>
+    );
+  };
+
+  return (
+    <div className="deck-page">
+      <header className="deck-hero" onClick={() => setOpen(deck.commanders[0])}>
+        <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
+        <div className="deck-hero-body">
+          <b className="deck-hero-name">{deck.commanders.join(' + ')}</b>
+          {deck.companion && <span className="small">Companion: {deck.companion}{companionRule(deck.companion) ? ` · ${companionRule(deck.companion)!.rule}` : ''}</span>}
+          <div className="deck-hero-stats">
+            <span><b>{stats.size}</b>/100</span>
+            <span><b>{fmt(stats.lands)}</b> Lands</span>
+            <span><b>{stats.avgMv.toFixed(2)}</b> Avg MV</span>
+            {stats.price > 0 && <span><b>{money(stats.price, undefined, 0)}</b></span>}
+            <span>Bracket <b>{deck.bracket}</b></span>
+          </div>
+        </div>
+      </header>
+      {companionWarning}
+
+      <div className="deck-toolbar">
+        <label className="deck-filter">
+          <Icon name="search" size={16} />
+          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter cards" aria-label="Filter cards in this deck" />
+          {filter && <button className="link" aria-label="Clear filter" onClick={() => setFilter('')}><Icon name="close" size={14} /></button>}
+        </label>
+        <Menu label="Add" icon="plus" primary open={menu === 'add'} setOpen={(v) => setMenu(v ? 'add' : null)}>
+          <MenuItem icon="🎯" title="Find What I'm Looking For" sub="Search a card, get more like it" onClick={() => setSheet('find')} />
+          <MenuItem icon="＋" title="Search a Card" sub="Add one card by name" onClick={() => setSheet('search')} />
+          <MenuItem icon="📦" title="Add a Package" sub="One of your saved card bundles" onClick={() => setSheet('packages')} />
+          <MenuItem icon="✨" title="Finish My Deck" sub="Fill the open slots to 100" onClick={() => setSheet('finish')} />
+        </Menu>
+        <Menu label="View Options" icon="view" open={menu === 'view'} setOpen={(v) => setMenu(v ? 'view' : null)}>
+          <Choice label="View" value={prefs.layout} options={[['list', 'List'], ['grid', 'Grid'], ['stacks', 'Stacks']]} onChange={(layout) => setPrefs({ layout })} />
+          <Choice label="Group By" value={prefs.group} options={[['type', 'Type'], ['mv', 'Mana Value'], ['role', 'Role']]} onChange={(group) => setPrefs({ group })} />
+          <Choice label="Sort By" value={prefs.sort} options={[['mv', 'Mana Value'], ['name', 'Name']]} onChange={(sort) => setPrefs({ sort })} />
+        </Menu>
+        <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
+          <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={copy} />
+          <MenuItem icon="🃏" title="Playtest Hand" sub="Draw a sample opening seven" onClick={() => setSheet('playtest')} />
+        </Menu>
       </div>
-      )}
-      {hover && !open && layout === 'list' && <HoverPreview {...hover} />}
+      {copied && <p className="deck-note small" role="status">✓ Copied. Paste it into {siteLabel}.</p>}
+      {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
+      {last?.kind === 'board' && <button className="link small deck-note" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : 'the Maybe Deck'}</button>}
+
+      <div className={'deck-groups layout-' + prefs.layout}>
+        {groups.map((g) => renderGroup(g))}
+        {q && !groups.length && !maybe.length && <p className="muted small group-empty">No cards match “{filter}”.</p>}
+        {(maybe.length > 0 || !q) && renderGroup(maybeGroup, 'maybe-deck')}
+      </div>
+      <p className="muted small deck-hint">Tap a card for details. Hold it to find a replacement.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
+
+      {hover && !open && prefs.layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
           <CardDetails card={openCard} actions={openDc && (
@@ -202,11 +309,11 @@ export function DeckView() {
         </Sheet>
       )}
       {swap && <SwapSheet name={swap} onClose={() => setSwap(null)} />}
-      {search && <SearchSheet onClose={() => setSearch(false)} />}
-      {pkgs && <ApplyPackageSheet onClose={() => setPkgs(false)} />}
-      {finish && <FinishSheet onClose={() => setFinish(false)} />}
-      {playtest && <PlaytestSheet onClose={() => setPlaytest(false)} />}
-      {lookingFor && <LookingForSheet onClose={() => setLookingFor(false)} />}
+      {sheet === 'search' && <SearchSheet onClose={() => setSheet(null)} />}
+      {sheet === 'packages' && <ApplyPackageSheet onClose={() => setSheet(null)} />}
+      {sheet === 'finish' && <FinishSheet onClose={() => setSheet(null)} />}
+      {sheet === 'playtest' && <PlaytestSheet onClose={() => setSheet(null)} />}
+      {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>
   );
 }
