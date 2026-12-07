@@ -462,6 +462,17 @@ export const tuning = {
    * deck leans toward so far (its top themes, from the cards in it) next to the themes you chose, so you can
    * keep going, steer toward or away from a theme, or redo the direction. A nudge: one tap closes it for good.
    */
+  /** Cut mode (engine/cut.ts): a deck over 100 swaps the Swipe tab for a stack of its own cards, weakest first. */
+  cut: {
+    on: true,
+    roleKeep: 0.35, // added to a card's keep score for each role the deck is at or under its target on (cutting it opens a gap)
+    starKeep: 2, // star picks (★ perfect fit) come last
+    noFit: 0.6, // Fit gate used when the deck has no themes yet
+    basicKeep: -0.5, // keep score of a basic land when the deck has more lands than it needs (extra basics are the easiest cut)
+    nonbasicKeep: 0.25, // nonbasic land floor (plus its play rate) when there are extra lands
+    landKeep: 1.7, // added to every land when the deck isn't over its land target, so spells come up first
+  },
+
   halfway: {
     on: true,
     at: 0.5, // share of the spell slots (100 - commanders - land target) filled when it shows
