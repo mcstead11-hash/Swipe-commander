@@ -1,10 +1,10 @@
 import { formatBlock } from '../engine/pauper';
-import { priceLabel, priceOf, budgetWarning } from '../engine/budget';
+import { priceLabel, priceOf, budgetWarning, currency } from '../engine/budget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { autocomplete, getCard, cached } from '../data/cards';
+import { autocomplete, getCard, cached, refreshLowPrices } from '../data/cards';
 import { rolesOf, roleSource } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
@@ -56,10 +56,22 @@ export function Sheet({ onClose, children, title }: { onClose: () => void; child
 
 const roleLabel = (k: string) => tuning.roles.find((r) => r.key === k)?.label || k;
 
+/** The card's price label, at its cheapest paper printing: looks it up (background lane) unless done this week. */
+function useCheapestPrice(card: Card): string {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let live = true;
+    refreshLowPrices([card.name], currency()).then((n) => { if (live && n) redraw((x) => x + 1); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [card]);
+  return priceLabel(card);
+}
+
 /** The drill-down: why this card, role tags, price, stats. */
 export function CardDetails({ card, scored, flags = [], actions, extra }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode; extra?: React.ReactNode }) {
   const roles = rolesOf(card);
   const themes = definingThemes(card);
+  const price = useCheapestPrice(card);
   return (
     <div className="details">
       <div className="details-head">
@@ -70,7 +82,7 @@ export function CardDetails({ card, scored, flags = [], actions, extra }: { card
           <div className="muted">{card.typeLine}</div>
           <div className="stat-row">
             <span>MV {card.mv}</span>
-            <span>{priceLabel(card)}</span>
+            <span>{price}</span>
             {card.edhrecRank && <span>EDHREC #{card.edhrecRank}</span>}
           </div>
         </div>

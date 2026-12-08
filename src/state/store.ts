@@ -5,7 +5,7 @@ import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality } from '../data/cards';
-import { setCurrency, currency, hasBudget } from '../engine/budget';
+import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures } from '../data/http';
 import { sources } from '../sources';
@@ -164,11 +164,11 @@ export const useStore = create<Store>((set, get) => {
     };
   };
 
-  /** Budget decks: price every card at its cheapest printing (in the background), then re-rank. */
+  /** Price every card at its cheapest paper printing (in the background, deck first), then re-rank if any changed. */
   const lowPrices = (d: Deck) => {
     const names = [...d.commanders, ...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
-    refreshLowPrices(names, currency()).then(() => {
-      if (get().currentDeckId === d.id) set({ poolVersion: get().poolVersion + 1 });
+    refreshLowPrices(names, currency()).then((changed) => {
+      if (changed && get().currentDeckId === d.id) set({ poolVersion: get().poolVersion + 1 });
     }).catch(() => undefined);
   };
 
@@ -299,7 +299,7 @@ export const useStore = create<Store>((set, get) => {
       if (!current()) return abandon();
       set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
-      if (hasBudget(d)) lowPrices(d);
+      lowPrices(d);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
@@ -357,6 +357,9 @@ export const useStore = create<Store>((set, get) => {
     async addCard(name, by, board = 'main') {
       const card = await (async () => cached(name) || (await getCards([name])).get(norm(name)))();
       if (!card) return;
+      const did = get().currentDeckId;
+      // Searched-in cards weren't in the pool's price lookup: price them at their cheapest paper printing too.
+      refreshLowPrices([card.name], currency()).then((n) => { if (n && get().currentDeckId === did) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
       if (!canHaveMany(card) && deck()?.cards.some((c) => c.name === card.name && c.board === board)) return; // Commander is singleton: already there
       const features = featuresOf(card);
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
@@ -589,7 +592,7 @@ export const useStore = create<Store>((set, get) => {
         setCurrency(patch.currency);
         set({ poolVersion: get().poolVersion + 1 }); // re-price the deck and re-rank
         const d = deck();
-        if (d && hasBudget(d)) lowPrices(d);
+        if (d) lowPrices(d);
       }
     },
 

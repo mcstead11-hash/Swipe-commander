@@ -315,7 +315,7 @@ describe('cheapest printing', () => {
     const n = await refreshLowPrices(['Cultivate', 'Rhystic Study', 'Odd Card', 'Forest']);
     expect(n).toBe(1);
     expect(urls.length).toBe(1);
-    expect(urls[0]).toContain('prefer:usd-low');
+    expect(urls[0]).toContain('game:paper prefer:usd-low'); // digital-only printings (MTGO, Arena) never set the price
     expect(urls[0]).toContain('!"Cultivate" or !"Rhystic Study" or !"Odd Card"');
     expect(urls[0]).not.toContain('Forest');
     expect(cached('Cultivate')!.priceUsd).toBe(0.35);
@@ -325,6 +325,18 @@ describe('cheapest printing', () => {
     // Checked recently: no second lookup.
     await refreshLowPrices(['Cultivate', 'Rhystic Study', 'Odd Card']);
     expect(urls.length).toBe(1);
+  });
+
+  it('a digital-only default printing with no price gets its cheapest paper price, even on card objects picked up earlier', async () => {
+    const mtgo = trimCard(raw('Goblin Chirurgeon', { tix: '0.04' }, { set: 'me1', set_name: 'Masters Edition' }));
+    seedCards([mtgo]);
+    expect(priceLabel(mtgo)).toBe('no price');
+    globalThis.fetch = (async () => new Response(JSON.stringify({ object: 'list', has_more: false, data: [
+      raw('Goblin Chirurgeon', { usd: '0.80', eur: '2.33' }, { set: 'fem', set_name: 'Fallen Empires' }),
+    ] }), { status: 200 })) as typeof fetch;
+    expect(await refreshLowPrices(['Goblin Chirurgeon'])).toBe(1);
+    expect(priceLabel(mtgo)).toBe('$0.80'); // the old object (pool, open sheet) reads the new price
+    expect(deckStats({ ...deck(), cards: [{ name: 'Goblin Chirurgeon', qty: 1, board: 'main' }] } as never).price).toBeCloseTo(0.8);
   });
 
   it('a failed lookup keeps the default-printing price and tries again later', async () => {
