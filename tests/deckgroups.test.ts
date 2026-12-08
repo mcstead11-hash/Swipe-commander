@@ -33,3 +33,22 @@ describe('Deck tab grouping', () => {
     expect(groupCards([dc('Grizzly Bears'), dc('Artifact Creature Guy')], 'type', 'name')[0].cards[0].name).toBe('Artifact Creature Guy');
   });
 });
+
+describe('Deck tab commanders', () => {
+  it('leaves commanders out of the card groups (the art header shows them)', async () => {
+    const { deckGroups } = await import('../src/ui/DeckView');
+    const g = deckGroups([dc('Grizzly Bears'), dc('Artifact Creature Guy'), { ...dc('Big Spell'), board: 'maybe' } as DeckCard], ['Artifact Creature Guy'], 'type', 'mv');
+    expect(g.map((x) => x.key)).toEqual(['Creatures']);
+    expect(g[0].cards.map((c) => c.name)).toEqual(['Grizzly Bears']);
+    expect(g.some((x) => x.key.startsWith('Commander'))).toBe(false);
+  });
+  it('opens the commander under the tap; partners split the header in halves', async () => {
+    const { heroPick } = await import('../src/ui/DeckView');
+    const rect = { left: 10, width: 200 };
+    expect(heroPick(['Solo'], 190, rect)).toBe('Solo');
+    expect(heroPick(['Left', 'Right'], 50, rect)).toBe('Left');
+    expect(heroPick(['Left', 'Right'], 150, rect)).toBe('Right');
+    expect(heroPick(['Left', 'Right'], 999, rect)).toBe('Right');
+    expect(heroPick(['Left', 'Right'], 0, rect)).toBe('Left');
+  });
+});

@@ -50,6 +50,18 @@ export function groupOf(c: Card | undefined, by: GroupBy): { key: string; order:
   return i < 0 ? { key: 'Other Spells', order: 80 } : { key: tuning.roles[i].label, order: i };
 }
 
+/** Card groups for the Deck tab. Commanders never get a group: the art header shows them. */
+export function deckGroups(main: DeckCard[], commanders: string[], by: GroupBy, sort: SortBy) {
+  return groupCards(main.filter((c) => c.board === 'main' && !commanders.includes(c.name)), by, sort);
+}
+
+/** Which commander a tap on the art header opens: with partners the art is split in halves, left = first. */
+export function heroPick(commanders: string[], x: number, rect: { left: number; width: number }): string {
+  if (commanders.length < 2 || !rect.width) return commanders[0];
+  const i = Math.min(commanders.length - 1, Math.max(0, Math.floor(((x - rect.left) / rect.width) * commanders.length)));
+  return commanders[i];
+}
+
 export function groupCards(cards: DeckCard[], by: GroupBy, sort: SortBy): { key: string; cards: DeckCard[]; count: number }[] {
   const groups = new Map<string, { key: string; order: number; cards: DeckCard[] }>();
   for (const dc of cards) {
@@ -202,20 +214,17 @@ export function DeckView() {
   const match = (name: string) => !q || fold(name).includes(q);
   const main = deck.cards.filter((c) => c.board === 'main' && match(c.name));
   const maybe = deck.cards.filter((c) => c.board === 'maybe' && match(c.name));
-  const cmdrs: DeckCard[] = deck.commanders.filter(match).map((name) => ({ name, qty: 1, board: 'main' } as DeckCard));
-  const groups = [
-    ...(cmdrs.length ? [{ key: deck.commanders.length > 1 ? 'Commanders' : 'Commander', cards: cmdrs, count: cmdrs.length, cmdr: true }] : []),
-    ...groupCards(main, prefs.group, prefs.sort),
-  ];
+  // Commanders live in the art header (tap it to open them), not in the card groups.
+  const groups = deckGroups(main, deck.commanders, prefs.group, prefs.sort);
   const maybeGroup = { key: 'Maybe Deck', cards: groupCards(maybe, 'type', prefs.sort).flatMap((g) => g.cards), count: maybe.reduce((s, c) => s + c.qty, 0) };
   const star = (name: string) => isStarPick(deck, name);
   const openCard = open ? cached(open) : undefined;
   const openDc = deck.cards.find((c) => c.name === open);
   const arts = deck.commanders.map((n) => artOf(cached(n))).filter(Boolean) as string[];
   const last = deck.history[deck.history.length - 1];
-  const handlers = (dc: DeckCard, cmdr?: boolean): CardHandlers => cmdr
-    ? { onTap: () => setOpen(dc.name) }
-    : { onTap: () => setOpen(dc.name), onLong: () => setSwap(dc.name), onMove: dc.board === 'maybe' || canHover ? () => toggle(dc) : undefined };
+  const handlers = (dc: DeckCard): CardHandlers =>
+    ({ onTap: () => setOpen(dc.name), onLong: () => setSwap(dc.name), onMove: dc.board === 'maybe' || canHover ? () => toggle(dc) : undefined });
+  const partnerOf = open && deck.commanders.length > 1 && deck.commanders.includes(open) ? deck.commanders.find((n) => n !== open) : undefined;
 
   const companionWarning = (() => {
     if (!companionRule(deck.companion)) return null;
@@ -228,7 +237,7 @@ export function DeckView() {
     ) : null;
   })();
 
-  const renderGroup = (g: { key: string; cards: DeckCard[]; count: number; cmdr?: boolean }, extra?: string) => {
+  const renderGroup = (g: { key: string; cards: DeckCard[]; count: number }, extra?: string) => {
     const shut = collapsed.has(g.key) && !q;
     return (
       <section key={g.key} className={'deck-group' + (extra ? ' ' + extra : '') + (shut ? ' shut' : '')}>
@@ -236,8 +245,8 @@ export function DeckView() {
           <span>{g.key}</span><span className="group-count">{g.count}</span><Icon name="down" size={16} className="group-chev" />
         </button>
         {!shut && (prefs.layout === 'list'
-          ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={!g.cmdr && star(dc.name)} onHover={onHover} {...handlers(dc, g.cmdr)} />)}</ul>
-          : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={!g.cmdr && star(dc.name)} {...handlers(dc, g.cmdr)} />)}</ul>)}
+          ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
+          : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
         {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{q ? 'No matches.' : 'Cards you mark Maybe land here. Open a deck card and tap To Maybe to park it here.'}</p>}
       </section>
     );
@@ -245,10 +254,12 @@ export function DeckView() {
 
   return (
     <div className="deck-page">
-      <header className="deck-hero" onClick={() => setOpen(deck.commanders[0])}>
+      <header className="deck-hero" role="button" aria-label={`Open ${deck.commanders.join(' and ')}`} onClick={(e) => setOpen(heroPick(deck.commanders, e.clientX, e.currentTarget.getBoundingClientRect()))}>
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">
-          <b className="deck-hero-name">{deck.commanders.join(' + ')}</b>
+          <b className="deck-hero-name">{deck.commanders.map((n, i) => (
+            <span key={n}>{i > 0 && ' + '}<span className="deck-hero-cmdr" onClick={(e) => { e.stopPropagation(); setOpen(n); }}>{n}</span></span>
+          ))}</b>
           {deck.companion && <span className="small">Companion: {deck.companion}{companionRule(deck.companion) ? ` · ${companionRule(deck.companion)!.rule}` : ''}</span>}
           <div className="deck-hero-stats">
             <span><b>{stats.size}</b>/100</span>
@@ -298,7 +309,9 @@ export function DeckView() {
       {hover && !open && prefs.layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
-          <CardDetails card={openCard} actions={openDc && (
+          <CardDetails card={openCard} actions={partnerOf ? (
+            <button className="btn ghost" onClick={() => setOpen(partnerOf)}>See {partnerOf.split(',')[0]}</button>
+          ) : openDc && (
             <>
               {openDc.board === 'maybe'
                 ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to Deck</button>
