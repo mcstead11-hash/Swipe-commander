@@ -152,4 +152,19 @@ describe('hits', () => {
     expect(hitClauses(cult)).toEqual([]);
     expect(hitClauses(C('Two?', 'Creature', 'Whenever a creature or artifact you control enters, scry 1.'))[0].label).toBe('Creatures or artifacts');
   });
+  it('graveyard recursion targets (Matt 2026-12-08)', () => {
+    const titan = C('Sun Titan', 'Creature — Giant', 'Vigilance\nWhenever Sun Titan enters or attacks, you may return target permanent card with mana value 3 or less from your graveyard to the battlefield.');
+    const n = names(titan, pool)!;
+    expect(n).toContain('Sol Ring');
+    expect(n).toContain('Forest');
+    expect(n).not.toContain('Counterspell');
+    expect(n).not.toContain('Craterhoof Behemoth');
+    expect(hitClauses(titan)[0].label).toBe('Permanent cards with mana value 3 or less to bring back');
+    const sev = C('Sevinne\'s Reclamation', 'Sorcery', 'Return all permanent cards with mana value 3 or less from your graveyard to the battlefield. If this spell was cast from a hand, you may copy it.');
+    expect(names(sev, pool)).toEqual(n);
+    const rean = C('Reanimate', 'Sorcery', 'Put target creature card from a graveyard onto the battlefield under your control. You lose life equal to its mana value.');
+    expect(names(rean, pool)).toEqual(['Craterhoof Behemoth', 'Llanowar Elves', 'Mirror Entity']);
+    expect(hitClauses(C('Regrowth', 'Sorcery', 'Return target card from your graveyard to your hand.'))).toEqual([]);
+    expect(names(C('Two?', 'Sorcery', 'Return up to two target artifact or enchantment cards from your graveyard to your hand.'), pool)).toEqual(['Lightning Greaves', 'Rancor', 'Smuggler\'s Copter', 'Sol Ring', 'Swiftfoot Boots']);
+  });
 });

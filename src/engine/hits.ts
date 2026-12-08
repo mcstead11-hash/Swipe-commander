@@ -198,6 +198,9 @@ const PATTERNS: { re: RegExp; ctx: Clause['ctx']; label: (m: RegExpMatchArray) =
   // Search your library for a red or white instant card with mana value 4 or less
   { re: /\bsearch your library for (?:a|an|up to \w+|any number of) (.+?) cards?((?: with [^,.]+?)?)(?=,|\.| and | that | put | then |$)/i, ctx: 'permanent',
     phrase: (m) => m[1] + m[2], label: (m) => cleanLabel(m[1], true) + ' cards' + m[2] + ' to find' },
+  // Return target permanent card with mana value 3 or less from your graveyard (Sun Titan, Sevinne's Reclamation, Reanimate)
+  { re: /\b(?:return|put) (?:all|each|target|another target|up to \w+ (?:other )?target|any number of target|a|an) (.+?) cards? ((?:with [^,.]+? )?)(?:and [^,.]+? )?from (?:your|a) graveyard\b/i, ctx: 'permanent',
+    phrase: (m) => m[1] + (m[2] ? ' ' + m[2].trim() : ''), label: (m) => cleanLabel(m[1], true) + ' cards' + (m[2] ? ' ' + m[2].trim() : '') + ' to bring back' },
   // Equip Wizard {1} / Equip legendary creature {3}: cheaper for some creatures
   { re: /^equip (?!\{)(.+?) \{/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' (cheaper equip)' },
   // as long as you control three or more artifacts / if you control a Dragon
