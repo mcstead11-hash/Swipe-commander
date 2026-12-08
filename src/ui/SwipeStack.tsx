@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
 import { ManaCost, ManaText } from './Mana';
+import { releaseImage, warm } from './imageMemory';
 
 /**
  * The swipe card. Shows only the card image (plus a tiny bracket flag
@@ -19,7 +20,10 @@ function CardFace({ card, face = 0, className = '' }: { card: Card; face?: numbe
   const busy = useRef(false);
   useEffect(() => { setShown(face); }, [card.name, face]);
   // Warm the cache for the other face so the turn never shows a blank card.
-  useEffect(() => { card.images.slice(1).forEach((u) => { new Image().src = u; }); }, [card.images]);
+  useEffect(() => { card.images.slice(1).forEach(warm); }, [card.images]);
+  // When this picture leaves the screen, let go of it right away (see imageMemory.ts: iPhones kill the tab otherwise).
+  const imgEl = useRef<HTMLImageElement | null>(null);
+  const imgRef = useCallback((el: HTMLImageElement | null) => { if (imgEl.current && imgEl.current !== el) releaseImage(imgEl.current); imgEl.current = el; }, []);
   const src = card.images[shown] || card.images[0];
   // An image that fails (flaky phone signal) gets one retry; if that fails too, the text version shows instead of a blank card.
   const [failed, setFailed] = useState<Record<string, number>>({});
@@ -39,7 +43,7 @@ function CardFace({ card, face = 0, className = '' }: { card: Card; face?: numbe
     </div>
   );
   // width/height give the image its card shape before it loads, so the card never collapses to nothing while it downloads.
-  const img = <img key={src + ':' + tries} className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={tries ? src + (src.includes('?') ? '&' : '?') + 'retry=1' : src}
+  const img = <img ref={imgRef} key={src + ':' + tries} className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={tries ? src + (src.includes('?') ? '&' : '?') + 'retry=1' : src}
     width={488} height={680} alt={card.name} draggable={false} onError={onError} />;
   if (card.images.length < 2) return img;
 
@@ -136,18 +140,6 @@ const THRESH = 90;
 const MARKS = { yes: '★', no: '✕', maybe: '?' } as const;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
 const RAISED = 40;
-
-/** Decoded images kept alive so the browser holds their pixels ready (a few cards' worth, oldest dropped). */
-const warmed = new Map<string, HTMLImageElement>();
-function warm(src: string) {
-  if (!src || warmed.has(src)) return;
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = src;
-  img.decode?.().catch(() => undefined);
-  warmed.set(src, img);
-  if (warmed.size > 8) warmed.delete(warmed.keys().next().value!);
-}
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
