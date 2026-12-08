@@ -168,3 +168,28 @@ export function FeedbackScreen({ onBack }: { onBack: () => void }) {
     </div>
   );
 }
+
+/**
+ * The Feedback button on menu-type screens (Matt: menus only, never the swipe screen). Home and Profile get a
+ * floating pill bottom-right; the Deck, Stats and Overview tabs get a top-bar icon, away from the tab bar. The pill
+ * steps aside while you're typing so it never rides up on the keyboard.
+ */
+export function FeedbackButton({ onClick, variant }: { onClick: () => void; variant: 'bar' | 'float' }) {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (variant !== 'float') return;
+    const check = () => setTyping(!!document.activeElement?.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select, [contenteditable]'));
+    const later = () => setTimeout(check, 0);
+    document.addEventListener('focusin', check);
+    document.addEventListener('focusout', later);
+    return () => { document.removeEventListener('focusin', check); document.removeEventListener('focusout', later); };
+  }, [variant]);
+  if (variant === 'bar')
+    return <button className="link feedback-bar-btn" onClick={onClick} aria-label="Report a bug or share an idea" title="Report a bug or share an idea"><Icon name="bug" /></button>;
+  if (typing) return null;
+  return (
+    <button className="feedback-fab" onClick={onClick} aria-label="Report a bug or share an idea" title="Report a bug or share an idea">
+      <Icon name="bug" size={16} /><span>Feedback</span>
+    </button>
+  );
+}

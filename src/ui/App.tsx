@@ -14,7 +14,7 @@ import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
 import { ProfileScreen } from './Profile';
-import { FeedbackScreen } from './Feedback';
+import { FeedbackButton, FeedbackScreen } from './Feedback';
 import { notePlace } from '../engine/feedback';
 import { Icon } from './Icons';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -141,6 +141,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
   if (!ready) return <div className="loading">Loading…</div>;
+  const fab = <FeedbackButton variant="float" onClick={openFeedback} />;
 
   if (screen === 'new' || screen === 'upgrade')
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
@@ -149,7 +150,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
 
   if (screen === 'profile')
-    return <ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} />;
+    return <>{fab}<ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} /></>;
 
   if (screen === 'feedback')
     return <FeedbackScreen onBack={() => setScreen(feedbackFrom === 'feedback' ? 'home' : feedbackFrom)} />;
@@ -158,7 +159,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onProfile={() => setScreen('profile')} onFeedback={openFeedback} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished) => { setTab(finished ? 'deck' : 'swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
+    return <>{fab}<Home onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished) => { setTab(finished ? 'deck' : 'swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : cutting ? 'Cut' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
@@ -169,6 +170,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
           <span className="deck-name">{deck.name}</span>
           {stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{loading ? ` · ${loading}` : ''}</span>}
         </button>
+        {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
       <main className="content">
