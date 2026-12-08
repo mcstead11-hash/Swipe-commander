@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm, fold } from '../data/cards';
+import { autocomplete, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { featureLabels } from '../engine/score';
@@ -13,25 +13,46 @@ import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
 
+/** Fallback checks on the device when the filtered commander search comes back empty. */
+const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
+const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.split(' // ')[0]) || /Background/.test(c.typeLine);
+
 /** How many card images to show in a picker's results. Fewer, bigger results read better than a long name list. */
 const PICK_RESULTS = 6;
 
-function CardPicker({ label, value, onPick, query }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string }) {
+function CardPicker({ label, value, onPick, query, keep }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string; keep?: (c: Card) => boolean }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<string[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
+  // What the results below belong to, so "No Commanders Found" never shows for text still being looked up.
+  const [status, setStatus] = useState<{ for: string; state: 'loading' | 'done' | 'offline' }>({ for: '', state: 'done' });
+  const typed = q.trim();
   useEffect(() => {
+    if (typed.length < 2) { setHits([]); setCards([]); setStatus({ for: '', state: 'done' }); return; }
+    let live = true; // a slower answer for older text never replaces a newer one
+    setStatus({ for: typed, state: 'loading' });
     const t = setTimeout(async () => {
-      if (q.trim().length < 2) { setHits([]); setCards([]); return; }
-      if (query) {
-        // Names that start with what was typed first, then by popularity.
-        const f = fold(q);
-        const res = await search(`${query} ${nameQuery(q)}`, 1, 'edhrec');
-        setCards(res.sort((a, b) => Number(!fold(a.name).startsWith(f)) - Number(!fold(b.name).startsWith(f))).slice(0, PICK_RESULTS));
-      } else setHits(await autocomplete(q));
+      try {
+        if (query) {
+          const res = await pickerSearch(typed, query, keep, PICK_RESULTS);
+          if (!live) return;
+          setCards(res.cards);
+          setStatus({ for: typed, state: res.ok || res.cards.length ? 'done' : 'offline' });
+        } else {
+          const names = await autocomplete(typed);
+          if (!live) return;
+          setHits(names);
+          setStatus({ for: typed, state: 'done' });
+        }
+      } catch {
+        if (live) setStatus({ for: typed, state: 'offline' });
+      }
     }, 220);
-    return () => clearTimeout(t);
-  }, [q, query]);
+    return () => { live = false; clearTimeout(t); };
+  }, [typed, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  const settled = status.for === typed && status.state !== 'loading';
+  const found = query ? cards.length : hits.length;
+  const noun = /commander|partner|background|doctor|companion/i.test(label) ? 'Commanders' : 'Cards';
   const pick = (c: Card) => { onPick(c); setQ(''); setHits([]); setCards([]); };
   if (value) {
     return (
@@ -45,8 +66,15 @@ function CardPicker({ label, value, onPick, query }: { label: string; value?: Ca
   return (
     <div className="field">
       <span>{label}</span>
-      <input className="input" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {query && q.trim().length >= 2 && cards.length > 0 && (
+      <input className="input" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)}
+        autoCapitalize="off" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="search" />
+      {typed.length >= 2 && !settled && found === 0 && <div className="muted small picker-note" role="status"><span className="picker-dot" aria-hidden /> Searching…</div>}
+      {typed.length >= 2 && settled && found === 0 && (
+        <div className="muted small picker-note" role="status">
+          {status.state === 'offline' ? "Couldn't reach the card database. Check your connection and try again." : `No ${noun} Found. Check the spelling or try part of the name.`}
+        </div>
+      )}
+      {query && typed.length >= 2 && cards.length > 0 && (
         <div className="pick-grid">
           {cards.map((c) => (
             <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
@@ -226,7 +254,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
       {mode === 'upgrade' && imported && <p className="muted small">Imported {imported.cards.reduce((s, c) => s + c.qty, 0)} cards from “{imported.name}”.</p>}
       {(mode === 'build' || imported) && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
           {pk?.name && !second && (
             <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
