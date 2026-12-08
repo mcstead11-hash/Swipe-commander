@@ -139,6 +139,8 @@ interface Props {
 }
 
 const THRESH = 90;
+/** How long a sent-off card may stay the top card before the stack brings it back (see `sent`). */
+const STUCK_MS = 900;
 const MARKS = { yes: '★', no: '✕', maybe: '?' } as const;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
 const RAISED = 40;
@@ -194,7 +196,22 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
 
   const pending = useRef(false);
   useEffect(() => { pending.current = false; }, [card?.name]);
-  const go = (dir: SwipeDir, delay = 0) => setTimeout(() => { setFly(dir); setTimeout(() => onSwipe(dir), 180); }, delay);
+  // Guard: the stack must never sit empty. If the same card is still here a moment after it was sent off (the feed
+  // didn't move on), bring it back to the middle so it can be swiped again instead of staying off screen.
+  const nameRef = useRef(card?.name);
+  nameRef.current = card?.name;
+  const watch = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(watch.current), []);
+  const sent = (dir: SwipeDir, strong?: boolean) => {
+    const name = nameRef.current;
+    onSwipe(dir, strong);
+    clearTimeout(watch.current);
+    watch.current = setTimeout(() => {
+      if (!name || nameRef.current !== name) return;
+      setFly(null); setMark(null); setMode('idle'); struck.current = false; pending.current = false;
+    }, STUCK_MS);
+  };
+  const go = (dir: SwipeDir, delay = 0) => setTimeout(() => { setFly(dir); setTimeout(() => sent(dir), 180); }, delay);
   /** Definitely yes / not: stamp ★ or ✕ on the card, then send it off (yes flies up, no flies left). */
   const commitStrong = (dir: 'right' | 'left') => {
     if (pending.current) return;
@@ -203,7 +220,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     struck.current = false;
     setMark(dir === 'right' ? 'yes' : 'no');
     if (navigator.vibrate) navigator.vibrate(dir === 'right' ? [12, 40, 22] : 25);
-    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => onSwipe(dir, true), 180); }, reduced() ? 150 : 320);
+    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 150 : 320);
   };
   const commit = (dir: SwipeDir, fromDrag = false) => {
     if (pending.current) return; // one decision per card, even mid-animation

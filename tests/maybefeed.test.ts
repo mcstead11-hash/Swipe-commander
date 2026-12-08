@@ -57,6 +57,17 @@ describe('Maybe cards come back near the end', () => {
     expect(maybeCandidates(left, deckStats(left), id)).toEqual([]);
   });
 
+  it('a card you just sent to the Maybe pile does not come straight back', () => {
+    const d = withSpells(55);
+    const up = swipeDeck(d, settings, 'Grow 70', 'up').deck; // an ordinary feed card, into the pile
+    expect(maybeCandidates(up, deckStats(up), id).map((c) => c.name)).not.toContain('Grow 70');
+    // After a rest it can come back for a decision.
+    let later = up;
+    const others = spells.slice(55).map((c) => c.name).filter((n) => n !== 'Grow 70').slice(0, tuning.maybeFeed.rest);
+    for (const n of others) later = swipeDeck(later, settings, n, 'left').deck;
+    expect(maybeCandidates(later, deckStats(later), id).map((c) => c.name)).toContain('Grow 70');
+  });
+
   it('undo puts a skipped or added Maybe card back in the pile', () => {
     const s = useStore.getState();
     const d = s.createDeck({ commanders: ['Green Cmdr'] });

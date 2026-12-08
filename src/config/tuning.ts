@@ -848,6 +848,8 @@ export const tuning = {
   maybeFeed: {
     slotsLeft: 10,
     share: 0.4,
+    // A card you just sent to the Maybe pile waits this many history steps before it can come back.
+    rest: 20,
   },
 
   /* ---------- Stats tab ---------- */
