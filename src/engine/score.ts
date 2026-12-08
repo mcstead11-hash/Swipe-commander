@@ -161,6 +161,8 @@ function goalCardCount(deck: Deck, gf: string[]): number {
 }
 
 export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
+/** Labels for a list of features, each shown once (several otags share a label, e.g. three read as Lands Matter). */
+export const featureLabels = (fs: string[], max = Infinity): string[] => [...new Set(fs.map(featureLabel))].slice(0, max);
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
 export const chipLabel = (f: string) => { const t = themeOfFeature(f); return t ? themeLabel(t) : plainChipLabel(f); };
 const plainChipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase())

@@ -7,7 +7,7 @@ import type { Card } from '../data/types';
 import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
-import { featureLabel, chipLabel, chipKey } from '../engine/score';
+import { featureLabel, featureLabels, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
@@ -200,6 +200,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           <span>Deck direction</span>
           <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
         </div>
+        {commanders.length > 0 && (
+          <div className="goal-cmdrs">
+            {commanders.map((c) => <CardImage key={c.name} card={c} className="goal-cmdr" zoom />)}
+            <span className="muted small">{commanders.map((c) => c.name).join(' + ')}<br />Tap to see the card</span>
+          </div>
+        )}
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
         <div className="chips goal-chips">
@@ -215,12 +221,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         {goalFeats.length > 0 && (() => {
           const plan = goalPlan(goal);
           const no = goalAvoid(goal);
-          const not = no.length ? <div className="muted small">Not: {[...new Set(no.map(featureLabel))].slice(0, 4).join(', ')}</div> : null;
+          const not = no.length ? <div className="muted small">Not: {featureLabels(no, 4).join(', ')}</div> : null;
           const eng = [...new Set(plan.filter((x) => x.role === 'engine').map((x) => featureLabel(x.features[0])))];
           const fin = [...new Set(plan.filter((x) => x.role === 'finisher').map((x) => featureLabel(x.features[0])))];
           return <>{plan.length > 1 && fin.length
             ? <div className="muted small">Engine: {eng.join(', ') || '—'} · Finish: {fin.join(', ')}</div>
-            : <div className="muted small">Looking for: {goalFeats.slice(0, 6).map(featureLabel).join(', ')}</div>}{not}</>;
+            : <div className="muted small">Looking for: {featureLabels(goalFeats, 6).join(', ')}</div>}{not}</>;
         })()}
         <button className="btn wide goal-next" disabled={goalLoading} onClick={async () => {
           setGoalLoading(true);
@@ -444,7 +450,7 @@ function GoalEditor() {
   return (
     <label className="field">What this deck should do
       <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">{deck.vision?.goal?.trim() ? 'Looking for' : 'Added from your swipes'}: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</span>}
+      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">{deck.vision?.goal?.trim() ? 'Looking for' : 'Added from your swipes'}: {featureLabels(deck.vision!.goalFeatures!).join(', ')}</span>}
     </label>
   );
 }

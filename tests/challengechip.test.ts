@@ -40,3 +40,12 @@ describe('tapping goal chips', () => {
     expect(toggleGoalChip('', 'Voltron')).toBe('Voltron');
   });
 });
+
+describe('goal labels', () => {
+  it('shows each label once', async () => {
+    const { featureLabels } = await import('../src/engine/score');
+    const { goalFeatures } = await import('../src/engine/goal');
+    const labels = featureLabels(goalFeatures('Build around Lands matter'));
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});
