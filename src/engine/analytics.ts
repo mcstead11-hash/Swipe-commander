@@ -17,6 +17,7 @@ export interface RoleRow {
   level: Level;
   cards: Card[];
   fromOtags: number; // how many were tagged by Scryfall otags (the rest by rules text)
+  conditional: string[]; // cards that fill the role only conditionally and count as half (engine/reliable.ts)
 }
 export interface ColorRow { color: Color; pips: number; sources: number; want: number; low: boolean; heaviest?: { name: string; pips: number } }
 export interface ThemeRow { key: string; label: string; count: number; cards: Card[] }
@@ -65,7 +66,7 @@ export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats
   const roles: RoleRow[] = tuning.roles.filter((r) => roleFits(r.key, identity)).map((r) => {
     const cards = unique.filter((c) => rolesBy.get(c.name)!.includes(r.key));
     const count = stats.roles[r.key] ?? cards.length;
-    return { key: r.key, label: r.label, count, target: t.roles[r.key], level: neverLight(r.key) && count < t.roles[r.key] ? 'ok' : level(count, t.roles[r.key], progress), cards, fromOtags: cards.filter((c) => roleSource(c) === 'otag').length };
+    return { key: r.key, label: r.label, count, target: t.roles[r.key], level: neverLight(r.key) && count < t.roles[r.key] ? 'ok' : level(count, t.roles[r.key], progress), cards, fromOtags: cards.filter((c) => roleSource(c) === 'otag').length, conditional: stats.conditional?.[r.key] || [] };
   });
   const interRoles = tuning.analytics.interaction.filter((r) => roleFits(r, identity));
   const inter = unique.filter((c) => rolesBy.get(c.name)!.some((r) => interRoles.includes(r)));

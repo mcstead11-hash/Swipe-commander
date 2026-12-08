@@ -2,9 +2,10 @@ import { tuning } from '../config/tuning';
 import type { Baseline, FavoriteDeck } from '../data/types';
 import { getCards, norm } from '../data/cards';
 import { rolesOf, loadRoleIndex } from './roles';
+import { roleWeight } from './reliable';
 
 /** Bump when role tagging or counting changes, so saved baselines are recomputed. */
-export const BASELINE_VERSION = 5;
+export const BASELINE_VERSION = 6; // 6: conditional Ramp/Removal/Card Draw count as half (reliable.ts)
 
 /** Learns your typical counts (per-deck averages) from favorite decks. */
 export async function computeBaseline(favorites: FavoriteDeck[]): Promise<Baseline> {
@@ -30,7 +31,7 @@ export async function computeBaseline(favorites: FavoriteDeck[]): Promise<Baseli
       if (card.isMdfcLand) landSum += qty * tuning.lands.mdfcLandValue;
       if (d.commanders.includes(card.name)) continue;
       curveSums[Math.min(6, Math.round(card.mv))] += qty;
-      for (const r of rolesOf(card)) roleSums[r] = (roleSums[r] || 0) + qty;
+      for (const r of rolesOf(card)) roleSums[r] = (roleSums[r] || 0) + qty * roleWeight(card, r);
     }
   }
   const n = favorites.length;

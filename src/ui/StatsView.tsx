@@ -27,13 +27,13 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
 const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
 const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'wipes', mass: 'mass', counter: 'counters' };
 
-function CardList({ cards, onOpen, empty = 'None yet' }: { cards: Card[]; onOpen: (n: string) => void; empty?: string }) {
+function CardList({ cards, onOpen, empty = 'None yet', dim }: { cards: Card[]; onOpen: (n: string) => void; empty?: string; dim?: readonly string[] }) {
   if (!cards.length) return <p className="muted small stats-empty">{empty}</p>;
   return (
     <ul className="deck-list stats-list">
       {cards.map((c) => (
-        <li key={c.name} className="deck-row" onClick={() => onOpen(c.name)}>
-          <span className="name">{c.name}</span>
+        <li key={c.name} className={'deck-row' + (dim?.includes(c.name) ? ' conditional' : '')} onClick={() => onOpen(c.name)}>
+          <span className="name">{c.name}{dim?.includes(c.name) && <span className="cond-tag">Conditional</span>}</span>
           <ManaCost cost={c.manaCost} />
         </li>
       ))}
@@ -100,12 +100,13 @@ export function StatsView() {
           </button>
           {open === 'role:' + r.key && (
             <div className="stats-drawer">
-              <CardList cards={r.cards} onOpen={setCard} />
+              <CardList cards={r.cards} onOpen={setCard} dim={r.conditional} />
               <div className="row">
                 <button className="btn ghost wide" onClick={() => setSwipeRole(r.key)}>Swipe More {r.label}</button>
               </div>
               {r.key === 'wipe' && wipeNote && <p className="muted small">{wipeNote}</p>}
               {r.key === 'removal' && a.stats.removalFromCounters > 0 && <p className="muted small">Includes {+a.stats.removalFromCounters.toFixed(1)} from counterspells: in blue, each one past the first {tuning.roles.find((x) => x.key === 'counter')?.target ?? 2} counts as half a removal.</p>}
+              {r.conditional.length > 0 && <p className="muted small">Conditional cards only work some of the time (extra land drops, combat triggers, narrow targets), so each counts as half.</p>}
               {r.cards.length > 0 && <p className="muted small">{r.fromOtags} of {r.cards.length} tagged by Scryfall, the rest read from card text.</p>}
             </div>
           )}

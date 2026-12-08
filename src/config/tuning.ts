@@ -56,6 +56,7 @@ export const tuning = {
     bracketPower: 1, // bracket power tags (bracketPower below): fast mana, tutors, Game Changers up at 4-5, down at 1-2
     concept: 6, // bracket 1: fits the deck's concept (words of the idea in name, types, text, flavor text or artist)
     themeBalance: 6, // one of your themes is short on enablers (or payoffs) and this card is one (themeBalance below)
+    conditional: -0.75, // fills Ramp, Removal or Card Draw only conditionally (Zell Dincht, Lightning Bolt): reliable ones first (reliability below)
     unbacked: -2, // no goal set: no source vouches for the card and it fits nothing you picked (see feed.noGoal)
   } as Record<string, number>,
 
@@ -312,7 +313,7 @@ export const tuning = {
       // minPopularityBySpice: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
       // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
       // themeFit: boost for staples that also fit your vision/goal/mechanics (only among cards that clear the bar).
-      staple: { popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
+      staple: { conditional: 0.5, popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
         mvFrom: { ramp: 3, gyhate: 3, default: 4 } as Record<string, number>, mvOverMax: 2,
         // The popularity bar loosens as spice rises, so deep cuts can show at 4 and 5 (the mana bar stays).
         minPopularityBySpice: { 1: 0.35, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number> },
@@ -708,6 +709,16 @@ export const tuning = {
    * oracle-text patterns as a fallback. `target` is the default count
    * used until you import favorite decks (then your average is used).
    */
+  /* ---------- Reliable vs conditional (Matt 2026-12-08) ----------
+   * Two kinds of Ramp, Removal and Card Draw: reliable counts as 1, conditional as `conditional` (half),
+   * in Stats, role targets, Finish and the feeds (engine/reliable.ts). Board wipes keep the full-wipe rule.
+   */
+  reliability: {
+    roles: ['ramp', 'removal', 'draw'],
+    conditional: 0.5,
+    fixedFrom: 5, // fixed damage or -N/-N below this (Lightning Bolt) is conditional removal; Dismember's -5 is reliable
+  },
+
   /* ---------- Unconditional board wipes (Matt 2026-12-01) ----------
    * A deck wants at least one wipe that destroys or exiles every creature, with no exceptions for
    * flying, toughness and the like (roles.ts unconditionalWipe). Conditional wipes (Whiptongue Hydra,

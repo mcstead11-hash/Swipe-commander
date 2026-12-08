@@ -1,4 +1,5 @@
 import { overBudget } from './budget';
+import { isConditional, roleWeight } from './reliable';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -412,12 +413,12 @@ function balanceSwaps(done: Deck, input: FinishInput, adds: FinishAdd[], roleTar
     let need = Math.ceil(roleTargets[role] * F.balanceBelow) - (stats.roles[role] || 0);
     for (const c of candidates) {
       if (need <= 0 || out.length >= F.maxSwaps) break;
-      if (!c.roles.includes(role) || used.has(c.card.name)) continue;
+      if (!c.roles.includes(role) || used.has(c.card.name) || isConditional(c.card, role)) continue; // swaps bring reliable ones
       const cut = cuts.find((x) => !used.has(x.card.name));
       if (!cut) break;
       used.add(c.card.name); used.add(cut.card.name);
       out.push({ cut: cut.card.name, add: c.card.name, role: tuning.roles.find((r) => r.key === role)!.label, reason: `${+(stats.roles[role] || 0).toFixed(1)} ${label} of ${roleTargets[role]}` });
-      need--;
+      need -= roleWeight(c.card, role);
     }
   }
   return out;
@@ -480,7 +481,8 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
       g.mechanicOverlap ?? 0, g.concept ?? 0, (g['edhrec.theme'] ?? 0) * 2));
     const v = S.popularity * pop + themeW * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
       + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom)
-      + tuning.bracketPower.roundsWeight * (s.signals.bracketPower ?? 0); // bracket 4-5: Sol Ring, Swords; 1-2: Game Changers down
+      + tuning.bracketPower.roundsWeight * (s.signals.bracketPower ?? 0) // bracket 4-5: Sol Ring, Swords; 1-2: Game Changers down
+      - S.conditional * (isConditional(s.card, role) ? 1 : 0); // reliable ramp, removal and draw first (reliable.ts)
     return { s, v, ok: pop >= minPop && s.card.mv <= mvFrom + S.mvOverMax };
   }).sort((a, b) => b.v - a.v);
   // Proven staples only (theme fit reorders them, it never lifts a card over the bar);

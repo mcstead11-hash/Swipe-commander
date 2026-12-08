@@ -6,13 +6,14 @@ import { rolesOf, bracketFlagsOf, unconditionalWipe } from './roles';
 import type { Combo } from '../sources/spellbook';
 import { relevantCombos } from './combos';
 import { bigManaOf, bigManaWords, type BigMana } from './ramp';
+import { roleWeight, conditionalRoles } from './reliable';
 
 /** Pure deck analysis: role counts, curve, lands, pips, price, bracket. */
 
 export interface DeckStats {
   size: number; // cards in main incl. commanders
   nonland: Card[];
-  roles: Record<string, number>; // removal includes counterspell credit in blue control decks (see removalFromCounters)
+  roles: Record<string, number>; // conditional Ramp/Removal/Card Draw count as half (engine/reliable.ts); removal includes counterspell credit in blue control decks (see removalFromCounters)
   removalFromCounters: number; // blue control decks: extra counterspells count as part removal (tuning.balance.counterAsRemoval)
   curve: number[]; // nonland count by MV (6 = 6+)
   lands: number; // effective lands incl. MDFC value
@@ -29,6 +30,8 @@ export interface DeckStats {
   /** Wipes that destroy or exile every creature, no exceptions for flying or toughness (tuning.wipes). */
   cleanWipes?: string[];
   bigMana?: BigMana; // how top-heavy the deck is (engine/ramp.ts): more and bigger ramp
+  /** Per role, the cards that fill it only conditionally and count as half (engine/reliable.ts). */
+  conditional?: Record<string, string[]>;
 }
 
 export function mainCards(deck: Deck): { card: Card; qty: number }[] {
@@ -54,6 +57,7 @@ export function deckStats(deck: Deck): DeckStats {
   const sources: Record<string, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   let realLands = 0, mdfcs = 0, price = 0, mvSum = 0, nonlandCount = 0;
   const nonland: Card[] = [];
+  const conditional: Record<string, string[]> = {};
   const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [], cleanWipes: string[] = [];
   const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n)!, qty: 1 })).filter((x) => x.card)];
   const skipCmdr = deck.budgetSkipCommander ? new Set(deck.commanders) : null;
@@ -80,7 +84,8 @@ export function deckStats(deck: Deck): DeckStats {
     nonlandCount += qty;
     mvSum += card.mv * qty;
     curve[Math.min(6, Math.round(card.mv))] += qty;
-    for (const r of rolesOf(card)) if (r in roles) roles[r] += qty;
+    for (const r of rolesOf(card)) if (r in roles) roles[r] += qty * roleWeight(card, r); // conditional ones count as half
+    for (const r of conditionalRoles(card)) (conditional[r] ||= []).push(card.name);
     if (unconditionalWipe(card)) cleanWipes.push(card.name);
     for (const sym of card.manaCost.match(/\{[^}]+\}/g) || []) {
       for (const c of 'WUBRG') if (sym.includes(c)) pips[c] += qty;
@@ -98,7 +103,7 @@ export function deckStats(deck: Deck): DeckStats {
     size, nonland, roles, removalFromCounters, curve, realLands, mdfcs,
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
-    gameChangers, massLandDenial, extraTurns, tutors, cleanWipes,
+    gameChangers, massLandDenial, extraTurns, tutors, cleanWipes, conditional,
     bigMana: bigManaOf(nonland, deck.commanders.map((n) => cached(n)).filter((c): c is Card => !!c)),
   };
 }
