@@ -1235,3 +1235,7 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 @keyframes intro-sway { 0%, 100% { transform: none; } 25% { transform: translateX(26px) rotate(7deg); } 65% { transform: translateX(-26px) rotate(-7deg); } }
 @keyframes intro-lift { 0%, 100% { transform: none; } 50% { transform: translateY(-16px); } }
 @media (prefers-reduced-motion: reduce) { .intro, .intro-tile, .sway, .lift { animation: none; } }
+
+/* Stats role lists: conditional Ramp / Removal / Card Draw count as half (engine/reliable.ts) */
+.deck-row.conditional .name { opacity: .55; }
+.cond-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }

@@ -22,6 +22,7 @@ import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
 import { bigRampSignal, bigManaWords } from './ramp';
+import { conditionalRoles, roleWeight } from './reliable';
 import { rejectSteps, rejectCount } from './rejected';
 
 export interface Scored {
@@ -295,7 +296,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   for (const r of roles) {
     const want = t.roles[r] || 0;
     if (!want) continue;
-    const g = Math.max(0, want - (ctx.stats.roles[r] || 0)) / want;
+    const g = (Math.max(0, want - (ctx.stats.roles[r] || 0)) / want) * roleWeight(card, r); // conditional fills half the gap
     if (g > gap) { gap = g; gapRole = r; }
   }
   if (gap > 0) {
@@ -309,6 +310,12 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     full && reasons.push('Wipes every creature, and the deck has no wipe like that yet');
   }
   if (!roles.length && !card.isLand) signals.noRole = 1;
+  // Ramp, Removal or Card Draw that only works sometimes (Zell Dincht, Lightning Bolt): reliable ones first.
+  const cond = conditionalRoles(card);
+  if (cond.length && cond.length === roles.filter((r) => tuning.reliability.roles.includes(r)).length) {
+    signals.conditional = 1;
+    full && reasons.push(`Conditional ${tuning.roles.find((r) => r.key === cond[0])?.label.toLowerCase() || cond[0]}, counts as half`);
+  }
   // Not a control deck and the counterspells are covered: prefer real removal over more counters.
   if (roles.includes('counter') && !roles.includes('removal') && (ctx.stats.roles.counter || 0) >= (t.roles.counter || 0) && !isControlDeck(ctx.deck)) signals.extraCounter = 1;
 
