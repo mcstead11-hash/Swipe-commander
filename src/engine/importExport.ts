@@ -115,13 +115,22 @@ export const SITE_INFO = {
   archidekt: { label: 'Archidekt', open: 'https://archidekt.com/sandbox', linkHint: 'archidekt.com/decks/…' },
 } as const;
 
-export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string): string {
+/**
+ * `printing`: a set and collector number per card, for Pauper Commander decks (the common printing,
+ * uncommon for commanders), written the way Moxfield and Archidekt read them: "1 Opt (DMU) 60".
+ */
+export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string,
+  printing?: (name: string, asCommander: boolean) => { set: string; number?: string } | null | undefined): string {
   const main = cards.filter((c) => (c.board ?? 'main') === 'main');
   const maybe = cards.filter((c) => c.board === 'maybe');
-  const line = (c: { name: string; qty: number }) => `${c.qty} ${c.name}`;
+  const at = (name: string, cmdr = false) => {
+    const p = style !== 'plain' ? printing?.(name, cmdr) : null;
+    return p?.set ? `${name} (${p.set.toUpperCase()})${p.number ? ' ' + p.number : ''}` : name;
+  };
+  const line = (c: { name: string; qty: number }) => `${c.qty} ${at(c.name)}`;
   if (style === 'archidekt') {
     return [
-      ...commanders.map((n) => `1 ${n} [Commander{top}]`),
+      ...commanders.map((n) => `1 ${at(n, true)} [Commander{top}]`),
       ...(companion ? [`1 ${companion} [Companion]`] : []),
       ...main.map(line),
       ...maybe.map((c) => `${line(c)} [Maybeboard{noDeck}{noPrice}]`),
@@ -133,7 +142,7 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
       ...main.map(line),
       '',
       'COMMANDER:',
-      ...commanders.map((n) => `1 ${n}`),
+      ...commanders.map((n) => `1 ${at(n, true)}`),
       ...(companion ? ['', 'COMPANION:', `1 ${companion}`] : []),
       ...(maybe.length ? ['', 'MAYBEBOARD:', ...maybe.map(line)] : []),
     ].join('\n');

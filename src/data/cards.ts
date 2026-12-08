@@ -1,4 +1,4 @@
-import type { Card, Color, Currency } from './types';
+import type { Card, Color, Currency, Printing } from './types';
 import { tuning } from '../config/tuning';
 import { scryfallFetch, type FetchOpts } from './http';
 import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
@@ -29,9 +29,97 @@ const num = (v: unknown): number | null => {
 export const isStale = (c: Card, now = Date.now()) =>
   !c.rarity || !c.fetchedAt || now - c.fetchedAt > tuning.budget.priceMaxAgeDays * 86400e3;
 
-/** While a Pauper Commander deck is open, cards cached before PDH legality was stored are fetched again. */
+/**
+ * While a Pauper Commander deck is open: cards cached before PDH legality was stored are fetched
+ * again, and cards show their PDH printing (shown()): commons for the 99, uncommons for commanders.
+ */
 let pauperLegality = false;
-export const needPauperLegality = (on: boolean) => { pauperLegality = on; };
+let pauperCommanders = new Set<string>();
+export const needPauperLegality = (on: boolean, commanders: string[] = []) => {
+  pauperLegality = on;
+  pauperCommanders = new Set(commanders.map(norm));
+};
+/** Is the open deck a Pauper Commander deck (cards show their PDH printing)? */
+export const pauperView = () => pauperLegality;
+
+/** The printing a Pauper Commander player would own: a common one in the 99, an uncommon one for a commander. */
+export function pdhPrintOf(c: Card, asCommander = pauperCommanders.has(norm(c.name))): Printing | null | undefined {
+  return asCommander ? c.pdhCmdrPrint : c.pdhPrint;
+}
+export function withPrint(c: Card, p: Printing | null | undefined): Card {
+  if (!p) return c;
+  return { ...c, id: p.id, images: p.images.length ? p.images : c.images, set: p.set, setName: p.setName, rarity: p.rarity,
+    artist: p.artist ?? c.artist, flavorText: p.flavorText ?? c.flavorText, scryfallUri: p.scryfallUri || c.scryfallUri,
+    priceUsd: p.priceUsd, priceEur: p.priceEur ?? null };
+}
+/** The card as it should look right now: its PDH printing while a Pauper Commander deck is open, else as is. */
+export function shown(c: Card): Card {
+  if (!pauperLegality) return c;
+  const latest = mem.get(norm(c.name)) || c; // feed cards may be older copies, from before the printing was found
+  return withPrint(c, pdhPrintOf(latest));
+}
+
+const printOf = (t: Card, number?: string): Printing => ({
+  id: t.id, images: t.images, set: t.set || '', setName: t.setName, number, rarity: t.rarity || '', artist: t.artist,
+  flavorText: t.flavorText, scryfallUri: t.scryfallUri, priceUsd: t.priceUsd, priceEur: t.priceEur ?? null,
+});
+
+/**
+ * Finds each card's PDH printing: the cheapest paper printing at common (or at uncommon for
+ * commanders), with batched exact-name searches like refreshLowPrices. Kept for
+ * tuning.budget.priceMaxAgeDays. Cards with no such paper printing (an MTGO-only common) keep their
+ * default printing. Returns how many cards changed.
+ */
+export async function refreshPdhPrints(names: string[], commanders: string[] = [], cur: Currency = 'usd', now = Date.now(), onBatch?: () => void): Promise<number> {
+  const maxAge = tuning.budget.priceMaxAgeDays * 86400e3;
+  const cmdrs = new Set(commanders.map(norm));
+  let changed = 0;
+  for (const asCmdr of [true, false]) {
+    const seen = new Set<string>();
+    const todo: Card[] = [];
+    for (const n of asCmdr ? commanders : names) {
+      const c = mem.get(norm(n));
+      if (!c || seen.has(c.name) || isBasic(c.name) || (!asCmdr && cmdrs.has(norm(c.name)))) continue;
+      seen.add(c.name);
+      const at = asCmdr ? c.pdhCmdrPrintAt : c.pdhPrintAt;
+      if (at && now - at < maxAge) continue;
+      todo.push(c);
+    }
+    const N = tuning.budget.lowPriceBatch;
+    for (let i = 0; i < todo.length; i += N) {
+      const batch = todo.slice(i, i + N);
+      const q = `(${batch.map((c) => `!"${frontFace(c.name).replace(/"/g, '')}"`).join(' or ')}) r:${asCmdr ? 'uncommon' : 'common'} game:paper prefer:${cur}-low`;
+      let url: string | null = `${API}/cards/search?unique=cards&q=${encodeURIComponent(q)}`;
+      const found = new Map<string, Printing>();
+      let answered = true;
+      try {
+        while (url) {
+          const res = await scryfallFetch(url, undefined, { background: true });
+          if (!res.ok) { answered = res.status === 404; break; }
+          const json: any = await res.json();
+          for (const raw of json.data || []) {
+            const c = mem.get(norm(raw.name)) || mem.get(norm(frontFace(raw.name)));
+            if (c && batch.includes(c)) found.set(c.name, printOf(trimCard(raw), raw.collector_number));
+          }
+          url = json.has_more ? json.next_page : null;
+        }
+      } catch {
+        continue; // offline: try again next time
+      }
+      if (!answered) continue;
+      const updated = batch.map((c) => {
+        const p = found.get(c.name) ?? null;
+        const was = asCmdr ? c.pdhCmdrPrint : c.pdhPrint;
+        if ((was?.id ?? null) !== (p?.id ?? null)) changed++;
+        return asCmdr ? { ...c, pdhCmdrPrint: p, pdhCmdrPrintAt: now } : { ...c, pdhPrint: p, pdhPrintAt: now };
+      });
+      remember(updated);
+      await kvSetMany('cards', updated.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
+      if (found.size) onBatch?.(); // let the screen switch pictures as they arrive
+    }
+  }
+  return changed;
+}
 
 export function trimCard(c: any): Card {
   const faces: any[] = c.card_faces || [];
@@ -120,6 +208,10 @@ function trimReal(raw: any[]): Card[] {
 function remember(cards: Card[]) {
   for (const c of cards) {
     if (isJunk(c)) { junkNames.add(norm(c.name)); continue; } // e.g. cached before this filter existed
+    // A fresh fetch keeps the PDH printings already found (they're looked up separately).
+    const prev = mem.get(norm(c.name));
+    if (prev && c.pdhPrintAt === undefined && prev.pdhPrintAt !== undefined) { c.pdhPrint = prev.pdhPrint; c.pdhPrintAt = prev.pdhPrintAt; }
+    if (prev && c.pdhCmdrPrintAt === undefined && prev.pdhCmdrPrintAt !== undefined) { c.pdhCmdrPrint = prev.pdhCmdrPrint; c.pdhCmdrPrintAt = prev.pdhCmdrPrintAt; }
     mem.set(norm(c.name), c);
     mem.set(norm(frontFace(c.name)), c);
     if (c.lowPriceAt) noteLowPrice(c);

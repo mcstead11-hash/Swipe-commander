@@ -2,7 +2,7 @@ import { isPauper } from '../engine/pauper';
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import type { Deck } from '../data/types';
-import { cached } from '../data/cards';
+import { cached, withPrint } from '../data/cards';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
 import { ProfileButton } from './Profile';
@@ -16,7 +16,8 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
   const toggleFoundry = (open: boolean) => { setShowFoundry(open); writeFlag(FOUNDRY_KEY, open); };
   const { recent, active, finished } = homeGroups(decks);
   const tile = ({ d, size }: { d: Deck; size: number }) => {
-    const arts = d.commanders.map((n) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/')).filter(Boolean) as string[];
+    // Pauper Commander decks show their commanders' uncommon printing.
+    const arts = d.commanders.map((n) => { const c = cached(n); return (c && isPauper(d) ? withPrint(c, c.pdhCmdrPrint) : c)?.images[0]?.replace('/normal/', '/art_crop/'); }).filter(Boolean) as string[];
     return (
       <li key={d.id} onClick={() => onOpen(d.id, size >= 100)}>
         {arts.length > 0 && (
@@ -53,7 +54,8 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
         <div className="hero-fan" aria-hidden>
           {[0, 1, 2].map((i) => {
             const d = recent[i]?.d;
-            const img = d && cached(d.commanders[0])?.images[0];
+            const c0 = d && cached(d.commanders[0]);
+            const img = c0 && (isPauper(d) ? withPrint(c0, c0.pdhCmdrPrint) : c0).images[0];
             return <span key={i} className={'fan-card f' + i + (img ? '' : ' back')} style={img ? { backgroundImage: `url(${img})` } : undefined} />;
           })}
         </div>

@@ -1,3 +1,4 @@
+import { shown } from '../data/cards';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Card, SwipeDir } from '../data/types';
@@ -9,7 +10,8 @@ import { releaseImage, warm } from './imageMemory';
  * The swipe card. Shows only the card image (plus a tiny bracket flag
  * when relevant). Tap opens details; swipe right/left/up.
  */
-export function CardImage({ card, face = 0, className = '', zoom }: { card: Card; face?: number; className?: string; zoom?: boolean }) {
+export function CardImage({ card: raw, face = 0, className = '', zoom }: { card: Card; face?: number; className?: string; zoom?: boolean }) {
+  const card = shown(raw); // Pauper Commander decks show a common (or, for commanders, uncommon) printing
   const inner = <CardFace card={card} face={face} className={className} />;
   return zoom ? <Zoomable card={card}>{inner}</Zoomable> : inner;
 }

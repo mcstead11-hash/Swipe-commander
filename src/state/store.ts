@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
-import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality } from '../data/cards';
+import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures } from '../data/http';
@@ -259,7 +259,7 @@ export const useStore = create<Store>((set, get) => {
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
-      needPauperLegality(isPauper(d));
+      needPauperLegality(isPauper(d), d.commanders);
       clearTimeout(loadWatchdog);
       loadWatchdog = setTimeout(() => { if (current() && get().loading) set({ loading: '', loadWarning: true }); }, tuning.network.loadTimeoutMs);
       try {
@@ -300,6 +300,11 @@ export const useStore = create<Store>((set, get) => {
       set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
       lowPrices(d);
+      // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
+      if (isPauper(d)) {
+        const names = [...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
+        refreshPdhPrints(names, d.commanders, currency(), Date.now(), () => { if (current()) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
+      }
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
@@ -360,6 +365,7 @@ export const useStore = create<Store>((set, get) => {
       const did = get().currentDeckId;
       // Searched-in cards weren't in the pool's price lookup: price them at their cheapest paper printing too.
       refreshLowPrices([card.name], currency()).then((n) => { if (n && get().currentDeckId === did) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
+      if (isPauper(deck())) refreshPdhPrints([card.name], [], currency()).then((n) => { if (n && get().currentDeckId === did) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
       if (!canHaveMany(card) && deck()?.cards.some((c) => c.name === card.name && c.board === board)) return; // Commander is singleton: already there
       const features = featuresOf(card);
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);

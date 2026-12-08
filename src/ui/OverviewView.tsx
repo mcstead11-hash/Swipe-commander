@@ -1,4 +1,4 @@
-import { isPauper } from '../engine/pauper';
+import { isPauper, exportPrinting } from '../engine/pauper';
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
 import { BudgetTracker } from './Budget';
@@ -28,7 +28,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
 
   const doExport = async (style: 'site' | 'plain') => {
-    const text = exportText(deck.commanders, deck.cards, style === 'site' ? site : 'plain', deck.companion);
+    const text = exportText(deck.commanders, deck.cards, style === 'site' ? site : 'plain', deck.companion, exportPrinting(deck));
     try { await navigator.clipboard.writeText(text); setCopied(style); } catch { setCopied(''); window.prompt('Copy your list', text); }
     if (style === 'site') window.open(SITE_INFO[site].open, '_blank');
     setTimeout(() => setCopied(''), 2500);

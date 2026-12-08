@@ -1,3 +1,4 @@
+import { cached, pauperView, pdhPrintOf } from '../data/cards';
 import { tuning } from '../config/tuning';
 import type { Card, Currency, Deck } from '../data/types';
 
@@ -30,7 +31,9 @@ export function noteLowPrice(card: Card) {
 
 /** The card's price in the chosen currency, converting from the other one when that's all there is. */
 export function priceInfo(card: Card, c: Currency = current): { value: number | null; approx: boolean } {
-  const low = lowPrices.get(card.name);
+  // Pauper Commander decks price the printing they show: the cheapest paper common (uncommon for commanders).
+  const print = pauperView() ? pdhPrintOf(cached(card.name) || card) : null;
+  const low = print ? { usd: print.priceUsd, eur: print.priceEur ?? null } : lowPrices.get(card.name);
   const usd = low ? low.usd : card.priceUsd ?? null;
   const eur = low ? low.eur : card.priceEur ?? null;
   const rate = tuning.budget.eurPerUsd;

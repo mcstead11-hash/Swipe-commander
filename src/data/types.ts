@@ -26,6 +26,11 @@ export interface Card {
   legalCommander: boolean;
   /** Legal in a Pauper Commander 99 (printed at common, not PDH-banned; Scryfall legalities.paupercommander). Left out on cards cached before it existed. */
   legalPauper?: boolean;
+  /** Pauper Commander decks show a common printing (the cheapest paper one) of 99 cards and an uncommon one of commanders (data/cards.ts refreshPdhPrints). */
+  pdhPrint?: Printing | null;
+  pdhCmdrPrint?: Printing | null;
+  pdhPrintAt?: number;
+  pdhCmdrPrintAt?: number;
   /** Scryfall layout (normal, transform, token, art_series...); left out on cards cached before it existed. */
   layout?: string;
   scryfallUri: string;
@@ -38,6 +43,21 @@ export interface Card {
   /** Front face power ("3", "*"); for Hits counts like "power 4 or greater". Left out on older cached cards and noncreatures. */
   power?: string;
   toughness?: string;
+}
+
+/** One printing of a card: what a Pauper Commander deck shows instead of Scryfall's default printing. */
+export interface Printing {
+  id: string;
+  images: string[];
+  set: string;
+  setName?: string;
+  number?: string; // collector number, for exports like "1 Opt (DMU) 60"
+  rarity: string;
+  artist?: string;
+  flavorText?: string;
+  scryfallUri: string;
+  priceUsd: number | null;
+  priceEur?: number | null;
 }
 
 export type Board = 'main' | 'maybe';
