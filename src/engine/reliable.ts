@@ -8,12 +8,14 @@ import { rolesOf, otagsOf, spellText } from './roles';
  *
  * - Ramp is reliable when it taps for mana (rocks, dorks), fetches a land onto the battlefield (Cultivate,
  *   Burnished Hart, Solemn), doubles mana, or makes mana or Treasure again and again. Extra land drops and
- *   lands from hand (Zell Dincht, PuPu UFO), ramp off opponents' lands, combat or attacking (Deep Gnome
- *   Terramancer, Professional Face-Breaker), rituals, one-shot Treasure and cost reducers are conditional.
+ *   lands from hand (Zell Dincht, PuPu UFO), ramp off opponents' lands or catching up (Deep Gnome Terramancer,
+ *   Archaeomancer's Map), rituals, one-shot Treasure and cost reducers are conditional. Engines that fire in
+ *   normal play (combat damage, a creature dying: Professional Face-Breaker) are reliable.
  * - Removal is reliable when it takes any creature or permanent. Attackers or blockers only, power, toughness
  *   or mana value limits, one noncreature type (artifact only), small fixed damage or -N/-N, fight/bite, or
- *   needing a trigger like combat damage are conditional.
- * - Card Draw (already real card advantage only) is conditional when it needs combat damage, attacking or a death.
+ *   "if you control" conditions are conditional.
+ * - Card Draw (already real card advantage only) is conditional only when it depends on being behind
+ *   (an opponent has more cards or lands). Combat and death draw engines are reliable.
  * Board wipes keep their own full-wipe rule. A card we can't read stays reliable: the count never drops by guesswork.
  */
 
@@ -28,14 +30,16 @@ function lines(card: Card): string[] {
 
 /** The "when / whenever / at" part of a triggered line, up to the first comma. Empty for other lines. */
 const triggerOf = (line: string) => (/^(?:whenever|when|at)\b/i.test(line) ? line.split(',')[0] : '');
-const COMBAT = /\bcombat damage\b|\battacks?\b|\bblocks?\b|\bbecomes blocked\b|\bdeals damage\b/i;
-const DIES = /\bdies\b|\bis put into (?:a|your|an opponent's) graveyard from the battlefield\b/i;
 const OPP_LANDS = /\blands?\b[^,]*\b(?:an opponent|opponents?)\b|\bopponents?\b[^,]*\blands?\b/i;
-const CATCH_UP = /\bcontrols? more lands than you\b/i;
-/** A line that only happens off combat, attacking, deaths, opponents' lands, or catching up on lands. */
+const CATCH_UP = /\bcontrols? more (?:lands|creatures|artifacts)\b[^.]*\bthan you\b|\bmore cards in (?:hand|their hand) than you\b/i;
+/**
+ * A line that only happens off opponents' lands or when you're behind (catching up). Engines that trigger in
+ * normal play (one or more creatures deal combat damage, a creature dies, a land enters) are reliable
+ * (Matt 2026-12-08: Professional Face-Breaker isn't conditional).
+ */
 function conditionalLine(line: string): boolean {
   const t = triggerOf(line);
-  return CATCH_UP.test(line) || (!!t && (COMBAT.test(t) || DIES.test(t) || OPP_LANDS.test(t)));
+  return CATCH_UP.test(line) || (!!t && OPP_LANDS.test(t));
 }
 
 /* ---------- Ramp ---------- */

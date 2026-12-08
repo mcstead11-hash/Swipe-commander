@@ -48,6 +48,7 @@ const draw = {
   rhystic: c('Rhystic Study', 'Enchantment', 'Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.', 3),
   // conditional
   piracy: c('Coastal Piracy', 'Enchantment', 'Whenever a creature you control deals combat damage to an opponent, you may draw a card.', 4),
+  catchUp: c('Catch Up Test', 'Enchantment', 'At the beginning of your upkeep, if an opponent has more cards in hand than you, draw two cards.', 3),
   haruspex: c('Grim Haruspex', 'Creature — Human Wizard', 'Whenever another nontoken creature you control dies, draw a card.', 3),
 };
 const sprout = c('Burst Sprout', 'Creature — Plant', 'When Burst Sprout enters, add {G}{G}.'); // one-shot mana
@@ -57,18 +58,18 @@ const cond = (x: Card, role: string) => !reliableAs(x, role);
 
 describe('reliable vs conditional (Matt 2026-12-08)', () => {
   it('ramp: extra land drops, lands from hand, opponent-land, combat, rituals and one-shot treasure are conditional', () => {
-    for (const k of ['zell', 'pupu', 'gnome', 'breaker', 'map', 'ritual', 'dockside'] as const) expect(cond(ramp[k], 'ramp'), k).toBe(true);
+    for (const k of ['zell', 'pupu', 'gnome', 'map', 'ritual', 'dockside'] as const) expect(cond(ramp[k], 'ramp'), k).toBe(true);
   });
-  it('ramp: rocks, dorks, land tutors, doublers and repeat treasure are reliable', () => {
-    for (const k of ['ornithopter', 'hart', 'solemn', 'cultivate', 'solRing', 'tithe', 'cobra', 'rite', 'wildGrowth'] as const) expect(cond(ramp[k], 'ramp'), k).toBe(false);
+  it('ramp: rocks, dorks, land tutors, doublers and repeat treasure (combat engines too) are reliable', () => {
+    for (const k of ['breaker', 'ornithopter', 'hart', 'solemn', 'cultivate', 'solRing', 'tithe', 'cobra', 'rite', 'wildGrowth'] as const) expect(cond(ramp[k], 'ramp'), k).toBe(false);
   });
-  it('removal: any-creature or any-permanent answers are reliable; narrow, small burn, bite and combat ones are conditional', () => {
-    for (const k of ['swords', 'beast', 'claim', 'dismember'] as const) expect(cond(removal[k], 'removal'), k).toBe(false);
-    for (const k of ['bolt', 'bite', 'attackers', 'shatter', 'small', 'piracy'] as const) expect(cond(removal[k], 'removal'), k).toBe(true);
+  it('removal: any-creature or any-permanent answers are reliable; narrow, small burn and bite are conditional; combat triggers are fine', () => {
+    for (const k of ['swords', 'beast', 'claim', 'dismember', 'piracy'] as const) expect(cond(removal[k], 'removal'), k).toBe(false);
+    for (const k of ['bolt', 'bite', 'attackers', 'shatter', 'small'] as const) expect(cond(removal[k], 'removal'), k).toBe(true);
   });
-  it('card draw: combat or death triggers are conditional', () => {
-    for (const k of ['harmonize', 'arena', 'rhystic'] as const) expect(cond(draw[k], 'draw'), k).toBe(false);
-    for (const k of ['piracy', 'haruspex'] as const) expect(cond(draw[k], 'draw'), k).toBe(true);
+  it('card draw: engines are reliable, combat and death ones too; catch-up draw is conditional', () => {
+    for (const k of ['harmonize', 'arena', 'rhystic', 'piracy', 'haruspex'] as const) expect(cond(draw[k], 'draw'), k).toBe(false);
+    expect(cond(draw.catchUp, 'draw')).toBe(true);
   });
   it('Stats counts conditional cards as half and lists them', () => {
     const names = ['Dark Ritual', 'Sol Ring', 'Cultivate', 'Lotus Cobra']; // ramp by rules text (no otags in tests)
