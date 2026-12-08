@@ -421,14 +421,15 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
 export function ThemeChips({ items, onToggle, onStar }: {
   items: { key: string; label: string; on: boolean; starred: boolean; count?: number }[];
   onToggle: (key: string, on: boolean) => void;
-  onStar: (key: string, star: boolean) => void;
+  /** Leave out for plain on/off chips with no ☆ (the Halfway There sheet). */
+  onStar?: (key: string, star: boolean) => void;
 }) {
   return (
     <div className="chips theme-chips">
       {items.map((t) => (
-        <span key={t.key} className={'chip theme-chip' + (t.on ? ' on' : ' off') + (t.starred ? ' star' : '')}>
+        <span key={t.key} className={'chip theme-chip' + (t.on ? ' on' : ' off') + (onStar && t.starred ? ' star' : '')}>
           <button aria-pressed={t.on} onClick={() => onToggle(t.key, !t.on)}>{t.label}{t.count !== undefined && <span className="chip-count">{t.count}</span>}</button>
-          {t.on && <button className="theme-star" aria-label={t.starred ? `Remove extra weight from ${t.label}` : `Give ${t.label} extra weight`} onClick={() => onStar(t.key, !t.starred)}>{t.starred ? '★' : '☆'}</button>}
+          {t.on && onStar && <button className="theme-star" aria-label={t.starred ? `Remove extra weight from ${t.label}` : `Give ${t.label} extra weight`} onClick={() => onStar(t.key, !t.starred)}>{t.starred ? '★' : '☆'}</button>}
         </span>
       ))}
     </div>

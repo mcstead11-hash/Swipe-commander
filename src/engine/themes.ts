@@ -33,6 +33,13 @@ for (const c of compiled) {
   for (const k of c.kws) if (!byKeyword.has(k)) byKeyword.set(k, c.def.key);
 }
 
+/** Singular, lowercase form of a chip word, so "Auras" and "Aura" (or "Tokens Matter" and "Token") read as one. */
+export const chipWord = (w: string) => w.toLowerCase().trim().replace(/s matter$/, '').replace(/ matters?$/, '').replace(/s$/, '');
+const byWord = new Map<string, string>();
+for (const d of THEMES) for (const w of [d.key, d.label]) { const k = chipWord(w); if (!byWord.has(k)) byWord.set(k, d.key); }
+/** The curated theme a plain chip word names, if any ("aura" is the Auras theme). */
+export const themeOfWord = (w: string) => byWord.get(chipWord(w));
+
 export const themeDef = (key: string) => byKey.get(key);
 export const isThemeKey = (key: string) => byKey.has(key);
 /** A theme that labels a card but isn't a deck direction on its own (Creature Spells). */
