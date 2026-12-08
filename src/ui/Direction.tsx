@@ -34,7 +34,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [q, setQ] = useState('');
   const [goal, setGoal] = useState(deck?.vision?.goal || '');
   const [goalDone, setGoalDone] = useState(false);
-  const goalFeats = useMemo(() => goalFeatures(goal, poolCards), [goal, poolCards]);
+  const cmdNames = deck?.commanders || [];
+  const goalFeats = useMemo(() => goalFeatures(goal, poolCards, undefined, cmdNames), [goal, poolCards, cmdNames.join('|')]);
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
@@ -158,7 +159,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const finish = async () => {
     const on = themeOpts.filter(isOn);
     const off = new Set(themeOpts.filter((o) => !isOn(o)).flatMap((o) => o.features));
-    const gv = goalVision(goal, poolCards);
+    const gv = goalVision(goal, poolCards, deck?.commanders);
     updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: on.flatMap((o) => o.features), perfect: [...perfect], starred: on.filter(isStar).flatMap((o) => o.features),
       ...gv, goalFeatures: gv.goalFeatures.filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
@@ -182,7 +183,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           const c = { text: concept.text.trim(), rules: concept.rules.filter((r) => !CONCEPT_RULES.find((x) => x.key === r.key)?.ask || r.value?.trim()) };
           updateDeck({ concept: c.text || c.rules.length ? c : undefined });
           setGoal(c.text);
-          const feats = goalFeatures(c.text, poolCards);
+          const feats = goalFeatures(c.text, poolCards, undefined, deck.commanders);
           await Promise.all([feats.length ? loadGoalCards(feats) : undefined, loadConceptCards(c)]).catch(() => {});
           setGoalLoading(false);
           setGoalDone(true);
@@ -219,8 +220,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           })()}
         </div>
         {goalFeats.length > 0 && (() => {
-          const plan = goalPlan(goal);
-          const no = goalAvoid(goal);
+          const plan = goalPlan(goal, deck.commanders);
+          const no = goalAvoid(goal, deck.commanders);
           const not = no.length ? <div className="muted small">Not: {featureLabels(no, 4).join(', ')}</div> : null;
           const eng = [...new Set(plan.filter((x) => x.role === 'engine').map((x) => featureLabel(x.features[0])))];
           const fin = [...new Set(plan.filter((x) => x.role === 'finisher').map((x) => featureLabel(x.features[0])))];
@@ -231,7 +232,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <button className="btn wide goal-next" disabled={goalLoading} onClick={async () => {
           setGoalLoading(true);
           setGoalProgress(0);
-          const feats = goalFeatures(goal, poolCards);
+          const feats = goalFeatures(goal, poolCards, undefined, deck.commanders);
           if (feats.length) await loadGoalCards(feats, (p) => setGoalProgress((x) => Math.max(x, p))).catch(() => {});
           setGoalLoading(false);
           setGoalDone(true);
@@ -438,15 +439,17 @@ export function ThemeChips({ items, onToggle, onStar }: {
 
 function GoalEditor() {
   const deck = useDeck();
-  const { updateDeck, poolCards } = useStore();
+  const { updateDeck, poolCards, loadGoalCards } = useStore();
   const [text, setText] = useState(deck?.vision?.goal || '');
   if (!deck) return null;
   const save = () => {
     if (text.trim() === (deck.vision?.goal || '')) return; // unchanged: keep themes you turned off
     const v = deck.vision || { picks: [], features: [] };
-    const gv = goalVision(text, poolCards);
+    const gv = goalVision(text, poolCards, deck.commanders);
     const named = new Set(gv.goalFeatures.map(chipKey));
     updateDeck({ vision: { ...v, ...gv, offThemes: v.offThemes?.filter((f) => !named.has(chipKey(f))) } });
+    // Fetch the new goal's cards now (in the background), so the swipes show them without reopening the deck.
+    if (gv.goalFeatures.length) loadGoalCards(gv.goalFeatures).catch(() => undefined);
   };
   return (
     <label className="field">What this deck should do
