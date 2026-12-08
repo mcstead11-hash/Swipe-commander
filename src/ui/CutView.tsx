@@ -4,7 +4,7 @@ import { useStats } from './hooks';
 import { cutOrder, overBy } from '../engine/cut';
 import { peerIndex } from '../engine/quality';
 import { scoreCard } from '../engine/score';
-import { SwipeStack, swipeVia } from './SwipeStack';
+import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './SwipeView';
 import { Loader } from './Loader';
@@ -52,6 +52,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         labels={{ left: 'Cut', right: 'Keep' }}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => decide(dir)}
+        onUndo={undo}
         overlay={loading ? <Loader progress={loadProgress} /> :
           <div className="empty-note">
             {`You kept everything that was left. Still ${over} over.`}
@@ -70,6 +71,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         <Cap label="Cut"><button className="round" onClick={() => swipeVia('left')} aria-label="Cut" title="Cut it to the Maybe Deck (swipe left)" disabled={!cur}>✂</button></Cap>
         <Cap label="Keep"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Keep" title="Keep it (swipe right)" disabled={!cur}>✓</button></Cap>
       </div>
+      <KeyHint left="Cut" right="Keep" maybe={false} />
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={scored} actions={

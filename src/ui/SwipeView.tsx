@@ -6,7 +6,7 @@ import { useStore, useDeck } from '../state/store';
 import { chipLabel, chipKey } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
 import { declinePrompt } from '../engine/steer';
-import { SwipeStack, swipeVia, useLongPress } from './SwipeStack';
+import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
 import { BudgetPill } from './Budget';
@@ -82,6 +82,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         tag={feed.fromMaybe ? 'From your Maybe pile' : undefined}
         onTap={() => setDetails(true)}
         upStrong
+        onUndo={undo}
         onSwipe={(dir, strong) => cur && swipe(cur.card.name, dir, strong)}
         overlay={
           loading ? <Loader progress={loadProgress} /> : <div className="empty-note">
@@ -105,6 +106,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile" disabled={!cur}>?</button></Cap>
         <Cap label="Add"><button className="round yes" {...addPress} aria-label="Add" title="Add to deck (swipe right). Hold or swipe up: definitely yes, more like this" disabled={!cur}>✓</button></Cap>
       </div>
+      <KeyHint up="Definitely Yes" />
       {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} />}
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>

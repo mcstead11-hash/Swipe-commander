@@ -134,6 +134,8 @@ interface Props {
   upStrong?: boolean;
   labels?: Partial<Record<SwipeDir, string>>;
   overlay?: React.ReactNode;
+  /** Undo key (Z or Backspace) on desktop. Leave out where the screen has no undo. */
+  onUndo?: () => void;
 }
 
 const THRESH = 90;
@@ -143,7 +145,7 @@ const RAISED = 40;
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay, onUndo }: Props) {
   // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
   // State only changes when something visible switches: dragging on/off, or which label shows.
   const drag = useRef({ x: 0, y: 0 });
@@ -246,6 +248,22 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     return () => window.removeEventListener('sc-swipe', h);
   });
 
+  // Desktop keys: same moves as the buttons, with the same fly-off. Only while this stack is on top and nobody is typing.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      const a = keyAction(e.key, { upStrong, allowUp, upMaybe: !labels?.up, undo: !!onUndo });
+      if (!a || !onTop(stackRef.current)) return;
+      e.preventDefault();
+      if (a === 'undo') { if (!pending.current) onUndo?.(); return; }
+      if (!card) return;
+      if (a === 'strong') commitStrong('right');
+      else commit(a);
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  });
+
   /** One frame of the drag: card, hammer and edge glows follow the finger, written straight to the DOM. */
   const paint = () => {
     frame.current = 0;
@@ -298,7 +316,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     </div>
   );
 
-  if (!card) return <div className="stack empty">{overlay}{strikeFx}</div>;
+  if (!card) return <div className="stack empty" ref={stackRef}>{overlay}{strikeFx}</div>;
 
 
   const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : null;
@@ -392,6 +410,49 @@ export function buttonAction(d: SwipeDir | { dir: SwipeDir; strong?: boolean }):
   if (typeof d === 'string') return { dir: d, strong: false };
   if (d.strong && d.dir !== 'up') return { dir: d.dir, strong: true };
   return { dir: d.dir, strong: false };
+}
+
+/**
+ * What a key does on a swipe stack: Right adds, Left skips, Up is the swipe-up move (definitely yes on the main feed),
+ * Down or M is Maybe, Z or Backspace undoes. null: not a swipe key here.
+ */
+export function keyAction(key: string, o: { upStrong?: boolean; allowUp?: boolean; upMaybe?: boolean; undo?: boolean }): SwipeDir | 'strong' | 'undo' | null {
+  const allowUp = o.allowUp ?? true;
+  switch (key) {
+    case 'ArrowRight': return 'right';
+    case 'ArrowLeft': return 'left';
+    case 'ArrowUp': return !allowUp ? null : o.upStrong ? 'strong' : 'up';
+    case 'ArrowDown': case 'm': case 'M': return allowUp && (o.upMaybe ?? true) ? 'up' : null;
+    case 'z': case 'Z': case 'Backspace': return o.undo ? 'undo' : null;
+    default: return null;
+  }
+}
+
+/** Keys belong to whoever is typing. */
+function typing(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
+
+/** Anything sitting over the screen (sheet, drawer, popover, zoom, intro) takes the keys, unless this stack lives inside it. */
+const OVERLAYS = '.sheet-backdrop, .drawer-backdrop, [role="dialog"], .spice-pop';
+function onTop(stack: HTMLElement | null) {
+  if (!stack || !stack.isConnected) return false;
+  for (const o of Array.from(document.querySelectorAll(OVERLAYS))) if (!o.contains(stack)) return false;
+  return true;
+}
+
+/** A tiny line of key hints, shown only with a mouse on a wide screen. */
+export function KeyHint({ up, maybe = true, undo = true, left = 'Skip', right = 'Add' }: { up?: string; maybe?: boolean; undo?: boolean; left?: string; right?: string }) {
+  return (
+    <div className="key-hint" aria-hidden>
+      <span><kbd>←</kbd> {left}</span>
+      <span><kbd>→</kbd> {right}</span>
+      {up && <span><kbd>↑</kbd> {up}</span>}
+      {maybe && <span><kbd>↓</kbd> Maybe</span>}
+      {undo && <span><kbd>Z</kbd> Undo</span>}
+    </div>
+  );
 }
 
 export function swipeVia(dir: SwipeDir, strong = false) {
