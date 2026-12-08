@@ -1,3 +1,4 @@
+import { formatQuery } from '../engine/pauper';
 import { companionQuery } from '../engine/companion';
 import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
@@ -17,7 +18,7 @@ async function gather(ctx: SourceContext): Promise<Candidate[]> {
   const out = new Map<string, Candidate>();
   for (const s of tuning.bracketPower.searches) {
     if (bracketOf(ctx.deck) < s.from) continue;
-    const cards = await search(`${s.query} id<=${identityQuery(ctx.identity)} f:commander${companionQuery(ctx.deck.companion)}`, s.pages).catch(() => []);
+    const cards = await search(`${s.query} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)}${companionQuery(ctx.deck.companion)}`, s.pages).catch(() => []);
     for (const c of cards) if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
   }
   return [...out.values()];

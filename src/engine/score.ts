@@ -1,3 +1,4 @@
+import { isPauper, legalInPauper } from './pauper';
 import { overBudget, priceOf, evenShare, budgetPace } from './budget';
 import { landEntry, untappedPressure, untappedness } from './tapped';
 import { companionBlock } from './companion';
@@ -264,7 +265,8 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
   if (passedSignpost(deck, card.name)) return 'passed signpost';
   if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
   if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
-  if (!isPlayable(card)) return 'not legal'; // sticker sheets, tokens, Attractions, banned... (data/cards.ts)
+  // Sticker sheets, tokens, Attractions, banned... (data/cards.ts). Pauper Commander: printed at common (engine/pauper.ts).
+  if (isPauper(deck) ? !legalInPauper(card) : !isPlayable(card)) return 'not legal';
   if (deck.companion) {
     const others = deck.companion.startsWith('Umori') ? deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c) : [];
     const why = companionBlock(card, deck.companion, others);

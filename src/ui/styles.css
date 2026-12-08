@@ -946,6 +946,7 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 
 /* Deck tile flair for Challenge decks; Cheater ones get the stamp's red. */
 .deck-pill.flair { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.deck-pill.pauper { color: #d9d2c5; box-shadow: inset 0 0 0 1px rgba(217, 210, 197, .45); }
 .deck-pill.flair.cheater { color: #ff5a64; box-shadow: inset 0 0 0 1px rgba(224, 53, 63, .75); font-weight: 700; transform: rotate(-3deg); }
 
 /* Shown only when the device refuses to save the app state. */

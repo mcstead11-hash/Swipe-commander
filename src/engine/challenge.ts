@@ -1,3 +1,4 @@
+import { commanderQueryFor } from './pauper';
 import { currency } from './budget';
 import { definingThemes, themeLabel } from './themes';
 import { tuning } from '../config/tuning';
@@ -8,11 +9,12 @@ export interface ChallengeFilters {
   colors: Color[]; // empty = any
   exactColors: boolean; // exactly these colors vs. within them
   maxPrice?: number; // commander price cap
+  pauper?: boolean; // Pauper Commander: roll uncommon commanders (engine/pauper.ts)
 }
 
 export function commanderQuery(f: ChallengeFilters): string {
   // Backgrounds can roll too: the partner wheel then finds a creature that chooses one.
-  const parts = ['is:commander', 'legal:commander'];
+  const parts = f.pauper ? [commanderQueryFor(true)] : ['is:commander', 'legal:commander'];
   if (f.colors.length) parts.push(`id${f.exactColors ? '=' : '<='}${f.colors.join('').toLowerCase()}`);
   if (f.maxPrice) parts.push(`${currency()}<=${f.maxPrice}`);
   return parts.join(' ');
@@ -57,7 +59,7 @@ export function rollTheme(commander: Card | undefined, rng = Math.random, avoid 
 export function partnerQuery(c: Card, f: ChallengeFilters, withFilters = true): string | null {
   const pk = partnerKind(c);
   if (!pk) return null;
-  const parts = [pk.query, 'legal:commander', `-!"${c.name}"`];
+  const parts = [pk.query, f.pauper ? commanderQueryFor(true) : 'legal:commander', `-!"${c.name}"`];
   if (withFilters && pk.kind !== 'partnerWith') {
     if (f.colors.length) parts.push(`id<=${f.colors.join('').toLowerCase()}`);
     if (f.maxPrice) parts.push(`${currency()}<=${f.maxPrice}`);

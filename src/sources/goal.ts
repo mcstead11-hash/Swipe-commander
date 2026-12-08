@@ -1,3 +1,4 @@
+import { formatQuery } from '../engine/pauper';
 import { companionQuery } from '../engine/companion';
 import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
@@ -26,7 +27,7 @@ export async function gather(ctx: SourceContext, onStep?: (done: number, total: 
   let done = 0;
   for (const q of qs) {
     const tag = /^otag:([a-z0-9-]+)$/.exec(q)?.[1];
-    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
+    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
     for (const c of cards) {
       if (tag) addCardOtags(c.name, [tag]); // found by an otag search, so it has that otag
       if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });

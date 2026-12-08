@@ -24,6 +24,8 @@ export interface Card {
   isMdfcLand: boolean; // spell front, land back
   producedMana: string[];
   legalCommander: boolean;
+  /** Legal in a Pauper Commander 99 (printed at common, not PDH-banned; Scryfall legalities.paupercommander). Left out on cards cached before it existed. */
+  legalPauper?: boolean;
   /** Scryfall layout (normal, transform, token, art_series...); left out on cards cached before it existed. */
   layout?: string;
   scryfallUri: string;
@@ -105,6 +107,8 @@ export interface Deck {
   commanders: string[]; // 1 or 2 (partner / background)
   companion?: string;
   bracket: number;
+  /** Pauper Commander (PDH): uncommon commander, 99 printed at common (engine/pauper.ts). Left out = regular Commander. */
+  format?: 'pauper';
   spice?: number; // 1-5
   comboMode?: 'off' | 'flag' | 'seek'; // 2-3 card infinite combos
   vision?: DeckVision; // direction picked after choosing the commander

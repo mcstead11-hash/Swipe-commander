@@ -1,3 +1,4 @@
+import { isPauper, legalInPauper } from '../engine/pauper';
 import { useMemo, useState } from 'react';
 import { deckHits, type Hits } from '../engine/hits';
 import { tappedSplit } from '../engine/tapped';
@@ -261,6 +262,17 @@ export function DeckView() {
     ) : null;
   })();
 
+  // Pauper Commander: cards that were never printed at common (e.g. from an import or a search add).
+  const pauperWarning = (() => {
+    if (!isPauper(deck)) return null;
+    const bad = deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is NonNullable<typeof c> => !!c && !legalInPauper(c));
+    return bad.length ? (
+      <div className="flag-box">
+        {bad.length} card{bad.length > 1 ? 's aren’t' : ' isn’t'} legal in Pauper Commander (never printed at common, or banned): {bad.map((c) => c.name).join(', ')}
+      </div>
+    ) : null;
+  })();
+
   const landSplit = tappedSplit(deck);
   const renderGroup = (g: { key: string; cards: DeckCard[]; count: number }, extra?: string) => {
     const shut = collapsed.has(g.key) && !q;
@@ -297,7 +309,7 @@ export function DeckView() {
             <span><b>{fmt(stats.lands)}</b> Lands</span>
             <span><b>{stats.avgMv.toFixed(2)}</b> Avg MV</span>
             {stats.price > 0 && <span><b>{money(stats.price, undefined, 0)}</b></span>}
-            <span>Bracket <b>{deck.bracket}</b></span>
+            {isPauper(deck) ? <span><b>Pauper</b> Commander</span> : <span>Bracket <b>{deck.bracket}</b></span>}
             {deck.commanders.map((n) => hits.get(n) && (
               <span key={n} className="hero-hits" title={`${n} counts ${hits.get(n)!.labels.join('; ')}`}>
                 {deck.commanders.length > 1 && <>{n.split(/[, ]/)[0]} </>}<b>{hits.get(n)!.count}</b> {hits.get(n)!.count === 1 ? 'Hit' : 'Hits'}
@@ -307,6 +319,7 @@ export function DeckView() {
         </div>
       </header>
       {companionWarning}
+      {pauperWarning}
 
       <div className="deck-toolbar">
         <label className="deck-filter">

@@ -253,22 +253,23 @@ function tag(index: Map<string, Set<string>>, name: string, key: string) {
  * Scryfall otag searches. Returns every card found, which also feeds
  * the candidate pool.
  */
-export async function loadRoleIndex(ci: Color[] | 'all'): Promise<Card[]> {
-  const key = ci === 'all' ? 'all' : identityQuery(ci);
-  const idq = ci === 'all' ? '' : ` id<=${key}`;
+export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander'): Promise<Card[]> {
+  // Pauper Commander decks index commons (f:paupercommander), so roles are known for the cards they can run.
+  const key = (ci === 'all' ? 'all' : identityQuery(ci)) + (format === 'f:commander' ? '' : ' ' + format);
+  const idq = ci === 'all' ? '' : ` id<=${identityQuery(ci)}`;
   const found: Card[] = [];
   if (loadedIdentities.has(key)) return found;
   loadedIdentities.add(key);
   const failedBefore = scryfallFailures;
   for (const role of tuning.roles) {
     const not = ((role as { excludeOtags?: string[] }).excludeOtags || []).map((t) => ` -otag:${t}`).join('');
-    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} f:commander -t:land`;
+    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} ${format} -t:land`;
     const cards = await search(q, tuning.roleIndexPages);
     for (const c of cards) tag(otagIndex, c.name, role.key);
     found.push(...cards);
   }
   for (const [flag, tags] of Object.entries(tuning.bracketOtags)) {
-    const q = `(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} f:commander`;
+    const q = `(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} ${format}`;
     const cards = await search(q, 1);
     for (const c of cards) tag(flagIndex, c.name, flag);
   }
