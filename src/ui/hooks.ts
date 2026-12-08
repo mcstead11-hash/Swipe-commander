@@ -15,6 +15,7 @@ import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
 import { landShare, pickLandSlot, onThemeLand, varietyLand } from '../engine/landFeed';
 import { maybeShare, maybeCandidates } from '../engine/maybeFeed';
+import { resurfaceAllowed } from '../engine/resurface';
 import type { Color } from '../data/types';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
@@ -61,8 +62,9 @@ export interface QueueArgs {
   histLen: number;
   /** Still eligible for this feed given the deck as it is now (not in the deck, not skipped...). */
   valid: (name: string) => boolean;
-  /** The feed's pick, avoiding `taken`. `offset`: how many cards ahead of the one on screen. */
-  pick: (taken: Set<string>, offset: number) => string | undefined;
+  /** The feed's pick, avoiding `taken`. `offset`: how many cards ahead of the one on screen.
+   *  `before`: the cards lined up ahead of this spot (on screen, then the buffer), oldest first. */
+  pick: (taken: Set<string>, offset: number, before: string[]) => string | undefined;
   /** The ranking reflects every swipe so far. */
   fresh: boolean;
   buffer: number;
@@ -96,14 +98,15 @@ export function feedQueue(pin: Pin, a: QueueArgs): { current?: string; queue: st
   if (!top || actedOn || !a.valid(top)) {
     // Acted on (or nothing yet): the buffered card steps up, no re-rank needed.
     const taken = new Set([...pin.stack, ...pin.queue.map((q) => q.name)]);
-    const next = pin.queue.shift()?.name ?? a.pick(taken, 0);
+    const next = pin.queue.shift()?.name ?? a.pick(taken, 0, []);
     if (next) pin.stack = [...pin.stack.slice(-49), next];
   }
   // Fresh ranking: re-pick buffer cards that were chosen before it caught up.
   if (a.fresh) pin.queue = pin.queue.filter((q) => q.fresh);
   while (pin.queue.length < a.buffer) {
     const taken = new Set([...pin.stack, ...pin.queue.map((q) => q.name)]);
-    const name = a.pick(taken, pin.queue.length + 1);
+    const cur = pin.stack[pin.stack.length - 1];
+    const name = a.pick(taken, pin.queue.length + 1, [...(cur ? [cur] : []), ...pin.queue.map((q) => q.name)]);
     if (!name || !a.valid(name)) break;
     pin.queue.push({ name, fresh: a.fresh });
   }
@@ -223,7 +226,16 @@ function useFeedInner(filter: FeedFilter) {
       return v;
     };
     const n0 = deck.swipeCount ?? 0;
-    const pick = (taken: Set<string>, offset: number) => {
+    // Cards coming back (skipped before, or passed signposts) are spread out, never in a clump (tuning.feed.resurfaceEvery):
+    // too soon after the last one, they sit this spot out (unless nothing else is left).
+    const pick = (taken: Set<string>, offset: number, before: string[]) => {
+      if (resurfaceAllowed(deck, before)) return pickAt(taken, offset);
+      const fresh = new Set(taken);
+      for (const n of deck.skipped) fresh.add(n);
+      for (const n of deck.vision?.passed ?? []) fresh.add(n);
+      return pickAt(fresh, offset) ?? pickAt(taken, offset);
+    };
+    const pickAt = (taken: Set<string>, offset: number) => {
       const avail = ranked.filter((r) => !taken.has(r.card.name));
       if (lands) {
         // Now and then a spell // land card (its own roll per swipe position, so undo lands on the same answer).
