@@ -167,4 +167,16 @@ describe('hits', () => {
     expect(hitClauses(C('Regrowth', 'Sorcery', 'Return target card from your graveyard to your hand.'))).toEqual([]);
     expect(names(C('Two?', 'Sorcery', 'Return up to two target artifact or enchantment cards from your graveyard to your hand.'), pool)).toEqual(['Lightning Greaves', 'Rancor', 'Smuggler\'s Copter', 'Sol Ring', 'Swiftfoot Boots']);
   });
+  it('outputs beat inputs: Teshar counts what it can bring back (Matt 2026-12-08)', () => {
+    const teshar = C('Teshar, Ancestor\'s Apostle', 'Legendary Creature — Bird Cleric', 'Flying\nWhenever you cast a historic spell, return target creature card with mana value 3 or less from your graveyard to the battlefield.');
+    const h = hitsFor(teshar, deckOf(...pool))!;
+    expect(h.names.sort()).toEqual(['Llanowar Elves', 'Mirror Entity']);
+    expect(h.labels).toEqual(['Creature cards with mana value 3 or less to bring back']);
+    const withCmdr = hitsFor(teshar, [{ name: 'Llanowar Elves', qty: 1, card: pool[4], commander: true }, ...deckOf(pool[10])])!;
+    expect(withCmdr.names).toEqual(['Mirror Entity']); // a commander is never a tutor or graveyard target
+    expect(h.triggers).toEqual([{ label: 'Historic spells', role: 'input', count: 4 }]);
+    // Input only (Sram): the input is the number, no trigger line.
+    const sram = C('Sram, Senior Edificer', 'Legendary Creature — Dwarf Advisor', 'Whenever you cast an Aura, Equipment, or Vehicle spell, draw a card.');
+    expect(hitsFor(sram, deckOf(...pool))!.triggers).toBeUndefined();
+  });
 });

@@ -23,11 +23,21 @@ export interface Alt {
   noun: boolean;
 }
 
+export type Role = 'input' | 'output' | 'scale';
+
 export interface Clause {
   /** Plain words for what it counts, e.g. "Aura, Equipment, or Vehicle spells". */
   label: string;
   /** spell = cast or cost clause (lands never count); permanent = on the battlefield. */
   ctx: 'spell' | 'permanent';
+  /**
+   * Matt 2026-12-08, "if I do what this card says, how many Ys are possible?":
+   * output = what the effect reaches (tutor and graveyard-recursion targets);
+   * input = what sets it off (cast / enters / dies / attacks triggers, "if you control" conditions);
+   * scale = what it counts or affects on its own ("for each artifact you control", lords, cost reducers, attached, cheaper equip).
+   * When a card has outputs, the Hits number is the outputs; inputs show as a quiet "Triggered by" line.
+   */
+  role: Role;
   alts: Alt[];
 }
 
@@ -175,36 +185,36 @@ function cleanLabel(phrase: string, plural: boolean): string {
 }
 
 /** Clause patterns, tried on each sentence of the card's own text. */
-const PATTERNS: { re: RegExp; ctx: Clause['ctx']; label: (m: RegExpMatchArray) => string; phrase: (m: RegExpMatchArray) => string }[] = [
+const PATTERNS: { re: RegExp; ctx: Clause['ctx']; role: Role; label: (m: RegExpMatchArray) => string; phrase: (m: RegExpMatchArray) => string }[] = [
   // Whenever you cast an instant or sorcery spell, ... / a spell with mana value 5 or greater
-  { re: /\bwhenever you cast (?:or copy )?(?:your (?:first|second) )?(.+?) spells?((?: with [^,.]+?)?)(?:,|$)/i, ctx: 'spell',
+  { re: /\bwhenever you cast (?:or copy )?(?:your (?:first|second) )?(.+?) spells?((?: with [^,.]+?)?)(?:,|$)/i, ctx: 'spell', role: 'input',
     phrase: (m) => m[1] + m[2], label: (m) => (/^an? ?$/i.test(m[1].trim()) ? 'Spells' + m[2] : cleanLabel(m[1], true) + ' spells' + m[2]) },
   // Artifact spells you cast cost {1} less
-  { re: /^(?:each )?(.+?) spells you cast (?:cost|have)\b/i, ctx: 'spell', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], true) + ' spells' },
+  { re: /^(?:each )?(.+?) spells you cast (?:cost|have)\b/i, ctx: 'spell', role: 'scale', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], true) + ' spells' },
   // Whenever another creature you control enters / Landfall
-  { re: /\bwhenever (.+?) (?:you control )?enters?\b(?! the battlefield under an opponent's control)/i, ctx: 'permanent',
+  { re: /\bwhenever (.+?) (?:you control )?enters?\b(?! the battlefield under an opponent's control)/i, ctx: 'permanent', role: 'input',
     phrase: (m) => m[1].replace(/ you control$/i, ''), label: (m) => cleanLabel(m[1].replace(/ you control$/i, ''), /\bone or more\b/i.test(m[1])) },
   // Whenever a Dragon you control attacks / one or more Pirates you control attack
-  { re: /\bwhenever (.+?) you control attacks?\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /\bone or more\b/i.test(m[1])) },
+  { re: /\bwhenever (.+?) you control attacks?\b/i, ctx: 'permanent', role: 'input', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /\bone or more\b/i.test(m[1])) },
   // Whenever another creature you control dies
-  { re: /\bwhenever (.+?) (?:you control )?(?:dies|die|is put into a graveyard from the battlefield)\b/i, ctx: 'permanent',
+  { re: /\bwhenever (.+?) (?:you control )?(?:dies|die|is put into a graveyard from the battlefield)\b/i, ctx: 'permanent', role: 'input',
     phrase: (m) => m[1].replace(/ you control$/i, ''), label: (m) => cleanLabel(m[1].replace(/ you control$/i, ''), /\bone or more\b/i.test(m[1])) },
   // Other Elves you control get +1/+1 / Creatures you control have trample
-  { re: /^(?:each )?(?:other )?(.+?) you control (?:get|gets|have|has)\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], !/^each /i.test(m[0])) },
+  { re: /^(?:each )?(?:other )?(.+?) you control (?:get|gets|have|has)\b/i, ctx: 'permanent', role: 'scale', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], !/^each /i.test(m[0])) },
   // for each artifact you control / equal to the number of Elves you control
-  { re: /\b(?:for each|the number of) (?:other )?(.+?) you control\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /number of/i.test(m[0])) },
+  { re: /\b(?:for each|the number of) (?:other )?(.+?) you control\b/i, ctx: 'permanent', role: 'scale', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /number of/i.test(m[0])) },
   // for each Aura and Equipment attached to it
-  { re: /\bfor each (.+?) attached to\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' attached' },
+  { re: /\bfor each (.+?) attached to\b/i, ctx: 'permanent', role: 'scale', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' attached' },
   // Search your library for a red or white instant card with mana value 4 or less
-  { re: /\bsearch your library for (?:a|an|up to \w+|any number of) (.+?) cards?((?: with [^,.]+?)?)(?=,|\.| and | that | put | then |$)/i, ctx: 'permanent',
+  { re: /\bsearch your library for (?:a|an|up to \w+|any number of) (.+?) cards?((?: with [^,.]+?)?)(?=,|\.| and | that | put | then |$)/i, ctx: 'permanent', role: 'output',
     phrase: (m) => m[1] + m[2], label: (m) => cleanLabel(m[1], true) + ' cards' + m[2] + ' to find' },
   // Return target permanent card with mana value 3 or less from your graveyard (Sun Titan, Sevinne's Reclamation, Reanimate)
-  { re: /\b(?:return|put) (?:all|each|target|another target|up to \w+ (?:other )?target|any number of target|a|an) (.+?) cards? ((?:with [^,.]+? )?)(?:and [^,.]+? )?from (?:your|a) graveyard\b/i, ctx: 'permanent',
+  { re: /\b(?:return|put) (?:all|each|target|another target|up to \w+ (?:other )?target|any number of target|a|an) (.+?) cards? ((?:with [^,.]+? )?)(?:and [^,.]+? )?from (?:your|a) graveyard\b/i, ctx: 'permanent', role: 'output',
     phrase: (m) => m[1] + (m[2] ? ' ' + m[2].trim() : ''), label: (m) => cleanLabel(m[1], true) + ' cards' + (m[2] ? ' ' + m[2].trim() : '') + ' to bring back' },
   // Equip Wizard {1} / Equip legendary creature {3}: cheaper for some creatures
-  { re: /^equip (?!\{)(.+?) \{/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' (cheaper equip)' },
+  { re: /^equip (?!\{)(.+?) \{/i, ctx: 'permanent', role: 'scale', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' (cheaper equip)' },
   // as long as you control three or more artifacts / if you control a Dragon
-  { re: /\b(?:as long as|if) you control (?:(?:a|an|another)|(?:\w+|at least \w+) or more) ([^,.]+?)(?:,|\.|$)/i, ctx: 'permanent',
+  { re: /\b(?:as long as|if) you control (?:(?:a|an|another)|(?:\w+|at least \w+) or more) ([^,.]+?)(?:,|\.|$)/i, ctx: 'permanent', role: 'input',
     phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /or more/i.test(m[0])) },
 ];
 
@@ -241,12 +251,12 @@ export function hitClauses(card: Card): Clause[] {
         const alts = parsePhrase(p.phrase(m), p.ctx);
         if (!alts) continue;
         // "Search for a basic land card" (every ramp spell) just counts basics: not worth a number.
-        if (p.re.source.includes('search your library') && alts.every((a) => a.supers.includes('basic') && a.types.join() === 'land' && !a.subs.length)) break;
+        if (p.re.source.includes('search your library') && alts.every((a) => a.supers.includes('basic') && a.types.join() === 'land' && !a.subs.length)) continue;
         const sig = JSON.stringify(alts);
         if (seen.has(sig)) continue; // same as an earlier clause: try the sentence's other patterns
         seen.add(sig);
-        v.push({ label: p.label(m).replace(/ with (?:mana value|converted mana cost) x or (?:less|greater)/i, '').replace(/\s+/g, ' ').trim(), ctx: p.ctx, alts });
-        break; // one clause per sentence: the first pattern that fits
+        v.push({ label: p.label(m).replace(/ with (?:mana value|converted mana cost) x or (?:less|greater)/i, '').replace(/\s+/g, ' ').trim(), ctx: p.ctx, role: p.role, alts });
+        // keep going: "Whenever you cast a historic spell, return target creature card..." has an input and an output
       }
     }
   }
@@ -326,39 +336,49 @@ export interface Hits {
   names: string[];
   count: number;
   labels: string[];
+  /** When the number is a card's outputs: what sets it off (input: "Triggered by: 28 historic spells") or what else it counts (scale), each with its own count. */
+  triggers?: { label: string; count: number; role: Role }[];
 }
 
 /**
  * Hits for one card against a list of deck cards (main board, commanders included). The card itself never counts.
  * Null = the card cares about nothing, or we can't be sure of the number.
  */
-export function hitsFor(card: Card, deckCards: { name: string; qty: number; card: Card }[]): Hits | null {
+export function hitsFor(card: Card, deckCards: { name: string; qty: number; card: Card; commander?: boolean }[]): Hits | null {
   const clauses = hitClauses(card);
   if (!clauses.length) return null;
-  const names: string[] = [];
-  let count = 0;
-  const labels: string[] = [];
-  for (const cl of clauses) {
-    let ok = true;
+  const qty = new Map(deckCards.map((d) => [d.name, d.qty]));
+  const counted = clauses.map((cl) => {
     const hit: string[] = [];
     for (const dc of deckCards) {
       if (dc.name === card.name) continue;
+      if (dc.commander && cl.role === 'output') continue; // never in your library, and goes to the command zone
       const r = matchesClause(dc.card, cl);
-      if (r === undefined) { ok = false; break; }
+      if (r === undefined) return null; // can't tell (e.g. power unknown on an older cached card)
       if (r) hit.push(dc.name);
     }
-    if (!ok) continue;
-    labels.push(cl.label);
-    for (const n of hit) if (!names.includes(n)) { names.push(n); count += deckCards.find((d) => d.name === n)!.qty; }
-  }
-  return labels.length ? { names, count, labels } : null;
+    return { cl, hit };
+  });
+  const hasOutput = clauses.some((c) => c.role === 'output');
+  // An output we can't count would leave a misleading number: show nothing.
+  if (hasOutput && counted.some((c, i) => !c && clauses[i].role === 'output')) return null;
+  const known = counted.filter((c): c is NonNullable<typeof c> => !!c);
+  const main = known.filter((c) => !hasOutput || c.cl.role === 'output');
+  if (!main.length) return null;
+  const names: string[] = [];
+  let count = 0;
+  for (const c of main) for (const n of c.hit) if (!names.includes(n)) { names.push(n); count += qty.get(n) || 1; }
+  const triggers = hasOutput
+    ? known.filter((c) => c.cl.role !== 'output').map((c) => ({ label: c.cl.label, role: c.cl.role, count: c.hit.reduce((t, n) => t + (qty.get(n) || 1), 0) }))
+    : [];
+  return { names, count, labels: main.map((c) => c.cl.label), ...(triggers.length ? { triggers } : {}) };
 }
 
 /** Hits for every card in the deck and Maybe Deck (and commanders), counted against the main deck. */
 export function deckHits(deck: Deck): Map<string, Hits> {
-  const main: { name: string; qty: number; card: Card }[] = [];
+  const main: { name: string; qty: number; card: Card; commander?: boolean }[] = [];
   const seen = new Set<string>();
-  for (const n of deck.commanders) { const c = cached(n); if (c && !seen.has(n)) { seen.add(n); main.push({ name: n, qty: 1, card: c }); } }
+  for (const n of deck.commanders) { const c = cached(n); if (c && !seen.has(n)) { seen.add(n); main.push({ name: n, qty: 1, card: c, commander: true }); } }
   for (const dc of deck.cards) {
     if (dc.board !== 'main' || seen.has(dc.name)) continue;
     const c = cached(dc.name);
