@@ -341,7 +341,7 @@ export function UpgradeGoalText() {
   if (!deck) return null;
   const save = () => {
     const v = deck.vision || { picks: [], features: [] };
-    updateDeck({ vision: { ...v, ...goalVision(text, poolCards) } });
+    updateDeck({ vision: { ...v, ...goalVision(text, poolCards, deck.commanders) } });
   };
   return (
     <div className="pad tight">

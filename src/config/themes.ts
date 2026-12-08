@@ -135,6 +135,13 @@ export const THEMES: ThemeDef[] = [
   { key: 'burn', label: 'Burn', weakOtags: ['pinger', 'punisher'],
     text: ['deals? \\d+ damage to each opponent', 'damage to each opponent', 'deals? x damage to each opponent', 'whenever a source you control deals noncombat damage', 'if an? (?:\\w+ )?source you control would deal (?:noncombat )?damage', 'if a source would deal damage to an opponent', 'damage to each other opponent', 'deals damage to an opponent, that source'],
     query: '(o:"damage to each opponent" or otag:pinger)' },
+  // Pingers and small sweepers: keep killing little creatures and tokens (Tim pingers, Pestilence, -1/-1 to their whole board).
+  { key: 'pingers', label: 'Pingers', otags: ['pinger'],
+    repeat: ['deals? 1 damage to (?:any target|target creature|target (?:creature or )?player|another target)'],
+    text: ['deals? 1 damage to each (?:other )?creature', 'damage to each creature (?:your opponents control|you don\'t control|target (?:player|opponent) controls)',
+      'creatures? (?:your opponents control|you don\'t control|target (?:player|opponent) controls) gets? -\\d/-\\d', '(?:each|all) (?:other )?creatures? gets? -1/-1',
+      '-1/-1 counter on each creature (?:your opponents control|you don\'t control)'],
+    query: '(otag:pinger or o:"1 damage to each creature" or o:"opponents control get -1/-1" or o:"don\'t control get -1/-1")' },
   { key: 'spells', label: 'Spellslinger', weakOtags: ['synergy-instant', 'synergy-sorcery'], keywords: ['Magecraft', 'Prowess'],
     text: ['whenever you cast (?:or copy )?an instant or sorcery', 'whenever you cast an? (?:instant|sorcery)', 'instant (?:or|and) sorcery spells? (?:you cast )?costs?', 'instant (?:and|or) sorcery cards? (?:in|from) your', 'whenever you cast a noncreature spell', 'noncreature spells? you cast', '\\bmagecraft\\b', 'for each instant (?:and|or) sorcery', '(?:instant (?:or|and) sorcery|instant or sorcery) (?:cards? )?from your graveyard', 'card that\'s an instant or sorcery'],
     query: '(otag:synergy-spellslinger or o:"whenever you cast an instant or sorcery" or keyword:magecraft)' },

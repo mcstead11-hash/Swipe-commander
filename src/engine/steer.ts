@@ -33,6 +33,18 @@ function poolStats(cards: Card[]) {
   return out;
 }
 
+/**
+ * How specific each mechanic is in this pool (floor..1): on rareShare of the pool or less = 1, fading on a log scale
+ * as it gets common, down to `floor`. Used so a rare goal mechanic (Donate) leads over a common one (Tokens).
+ */
+export function featureRarity(pool: Card[], rareShare: number, floor: number): (f: string) => number {
+  const { n, df } = poolStats(pool);
+  return (f: string) => {
+    const share = Math.max(1, df.get(f) || 0) / Math.max(1, n);
+    return Math.max(floor, Math.min(1, Math.log(1 / share) / Math.log(1 / rareShare)));
+  };
+}
+
 export interface Momentum {
   /** Net pull per mechanic, newest swipes weighted most (positive = toward). */
   pull: Map<string, number>;

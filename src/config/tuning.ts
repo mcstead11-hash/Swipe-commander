@@ -142,6 +142,10 @@ export const tuning = {
       fadeFrom: 20, // goal cards in the deck before the goal boost starts fading...
       fadeTo: 45, // ...down to fadeFloor by this many
       fadeFloor: 0.35,
+      // A goal mechanic on this share of the pool or less pulls at full strength; commoner ones (Tokens in a token
+      // commander's pool) fade on a log scale down to commonFloor, so the specific parts of the plan lead.
+      rareShare: 0.05,
+      commonFloor: 0.5,
       searchShare: 0.85, // goal step's progress bar: share of the bar the searches fill; fetching the found cards fills the rest
     },
     // Quick chips: real Commander archetypes. Each inserts its label into the goal text, which goal.otags/keywords map to mechanics
@@ -172,7 +176,7 @@ export const tuning = {
       'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'],
       'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
       'attack each other': ['theme:goad', 'kw:goad'], 'fight each other': ['theme:goad', 'kw:goad'], goad: ['theme:goad', 'kw:goad'], 'commander damage': ['theme:voltron'], '+1/+1': ['theme:counters'], landfall: ['theme:landfall', 'theme:lands'], lands: ['theme:landfall', 'theme:lands'],
-      fight: ['theme:fight'], fights: ['theme:fight'], mutate: ['theme:mutate'], energy: ['theme:energy'], dungeon: ['theme:dungeon'], venture: ['theme:dungeon'],
+      fight: ['theme:fight'], ping: ['theme:pingers'], 'small sweeper': ['theme:pingers'], fights: ['theme:fight'], mutate: ['theme:mutate'], energy: ['theme:energy'], dungeon: ['theme:dungeon'], venture: ['theme:dungeon'],
       party: ['theme:party'], devotion: ['theme:devotion'], domain: ['theme:domain'], 'basic land types': ['theme:domain'], snow: ['theme:snow'],
       kicker: ['theme:kicker'], kicked: ['theme:kicker'], werewol: ['theme:werewolves'], 'day and night': ['theme:werewolves'], daybound: ['theme:werewolves'],
       flashback: ['theme:flashback'], 'from my graveyard': ['theme:flashback', 'theme:graveyard'], untap: ['theme:untap'], 'tap and untap': ['theme:untap'],
@@ -207,7 +211,8 @@ export const tuning = {
       evasion: ['evasive', 'unblockable creatures', 'cant be blocked'],
       drain: ['lose life', 'loses life', 'bleed', 'life loss', 'drain them', 'siphon'],
       punish: ['hurt them', 'hurts them', 'that hurt', 'make them pay', 'tax them for'],
-      give: ['give away', 'hand my opponents', 'hand them', 'dump on', 'saddle them with', 'give them'],
+      give: ['give away', 'hand them', 'give them'],
+      'give opponents': ['hand my opponents', 'hand opponents', 'hand the table', 'dump on my opponents', 'dump on', 'saddle them with', 'saddle my opponents with'],
       steal: ['nick', 'yoink', 'snatch', 'pilfer', 'take control', 'control magic', 'take their', 'swipe their'],
       etb: ['enters the battlefield', 'enter the battlefield', 'enters-the-battlefield', 'enter abilities', 'enter triggers', 'etbs', 'etb triggers', 'when they enter'],
       blink: ['exile and return', 'exiling and returning', 'bounce and replay', 'flickering', 'flickers'],
@@ -231,7 +236,8 @@ export const tuning = {
       'group hug': ['help the table', 'help the whole table', 'help everyone', 'everyone gets', 'whole table', 'gifts for all', 'make friends', 'so they like me', 'everybody gets', 'help my opponents'],
       spellslinger: ['prowess', 'magecraft', 'cast a lot of spells', 'instants and sorceries', 'instant and sorcery', 'every instant', 'noncreature spells'],
       'copy spell': ['fork', 'twincast', 'copy my spells', 'copy spells', 'cast them twice', 'cast twice', 'copy every instant'],
-      ping: ['little damage', 'pingers', 'pinging', 'damage triggers'],
+      ping: ['little damage', 'pingers', 'pinging', 'damage triggers', 'tim', 'tims'],
+      'small sweeper': ['small sweepers', 'small wipes', 'small wipe', 'mini wipes', 'mini sweepers', 'kill small creatures', 'kill x/1s', 'kill tokens'],
       'board wipe': ['wipe the board', 'clear the board', 'keep the board clear', 'sweepers', 'sweeper', 'board wipes', 'wraths', 'mass removal', 'nuke the board'],
       removal: ['kill spells', 'kill everything', 'swords to plowshares', 'spot removal', 'answers', 'kill their stuff', 'destroy their stuff'],
       counterspell: ['counter their spells', 'counter spells', 'counterspells', 'permission', 'draw go', 'draw-go'],
@@ -251,7 +257,8 @@ export const tuning = {
     // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
     // Any word that is itself an otag in steering.otags ("bounce", "wheel", "clone") also matches.
     otags: {
-      'give': ['donate'], 'giving': ['donate'], 'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
+      // "give ... opponents" is read in engine/goal.ts (shapedStep): "give my creatures flying" isn't donate.
+      'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
       'steal': ['theft', 'threaten'], 'theft': ['theft'], 'borrow': ['threaten'], 'take their': ['theft', 'threaten'],
       'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death': ['death-trigger'],
       'landfall': ['landfall', 'lands-matter'], 'lands': ['lands-matter', 'extra-land'], 'extra land': ['extra-land'],

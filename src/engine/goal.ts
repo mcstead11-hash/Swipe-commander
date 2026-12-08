@@ -3,7 +3,7 @@ import type { Card } from '../data/types';
 
 export interface PlanStep { text: string; features: string[]; role: 'engine' | 'finisher' }
 
-const FINISH = /\b(swing|win|kill|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/;
+const FINISH = /\b(swing|win|kill (?:them|everyone|the table|people|opponents|my opponents)|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/;
 
 const strip = (p: string) => p.replace(/['\u2018\u2019]/g, '');
 const esc = (p: string) => p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -70,9 +70,12 @@ function dist(a: string, b: string, max: number): number {
 function fixWord(w: string): string {
   const L = lex();
   if (w.length < 5 || L.words.has(w) || L.stems.some((s) => w.startsWith(s))) return w;
+  // "cheaply", "passively": adverbs are never deck words, so never "fix" them into one ("cheat", "massive").
+  if (/ly$/.test(w)) return w;
   const max = w.length >= 8 ? 2 : 1;
   let best = '', bestD = max + 1, tie = false;
   for (const k of L.long) {
+    if (k[0] !== w[0]) continue; // typos almost never change the first letter
     // compare against the start of the word too, so "sacraficing" finds "sacrifice"
     const d = Math.min(dist(w, k, max), w.length > k.length ? dist(w.slice(0, k.length), k, max) : max + 1);
     if (d < bestD) { best = k; bestD = d; tie = false; } else if (d === bestD && k !== best) tie = true;
@@ -80,9 +83,24 @@ function fixWord(w: string): string {
   return bestD <= max && !tie ? best : w;
 }
 
-/** Lower case, no apostrophes, typos fixed, slang rewritten to the words the phrase lists know. */
-export function normalizeGoal(text: string): string {
+/**
+ * The commander's own name in the goal ("fuel Kambal", "Muldrotha recurs stuff") is who, not what: take it out
+ * before matching, misspelt too ("kamber"), so its words never read as mechanics ("Gravetide" -> graveyard).
+ * Only the personal name (before the comma) and words no phrase list knows: "The Ur-Dragon" keeps "dragon".
+ */
+function forgetCommanders(t: string, commanders: string[]): string {
+  const L = lex();
+  const names = commanders.flatMap((n) => strip(n.toLowerCase()).split(' // ')[0].split(',')[0].split(/[^a-z]+/))
+    .filter((w) => w.length >= 4 && !L.words.has(w) && !L.stems.some((s) => w.startsWith(s)));
+  if (!names.length) return t;
+  return t.replace(/[a-z]+/g, (w) => names.some((n) => w === n || (w.length >= 4 && w[0] === n[0] && dist(w, n, 2) <= (n.length >= 5 ? 2 : 1))) ? ' ' : w)
+    .replace(/\s+/g, ' ');
+}
+
+/** Lower case, no apostrophes, commander names out, typos fixed, slang rewritten to the words the phrase lists know. */
+export function normalizeGoal(text: string, commanders: string[] = []): string {
   let t = strip(text.toLowerCase()).replace(/&/g, ' and ').replace(/\s+/g, ' ');
+  t = forgetCommanders(t, commanders);
   t = t.replace(/[a-z]+/g, fixWord);
   const L = lex();
   return t.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v));
@@ -98,14 +116,49 @@ const HATE: [RegExp, string][] = [[/^(?:otag:(?:self-mill|reanimate|recursion)|t
 const LEAD = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g;
 const SPLIT = /[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b/;
 
-export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[] }
+export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; rest?: string } // rest: the normalized text minus give/kill-small parts
+
+/*
+ * Two plan shapes the word lists can't read, because the object is the opposite of what you'd collect:
+ * - Giving things away: "give my opponents small tokens" wants cards that hand opponents things (Donate), not your own
+ *   token makers. Cards, mana, lands or life handed to the table is Group Hug.
+ * - Killing little things: "kill those tokens", "pick off their 1/1s" wants pingers and small sweepers, not tokens.
+ */
+const GIVE = /\b(?:give|gift|donate|hand out)\b/;
+const TABLE = /\b(?:opponents?|each player|every player|everyone|everybody|the table|other players|the other players)\b/;
+const HUG = /\b(?:cards?|draws?|mana|lands?|life|ramp)\b/;
+const KILL = /\b(?:kill|destroy|wipe|sweep|clear|ping|shoot|snipe|pick off|murder|take out|get rid of|deal with)\w*\b/;
+const SMALL = /\b(?:tokens?|small|little|tiny|weenies?|x\/1s?|1\/1s?|chump blockers?)\b/;
+const GIVE_FEATURES = ['theme:gifts', 'otag:donate'], HUG_FEATURES = ['theme:group-hug', 'otag:group-hug'], SMALL_FEATURES = ['theme:pingers', 'otag:pinger'];
+
+// Where a give/kill part ends: the next step of the plan. "to" only ends it when it isn't "to my opponents".
+const PART_END = /\b(?:and then|then|before|after|so that|so|until|while|and|by|into|for|so i can|to (?!(?:my |the |all |each |every |other )*(?:opponents?|players?|everyone|everybody|table)\b))\b/;
+
+/** A clause that gives things to opponents or kills little creatures: [the step, the clause with that part taken out]. */
+function shapedStep(clause: string): [PlanStep, string] | null {
+  const span = (at: number) => { const tail = clause.slice(at); const e = PART_END.exec(tail.replace(/^\S+/, (w) => ' '.repeat(w.length))); return e ? at + e.index : clause.length; };
+  const g = GIVE.exec(clause);
+  if (g) {
+    const end = span(g.index), part = clause.slice(g.index, end);
+    if (TABLE.test(part)) return [{ text: part.trim(), features: HUG.test(part) && !/\btokens?\b/.test(part) ? HUG_FEATURES : GIVE_FEATURES, role: 'engine' }, clause.slice(0, g.index) + ' , ' + clause.slice(end)];
+  }
+  const k = KILL.exec(clause);
+  if (k) {
+    const end = span(k.index), part = clause.slice(k.index, end);
+    if (SMALL.test(part) && !/\b(?:my|our|own)\b/.test(part)) return [{ text: part.trim(), features: SMALL_FEATURES, role: 'engine' }, clause.slice(0, k.index) + ' , ' + clause.slice(end)];
+  }
+  return null;
+}
 
 /** The phrase-list reading: steps, plus mechanics the text says no to. */
-export function phraseRead(text: string): GoalRead {
+export function phraseRead(text: string, commanders: string[] = []): GoalRead {
   const avoid = new Set<string>();
   const steps: PlanStep[] = [];
-  const t = normalizeGoal(text);
-  for (const clause of t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/)) {
+  const t = normalizeGoal(text, commanders);
+  let rest = t;
+  for (let clause of t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/)) {
+    const shaped = NEGATE.test(clause) ? null : shapedStep(clause);
+    if (shaped) { steps.push(shaped[0]); rest = rest.replace(clause, shaped[1]); clause = shaped[1]; }
     const neg = NEGATE.exec(clause);
     // A negation reaches to the next "and" ("stop their recursion and grind them out": only recursion is negated).
     const end = neg ? clause.slice(neg.index).search(/\band\b/) : -1;
@@ -129,12 +182,12 @@ export function phraseRead(text: string): GoalRead {
     }
   }
   steps.forEach((x, i) => { if (FINISH.test(x.text) || (i === steps.length - 1 && steps.length > 1)) x.role = 'finisher'; });
-  return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [] };
+  return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [], rest };
 }
 
-/** The goal as read by the phrase lists. */
-export function readGoal(text: string): GoalRead {
-  return phraseRead(text);
+/** The goal as read by the phrase lists. `commanders`: the deck's commander names (left out of the reading). */
+export function readGoal(text: string, commanders: string[] = []): GoalRead {
+  return phraseRead(text, commanders);
 }
 
 /**
@@ -142,28 +195,28 @@ export function readGoal(text: string): GoalRead {
  * animate them | swing out"), each with its mechanics. The last step, or any
  * step about attacking/winning, is the finisher; the rest are the engine.
  */
-export function goalPlan(text: string): PlanStep[] {
-  return readGoal(text).steps;
+export function goalPlan(text: string, commanders: string[] = []): PlanStep[] {
+  return readGoal(text, commanders).steps;
 }
 
 /** Mechanics the goal says no to ("no sacrifice", "stop their recursion" -> recursion). Pushed down in the feed. */
-export function goalAvoid(text: string): string[] {
-  return text.trim() ? readGoal(text).avoid : [];
+export function goalAvoid(text: string, commanders: string[] = []): string[] {
+  return text.trim() ? readGoal(text, commanders).avoid : [];
 }
 
 /** Turns "what do you want this deck to do?" into mechanic keys (same as theme chips), every step of the plan represented early. */
-export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead): string[] {
+export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead, commanders: string[] = []): string[] {
   const t = text.toLowerCase();
   if (!t.trim()) return [];
   const out: string[] = [];
   const add = (f: string) => { if (!out.includes(f)) out.push(f); };
-  const read = given || readGoal(text);
+  const read = given || readGoal(text, commanders);
   const avoid = new Set(read.avoid);
   // Round-robin over the plan's steps so each step gets a mechanic near the front (goal searches and round 1 use the first few).
   const steps = read.steps.map((x) => x.features);
   for (let i = 0; steps.some((f) => f[i]); i++) for (const f of steps) if (f[i]) add(f[i]);
   // Phrases that span the clause split ("opponents stuff", "extra combat").
-  phraseFeatures(normalizeGoal(text)).filter((f) => !avoid.has(f)).forEach(add);
+  phraseFeatures(read.rest ?? normalizeGoal(text, commanders)).filter((f) => !avoid.has(f)).forEach(add);
   // Creature types: "elves" -> sub:elf, "zombies" -> sub:zombie, when cards with that type exist
   const subs = new Set(pool.flatMap((c) => (c.typeLine.split(' — ')[1] || '').toLowerCase().split(/\s+/).filter(Boolean)));
   for (const w of read.tribes) if (!pool.length || subs.has(w)) add('sub:' + w);
@@ -199,9 +252,10 @@ export function rankChips(chips: string[], commanders: Card[], pool: Card[], fea
 }
 
 /** The goal fields saved on a deck's vision. */
-export function goalVision(text: string, pool: Card[] = []): { goal?: string; goalFeatures: string[]; goalAvoid?: string[] } {
-  const avoid = goalAvoid(text);
-  return { goal: text.trim() || undefined, goalFeatures: goalFeatures(text, pool), goalAvoid: avoid.length ? avoid : undefined };
+export function goalVision(text: string, pool: Card[] = [], commanders: string[] = []): { goal?: string; goalFeatures: string[]; goalAvoid?: string[] } {
+  const read = readGoal(text, commanders);
+  const avoid = text.trim() ? read.avoid : [];
+  return { goal: text.trim() || undefined, goalFeatures: goalFeatures(text, pool, read), goalAvoid: avoid.length ? avoid : undefined };
 }
 
 /** Chip text compared loosely: case, "&" vs "and", punctuation and a leading "Build around" don't matter. */

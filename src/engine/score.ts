@@ -19,7 +19,7 @@ import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept'
 import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
-import { momentum, steerScore, sideTheme, type Momentum } from './steer';
+import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
@@ -50,6 +50,7 @@ export interface ScoreContext {
   stapleCapped?: boolean; // swipe feed: the deck already has its spice share of off-theme staples (feedStaplesCapped)
   identity?: readonly string[]; // the deck's colors (rank() fills it in): roles they can't fill get no target
   peers?: PeerIndex; // the ranked pool by job and mana value, so Quality compares a card with its peers (rank() fills it in)
+  goalRarity?: (f: string) => number; // how specific each goal mechanic is in this pool (rank() fills it in; tuning.goal.feed.rareShare)
 }
 
 /**
@@ -408,7 +409,9 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
         if (p < 0) fade *= Math.max(S.goalRelaxFloor, 1 / (1 - p / S.goalRelaxAt));
         fade *= decoyRelax(hits, ctx.momentum.contrast); // its goal mechanic is the part of your picks you don't want on its own
       }
-      signals.goal = fade;
+      // A specific goal mechanic (Donate, Pingers) leads over a common one that half the pool has (Tokens, Artifacts).
+      const spec = ctx.goalRarity ? Math.max(...hits.map(ctx.goalRarity)) : 1;
+      signals.goal = fade * spec;
       const names = full ? themeNames(hits, card, 2, true) : [];
       if (names.length) reasons.unshift(`On your goal: ${names.join(', ')}`);
     }
@@ -633,6 +636,7 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
   if (!ctx.peers) ctx = { ...ctx, peers: peerIndex(cards, pool) };
   if (!ctx.identity) ctx = { ...ctx, identity };
+  if (!ctx.goalRarity && ctx.deck.vision?.goalFeatures?.length) ctx = { ...ctx, goalRarity: featureRarity(cards, tuning.goal.feed.rareShare, tuning.goal.feed.commonFloor) };
   // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
   const ranked: Scored[] = [];
   let t = sliceMs < Infinity ? performance.now() : 0;
