@@ -786,7 +786,10 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 .forge-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity .4s; }
 /* Sparks live behind every screen: everything in the app sits above the canvas. */
 #root > :not(.forge-embers):not(.feedback-fab) { position: relative; z-index: 1; }
-#root > .app { position: fixed; } /* stays pinned (see .app above), still above the embers */
+/* Stays pinned (see .app above), still above the embers. Must out-rank the :not() rule just above, whose specificity
+   grows with every :not(); when it didn't (PR 141), deck screens fell back to normal flow and the tab bar floated
+   mid-screen on short content, like the swipe loader. Test: tests/appShell.test.ts. */
+#root > .app:not(.forge-embers):not(.feedback-fab) { position: fixed; }
 body[data-embers='off'] .forge-embers { opacity: 0; }
 
 /* Hammer strike when a card is added. The hammer follows the drag and lands at the Add point. */
