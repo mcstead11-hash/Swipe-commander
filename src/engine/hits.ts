@@ -16,7 +16,7 @@ export interface Alt {
   subs: string[]; notSubs: string[];
   supers: string[]; notSupers: string[];
   colors: Color[]; colorless?: boolean; multi?: boolean; mono?: boolean;
-  mvMin?: number; mvMax?: number; powMin?: number; powMax?: number;
+  mvMin?: number; mvMax?: number; powMin?: number; powMax?: number; touMin?: number; touMax?: number;
   keyword?: string;
   /** historic = artifact, legendary or Saga; outlaw = Assassin, Mercenary, Pirate, Rogue or Warlock. */
   group?: 'historic' | 'outlaw';
@@ -53,7 +53,7 @@ const EXTRA_SUBS = [
 const SUBS = new Set([...TRIBE_TYPES, ...EXTRA_SUBS]);
 const IRREGULAR: Record<string, string> = { fungi: 'fungus', mice: 'mouse', sorceries: 'sorcery', allies: 'ally', equipment: 'equipment', merfolk: 'merfolk', kithkin: 'kithkin', djinn: 'djinn', moonfolk: 'moonfolk' };
 /** Words that carry no meaning for the filter. */
-const FILLER = new Set(['a', 'an', 'another', 'other', 'nontoken', 'each', 'the', '~']);
+const FILLER = new Set(['a', 'an', 'another', 'other', 'nontoken', 'each', 'the', '~', 'spell', 'spells']);
 
 const NUM: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const num = (w: string) => (w in NUM ? NUM[w] : /^\d+$/.test(w) ? +w : NaN);
@@ -75,12 +75,14 @@ const emptyAlt = (): Alt => ({ types: [], notTypes: [], subs: [], notSubs: [], s
 function qualifier(alt: Alt, q: string): boolean {
   q = q.trim();
   if (!q) return true;
-  let m = q.match(/^with (mana value|converted mana cost|power) (\w+) or (greater|more|less|fewer)$/);
+  let m = q.match(/^with (mana value|converted mana cost|power|toughness) (\w+) or (greater|more|less|fewer)$/);
   if (m) {
+    if (m[2] === 'x') return true; // "mana value X or less": any
     const n = num(m[2]);
     if (Number.isNaN(n)) return false;
     const up = m[3] === 'greater' || m[3] === 'more';
     if (m[1] === 'power') { if (up) alt.powMin = n; else alt.powMax = n; }
+    else if (m[1] === 'toughness') { if (up) alt.touMin = n; else alt.touMax = n; }
     else if (up) alt.mvMin = n; else alt.mvMax = n;
     return true;
   }
@@ -162,10 +164,12 @@ const pluralize = (s: string) => s
   .replace(/\b([A-Za-z]+[^s])\b$/, (w) => (/^(equipment|merfolk|kithkin|djinn)$/i.test(w) ? w : /(x|ch|sh)$/i.test(w) ? w + 'es' : w + 's'));
 
 function cleanLabel(phrase: string, plural: boolean): string {
-  let s = phrase.trim().replace(/^(?:one or more|a|an|another|each|any number of) /i, '').replace(/^other /i, '').replace(/~/g, '').trim();
+  let s = phrase.trim().replace(/^~,? (?:or|and\/or|and) /, '').replace(/^(?:one or more|a|an|another|each|any number of) /i, '').replace(/^other /i, '').replace(/~/g, '').trim();
   if (!plural) {
+    // Pluralize each noun in the list ("creature or artifact" -> "creatures or artifacts"), not the "with" part.
     const wi = s.indexOf(' with ');
-    s = wi >= 0 ? pluralize(s.slice(0, wi)) + s.slice(wi) : pluralize(s);
+    const head = wi >= 0 ? s.slice(0, wi) : s;
+    s = head.split(/(,? (?:or|and\/or|and) |, )/).map((part, i) => (i % 2 ? part : pluralize(part))).join('') + (wi >= 0 ? s.slice(wi) : '');
   }
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -189,6 +193,13 @@ const PATTERNS: { re: RegExp; ctx: Clause['ctx']; label: (m: RegExpMatchArray) =
   { re: /^(?:each )?(?:other )?(.+?) you control (?:get|gets|have|has)\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], !/^each /i.test(m[0])) },
   // for each artifact you control / equal to the number of Elves you control
   { re: /\b(?:for each|the number of) (?:other )?(.+?) you control\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /number of/i.test(m[0])) },
+  // for each Aura and Equipment attached to it
+  { re: /\bfor each (.+?) attached to\b/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' attached' },
+  // Search your library for a red or white instant card with mana value 4 or less
+  { re: /\bsearch your library for (?:a|an|up to \w+|any number of) (.+?) cards?((?: with [^,.]+?)?)(?=,|\.| and | that | put | then |$)/i, ctx: 'permanent',
+    phrase: (m) => m[1] + m[2], label: (m) => cleanLabel(m[1], true) + ' cards' + m[2] + ' to find' },
+  // Equip Wizard {1} / Equip legendary creature {3}: cheaper for some creatures
+  { re: /^equip (?!\{)(.+?) \{/i, ctx: 'permanent', phrase: (m) => m[1], label: (m) => cleanLabel(m[1], false) + ' (cheaper equip)' },
   // as long as you control three or more artifacts / if you control a Dragon
   { re: /\b(?:as long as|if) you control (?:(?:a|an|another)|(?:\w+|at least \w+) or more) ([^,.]+?)(?:,|\.|$)/i, ctx: 'permanent',
     phrase: (m) => m[1], label: (m) => cleanLabel(m[1], /or more/i.test(m[0])) },
@@ -201,10 +212,10 @@ function sentences(card: Card): string[] {
   text = text.replace(/\([^)]*\)/g, '').replace(/\n\/\/\n/g, '\n');
   const out: string[] = [];
   for (const line of text.split('\n')) {
-    const l = line.replace(/^[^—]{2,40} — (?=whenever|as long as|if)/i, '').trim(); // ability words: "Landfall — Whenever"
-    if (/^prowess\b/i.test(l)) out.push('Whenever you cast a noncreature spell, ~ gets +1/+1.');
+    const l = line.replace(/^[•+−\-]?\s*(?:\{\d+\}\s*)?(?:[^—]{1,40} — )?(?=[A-Z])/, (m) => (/—|•|\{/.test(m) ? '' : m)).trim(); // ability words ("Landfall — Whenever"), modes ("• Temur —", "+ {2} —")
+    if (/^prowess\b/i.test(l) || /\b(?:has|have) [^.]*\bprowess\b/i.test(l)) out.push('Whenever you cast a noncreature spell, ~ gets +1/+1.');
     const aff = l.match(/^affinity for ([a-z]+)/i);
-    if (aff) out.push(`${aff[1]} spells you cast cost {1} less`);
+    if (aff) out.push(`${aff[1].replace(/s$/, '')} spells you cast cost {1} less`);
     for (const s of l.split(/(?<=\.)\s+/)) if (s.trim()) out.push(s.trim().replace(/^"/, ''));
   }
   return out;
@@ -226,10 +237,12 @@ export function hitClauses(card: Card): Clause[] {
         if (!m) continue;
         const alts = parsePhrase(p.phrase(m), p.ctx);
         if (!alts) continue;
-        const sig = p.ctx + JSON.stringify(alts);
-        if (seen.has(sig)) break;
+        // "Search for a basic land card" (every ramp spell) just counts basics: not worth a number.
+        if (p.re.source.includes('search your library') && alts.every((a) => a.supers.includes('basic') && a.types.join() === 'land' && !a.subs.length)) break;
+        const sig = JSON.stringify(alts);
+        if (seen.has(sig)) continue; // same as an earlier clause: try the sentence's other patterns
         seen.add(sig);
-        v.push({ label: p.label(m).replace(/\s+/g, ' ').trim(), ctx: p.ctx, alts });
+        v.push({ label: p.label(m).replace(/ with (?:mana value|converted mana cost) x or (?:less|greater)/i, '').replace(/\s+/g, ' ').trim(), ctx: p.ctx, alts });
         break; // one clause per sentence: the first pattern that fits
       }
     }
@@ -252,7 +265,7 @@ function facesOf(card: Card, ctx: Clause['ctx']): Face[] {
   }).filter((f) => ctx === 'permanent' || !f.types.includes('land'));
 }
 
-const powerOf = (c: Card) => (c.power === undefined ? undefined : /^\d+$/.test(c.power) ? +c.power : NaN);
+const statOf = (v?: string) => (v === undefined ? undefined : /^\d+$/.test(v) ? +v : NaN);
 
 /** Does the card satisfy this alternative? undefined = can't tell (power not known on an older cached card). */
 function matchAlt(card: Card, a: Alt, ctx: Clause['ctx']): boolean | undefined {
@@ -280,12 +293,13 @@ function matchAlt(card: Card, a: Alt, ctx: Clause['ctx']): boolean | undefined {
   if (a.mvMin !== undefined && card.mv < a.mvMin) return false;
   if (a.mvMax !== undefined && card.mv > a.mvMax) return false;
   if (a.keyword && !card.keywords.some((k) => k.toLowerCase() === a.keyword)) return false;
-  if (a.powMin !== undefined || a.powMax !== undefined) {
-    const p = powerOf(card);
+  for (const [v, lo, hi] of [[card.power, a.powMin, a.powMax], [card.toughness, a.touMin, a.touMax]] as const) {
+    if (lo === undefined && hi === undefined) continue;
+    const p = statOf(v);
     if (p === undefined) return undefined;
     if (Number.isNaN(p)) return false; // */*: varies
-    if (a.powMin !== undefined && p < a.powMin) return false;
-    if (a.powMax !== undefined && p > a.powMax) return false;
+    if (lo !== undefined && p < lo) return false;
+    if (hi !== undefined && p > hi) return false;
   }
   return true;
 }

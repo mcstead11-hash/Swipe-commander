@@ -115,4 +115,41 @@ describe('hits', () => {
     expect(names(d, pool)).toEqual(['Lightning Greaves', 'Rancor', 'Smuggler\'s Copter', 'Sol Ring', 'Swiftfoot Boots']);
     expect(hitClauses(C('Bare?', 'Creature', 'Whenever a permanent you control enters, scry 1.'))).toEqual([]);
   });
+  it('search targets, attached counts, equip discounts and granted prowess (Matt 2026-12-08)', () => {
+    const sun = C('Sunforger', 'Artifact — Equipment', 'Equipped creature gets +4/+0.\n{R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost. Then shuffle.\nEquip {3}');
+    const bolt = C('Bolt', 'Instant', '', { colors: ['R'], mv: 1 });
+    const big = C('Big Red', 'Instant', '', { colors: ['R'], mv: 5 });
+    expect(names(sun, [...pool, bolt, big])).toEqual(['Bolt']);
+    expect(hitsFor(sun, deckOf(...pool.filter((c) => c.name !== 'Counterspell')))!.count).toBe(0); // confident zero
+    const suit = C('Thran Power Suit', 'Artifact — Equipment', 'Equipped creature gets +1/+1 for each Aura and Equipment attached to it and has ward {2}. (Whenever equipped creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)');
+    expect(names(suit, pool)).toEqual(['Lightning Greaves', 'Rancor', 'Swiftfoot Boots']);
+    const staff = C('Wizard\'s Staff', 'Artifact — Equipment', 'Equipped creature has prowess. (Whenever its controller casts a noncreature spell, that creature gets +1/+1 until end of turn.)\nIf a triggered ability of equipped creature triggers, that ability triggers an additional time.\nEquip Wizard {1}\nEquip {3}');
+    const wiz = C('Wiz', 'Creature — Human Wizard', '', { colors: ['U'], power: '1' });
+    const h = hitsFor(staff, deckOf(...pool, wiz))!;
+    expect(h.labels).toEqual(['Noncreature spells', 'Wizards (cheaper equip)']);
+    expect(h.names).toContain('Wiz');
+    expect(h.names).toContain('Mirror Entity'); // changeling
+    expect(hitClauses(C('Tutor', 'Sorcery', 'Search your library for a card, put it into your hand, then shuffle.'))).toEqual([]);
+    expect(names(C('Farseek?', 'Sorcery', 'Search your library for a Forest card, put it onto the battlefield tapped, then shuffle.'), pool)).toEqual(['Forest']);
+  });
+  it('live-probe fixes: X costs, toughness, modes, labels', () => {
+    const gsz = C('Green Sun\'s Zenith', 'Sorcery', 'Search your library for a green creature card with mana value X or less, put it onto the battlefield, then shuffle.');
+    expect(names(gsz, pool)).toEqual(['Craterhoof Behemoth', 'Llanowar Elves']);
+    expect(hitClauses(gsz)[0].label).toBe('Green creature cards to find');
+    const ps = C('Puresteel Paladin', 'Creature — Human Knight', 'Whenever an Equipment you control enters, you may draw a card.\nMetalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.');
+    expect(hitClauses(ps).map((c) => c.label)).toEqual(['Equipment', 'Artifacts']);
+    const rec = C('Recruiter', 'Creature — Human Soldier', 'When this creature enters, you may search your library for a creature card with toughness 2 or less, reveal it, put it into your hand, then shuffle.');
+    expect(hitsFor(rec, deckOf(C('A', 'Creature — Bear', '', { toughness: '2' }), C('B', 'Creature — Bear', '', { toughness: '5' })))!.names).toEqual(['A']);
+    const rw = C('Return of the Wildspeaker', 'Instant', 'Choose one —\n• Draw cards equal to the greatest power among non-Human creatures you control.\n• Non-Human creatures you control get +3/+3 until end of turn.');
+    expect(hitClauses(rw).map((c) => c.label)).toEqual(['Non-Human creatures']);
+    const nf = C('Nightscape Familiar', 'Creature — Zombie', 'Blue spells and red spells you cast cost {1} less to cast.');
+    expect(names(nf, pool)).toEqual(['Counterspell', 'Ponder']);
+    const om = C('Omnath?', 'Creature — Elemental', 'Whenever ~ or another Elemental you control dies, draw a card.');
+    expect(hitClauses(om)[0].label).toBe('Elementals');
+    const aff = C('Frogmite?', 'Artifact Creature — Frog', 'Affinity for artifacts');
+    expect(hitClauses(aff)[0].label).toBe('Artifact spells');
+    const cult = C('Cultivate', 'Sorcery', 'Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.');
+    expect(hitClauses(cult)).toEqual([]);
+    expect(hitClauses(C('Two?', 'Creature', 'Whenever a creature or artifact you control enters, scry 1.'))[0].label).toBe('Creatures or artifacts');
+  });
 });
