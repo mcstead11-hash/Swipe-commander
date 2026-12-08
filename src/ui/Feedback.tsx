@@ -11,8 +11,8 @@ declare const __APP_VERSION__: string;
 const appVersion = () => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
 
 const PROMPTS: Record<FeedbackKind, { placeholder: string; hint: string }> = {
-  bug: { placeholder: 'What happened, and what did you expect? Steps to make it happen again help a lot.', hint: 'Bugs get looked at and fixed first.' },
-  idea: { placeholder: 'What would make SwipeForge better for you?', hint: 'Ideas go on a list that gets reviewed before anything is built.' },
+  bug: { placeholder: 'What happened, and what did you expect? Steps to make it happen again help a lot.', hint: 'Every report gets read.' },
+  idea: { placeholder: 'What would make SwipeForge better for you?', hint: 'Every idea gets read.' },
   other: { placeholder: 'Anything on your mind.', hint: '' },
 };
 
@@ -98,7 +98,7 @@ export function FeedbackForm({ initialKind = 'bug', onSent }: { initialKind?: Fe
     return (
       <div className="feedback-sent" role="status">
         <b>Thanks, that's on its way.</b>
-        <p className="muted small">{kind === 'bug' ? 'Bugs get looked at first. If it\'s fixed, the app updates itself.' : 'It\'s on the list. Good ideas get built.'}</p>
+        <p className="muted small">{kind === 'bug' ? 'It\'s on the list. When a fix ships, the app updates itself.' : 'It\'s on the list. Every idea gets read.'}</p>
         <button className="btn ghost" onClick={() => { setState('idle'); setNote(''); }}>Send Another</button>
       </div>
     );
