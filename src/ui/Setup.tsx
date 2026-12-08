@@ -6,7 +6,7 @@ import { useStore } from '../state/store';
 import { autocomplete, nameQuery, getCard, getCards, canBeCommander, partnerKind, search, norm, fold } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
-import { featureLabel } from '../engine/score';
+import { featureLabels } from '../engine/score';
 import { parseText, importUrl, isDeckLink, SITE_INFO, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
@@ -293,7 +293,7 @@ export function UpgradeGoalText() {
     <div className="pad tight">
       <input className="input" placeholder="What should change? e.g. more removal, lean into sacrifice" value={text}
         onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      {(deck.vision?.goalFeatures?.length || 0) > 0 && <div className="muted small">Looking for: {deck.vision!.goalFeatures!.map(featureLabel).join(', ')}</div>}
+      {(deck.vision?.goalFeatures?.length || 0) > 0 && <div className="muted small">Looking for: {featureLabels(deck.vision!.goalFeatures!).join(', ')}</div>}
     </div>
   );
 }
