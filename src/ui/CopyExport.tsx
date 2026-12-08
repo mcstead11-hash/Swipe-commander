@@ -1,3 +1,4 @@
+import { exportPrinting } from '../engine/pauper';
 import { useState } from 'react';
 import { exportText, SITE_INFO } from '../engine/importExport';
 import { useDeck, useStore } from '../state/store';
@@ -10,7 +11,7 @@ export function useCopyDeck() {
   const label = SITE_INFO[site].label;
   const copy = async () => {
     if (!deck) return;
-    const text = exportText(deck.commanders, deck.cards, site, deck.companion);
+    const text = exportText(deck.commanders, deck.cards, site, deck.companion, exportPrinting(deck));
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); }
     catch { window.prompt('Copy your list', text); }
   };

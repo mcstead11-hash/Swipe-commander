@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { autocomplete, getCard, cached, refreshLowPrices } from '../data/cards';
+import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints } from '../data/cards';
 import { rolesOf, roleSource } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
@@ -62,16 +62,19 @@ function useCheapestPrice(card: Card): string {
   useEffect(() => {
     let live = true;
     refreshLowPrices([card.name], currency()).then((n) => { if (live && n) redraw((x) => x + 1); }).catch(() => undefined);
+    // Pauper Commander decks: find the common printing to show (searched cards aren't in the deck's lookup yet).
+    if (pauperView()) refreshPdhPrints([card.name], [], currency()).then((n) => { if (live && n) redraw((x) => x + 1); }).catch(() => undefined);
     return () => { live = false; };
   }, [card]);
   return priceLabel(card);
 }
 
 /** The drill-down: why this card, role tags, price, stats. */
-export function CardDetails({ card, scored, flags = [], actions, extra }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode; extra?: React.ReactNode }) {
+export function CardDetails({ card: raw, scored, flags = [], actions, extra }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode; extra?: React.ReactNode }) {
+  const card = shown(raw);
   const roles = rolesOf(card);
   const themes = definingThemes(card);
-  const price = useCheapestPrice(card);
+  const price = useCheapestPrice(raw);
   return (
     <div className="details">
       <div className="details-head">

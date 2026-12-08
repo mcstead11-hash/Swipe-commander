@@ -1,5 +1,5 @@
 import type { Card, Deck } from '../data/types';
-import { frontFace, isBasic, isJunk, norm, search } from '../data/cards';
+import { cached, frontFace, isBasic, isJunk, norm, pdhPrintOf, search } from '../data/cards';
 
 /**
  * Pauper Commander (PDH), by the PDH Home Base rules (pdhhomebase.com/rules):
@@ -47,6 +47,12 @@ export async function isPauperCommander(name: string): Promise<boolean | null> {
   } catch {
     return null;
   }
+}
+
+/** For exports: each card's PDH printing (common, uncommon for commanders), or undefined for regular decks. */
+export function exportPrinting(deck?: Pick<Deck, 'format'> | null) {
+  if (!isPauper(deck)) return undefined;
+  return (name: string, asCommander: boolean) => { const c = cached(name); return c ? pdhPrintOf(c, asCommander) : undefined; };
 }
 
 /** Short label for pills and headers. */

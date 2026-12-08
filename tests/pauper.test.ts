@@ -80,3 +80,54 @@ describe('Pauper Commander', () => {
     expect(parsePdhrec('<html>nothing</html>')).toBeNull();
   });
 });
+
+describe('Pauper Commander printings', () => {
+  const orig = globalThis.fetch;
+  it('shows the cheapest paper common for the 99 and an uncommon for commanders, prices and exports them', async () => {
+    const { tuning } = await import('../src/config/tuning');
+    const { refreshPdhPrints, needPauperLegality, shown, cached } = await import('../src/data/cards');
+    const { priceOf } = await import('../src/engine/budget');
+    const { exportText } = await import('../src/engine/importExport');
+    const { exportPrinting } = await import('../src/engine/pauper');
+    tuning.network.retryBaseMs = 1;
+    tuning.network.scryfallDelayMs = 0;
+    seedCards([
+      card('Shipwreck Dowser', { set: 'fdn', rarity: 'uncommon', images: ['fdn.jpg'], priceUsd: 0.21, legalPauper: true }),
+      card('Tatyova, Benthic Druid', { set: 'dom', rarity: 'uncommon', images: ['dom.jpg'], priceUsd: 0.5 }),
+    ]);
+    const queries: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      const q = decodeURIComponent(new URL(url).searchParams.get('q') || '');
+      queries.push(q);
+      const raw = q.includes('r:uncommon')
+        ? { name: 'Tatyova, Benthic Druid', set: 'cmm', collector_number: '360', rarity: 'uncommon', image_uris: { normal: 'cmm-taty.jpg' }, prices: { usd: '0.22' } }
+        : { name: 'Shipwreck Dowser', set: 'cmm', collector_number: '123', rarity: 'common', image_uris: { normal: 'cmm.jpg' }, prices: { usd: '0.17' } };
+      return new Response(JSON.stringify({ data: [{ object: 'card', id: raw.set + raw.name, oracle_id: raw.name, type_line: 'Creature', legalities: {}, keywords: [], ...raw }], has_more: false }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const changed = await refreshPdhPrints(['Shipwreck Dowser'], ['Tatyova, Benthic Druid'], 'usd', 1000);
+      expect(changed).toBe(2);
+      expect(queries.some((q) => q.includes('r:common') && q.includes('game:paper') && q.includes('prefer:usd-low'))).toBe(true);
+      const dowser = cached('Shipwreck Dowser')!;
+      needPauperLegality(false);
+      expect(shown(dowser).images[0]).toBe('fdn.jpg'); // regular decks: default printing
+      needPauperLegality(true, ['Tatyova, Benthic Druid']);
+      expect(shown(dowser).images[0]).toBe('cmm.jpg');
+      expect(shown(dowser).rarity).toBe('common');
+      expect(shown(cached('Tatyova, Benthic Druid')!).images[0]).toBe('cmm-taty.jpg');
+      expect(priceOf(dowser)).toBe(0.17);
+      const pdh = deck({ format: 'pauper', commanders: ['Tatyova, Benthic Druid'] });
+      const text = exportText(pdh.commanders, [{ name: 'Shipwreck Dowser', qty: 1 }], 'moxfield', undefined, exportPrinting(pdh));
+      expect(text).toContain('1 Shipwreck Dowser (CMM) 123');
+      expect(text).toContain('1 Tatyova, Benthic Druid (CMM) 360');
+      expect(exportText(pdh.commanders, [{ name: 'Shipwreck Dowser', qty: 1 }], 'moxfield')).toContain('1 Shipwreck Dowser\n');
+      // Looked up already: not asked again until the week is up.
+      queries.length = 0;
+      await refreshPdhPrints(['Shipwreck Dowser'], ['Tatyova, Benthic Druid'], 'usd', 2000);
+      expect(queries).toEqual([]);
+    } finally {
+      globalThis.fetch = orig;
+      needPauperLegality(false);
+    }
+  });
+});

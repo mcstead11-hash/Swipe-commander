@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { deckHits, type Hits } from '../engine/hits';
 import { tappedSplit } from '../engine/tapped';
 import { useStore } from '../state/store';
-import { cached, fold } from '../data/cards';
+import { cached, fold, shown } from '../data/cards';
 import type { Card, DeckCard } from '../data/types';
 import { useStats, longPress } from './hooks';
 import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
@@ -99,7 +99,7 @@ function loadPrefs(): ViewPrefs {
 /* ---------- small pieces ---------- */
 
 /** Scryfall's art crop for a card image URL. */
-const artOf = (c?: Card) => c?.images[0]?.replace('/normal/', '/art_crop/');
+const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
 
 /** Quiet ★ for star picks (definitely yes, ★ perfect fit, 🎯). */
 const StarMark = () => <span className="star-pick" title="Star pick: a perfect fit that steers your suggestions" aria-label="Star pick">★</span>;
@@ -140,7 +140,8 @@ function Row({ dc, star, hits, onTap, onLong, onHover, onMove }: CardHandlers & 
 
 /** Full card image, for the Grid and Stacks views. */
 function Tile({ dc, star, hits, onTap, onLong, onMove, className }: CardHandlers & { dc: DeckCard; star?: boolean; hits?: Hits; className: string }) {
-  const card = cached(dc.name);
+  const raw = cached(dc.name);
+  const card = raw && shown(raw);
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
     <li className={className} {...press} title={dc.name}>
@@ -155,7 +156,8 @@ function Tile({ dc, star, hits, onTap, onLong, onMove, className }: CardHandlers
 
 /** Desktop only: hovering a row shows the card next to the cursor. */
 function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
-  const card = cached(name);
+  const raw = cached(name);
+  const card = raw && shown(raw);
   if (!card?.images[0]) return null;
   const left = x + 24 + 250 > innerWidth ? x - 24 - 250 : x + 24;
   const top = Math.max(8, Math.min(y - 170, innerHeight - 358));
