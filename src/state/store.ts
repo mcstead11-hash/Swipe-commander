@@ -226,7 +226,7 @@ export const useStore = create<Store>((set, get) => {
         companion: partial.companion, bracket: partial.bracket ?? 3, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
-        spice: partial.spice, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,
+        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,
       };
       set({ decks: [d, ...get().decks], currentDeckId: d.id });
       persist();
@@ -473,6 +473,8 @@ export const useStore = create<Store>((set, get) => {
           skips = rest;
         }
         else cards = cards.filter((c) => c.name !== last.name);
+        // A Maybe card brought back near the end goes back to the Maybe pile as it was.
+        if (last.maybeBefore) cards = [...cards.filter((c) => c.name !== last.name), last.maybeBefore];
         if (last.prevReject !== undefined) settings.rejected = restoreReject(settings.rejected, last.name, last.prevReject);
         if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
       } else if (last.kind === 'add') {

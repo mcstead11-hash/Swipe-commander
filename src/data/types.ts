@@ -58,7 +58,9 @@ export type DeckAction =
       /** settings.rejected[name] before this swipe, when it changed (null = had none). */
       prevReject?: RejectEntry | null;
       /** A basic auto-cut to keep the land count when this added a nonbasic land (engine/basicCut.ts); undo puts it back. */
-      basicCut?: DeckCard }
+      basicCut?: DeckCard;
+      /** Swiped while in the Maybe pile (brought back near the end, engine/maybeFeed.ts). `maybeBefore` = its pile entry, for undo. */
+      fromMaybe?: boolean; maybeBefore?: DeckCard }
   | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard }
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }

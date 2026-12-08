@@ -413,7 +413,8 @@ export const tuning = {
    * pages per deck mechanic to pull in as extra candidates (0 = none).
    */
   spice: {
-    default: 2,
+    default: 3, // new decks start at Medium (Matt 2026-12-08)
+    unsetDefault: 2, // older decks that never picked a level stay at Mild, what they had before
     deepCutRank: 3000,
     topMechanics: 3, // how many of the deck's most common mechanics to search for deep cuts
     levels: {
@@ -824,6 +825,18 @@ export const tuning = {
     // Nudge on the swipe screen once your spells fill every slot that isn't for lands (Matt: around 62-63 nonland cards):
     // the open slots left are no more than the lands still needed. Off = false.
     alert: true,
+  },
+
+  /* ---------- Maybe cards near the end (Matt 2026-12-08) ----------
+   * Once `slotsLeft` or fewer spell (nonland) slots are open, the main swipe feed starts mixing in cards from the
+   * deck's Maybe pile, about `share` of the time (rolled per swipe position, so Undo lands on the same answer).
+   * Best-scoring Maybe cards come first. Each Maybe card comes back once: right adds it, Maybe leaves it in the pile,
+   * left takes it out of the Maybe pile (an ordinary skip from then on). Build decks only (not Upgrade or Cut mode).
+   * Colors, budget, concept and companion rules still apply. Off = slotsLeft 0.
+   */
+  maybeFeed: {
+    slotsLeft: 10,
+    share: 0.4,
   },
 
   /* ---------- Stats tab ---------- */

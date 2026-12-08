@@ -538,6 +538,11 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
   font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.85);
   background: rgba(17,12,10,.78); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(3px); pointer-events: none;
 }
+.card-tag {
+  position: absolute; bottom: 8px; left: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; color: rgba(255,255,255,.85);
+  background: rgba(17,12,10,.78); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(3px); pointer-events: none;
+}
 .price-tag.pricey { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .gc-stamp.small { position: static; display: inline-grid; width: 18px; height: 18px; font-size: 7px; border-width: 1px; vertical-align: middle; transform: none; box-shadow: none; }
 /* Challenge prize wheels: one peeking in from each side */

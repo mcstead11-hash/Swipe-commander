@@ -67,7 +67,7 @@ export function featureSimilarity(a: string[], b: string[]) {
   return inter / (A.size + B.size - inter);
 }
 
-export const spiceLevel = (deck: Deck) => Math.min(5, Math.max(1, deck.spice ?? tuning.spice.default));
+export const spiceLevel = (deck: Deck) => Math.min(5, Math.max(1, deck.spice ?? tuning.spice.unsetDefault));
 export const spiceOf = (deck: Deck) => tuning.spice.levels[spiceLevel(deck)];
 
 /** Counts of shareable features (creature types, keywords, mechanics) across the deck's nonland picks. */

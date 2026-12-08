@@ -6,6 +6,7 @@ import { guidedOn } from '../engine/checks';
 import { useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
+import { spiceLevel } from '../engine/score';
 import { useStore } from '../state/store';
 import { deckNotes, bracketStatus } from '../engine/stats';
 import { exportText, SITE_INFO } from '../engine/importExport';
@@ -83,7 +84,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       <h5>Deck settings</h5>
       <div className="field">Spice
         <div className="muted small">How adventurous your suggestions are</div>
-        <SpiceSteps level={deck.spice ?? tuning.spice.default} onChange={(n) => updateDeck({ spice: n })} />
+        <SpiceSteps level={spiceLevel(deck)} onChange={(n) => updateDeck({ spice: n })} />
       </div>
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />

@@ -14,6 +14,7 @@ import { comboPieces, comboBadge } from '../engine/combos';
 import { momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
 import { landShare, pickLandSlot, onThemeLand, varietyLand } from '../engine/landFeed';
+import { maybeShare, maybeCandidates } from '../engine/maybeFeed';
 import type { Color } from '../data/types';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
@@ -181,15 +182,22 @@ function useFeedInner(filter: FeedFilter) {
   }, deps);
 
   return useMemo(() => {
-    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined };
+    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined, fromMaybe: false };
     const { ranked, ctxM, gapRole, land, lands: rankedLands, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
     // Steering as of the latest ranking (momentum scans the whole pool, so it's left to the background re-rank).
     const m = ctxM.momentum;
     const lands = filter.kind === 'lands';
+    // Near the end, cards from the Maybe pile come back for a decision (tuning.maybeFeed), best-scoring first.
+    const mShare = filter.kind === 'main' ? maybeShare(deck, stats) : 0;
+    const maybes = mShare > 0
+      ? maybeCandidates(deck, stats, identity).map((c) => scoreCard(c, pool.get(c.name), ctxM, false)).sort((a, b) => b.score - a.score).map((s) => s.card.name)
+      : [];
+    const maybeSet = new Set(maybes);
     const ok = new Map<string, boolean>();
     const valid = (n: string) => {
+      if (maybeSet.has(n)) return true;
       let v = ok.get(n);
       if (v === undefined) {
         const c = byName.get(n)?.card ?? cached(n);
@@ -212,6 +220,11 @@ function useFeedInner(filter: FeedFilter) {
         return (odd ?? ok[0])?.card.name;
       }
       const d = offset ? { ...deck, swipeCount: n0 + offset } : deck;
+      // Maybe slot: its own roll per swipe position, like the land slot.
+      if (maybes.length && seeded((n0 + offset + 1) * 7727 + 41)() < mShare) {
+        const mb = maybes.find((n) => !taken.has(n));
+        if (mb) return mb;
+      }
       // Land slot: its own roll per swipe position, so undo and re-ranks land on the same answer.
       if (land.share > 0) {
         const roll = seeded((n0 + offset + 1) * 104729 + 17);
@@ -238,7 +251,8 @@ function useFeedInner(filter: FeedFilter) {
     const comboFor = (c: Card) => comboBadge(c.name, ctxM.comboMap.get(c.name));
     const cand = filter.kind === 'main' ? sideTheme(deck, m, tuning.steering.suggestAt, true) : undefined;
     const side = cand && promptAllowed(deck, cand.feature) ? cand : undefined;
-    return { ranked, current, next, status, flagsFor, comboFor, feedKey, side };
+    const fromMaybe = !!current && maybeSet.has(current.card.name);
+    return { ranked, current, next, status, flagsFor, comboFor, feedKey, side, fromMaybe };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, ranking.current, upToDate, key, combos, identity]);
 }
