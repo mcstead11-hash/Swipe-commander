@@ -196,5 +196,6 @@ export interface DirectionDraft {
   shown: string[];
   perfect: string[];
   addPicks: string[];
+  addOff?: string[]; // starred picks the user unticked from Add to Deck
   done: boolean;
 }
