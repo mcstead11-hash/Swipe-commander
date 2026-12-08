@@ -2,6 +2,7 @@ import type { Card, Color, Currency } from './types';
 import { tuning } from '../config/tuning';
 import { scryfallFetch, type FetchOpts } from './http';
 import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
+import { noteLowPrice } from '../engine/budget';
 
 /** Card database backed by Scryfall with an IndexedDB cache. */
 
@@ -121,6 +122,7 @@ function remember(cards: Card[]) {
     if (isJunk(c)) { junkNames.add(norm(c.name)); continue; } // e.g. cached before this filter existed
     mem.set(norm(c.name), c);
     mem.set(norm(frontFace(c.name)), c);
+    if (c.lowPriceAt) noteLowPrice(c);
   }
 }
 
@@ -175,10 +177,11 @@ export async function getCard(name: string): Promise<Card | undefined> {
 }
 
 /**
- * Budget prices use each card's cheapest printing (what budget lists go by), not the default
- * printing Scryfall returns by name, which is often a newer, pricier reprint. Batched exact-name
- * searches with prefer:usd-low (or eur-low) find it; only the price is taken, so art and printing
- * details stay as they were. Looked up again after tuning.budget.priceMaxAgeDays.
+ * Every card is priced at its cheapest paper printing (what budget lists and players go by), not
+ * the default printing Scryfall returns by name, which is often a newer, pricier reprint or a
+ * digital-only one with no price (Goblin Chirurgeon's Masters Edition). Batched exact-name
+ * searches with game:paper prefer:usd-low (or eur-low) find it; only the price is taken, so art and
+ * printing details stay as they were. Looked up again after tuning.budget.priceMaxAgeDays.
  * Returns how many cards got cheaper.
  */
 export async function refreshLowPrices(names: string[], cur: Currency = 'usd', now = Date.now()): Promise<number> {
@@ -196,7 +199,7 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
   const N = tuning.budget.lowPriceBatch;
   for (let i = 0; i < todo.length; i += N) {
     const batch = todo.slice(i, i + N);
-    const q = `(${batch.map((c) => `!"${frontFace(c.name).replace(/"/g, '')}"`).join(' or ')}) prefer:${cur}-low`;
+    const q = `(${batch.map((c) => `!"${frontFace(c.name).replace(/"/g, '')}"`).join(' or ')}) game:paper prefer:${cur}-low`;
     let url: string | null = `${API}/cards/search?unique=cards&q=${encodeURIComponent(q)}`;
     const updated: Card[] = [];
     let answered = true;

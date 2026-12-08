@@ -10,6 +10,11 @@ import type { Card, Currency, Deck } from '../data/types';
  * currency but has one in the other, it's converted at tuning.budget.eurPerUsd and shown with ≈.
  * Cards with no price at all pass every cap (and say "no price"): budget caps never hide
  * a card because Scryfall is missing data.
+ *
+ * Every card is priced at its cheapest paper printing (refreshLowPrices in data/cards), not the
+ * printing Scryfall returns by name, which can be a pricier reprint or a digital-only one with no
+ * price at all. Those prices live in an overlay keyed by exact card name, so card objects that
+ * were picked up before the lookup finished (pool, deck, open sheets) still read the cheap price.
  */
 
 let current: Currency = 'usd';
@@ -17,10 +22,17 @@ export const setCurrency = (c: Currency | undefined) => { current = c === 'eur' 
 export const currency = () => current;
 export const symbol = (c: Currency = current) => (c === 'eur' ? '€' : '$');
 
+/** Cheapest paper printing prices by exact card name (filled by refreshLowPrices and the card cache). */
+const lowPrices = new Map<string, { usd: number | null; eur: number | null }>();
+export function noteLowPrice(card: Card) {
+  lowPrices.set(card.name, { usd: card.priceUsd ?? null, eur: card.priceEur ?? null });
+}
+
 /** The card's price in the chosen currency, converting from the other one when that's all there is. */
 export function priceInfo(card: Card, c: Currency = current): { value: number | null; approx: boolean } {
-  const usd = card.priceUsd ?? null;
-  const eur = card.priceEur ?? null;
+  const low = lowPrices.get(card.name);
+  const usd = low ? low.usd : card.priceUsd ?? null;
+  const eur = low ? low.eur : card.priceEur ?? null;
   const rate = tuning.budget.eurPerUsd;
   if (c === 'eur') {
     if (eur != null) return { value: eur, approx: false };
