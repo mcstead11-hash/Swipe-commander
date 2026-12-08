@@ -25,15 +25,19 @@ export async function gather(ctx: SourceContext, onStep?: (done: number, total: 
   const qs = goalQueries(ctx.deck.vision?.goalFeatures || []);
   const out = new Map<string, Candidate>();
   let done = 0;
-  for (const q of qs) {
-    const tag = /^otag:([a-z0-9-]+)$/.exec(q)?.[1];
+  // Asked all at once (saved answers come back together); read in the goal's order.
+  const found = await Promise.all(qs.map(async (q) => {
     const cards = await search(`${q} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
-    for (const c of cards) {
+    onStep?.(++done, qs.length);
+    return cards;
+  }));
+  qs.forEach((q, i) => {
+    const tag = /^otag:([a-z0-9-]+)$/.exec(q)?.[1];
+    for (const c of found[i]) {
       if (tag) addCardOtags(c.name, [tag]); // found by an otag search, so it has that otag
       if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });
     }
-    onStep?.(++done, qs.length);
-  }
+  });
   return [...out.values()];
 }
 

@@ -261,18 +261,17 @@ export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander')
   if (loadedIdentities.has(key)) return found;
   loadedIdentities.add(key);
   const failedBefore = scryfallFailures;
-  for (const role of tuning.roles) {
+  // All at once: Scryfall's queue still sends them one by one, but saved answers come back together.
+  const roleCards = await Promise.all(tuning.roles.map((role) => {
     const not = ((role as { excludeOtags?: string[] }).excludeOtags || []).map((t) => ` -otag:${t}`).join('');
-    const q = `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} ${format} -t:land`;
-    const cards = await search(q, tuning.roleIndexPages);
-    for (const c of cards) tag(otagIndex, c.name, role.key);
-    found.push(...cards);
-  }
-  for (const [flag, tags] of Object.entries(tuning.bracketOtags)) {
-    const q = `(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} ${format}`;
-    const cards = await search(q, 1);
-    for (const c of cards) tag(flagIndex, c.name, flag);
-  }
+    return search(`(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} ${format} -t:land`, tuning.roleIndexPages);
+  }));
+  const flagCards = await Promise.all(Object.values(tuning.bracketOtags).map((tags) => search(`(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} ${format}`, 1)));
+  tuning.roles.forEach((role, i) => {
+    for (const c of roleCards[i]) tag(otagIndex, c.name, role.key);
+    found.push(...roleCards[i]);
+  });
+  Object.keys(tuning.bracketOtags).forEach((flag, i) => { for (const c of flagCards[i]) tag(flagIndex, c.name, flag); });
   if (scryfallFailures > failedBefore) loadedIdentities.delete(key); // retry on the next open
   return found;
 }

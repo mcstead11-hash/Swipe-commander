@@ -46,7 +46,30 @@ async function pump() {
 export const scryfallQueued = () => ({ fg: lanes.fg.length, bg: lanes.bg.length });
 
 /**
- * Serialises Scryfall requests with the polite delay Scryfall asks for.
+ * Scryfall's hard limits (scryfall.com/docs/api/rate-limits): card searches, collection, named and
+ * random lookups allow 2 requests a second; everything else 10. Going over answers 429 and blocks
+ * every request for 30 seconds, which is what made some deck opens hang. Requests are spaced by
+ * when they start, per kind, so the queue runs as fast as Scryfall allows and never faster.
+ */
+const LIMITED = /\/cards\/(search|collection|named|random)\b/;
+const lastStart = { limited: -Infinity, other: -Infinity };
+/** After a 429, nothing is sent until then (hammering a blocked API only keeps it blocked). */
+let coolUntil = 0;
+async function paced(url: string) {
+  const N = tuning.network;
+  const kind = LIMITED.test(url) ? 'limited' : 'other';
+  const gap = kind === 'limited' ? N.scryfallLimitedGapMs : N.scryfallDelayMs;
+  for (;;) {
+    const now = Date.now();
+    const wait = Math.max(lastStart[kind] + gap, lastStart.limited + N.scryfallDelayMs, lastStart.other + N.scryfallDelayMs, coolUntil) - now;
+    if (wait <= 0) break;
+    await sleep(wait);
+  }
+  lastStart[kind] = Date.now();
+}
+
+/**
+ * Serialises Scryfall requests, paced to Scryfall's rate limits (above).
  * Busy (429) and server errors (5xx) back off and retry a few times, so a
  * hiccup doesn't quietly leave a deck with a tiny pool. Each try times out
  * (tuning.network.timeoutMs), so one stalled request can't block the queue.
@@ -59,18 +82,20 @@ export function scryfallFetch(url: string, init?: RequestInit, opts: FetchOpts =
       let err: unknown;
       for (let attempt = 0; attempt <= N.retries; attempt++) {
         try {
+          await paced(url);
           res = await fetchWithTimeout(url, { ...init, headers: { Accept: 'application/json', ...(init?.headers || {}) } });
           err = undefined;
           if (res.status !== 429 && res.status < 500) break;
           const after = Number(res.headers.get('Retry-After'));
-          await sleep(after > 0 ? Math.min(after * 1000, 10_000) : N.retryBaseMs * 2 ** attempt);
+          const wait = after > 0 ? Math.min(after * 1000, N.retryAfterCapMs) : N.retryBaseMs * 2 ** attempt;
+          if (res.status === 429) coolUntil = Math.max(coolUntil, Date.now() + wait);
+          await sleep(wait);
         } catch (e) {
           err = e;
           if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
           await sleep(N.retryBaseMs * 2 ** attempt);
         }
       }
-      await sleep(N.scryfallDelayMs);
       if (err || !res || res.status === 429 || res.status >= 500) scryfallFailures++;
       if (err) reject(err);
       else resolve(res!);

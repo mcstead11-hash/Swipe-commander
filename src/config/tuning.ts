@@ -1082,7 +1082,10 @@ export const tuning = {
 
   /* ---------- Network ---------- */
   network: {
-    scryfallDelayMs: 100, // Scryfall asks for 50-100ms between requests
+    scryfallDelayMs: 100, // Scryfall asks for 50-100ms between requests (start to start)
+    scryfallLimitedGapMs: 550, // card searches and collection lookups: Scryfall allows 2 a second (500ms); a little slack. Going over blocks everything for 30s
+    searchStaleDays: 30, // a saved Scryfall search answers at once for up to this long (fresh for a day; older than that, it's asked again in the background)
+    retryAfterCapMs: 10_000, // longest wait honored from a 429's Retry-After before trying again
     retries: 3, // retries for a Scryfall request that comes back busy (429) or broken (5xx)
     retryBaseMs: 800, // first retry waits this long, then doubles (or Scryfall's Retry-After)
     timeoutMs: 15_000, // a request that hasn't answered by then is dropped and retried (stalled phone connections otherwise hang for minutes)
