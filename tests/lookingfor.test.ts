@@ -52,6 +52,7 @@ import { lookupOtags } from '../src/engine/otags';
 import { addCardOtags, otagsOf } from '../src/engine/roles';
 import { tuning } from '../src/config/tuning';
 import { themeOtags } from '../src/engine/themes';
+tuning.network.scryfallLimitedGapMs = 0; // no need to pace the fake Scryfall
 
 describe('🎯 Scryfall otags lead', () => {
   it('finds a card\'s otags by group-testing searches', async () => {
