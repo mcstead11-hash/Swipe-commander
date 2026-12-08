@@ -4,7 +4,7 @@ import { useStore } from '../state/store';
 import { targets, fmt } from '../engine/stats';
 import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
-import { SwipeStack, swipeVia } from './SwipeStack';
+import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { isBasic } from '../data/cards';
 
@@ -70,6 +70,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           upcoming={ranked.filter((r) => r !== cur).slice(0, 3).map((r) => r.card)}
           onTap={() => setDetails(true)}
           onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
+          onUndo={undo}
           overlay={<div className="empty-note">No more nonbasic lands to suggest.</div>}
         />
         <div className="swipe-buttons">
@@ -78,6 +79,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           <button className="round small maybe-btn" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>Maybe</button>
           <button className="round yes" onClick={() => swipeVia('right')} disabled={!cur}>✓</button>
         </div>
+        <KeyHint up="Maybe" maybe={false} />
       </div>
       {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
     </div>

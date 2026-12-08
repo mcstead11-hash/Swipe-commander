@@ -9,7 +9,7 @@ import { useStore } from '../state/store';
 import { upgradePairs, rankCuts } from '../engine/upgrade';
 import { useStats } from './hooks';
 import { CardImage, swipeVia } from './SwipeStack';
-import { SwipeStack } from './SwipeStack';
+import { KeyHint, SwipeStack } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { FinishSheet } from './Finish';
 import { UpgradeGoalText } from './Setup';
@@ -61,6 +61,7 @@ export function UpgradeView() {
       <SwipeStack
         card={pair?.add.card}
         labels={{ right: 'Swap', left: 'Keep', up: 'Add, cut later' }}
+        onUndo={undo}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
         overlay={loading ? <Loader progress={loadProgress} /> : <div className="empty-note">No more swaps for this goal. Try another goal, or the Swipe tab.</div>}
@@ -71,6 +72,7 @@ export function UpgradeView() {
         <Cap label="Add only"><button className="round small" onClick={() => swipeVia('up')} disabled={!pair} aria-label="Add, cut later" title="Add now, choose a cut later">＋</button></Cap>
         <Cap label="Swap"><button className="round yes" onClick={() => swipeVia('right')} disabled={!pair} title="Swap: cut the card above, add this one">✓</button></Cap>
       </div>
+      <KeyHint left="Keep" right="Swap" up="Add, Cut Later" maybe={false} />
       {deck.history.some((h) => (h.kind === 'upgradePair' && h.accepted) || h.kind === 'finish') && <CopyExport compact />}
       {finish && <FinishSheet onClose={() => setFinish(false)} />}
       {drawer && pair && (

@@ -11,7 +11,7 @@ import type { Side } from '../engine/themeBalance';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
-import { SwipeStack, CardImage, swipeVia } from './SwipeStack';
+import { SwipeStack, CardImage, KeyHint, swipeVia } from './SwipeStack';
 
 /**
  * Bottom sheet. Three ways out: the ✕ (always on screen), a tap above the sheet,
@@ -229,6 +229,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
           <button className="round yes" onClick={() => swipeVia('right')} aria-label="Replace">✓</button>
         </div>
       )}
+      {cur && <KeyHint left="Next" right="Replace" maybe={false} undo={false} />}
       {detail && cur && <Sheet onClose={() => setDetail(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
     </Sheet>
   );
