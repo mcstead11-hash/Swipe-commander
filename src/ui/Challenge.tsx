@@ -4,7 +4,7 @@ import { useStore } from '../state/store';
 import type { Card, Color } from '../data/types';
 import { rollCommanders, rollTheme, partnerPool, pickPartner, type ChallengeFilters } from '../engine/challenge';
 import { Wheel } from './Wheel';
-import { goalFeatures } from '../engine/goal';
+import { goalFeatures, challengeChip } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
@@ -97,7 +97,8 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       // A rolled Background goes second, behind the creature that chooses it.
       commanders: !duo ? [cmdr.name] : /\bBackground\b/.test(cmdr.typeLine) ? [partner!.name, cmdr.name] : [cmdr.name, partner!.name],
       name: `${duo ? `${cmdr.name} + ${partner!.name}` : cmdr.name}: ${theme}`, theme,
-      vision: { picks: [], features: [], goal: `Build around ${theme}`, goalFeatures: goalFeatures(theme) },
+      // Worded as the matching goal chip, so the goal step shows that chip picked.
+      vision: { picks: [], features: [], goal: `Build around ${challengeChip(theme)}`, goalFeatures: goalFeatures(challengeChip(theme)) },
       challenge: { cheated: cheated + themeCheated + (duo ? partnerCheated : 0) > 0 },
     });
     onAccept();
