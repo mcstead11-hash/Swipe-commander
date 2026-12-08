@@ -301,7 +301,8 @@ export function DeckView() {
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">
           <b className="deck-hero-name">{deck.commanders.map((n, i) => (
-            <span key={n}>{i > 0 && ' + '}<span className="deck-hero-cmdr" onClick={(e) => { e.stopPropagation(); setOpen(n); }}>{n}</span></span>
+            <span key={n} className="deck-hero-cmdr">{i > 0 && <span className="deck-hero-plus">+</span>}<span className="deck-hero-cmdr-name" onClick={(e) => { e.stopPropagation(); setOpen(n); }}>{n}</span>
+              <button className="deck-hero-card" aria-label={`See ${n}`} title={`See ${n}`} onClick={(e) => { e.stopPropagation(); setOpen(n); }}><Icon name="card" size={14} /></button></span>
           ))}</b>
           {deck.companion && <span className="small">Companion: {deck.companion}{companionRule(deck.companion) ? ` · ${companionRule(deck.companion)!.rule}` : ''}</span>}
           <div className="deck-hero-stats">

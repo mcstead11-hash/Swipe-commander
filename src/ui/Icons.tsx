@@ -23,6 +23,7 @@ const paths: Record<string, string> = {
   more: '',
   view: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
   down: 'M6 9l6 6 6-6',
+  card: 'M7.5 3.5h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM8.5 7h7M8.5 13.5h7M8.5 16h4.5',
 };
 const dots: Record<string, [number, number][]> = { more: [[6, 12], [12, 12], [18, 12]], dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
 
