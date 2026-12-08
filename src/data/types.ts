@@ -35,6 +35,7 @@ export interface Card {
   artist?: string;
   /** Front face power ("3", "*"); for Hits counts like "power 4 or greater". Left out on older cached cards and noncreatures. */
   power?: string;
+  toughness?: string;
 }
 
 export type Board = 'main' | 'maybe';
