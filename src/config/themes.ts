@@ -99,8 +99,9 @@ export const THEMES: ThemeDef[] = [
     query: '(otag:sacrifice-outlet or o:"whenever you sacrifice")' },
   // Paid off when creatures die (Blood Artist, Grave Pact); Sacrifice is the outlets.
   { key: 'aristocrats', label: 'Aristocrats', weakOtags: ['death-trigger'],
-    text: ['whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)', 'whenever a creature dies', 'whenever [^.]*another creature (?:you control )?dies', 'creature dying causes a triggered ability', 'creatures? (?:you control )?(?:dies|die) this turn', 'whenever [^.]* or another creature (?:you control )?dies'],
-    query: '(otag:death-trigger or o:"whenever another creature you control dies" or o:"whenever a creature you control dies")' },
+    text: ['whenever (?:a|another|one or more) (?:other )?(?:nontoken )?creatures? (?:you control )?(?:dies|die)', 'whenever a creature dies', 'whenever [^.]*another creature (?:you control )?dies', 'creature dying causes a triggered ability', 'creatures? (?:you control )?(?:dies|die) this turn', 'whenever [^.]* or another creature (?:you control )?dies',
+      'whenever (?:a|another|one or more) (?:nontoken )?creatures? (?:an opponent controls|your opponents control|you don\'t control) (?:dies|die)'],
+    query: '(otag:death-trigger or o:"whenever another creature you control dies" or o:"whenever a creature you control dies" or o:"creature an opponent controls dies")' },
   { key: 'tokens', label: 'Tokens', otags: ['synergy-token', 'token-doubler'], keywords: ['Populate', 'Amass', 'Myriad', 'Fabricate', 'Squad', 'Incubate'],
     text: ['create (?:' + N + '|a number of|that many|x)? ?[^.]*creature tokens?', 'create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?', 'creature tokens? you control', 'tokens? you control', 'whenever (?:you create|one or more) [^.]*tokens?', '\\bpopulate\\b', 'twice that many [^.]*tokens', 'for each token', 'tokens? would be created', 'those tokens plus'],
     not: ['opponent creates'],

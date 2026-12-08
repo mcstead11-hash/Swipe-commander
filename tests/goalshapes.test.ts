@@ -45,6 +45,21 @@ describe('goal shapes', () => {
     expect(goalFeatures('kill my own tokens for value')).not.toContain('theme:pingers');
   });
 
+  it('naming the commander stands for its own mechanics ("fuel Kamber")', () => {
+    seedCards([
+      card('Kamber, the Plunderer', { identity: ['B'], typeLine: 'Legendary Creature — Vampire Rogue', oracle: 'Partner with Laurine, the Diversion\nLifelink\nWhenever a creature an opponent controls dies, you gain 1 life and create a Blood token.' }),
+      card('Laurine, the Diversion', { identity: ['R'], typeLine: 'Legendary Creature — Human Rogue', oracle: 'Partner with Kamber, the Plunderer\nFirst strike\n{2}, Sacrifice an artifact or creature: Goad target creature.' }),
+    ]);
+    const pair = ['Kamber, the Plunderer', 'Laurine, the Diversion'];
+    const plan = goalPlan(GOAL, pair);
+    expect(plan.map((s) => s.features[0]).slice(0, 2)).toEqual(['theme:gifts', 'theme:pingers']);
+    const fuel = plan.find((s) => s.text.includes('fuel'))!;
+    expect(fuel.features).toEqual(expect.arrayContaining(['theme:aristocrats', 'theme:artifact-tokens']));
+    const f = goalVision(GOAL, [], pair).goalFeatures;
+    expect(f).toEqual(expect.arrayContaining(['theme:gifts', 'theme:pingers', 'theme:aristocrats', 'theme:artifacts']));
+    expect(f).not.toContain('theme:cheat');
+  });
+
   it('reads the full Kambal plan step by step', () => {
     const plan = goalPlan(GOAL, KAMBAL);
     expect(plan.map((s) => s.features[0])).toEqual(['theme:gifts', 'theme:pingers', 'otag:synergy-artifact']);
