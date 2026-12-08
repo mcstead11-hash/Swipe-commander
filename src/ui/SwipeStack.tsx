@@ -120,6 +120,8 @@ interface Props {
   combo?: string;
   /** A quiet price tag on the card's corner (budget decks only). `pricey`: a big bite of what's left. */
   price?: { text: string; pricey?: boolean };
+  /** A quiet note on the card's other corner (e.g. "From your Maybe pile"). */
+  tag?: string;
   /** `strong`: definitely yes (right) / definitely not (left). */
   onSwipe: (dir: SwipeDir, strong?: boolean) => void;
   onTap: () => void;
@@ -149,7 +151,7 @@ function warm(src: string) {
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay }: Props) {
   // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
   // State only changes when something visible switches: dragging on/off, or which label shows.
   const drag = useRef({ x: 0, y: 0 });
@@ -374,6 +376,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
           <CardImage card={card} />
           {card.gameChanger && <GcStamp />}
           {price && <span className={'price-tag' + (price.pricey ? ' pricey' : '')} title={price.pricey ? 'A big share of what\'s left in your budget' : 'Price'}>{price.text}</span>}
+          {tag && <span className="card-tag">{tag}</span>}
         </div>
         {(flags.length > 0 || combo) && (
           <div className="pills">

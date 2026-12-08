@@ -87,6 +87,14 @@ export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeD
   const rejected = dir === 'left' ? noteReject(settings.rejected, name, d.id) : dir === 'right' ? notePick(settings.rejected, name) : settings.rejected;
   if (rejected !== settings.rejected) { action.prevReject = settings.rejected?.[name] ?? null; nextSettings.rejected = rejected; }
   const cards = [...d.cards];
+  // A Maybe card brought back near the end: right adds it, Maybe keeps it in the pile, left takes it out of the pile.
+  const onMain = cards.some((c) => c.name === name && c.board === 'main');
+  const mi = onMain ? -1 : cards.findIndex((c) => c.name === name && c.board === 'maybe');
+  if (mi >= 0 && action.kind === 'swipe') {
+    action.fromMaybe = true;
+    action.maybeBefore = cards[mi];
+    if (dir === 'left') cards.splice(mi, 1);
+  }
   const swipeCount = (d.swipeCount ?? 0) + 1;
   // A second skip blacklists; "definitely not" goes straight there.
   const skipN = strong ? Math.max(2, (prevSkip?.n ?? 0) + 1) : (prevSkip?.n ?? 0) + 1;

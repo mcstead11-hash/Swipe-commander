@@ -79,6 +79,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         flags={pillFlags}
         combo={combo}
         price={price}
+        tag={feed.fromMaybe ? 'From your Maybe pile' : undefined}
         onTap={() => setDetails(true)}
         upStrong
         onSwipe={(dir, strong) => cur && swipe(cur.card.name, dir, strong)}

@@ -256,7 +256,7 @@ export function fitOf(card: Card, deck: Deck, signals: Sig = {}): { v?: number; 
 
 /* ---------- Grades ---------- */
 
-export const spiceBar = (deck: Deck) => Q().barBySpice[Math.min(5, Math.max(1, deck.spice ?? tuning.spice.default))] ?? 4;
+export const spiceBar = (deck: Deck) => Q().barBySpice[Math.min(5, Math.max(1, deck.spice ?? tuning.spice.unsetDefault))] ?? 4;
 
 /** The learned bar change for a card's themes: the biggest you've taught it (could be negative if you accept weaker cards). */
 export function learnedBar(deck: Deck, keys: string[]): number {
