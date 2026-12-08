@@ -2,7 +2,7 @@
 
 > A free web app for building Magic: The Gathering Commander (EDH) decks one card at a time by swiping: right to add, left to skip, up for maybe.
 
-- App: https://mcstead11-hash.github.io/Swipe-commander/
+- App: %SITE_URL%
 - Source: https://github.com/mcstead11-hash/Swipe-commander
 
 ## What it does

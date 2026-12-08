@@ -1,6 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // A unique id per build. The running app compares it with dist/version.json
 // (fetched uncached) and reloads itself when a newer build is live.
@@ -15,9 +17,29 @@ const versionFile = (): Plugin => ({
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version }) }); },
 });
 
+// The public address of the site, used in SEO tags, robots.txt, sitemap.xml and
+// llms.txt. Set SITE_URL (a GitHub repo variable, passed in by deploy.yml) to
+// switch to a custom domain; the app itself uses relative paths and runs anywhere.
+const siteUrl = (process.env.SITE_URL || 'https://mcstead11-hash.github.io/Swipe-commander/').replace(/\/?$/, '/');
+
+const siteUrlFiles = (): Plugin => {
+  let outDir = 'dist';
+  return {
+    name: 'site-url',
+    configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE_URL%', siteUrl) },
+    closeBundle() {
+      for (const f of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
+        const p = resolve(outDir, f);
+        if (existsSync(p)) writeFileSync(p, readFileSync(p, 'utf8').replaceAll('%SITE_URL%', siteUrl));
+      }
+    },
+  };
+};
+
 // base './' so the build works from GitHub Pages or any subfolder.
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [react(), versionFile()],
+  plugins: [react(), versionFile(), siteUrlFiles()],
 });
