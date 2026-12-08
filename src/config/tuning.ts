@@ -526,7 +526,7 @@ export const tuning = {
       // After you pick a card with two or more themes, the feed shows each theme in turn (evenly at first), then
       // leans toward the one you keep taking. Matt: "show equal amounts of either portion, then weight toward one".
       probe: {
-        on: true,
+        on: false, // off (Matt 2026-12-08 chose fix 1, faster learning from skips, over this split)
         length: 14, // swipes after the pick that the split lasts
         maxThemes: 3, // themes of the pick that take turns (its strongest ones)
         newThemeUnder: 3, // a normal pick starts a split when one of its themes has this many deck cards or fewer (swipe up / 🎯 always do)
