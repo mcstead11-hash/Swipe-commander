@@ -8,6 +8,7 @@ import { GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
 import { useCopyDeck } from './CopyExport';
+import { BuyMissingItems } from './BuyMissing';
 import { LookingForSheet } from './LookingFor';
 import { companionRule, companionBlock } from '../engine/companion';
 import { FinishSheet } from './Finish';
@@ -280,6 +281,7 @@ export function DeckView() {
         <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
           <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={copy} />
           <MenuItem icon="🃏" title="Playtest Hand" sub="Draw a sample opening seven" onClick={() => setSheet('playtest')} />
+          <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>
       </div>
       {copied && <p className="deck-note small" role="status">✓ Copied. Paste it into {siteLabel}.</p>}
