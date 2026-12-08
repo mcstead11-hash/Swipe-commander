@@ -106,6 +106,7 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
                     })}
                   </ul>
                 ) : <div className="muted small">Nothing new to add for these colors.</div>}
+                {(plan.notCommon?.length || 0) > 0 && <div className="muted small">Not commons, so left out of this Pauper deck: {plan.notCommon!.join(', ')}</div>}
                 {plan.overBudget.length > 0 && <div className="muted small">Over your per-card cap: {plan.overBudget.join(', ')}</div>}
                 {plan.overDeckBudget && <div className="muted small">{plan.overDeckBudget}</div>}
                 {plan.unknown.length > 0 && <div className="muted small">Not found: {plan.unknown.join(', ')}</div>}

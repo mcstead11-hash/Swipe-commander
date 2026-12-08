@@ -1,3 +1,4 @@
+import { formatQuery } from '../engine/pauper';
 import { companionQuery } from '../engine/companion';
 import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
@@ -38,7 +39,7 @@ const BROAD = new Set(['removal', 'draw', 'card-advantage', 'ramp', 'tutor', 'bo
 async function gather(ctx: SourceContext): Promise<Candidate[]> {
   const targets = (ctx.deck.vision?.perfect || []).map((n) => cached(n)).filter(Boolean) as Card[];
   const out: Candidate[] = [];
-  const idq = `id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`;
+  const idq = `id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`;
   for (const t of targets) {
     // 1. Scryfall otags (main source)
     await lookupOtags(t);
@@ -54,7 +55,7 @@ async function gather(ctx: SourceContext): Promise<Candidate[]> {
     }
     // 2. Text phrases and mechanics (fallback / supplement)
     for (const q of lookingForQueries(t)) {
-      const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, 1);
+      const cards = await search(`${q} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`, 1);
       for (const c of cards) if (c.name !== t.name) out.push({ name: c.name, signals: { 'lookingFor.found': 1 }, reasons: [] });
     }
   }

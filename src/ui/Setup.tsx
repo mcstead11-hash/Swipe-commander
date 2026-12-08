@@ -1,3 +1,4 @@
+import { commanderQueryFor, isPauperCommander } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
 import { useEffect, useState } from 'react';
 import { bracketHint } from '../engine/power';
@@ -163,6 +164,8 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [companion, setCompanion] = useState<Card>();
   const [showCompanion, setShowCompanion] = useState(false);
   const [bracket, setBracket] = useState(3);
+  const [pauper, setPauper] = useState(false);
+  const [pauperOk, setPauperOk] = useState<boolean | null>(null); // is the picked commander allowed in Pauper Commander?
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
   const [skipCmdr, setSkipCmdr] = useState(false);
@@ -172,6 +175,17 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [imported, setImported] = useState<ParsedDeck | null>(null);
   const [err, setErr] = useState('');
   const pk = cmdr ? partnerKind(cmdr) : null;
+  // Pauper Commander: the second commander has to be a PDH commander too.
+  const partnerQ = pk ? (pauper ? `${pk.query} ${commanderQueryFor(true)}` : pk.query) : '';
+  // Scryfall's is:paupercommander knows who's allowed (uncommon creatures, Vehicles, Spacecraft, Backgrounds).
+  useEffect(() => {
+    setPauperOk(null);
+    if (!pauper || !cmdr) return;
+    let live = true;
+    const names = [cmdr, second].filter((c): c is Card => !!c);
+    Promise.all(names.map((c) => isPauperCommander(c.name))).then((ok) => { if (live) setPauperOk(ok.every(Boolean)); });
+    return () => { live = false; };
+  }, [pauper, cmdr?.name, second?.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onImported = async (d: ParsedDeck) => {
     setImported(d);
@@ -183,12 +197,15 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
 
   const start = async () => {
     if (!cmdr) return setErr('Pick a commander first.');
-    if (!canBeCommander(cmdr)) return setErr(`${cmdr.name} can't be a commander.`);
+    if (pauper) {
+      const ok = pauperOk ?? (await Promise.all([cmdr, second].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every(Boolean);
+      if (!ok) return setErr(`${[cmdr, second].filter(Boolean).map((c) => c!.name).join(' and ')} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.`);
+    } else if (!canBeCommander(cmdr)) return setErr(`${cmdr.name} can't be a commander.`);
     const commanders = [cmdr.name, ...(second ? [second.name] : [])];
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
     createDeck({
       name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
-      commanders, companion: companion?.name, bracket, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
+      commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined,
       vision: mode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
@@ -209,19 +226,24 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
       {mode === 'upgrade' && imported && <p className="muted small">Imported {imported.cards.reduce((s, c) => s + c.qty, 0)} cards from “{imported.name}”.</p>}
       {(mode === 'build' || imported) && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query="is:commander" />
+          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} />
+          {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
           {pk?.name && !second && (
             <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
           )}
-          {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={pk.query} />}
-          <h5>Bracket</h5>
-          <div className="chips">
-            {[1, 2, 3, 4, 5].map((b) => (
-              <button key={b} className={'chip' + (bracket === b ? ' on' : '')} onClick={() => setBracket(b)}>{b}</button>
-            ))}
-            <span className="muted small">{tuning.brackets[bracket].label}</span>
-          </div>
-          <div className="muted small">{bracketHint(bracket)}</div>
+          {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={partnerQ} />}
+          {!pauper && (
+            <>
+              <h5>Bracket</h5>
+              <div className="chips">
+                {[1, 2, 3, 4, 5].map((b) => (
+                  <button key={b} className={'chip' + (bracket === b ? ' on' : '')} onClick={() => setBracket(b)}>{b}</button>
+                ))}
+                <span className="muted small">{tuning.brackets[bracket].label}</span>
+              </div>
+              <div className="muted small">{bracketHint(bracket)}</div>
+            </>
+          )}
           {mode === 'upgrade' && (
             <>
               <h5>Goal</h5>
@@ -233,9 +255,13 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
               {goal === 'custom' && <input className="input" autoFocus placeholder="What should change? e.g. more removal, lean into sacrifice" value={goalText} onChange={(e) => setGoalText(e.target.value)} />}
             </>
           )}
-          <details className="advanced" open={companion ? true : undefined}>
+          <details className="advanced" open={companion || pauper ? true : undefined}>
             <summary>Advanced options</summary>
-            <div className="companion-slot">
+            <label className="toggle small pauper-toggle"><input type="checkbox" checked={pauper} onChange={(e) => { setPauper(e.target.checked); setErr(''); if (e.target.checked) setCompanion(undefined); }} />Pauper Commander</label>
+            <div className="muted small">{pauper
+              ? 'Commander: any creature printed at uncommon, legendary or not. The other 99: only cards printed at common. No brackets.'
+              : 'Uncommon commander, every other card a common.'}</div>
+            {!pauper && <div className="companion-slot">
               {showCompanion
                 ? <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} />
                 : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a Companion (optional)</button>}
@@ -243,7 +269,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
                 <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
                   {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
               )}
-            </div>
+            </div>}
             <h5>Infinite combos (2-3 cards)</h5>
             <ComboChips value={combo} onChange={setCombo} />
           <div className="row">

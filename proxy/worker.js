@@ -1,6 +1,6 @@
 // SwipeForge proxy: a tiny Cloudflare Worker that lets the app read Moxfield
 // and Archidekt decks and ask Commander Spellbook for combos (none of them
-// allow browser requests from other sites). Only these hosts are allowed.
+// allow browser requests from other sites), plus PDHREC pages for Pauper Commander decks. Only these hosts are allowed.
 // Use it as:  https://<your-worker>.workers.dev/?url=
 //
 // It also takes in-app bug reports and ideas at /feedback and files them as
@@ -8,7 +8,7 @@
 // worker: GITHUB_TOKEN, a fine-grained token for the swipe-commander repo only,
 // with Issues and Contents set to read and write. Without it, GET /feedback
 // answers { ready: false } and the app shows its copy-the-report fallback.
-const ALLOWED = ['api2.moxfield.com', 'api.moxfield.com', 'archidekt.com', 'www.archidekt.com', 'backend.commanderspellbook.com'];
+const ALLOWED = ['api2.moxfield.com', 'api.moxfield.com', 'archidekt.com', 'www.archidekt.com', 'backend.commanderspellbook.com', 'www.pdhrec.com', 'pdhrec.com'];
 // POST is only forwarded to Commander Spellbook's combo finder.
 const POST_PATHS = { 'backend.commanderspellbook.com': ['/find-my-combos', '/find-my-combos/'] };
 

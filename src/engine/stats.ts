@@ -191,6 +191,7 @@ export const colorName = (c: string) => ({ W: 'White', U: 'Blue', B: 'Black', R:
 export interface BracketStatus { within: boolean; problems: string[] }
 
 export function bracketStatus(deck: Deck, stats: DeckStats, combos: Combo[]): BracketStatus {
+  if (deck.format === 'pauper') return { within: true, problems: [] }; // Pauper Commander has no brackets or Game Changers
   const rule = tuning.brackets[deck.bracket];
   const problems: string[] = [];
   if (stats.gameChangers.length > rule.gameChangers) problems.push(`${stats.gameChangers.length} Game Changers (limit ${rule.gameChangers})`);
@@ -204,7 +205,7 @@ export function bracketStatus(deck: Deck, stats: DeckStats, combos: Combo[]): Br
 
 /** Why adding this card would break the bracket. Empty when it wouldn't, or when the deck is already over. */
 export function bracketFlags(card: Card, deck: Deck, stats: DeckStats, status: BracketStatus, almost: Combo[]): string[] {
-  if (!status.within) return [];
+  if (!status.within || deck.format === 'pauper') return [];
   const rule = tuning.brackets[deck.bracket];
   const out: string[] = [];
   if (card.gameChanger && stats.gameChangers.length + 1 > rule.gameChangers) out.push('Game Changer');

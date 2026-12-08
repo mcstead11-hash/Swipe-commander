@@ -1,3 +1,4 @@
+import { formatQuery } from '../engine/pauper';
 import { companionQuery } from '../engine/companion';
 import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
@@ -27,7 +28,7 @@ async function deepCuts(ctx: SourceContext): Promise<Candidate[]> {
   for (const [f] of top) {
     const q = mechanicQuery(f);
     if (!q) continue;
-    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`, pages, 'random');
+    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`, pages, 'random');
     for (const c of cards) out.push({ name: c.name, signals: {}, reasons: [] });
   }
   return out;

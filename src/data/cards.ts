@@ -28,6 +28,10 @@ const num = (v: unknown): number | null => {
 export const isStale = (c: Card, now = Date.now()) =>
   !c.rarity || !c.fetchedAt || now - c.fetchedAt > tuning.budget.priceMaxAgeDays * 86400e3;
 
+/** While a Pauper Commander deck is open, cards cached before PDH legality was stored are fetched again. */
+let pauperLegality = false;
+export const needPauperLegality = (on: boolean) => { pauperLegality = on; };
+
 export function trimCard(c: any): Card {
   const faces: any[] = c.card_faces || [];
   const front = faces[0] || c;
@@ -62,6 +66,7 @@ export function trimCard(c: any): Card {
     isMdfcLand: c.layout === 'modal_dfc' && !isLand && /\bLand\b/.test(backType),
     producedMana: c.produced_mana || [],
     legalCommander: c.legalities?.commander === 'legal',
+    legalPauper: c.legalities ? c.legalities.paupercommander === 'legal' : undefined,
     layout: c.layout || undefined,
     scryfallUri: c.scryfall_uri || '',
     rarity: c.rarity || undefined,
@@ -138,7 +143,7 @@ export async function getCards(names: string[], opts: FetchOpts = {}): Promise<M
     remember(fromDb);
     // Cards cached before printing details existed, or whose prices are over a week old, are fetched
     // again; if that fails (offline) the cached copy is still used.
-    const stale = new Set(fromDb.filter((c) => isStale(c)).map((c) => norm(c.name)));
+    const stale = new Set(fromDb.filter((c) => isStale(c) || (pauperLegality && c.legalPauper === undefined)).map((c) => norm(c.name)));
     missing = missing.filter((n) => (!mem.has(n) && !junkNames.has(n)) || stale.has(n)); // known junk isn't fetched again
   }
   for (let i = 0; i < missing.length; i += 75) {

@@ -1,3 +1,4 @@
+import { isPauper } from '../engine/pauper';
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
 import { BudgetTracker } from './Budget';
@@ -52,18 +53,27 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <ul className="notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
       )}
 
-      <h5>Bracket</h5>
-      <div className="chips">
-        {[1, 2, 3, 4, 5].map((b) => (
-          <button key={b} className={'chip' + (deck.bracket === b ? ' on' : '')} onClick={() => updateDeck({ bracket: b })}>{b}</button>
-        ))}
-        <span className="muted small">{tuning.brackets[deck.bracket].label}</span>
-      </div>
-      <div className="muted small">{bracketHint(deck.bracket)}</div>
-      <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
-        {status.within ? `Within bracket ${deck.bracket}. Cards that would break it are flagged while you swipe.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
-        <div className="muted small">Game Changers: {stats.gameChangers.length}{stats.gameChangers.length ? ` (${stats.gameChangers.join(', ')})` : ''}</div>
-      </div>
+      {isPauper(deck) ? (
+        <>
+          <h5>Pauper Commander</h5>
+          <div className="muted small">Uncommon commander, every other card printed at common. Feeds, Finish and packages only offer commons; anything else in the deck gets flagged on the Deck tab. No brackets or Game Changers in this format.</div>
+        </>
+      ) : (
+        <>
+        <h5>Bracket</h5>
+        <div className="chips">
+          {[1, 2, 3, 4, 5].map((b) => (
+            <button key={b} className={'chip' + (deck.bracket === b ? ' on' : '')} onClick={() => updateDeck({ bracket: b })}>{b}</button>
+          ))}
+          <span className="muted small">{tuning.brackets[deck.bracket].label}</span>
+        </div>
+        <div className="muted small">{bracketHint(deck.bracket)}</div>
+        <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
+          {status.within ? `Within bracket ${deck.bracket}. Cards that would break it are flagged while you swipe.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
+          <div className="muted small">Game Changers: {stats.gameChangers.length}{stats.gameChangers.length ? ` (${stats.gameChangers.join(', ')})` : ''}</div>
+        </div>
+        </>
+      )}
 
       <button className="btn ghost wide" onClick={onOpenStats}>See Full Stats<span className="muted small"> roles, curve, colors, themes</span></button>
 

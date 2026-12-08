@@ -1,9 +1,10 @@
+import { formatQuery, isPauper, legalInPauper } from '../engine/pauper';
 import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
-import { getCards, cached, norm, search, identityQuery, refreshLowPrices } from '../data/cards';
+import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality } from '../data/cards';
 import { setCurrency, currency, hasBudget } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures } from '../data/http';
@@ -197,7 +198,9 @@ export const useStore = create<Store>((set, get) => {
     const have = new Set(get().poolCards.map((c) => c.name));
     const haveLands = new Set(get().landCards.map((c) => c.name));
     const ci = get().identity;
-    const fresh = [...db.values()].filter((c) => c.identity.every((x) => ci.includes(x)));
+    const pauper = isPauper(deck());
+    // Pauper Commander decks keep only cards printed at common in the pool (signposts, feeds, Finish all read it).
+    const fresh = [...db.values()].filter((c) => c.identity.every((x) => ci.includes(x)) && (!pauper || legalInPauper(c)));
     const poolCards = [...get().poolCards, ...fresh.filter((c) => !c.isLand && !have.has(c.name) && (have.add(c.name), true))];
     const landCards = [...get().landCards, ...fresh.filter((c) => c.isLand && !haveLands.has(c.name) && (haveLands.add(c.name), true))];
     set({ pool, poolCards, landCards, poolVersion: get().poolVersion + 1 });
@@ -223,7 +226,7 @@ export const useStore = create<Store>((set, get) => {
     createDeck(partial) {
       const d: Deck = {
         id: uid(), name: partial.name || partial.commanders.join(' + '), commanders: partial.commanders,
-        companion: partial.companion, bracket: partial.bracket ?? 3, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
+        companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
         spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,
@@ -256,6 +259,7 @@ export const useStore = create<Store>((set, get) => {
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
+      needPauperLegality(isPauper(d));
       clearTimeout(loadWatchdog);
       loadWatchdog = setTimeout(() => { if (current() && get().loading) set({ loading: '', loadWarning: true }); }, tuning.network.loadTimeoutMs);
       try {
@@ -277,10 +281,10 @@ export const useStore = create<Store>((set, get) => {
         await mergeCandidates(results.flat(), gen);
         progress(gen, 0.78);
         step(gen, 'Loading lands…');
-        const lands: Card[] = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
+        const lands: Card[] = await search(`t:land -t:basic id<=${identityQuery(identity)} ${formatQuery(d)}`, 2).catch(() => []);
         if (!current()) return abandon();
         // Spell // land cards (Witch Enchanter and friends): the spell sources search -t:land, which leaves them out.
-        lands.push(...(await search(`is:mdfc t:land id<=${identityQuery(identity)} f:commander`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
+        lands.push(...(await search(`is:mdfc t:land id<=${identityQuery(identity)} ${formatQuery(d)}`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
         if (!current()) return abandon();
         progress(gen, 0.9);
         await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })), gen);
@@ -297,7 +301,7 @@ export const useStore = create<Store>((set, get) => {
       get().refreshCombos();
       if (hasBudget(d)) lowPrices(d);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
-      tagPool(identityQuery(get().identity)).then((did) => {
+      tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
         if (scryfallFailures > failedBefore && current()) set({ loadWarning: true });
       }).catch(() => undefined);

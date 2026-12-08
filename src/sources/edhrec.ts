@@ -1,6 +1,8 @@
 import type { CardSource, Candidate, SourceContext } from './types';
-import { getJson } from '../data/http';
+import { getJson, fetchWithTimeout, withProxy } from '../data/http';
 import { kvGet, kvSet } from '../data/cache';
+import { tuning } from '../config/tuning';
+import { isPauper } from '../engine/pauper';
 
 /** EDHREC commander pages: synergy and inclusion rate, plus theme and budget pages. */
 
@@ -42,6 +44,46 @@ async function loadPage(path: string): Promise<Page | null> {
   return page;
 }
 
+/**
+ * PDHREC (pdhrec.com), the Pauper Commander counterpart of EDHREC. Its commander pages are HTML,
+ * one `<a class="gallery-item" synergy=".." popularity="<decks>">` per card with the name in the
+ * image's alt text, plus "In N decks" for the commander. No CORS, so it goes through the link proxy
+ * (proxy/worker.js allows pdhrec.com). Returns null when it can't be read, and the deck falls back
+ * to EDHREC's page filtered to commons.
+ */
+export function parsePdhrec(html: string): Page | null {
+  const total = Number(html.match(/In (\d+) decks/)?.[1] || 0);
+  const cards: Page['cards'] = [];
+  const seen = new Set<string>();
+  const re = /<a\s+class="gallery-item"([^>]*)>\s*<img[^>]*alt="([^"]+)"/g;
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    const attrs = m[1];
+    const name = m[2].replace(/&amp;/g, '&').replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const synergy = Number(attrs.match(/synergy="([-\d.e]+)"/)?.[1] || 0);
+    const decks = Number(attrs.match(/popularity="(\d+)"/)?.[1] || 0);
+    cards.push({ name, synergy: Number.isFinite(synergy) ? synergy : 0, inclusion: total ? Math.min(1, decks / total) : 0 });
+  }
+  return cards.length ? { cards, themes: [] } : null;
+}
+
+async function loadPdhrec(slug: string, proxy: string): Promise<Page | null> {
+  const key = 'pdhrec:' + slug;
+  const hit = await kvGet<{ at: number; page: Page }>('meta', key);
+  if (hit && Date.now() - hit.at < 3 * 86400e3) return hit.page;
+  if (!proxy.trim()) return null;
+  try {
+    const res = await fetchWithTimeout(withProxy(`https://www.pdhrec.com/commander/${slug}/`, proxy));
+    if (!res.ok) return null;
+    const page = parsePdhrec(await res.text());
+    if (page) await kvSet('meta', key, { at: Date.now(), page });
+    return page;
+  } catch {
+    return null;
+  }
+}
+
 const STOP = new Set(['want', 'deck', 'cards', 'card', 'that', 'this', 'with', 'into', 'more', 'less', 'lots', 'play', 'make', 'have', 'like', 'some', 'them', 'they', 'their', 'from', 'lean', 'just', 'game', 'games', 'good', 'really', 'should', 'would', 'every', 'turn', 'turns']);
 function themeMatches(theme: string, themes: Page['themes']) {
   const words = theme.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 3 && !STOP.has(w));
@@ -53,16 +95,21 @@ export const edhrecSource: CardSource = {
   label: 'EDHREC',
   async gather(ctx: SourceContext) {
     const slug = edhrecSlug(ctx.deck.commanders);
-    const main = await loadPage(slug);
+    // Pauper Commander: PDHREC first (same signals, so everything downstream reads it like EDHREC).
+    // Without it, EDHREC's page still helps for legendary uncommons; the scorer keeps only the commons.
+    const pdh = isPauper(ctx.deck) ? await loadPdhrec(slug, ctx.settings.corsProxy || tuning.network.corsProxy) : null;
+    const main = pdh || await loadPage(slug);
     if (!main) return [];
+    const site = pdh ? 'PDHREC' : 'EDHREC';
     const out = new Map<string, Candidate>();
     for (const c of main.cards) {
       out.set(c.name, {
         name: c.name,
         signals: { 'edhrec.synergy': c.synergy, 'edhrec.inclusion': c.inclusion },
-        reasons: [`In ${Math.round(c.inclusion * 100)}% of EDHREC decks${c.synergy > 0.1 ? `, +${Math.round(c.synergy * 100)}% synergy` : ''}`],
+        reasons: [`In ${Math.round(c.inclusion * 100)}% of ${site} decks${c.synergy > 0.1 ? `, +${Math.round(c.synergy * 100)}% synergy` : ''}`],
       });
     }
+    if (pdh) return [...out.values()]; // EDHREC's theme and budget pages are for regular Commander
     const themeText = [ctx.deck.theme, ctx.deck.vision?.goal].filter(Boolean).join(' ');
     if (themeText) {
       for (const t of themeMatches(themeText, main.themes)) {

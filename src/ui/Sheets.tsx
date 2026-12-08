@@ -1,3 +1,4 @@
+import { formatBlock } from '../engine/pauper';
 import { priceLabel, priceOf, budgetWarning } from '../engine/budget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
@@ -152,7 +153,7 @@ export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; 
   const [preview, setPreview] = useState<Card | null>(null);
   const addCard = useStore((s) => s.addCard);
   const { deck, stats } = useStats();
-  const warn = preview && deck && stats && board === 'main' ? budgetWarning(preview, deck, stats.price) : null;
+  const warn = preview && deck && stats ? formatBlock(preview, deck) || (board === 'main' ? budgetWarning(preview, deck, stats.price) : null) : null;
   useEffect(() => {
     const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
     return () => clearTimeout(t);

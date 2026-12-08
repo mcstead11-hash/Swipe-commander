@@ -1,3 +1,4 @@
+import { isPauperCommander } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
@@ -99,6 +100,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
       name: `${duo ? `${cmdr.name} + ${partner!.name}` : cmdr.name}: ${theme}`, theme,
       // Worded as the matching goal chip, so the goal step shows that chip picked.
       vision: { picks: [], features: [], goal: `Build around ${challengeChip(theme)}`, goalFeatures: goalFeatures(challengeChip(theme)) },
+      format: filters.pauper ? 'pauper' : undefined,
       challenge: { cheated: cheated + themeCheated + (duo ? partnerCheated : 0) > 0 },
     });
     onAccept();
@@ -122,13 +124,14 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
           </div>
           <label className="toggle small"><input type="checkbox" checked={filters.exactColors} onChange={(e) => setFilters({ ...filters, exactColors: e.target.checked })} />Exactly these colors (otherwise within them)</label>
           <MoneyInput label="Max commander price" value={filters.maxPrice} onChange={(v) => setFilters({ ...filters, maxPrice: v })} />
+          <label className="toggle small"><input type="checkbox" checked={!!filters.pauper} onChange={(e) => setFilters({ ...filters, pauper: e.target.checked || undefined })} />Pauper Commander (uncommon commander, commons in the deck)</label>
         </div>
       )}
       <div className="wheels-stage">
         <Wheel side="left" label="Commander" value={cmdr?.name || ''} decoys={decoys} spinId={cmdrSpin} waiting={busy}
           onSpin={() => rerollCommander(false)} onLanded={() => { setRevealed(true); if (cmdr) openPartner(cmdr); }}
           className={partnerOpen ? 'lifted' : ''}
-          onPick={async (name) => { if (name === cmdr?.name) return; tuckPartner(); const c = await getCard(name); if (c) { setCmdr(c); setRevealed(true); setCheated((n) => n + 1); openPartner(c); } else setErr(`Couldn't load ${name}.`); }} />
+          onPick={async (name) => { if (name === cmdr?.name) return; if (filters.pauper && !seen.includes(name) && !(await isPauperCommander(name))) return setErr(`${name} can't lead a Pauper Commander deck.`); tuckPartner(); const c = await getCard(name); if (c) { setCmdr(c); setRevealed(true); setCheated((n) => n + 1); openPartner(c); } else setErr(`Couldn't load ${name}.`); }} />
         {pool && (
           <Wheel key={pool.for} side="left" small label="Partner" value={partner?.name || ''} decoys={pool.cards.map((c) => c.name)}
             spinId={partnerSpin} waiting={false} canSpin={pool.cards.length > 1}

@@ -1,3 +1,4 @@
+import { formatQuery } from '../engine/pauper';
 import { companionQuery } from '../engine/companion';
 import type { CardSource, Candidate, SourceContext } from './types';
 import { search, identityQuery } from '../data/cards';
@@ -18,12 +19,12 @@ export const scryfallSource: CardSource = {
   id: 'scryfall',
   label: 'Scryfall',
   async gather(ctx: SourceContext) {
-    const cards = await loadRoleIndex(ctx.identity);
+    const cards = await loadRoleIndex(ctx.identity, formatQuery(ctx.deck));
     return cards.filter((c) => !c.isLand).map(toCandidate);
   },
   async more(ctx: SourceContext, page: number) {
     // Each "page" pulls the next 175 most-played nonland cards in your colors.
-    const q = `id<=${identityQuery(ctx.identity)} f:commander -t:land${companionQuery(ctx.deck.companion)}`;
+    const q = `id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`;
     const cards = await search(q, page + 1);
     return cards.slice(page * 175).map(toCandidate);
   },

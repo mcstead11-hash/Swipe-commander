@@ -1,3 +1,4 @@
+import { isPauper } from '../engine/pauper';
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import type { Deck } from '../data/types';
@@ -27,7 +28,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
           <b>{d.name}</b>
           <span className="deck-meta">
             <span className="deck-count">{size}/100</span>
-            <span className="deck-pill">Bracket {d.bracket}</span>
+            {isPauper(d) ? <span className="deck-pill pauper" title="Pauper Commander: uncommon commander, commons in the 99">Pauper</span> : <span className="deck-pill">Bracket {d.bracket}</span>}
             {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
             {d.challenge && (
               <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, and a wheel was dragged' : 'Made from a Challenge spin'}>
