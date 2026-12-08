@@ -15,7 +15,7 @@ const COPY: Record<IntroTile, { title: string; body: string }> = {
   },
   strong: {
     title: 'Love it? Swipe up',
-    body: "Swipe up, or hold Add, when you definitely want a card and more like it. Hold Skip for never again. Tap any card to read it, and Undo takes back a swipe.",
+    body: "Swipe up, or hold Add, when you definitely want a card and more like it. Swipe down to set it aside as a Maybe. Hold Skip for never again. Tap any card to read it, and Undo takes back a swipe.",
   },
   spice: {
     title: 'Pick your spice',

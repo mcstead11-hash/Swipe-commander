@@ -8,7 +8,7 @@ import { releaseImage, warm } from './imageMemory';
 
 /**
  * The swipe card. Shows only the card image (plus a tiny bracket flag
- * when relevant). Tap opens details; swipe right/left/up.
+ * when relevant). Tap opens details; swipe right/left/up, and down for Maybe where there is one.
  */
 export function CardImage({ card: raw, face = 0, className = '', zoom }: { card: Card; face?: number; className?: string; zoom?: boolean }) {
   const card = shown(raw); // Pauper Commander decks show a common (or, for commanders, uncommon) printing
@@ -147,6 +147,17 @@ const MARKS = { yes: '★', no: '✕', maybe: '?' } as const;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
 const RAISED = 40;
 
+/** Which way a drag points: sideways wins ties, vertical only where that move exists here. */
+export type DragWay = SwipeDir | 'down';
+export function dragIntent(dx: number, dy: number, o: { up?: boolean; down?: boolean }, thresh = THRESH): DragWay | null {
+  if (dx > thresh) return 'right';
+  if (dx < -thresh) return 'left';
+  if (Math.abs(dy) <= Math.abs(dx)) return null;
+  if (o.up && dy < -thresh) return 'up';
+  if (o.down && dy > thresh) return 'down';
+  return null;
+}
+
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay, onUndo }: Props) {
@@ -154,13 +165,15 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   // State only changes when something visible switches: dragging on/off, or which label shows.
   const drag = useRef({ x: 0, y: 0 });
   const [active, setActive] = useState(false);
-  const [dir, setDir] = useState<SwipeDir | null>(null);
+  const [dir, setDir] = useState<DragWay | null>(null);
+  /** Swipe down = Maybe wherever the screen has a Maybe (same rule as the Down key). */
+  const downMaybe = allowUp && !labels?.up;
   const cardRef = useRef<HTMLDivElement>(null);
   const hammerRef = useRef<SVGSVGElement>(null);
   const glowL = useRef<HTMLDivElement>(null);
   const glowR = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
-  const [fly, setFly] = useState<SwipeDir | null>(null);
+  const [fly, setFly] = useState<DragWay | null>(null);
   /** Brief ★ / ✕ / ? stamp confirming a definitely yes / definitely not / maybe. */
   const [mark, setMark] = useState<'yes' | 'no' | 'maybe' | null>(null);
   /** Impact counter: each strike remounts the flash + sparks. */
@@ -213,7 +226,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
       setFly(null); setMark(null); setMode('idle'); struck.current = false; pending.current = false;
     }, STUCK_MS);
   };
-  const go = (dir: SwipeDir, delay = 0) => setTimeout(() => { setFly(dir); setTimeout(() => sent(dir), 180); }, delay);
+  const go = (dir: SwipeDir, delay = 0, flyAs: DragWay = dir) => setTimeout(() => { setFly(flyAs); setTimeout(() => sent(dir), 180); }, delay);
   /** Definitely yes / not: stamp ★ or ✕ on the card, then send it off (yes flies up, no flies left). */
   const commitStrong = (dir: 'right' | 'left') => {
     if (pending.current) return;
@@ -224,16 +237,16 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     if (navigator.vibrate) navigator.vibrate(dir === 'right' ? [12, 40, 22] : 25);
     setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 150 : 320);
   };
-  const commit = (dir: SwipeDir, fromDrag = false) => {
+  const commit = (dir: SwipeDir, fromDrag = false, down = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
-    if (dir === 'up' && upStrong && fromDrag) return commitStrong('right'); // only the swipe-up gesture means definitely yes
+    if (dir === 'up' && upStrong && fromDrag && !down) return commitStrong('right'); // only the swipe-up gesture means definitely yes
     pending.current = true;
     if (dir === 'up' && !labels?.up) {
-      // Maybe: a quick ? stamp, then the card floats up into the maybe pile.
+      // Maybe: a quick ? stamp, then the card floats off into the maybe pile (down if it was swiped down).
       setMode('idle');
       setMark('maybe');
       if (navigator.vibrate) navigator.vibrate(8);
-      go(dir, reduced() ? 120 : 240);
+      go(dir, reduced() ? 120 : 240, down ? 'down' : 'up');
       return;
     }
     if (dir !== 'right' || reduced()) {
@@ -302,7 +315,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const dragging = useRef(false);
-  const dirRef = useRef<SwipeDir | null>(null);
+  const dirRef = useRef<DragWay | null>(null);
   const endDrag = () => {
     dragging.current = false;
     cancelAnimationFrame(frame.current);
@@ -338,10 +351,10 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   if (!card) return <div className="stack empty" ref={stackRef}>{overlay}{strikeFx}</div>;
 
 
-  const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : null;
+  const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : fly === 'down' ? 'translate(0, 130vh)' : null;
   // While dragging, paint() owns the transform; React sets it again on release (spring back) or fly-off.
   const transform = flyTransform || (active ? undefined : 'translate(0px, 0px) rotate(0deg)');
-  const L = { right: 'Add', left: 'Skip', up: upStrong ? '★' : 'Maybe', ...labels };
+  const L: Record<DragWay, string> = { right: 'Add', left: 'Skip', up: upStrong ? '★' : 'Maybe', ...labels, down: 'Maybe' };
 
   const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : 0)) / THRESH));
   const glow = (side: number) => (active && !fly ? undefined : 0.3 + 0.5 * pull(side));
@@ -380,9 +393,11 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
             if (dx >= THRESH && !struck.current) impact();
             else if (dx < THRESH * 0.6) struck.current = false; // pulled back: the hammer lifts and can strike again
           }
-          const dy = Math.min(0, e.clientY - start.current.y) * (allowUp ? 1 : 0.2);
+          const rawY = e.clientY - start.current.y;
+          // Moves that don't exist here only give a little (rubber band), so the card never seems to promise them.
+          const dy = rawY * ((rawY < 0 ? allowUp : downMaybe) ? 1 : 0.2);
           drag.current = { x: dx, y: dy };
-          const d: SwipeDir | null = dx > THRESH / 2 ? 'right' : dx < -THRESH / 2 ? 'left' : allowUp && dy < -THRESH / 2 && Math.abs(dy) > Math.abs(dx) ? 'up' : null;
+          const d = dragIntent(dx, rawY, { up: allowUp, down: downMaybe }, THRESH / 2);
           if (d !== dirRef.current) { dirRef.current = d; setDir(d); }
           schedule();
         }}
@@ -391,12 +406,14 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
           const moved = Math.abs(dx) + Math.abs(dy);
           endDrag();
           if (moved < 8 && Date.now() - start.current.t < 400) { setMode('idle'); return onTap(); }
-          if (dx > THRESH) commit('right', true);
+          const d = dragIntent(dx, dy, { up: allowUp, down: downMaybe });
+          if (d === 'right') commit('right', true);
           else {
             setMode('idle');
             struck.current = false;
-            if (dx < -THRESH) commit('left');
-            else if (allowUp && dy < -THRESH && Math.abs(dy) > Math.abs(dx)) commit('up', true);
+            if (d === 'left') commit('left');
+            else if (d === 'up') commit('up', true);
+            else if (d === 'down') commit('up', true, true); // swipe down = Maybe, never the swipe-up "definitely yes"
           }
         }}
         onPointerCancel={() => { setMode('idle'); struck.current = false; endDrag(); }}
