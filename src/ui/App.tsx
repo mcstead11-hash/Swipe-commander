@@ -23,6 +23,8 @@ import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
 import { CutView } from './CutView';
 import { cutMode } from '../engine/cut';
+import { Intro } from './Intro';
+import { shouldShowIntro } from '../engine/intro';
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -133,15 +135,25 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   // Over 100: the Swipe tab becomes cut mode. Once back to 100, forget what was kept so a later cut starts fresh.
   const cutting = !!deck && !!stats && cutMode(deck, stats);
   const updateDeck = useStore((s) => s.updateDeck);
+  const updateSettingsFn = useStore((s) => s.updateSettings);
   useEffect(() => { if (deck && stats && !cutting && deck.cutKept) updateDeck({ cutKept: undefined }); }, [cutting, deck?.id]);
 
-  useEffect(() => { hydrate().then(() => setReady(true)); }, [hydrate]);
+  // First-run intro tiles: once for brand-new users (no decks yet), replayable from Profile.
+  const [intro, setIntro] = useState(false);
+  useEffect(() => {
+    hydrate().then(() => {
+      const s = useStore.getState();
+      setIntro(shouldShowIntro(s.settings, s.decks.length));
+      setReady(true);
+    });
+  }, [hydrate]);
+  const closeIntro = () => { setIntro(false); updateSettingsFn({ introSeen: Date.now() }); };
   // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
   const quiet = screen === 'deck' && !!deck && tab === 'swipe';
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
   if (!ready) return <div className="loading">Loading…</div>;
-  const fab = <FeedbackButton variant="float" onClick={openFeedback} />;
+  const fab = intro ? <Intro onDone={closeIntro} /> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
   if (screen === 'new' || screen === 'upgrade')
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
@@ -150,7 +162,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
 
   if (screen === 'profile')
-    return <>{fab}<ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} /></>;
+    return <>{fab}<ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} onIntro={() => setIntro(true)} /></>;
 
   if (screen === 'feedback')
     return <FeedbackScreen onBack={() => setScreen(feedbackFrom === 'feedback' ? 'home' : feedbackFrom)} />;
