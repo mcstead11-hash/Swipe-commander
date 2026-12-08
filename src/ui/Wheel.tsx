@@ -87,7 +87,7 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, onSpin, onL
       if (Math.abs(end - a0 - want) < best) { best = Math.abs(end - a0 - want); k = seg; a1 = end; }
     }
     if (reduced) a1 = a0 + mod(pointer - k * SEG - SEG / 2 - a0, 360);
-    setItems((it) => { const next = [...it]; next[k] = value; return next; });
+    setItems((it) => place(it, k, value, decoys));
     const t0 = performance.now();
     animating.current = true;
     const step = (now: number) => {
@@ -193,11 +193,50 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, onSpin, onL
   );
 }
 
-function fill(decoys: string[], value: string): string[] {
-  // With nothing else to show (e.g. Partner with), every slot carries the one legal option.
-  const pool = [...new Set(decoys.filter((d) => d && d !== value))];
-  if (!pool.length && value) pool.push(value);
-  const out = [value || pool[0] || ''];
-  for (let i = 1; i < N; i++) out.push(pool.length ? pool[(i * 7) % pool.length] : '');
+/** Labels compare loosely, so "Dragons" and "dragons " count as the same slice. */
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** Decoys with blanks, the value and same-label repeats removed. */
+function uniquePool(decoys: string[], value: string): string[] {
+  const seen = new Set([norm(value)]);
+  const out: string[] = [];
+  for (const d of decoys) {
+    if (!d || seen.has(norm(d))) continue;
+    seen.add(norm(d));
+    out.push(d);
+  }
   return out;
 }
+
+/**
+ * The wheel's slices: `value` first, then decoys. Every slice is different
+ * while there are enough decoys; only a tiny pool (e.g. Partner with) repeats.
+ */
+export function fill(decoys: string[], value: string, n = N): string[] {
+  const pool = uniquePool(decoys, value);
+  // With nothing else to show (e.g. Partner with), every slot carries the one legal option.
+  if (!pool.length && value) pool.push(value);
+  const out = [value || pool[0] || ''];
+  // Shuffle the order a little (stride 7 when it visits every decoy) so neighbours vary between wheels.
+  const step = pool.length > 1 && gcd(7, pool.length) === 1 ? 7 : 1;
+  for (let i = 1; i < n; i++) out.push(pool.length ? pool[(i * step) % pool.length] : '');
+  return out;
+}
+
+/**
+ * Puts `value` on slice k. Any other slice already showing the same label is
+ * swapped for a decoy that isn't on the wheel, so a value never shows twice.
+ */
+export function place(items: string[], k: number, value: string, decoys: string[]): string[] {
+  const next = [...items];
+  next[k] = value;
+  const spare = uniquePool(decoys, value).filter((d) => !next.some((t) => norm(t) === norm(d)));
+  for (let i = 0; i < next.length; i++) {
+    if (i === k || norm(next[i]) !== norm(value)) continue;
+    const swap = spare.shift();
+    if (swap !== undefined) next[i] = swap;
+  }
+  return next;
+}
+
+function gcd(a: number, b: number): number { return b ? gcd(b, a % b) : a; }
