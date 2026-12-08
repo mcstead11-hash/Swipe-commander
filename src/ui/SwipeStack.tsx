@@ -143,7 +143,12 @@ interface Props {
 const THRESH = 90;
 /** How long a sent-off card may stay the top card before the stack brings it back (see `sent`). */
 const STUCK_MS = 900;
-const MARKS = { yes: '★', no: '✕', maybe: '?' } as const;
+/** The stamp after a decision: a big symbol plus a short line saying what just happened. */
+export const MARKS = {
+  yes: { icon: '★', title: 'Love It', note: 'Added, and its themes get a boost' },
+  no: { icon: '✕', title: 'Not For This Deck', note: "Won't show up here again" },
+  maybe: { icon: '?', title: 'Maybe', note: 'Saved to your Maybe pile' },
+} as const;
 /** Hammer angle when fully raised (deg). It swings down to 0 as the card reaches the Add point. */
 const RAISED = 40;
 
@@ -235,7 +240,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     struck.current = false;
     setMark(dir === 'right' ? 'yes' : 'no');
     if (navigator.vibrate) navigator.vibrate(dir === 'right' ? [12, 40, 22] : 25);
-    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 150 : 320);
+    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 300 : 560); // long enough to read the stamp's line
   };
   const commit = (dir: SwipeDir, fromDrag = false, down = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
@@ -246,7 +251,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
       setMode('idle');
       setMark('maybe');
       if (navigator.vibrate) navigator.vibrate(8);
-      go(dir, reduced() ? 120 : 240, down ? 'down' : 'up');
+      go(dir, reduced() ? 220 : 380, down ? 'down' : 'up');
       return;
     }
     if (dir !== 'right' || reduced()) {
@@ -354,7 +359,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : fly === 'down' ? 'translate(0, 130vh)' : null;
   // While dragging, paint() owns the transform; React sets it again on release (spring back) or fly-off.
   const transform = flyTransform || (active ? undefined : 'translate(0px, 0px) rotate(0deg)');
-  const L: Record<DragWay, string> = { right: 'Add', left: 'Skip', up: upStrong ? '★' : 'Maybe', ...labels, down: 'Maybe' };
+  const L: Record<DragWay, string> = { right: 'Add', left: 'Skip', up: upStrong ? '★ Love It' : 'Maybe', ...labels, down: 'Maybe' };
 
   const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : 0)) / THRESH));
   const glow = (side: number) => (active && !fly ? undefined : 0.3 + 0.5 * pull(side));
@@ -431,7 +436,12 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
           </div>
         )}
         {dir && !mark && <div className={'swipe-label ' + dir + (dir === 'up' && upStrong ? ' strong' : '')}>{L[dir]}</div>}
-        {mark && <div className={'strong-mark ' + mark} aria-hidden>{MARKS[mark]}</div>}
+        {mark && (
+          <div className={'strong-mark ' + mark} role="status">
+            <span className="strong-icon" aria-hidden>{MARKS[mark].icon}</span>
+            <span className="strong-text"><b>{MARKS[mark].title}</b><small>{MARKS[mark].note}</small></span>
+          </div>
+        )}
       </div>,
       ]}
     </div>
