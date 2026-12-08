@@ -5,6 +5,7 @@ import { seedCards } from '../src/data/cards';
 import { swipeDeck } from '../src/engine/swipe';
 import { bumpOtagVersion, momentum } from '../src/engine/steer';
 import { contrast, splitProbe, probeTheme } from '../src/engine/contrast';
+import { tuning } from '../src/config/tuning';
 import { pickFeed } from '../src/engine/score';
 import { card, deck, settings, baseline } from './fixtures';
 import type { Candidate } from '../src/sources/types';
@@ -115,7 +116,7 @@ describe('trait contrast: learning which part of your picks you want', () => {
     expect(r.some((x) => x.card.name === 'Land Payoff 5')).toBe(true); // never hidden
   });
 
-  it('split probe: after a two-theme pick both themes take turns, then the feed leans toward the one you take', () => {
+  it('split probe (off by default): after a two-theme pick both themes take turns, then the feed leans toward the one you take', () => {
     const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
     for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
     for (let i = 0; i < 20; i++) cards.push(card(`Counter Card ${i}`, { typeLine: 'Instant', oracle: 'Proliferate. Draw a card.', mv: 2 }));
@@ -125,6 +126,9 @@ describe('trait contrast: learning which part of your picks you want', () => {
     const cands = new Map<string, Candidate>(cards.map((c) => [c.name, { name: c.name, signals: { 'edhrec.inclusion': c.name.startsWith('Land') ? 0.9 : 0.05 }, reasons: [] }]));
     let d = deck({ spice: 2 });
     ({ deck: d } = swipeDeck(d, settings, 'Both Card', 'right', true)); // swipe up: a strong pick
+    expect(splitProbe(d)).toBeUndefined(); // off by default
+    tuning.steering.contrast.probe.on = true;
+    d = { ...d, history: [...d.history] };
     const p0 = splitProbe(d)!;
     expect(p0.themes).toEqual(expect.arrayContaining(['landfall', 'proliferate']));
     expect(p0.share[0]).toBeCloseTo(0.5);
@@ -146,6 +150,7 @@ describe('trait contrast: learning which part of your picks you want', () => {
     expect(probeTheme(splitProbe(d)!)).toBeUndefined(); // settled: steering + contrast take over
     const top = feed(d).slice(0, 6).map((x) => x.card.name);
     expect(top.filter((n) => n.startsWith('Counter')).length).toBeGreaterThanOrEqual(4);
+    tuning.steering.contrast.probe.on = false;
   });
 
   it('a normal pick whose themes the deck already has plenty of starts no split', () => {
