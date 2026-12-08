@@ -1268,3 +1268,6 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .hits-section .tags { margin-top: 8px; }
 .tag-link { color: var(--text); cursor: pointer; font: inherit; font-size: 12px; }
 .tag-link:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.hits-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.hits-chev { color: var(--muted); transition: transform .2s var(--ease); }
+.hits-section.open .hits-chev { transform: rotate(180deg); }

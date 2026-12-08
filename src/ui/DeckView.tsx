@@ -203,15 +203,21 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 
 /** Card sheet: what the card counts and which deck cards those are (tap one to open it). */
 function HitsSection({ h, onOpen }: { h: Hits; onOpen: (name: string) => void }) {
+  // Starts collapsed (Matt 2026-12-08): a long list of chips buries the card text.
+  const [show, setShow] = useState(false);
   return (
-    <div className="hits-section">
-      <h5>Hits <span className="hits-num">{h.count}</span></h5>
+    <div className={'hits-section' + (show ? ' open' : '')}>
+      <h5>
+        {h.names.length > 0
+          ? <button className="hits-toggle" aria-expanded={show} onClick={() => setShow(!show)}>Hits <span className="hits-num">{h.count}</span><Icon name="down" size={16} className="hits-chev" /></button>
+          : <>Hits <span className="hits-num">{h.count}</span></>}
+      </h5>
       <div className="muted small">Counts: {h.labels.join(' · ')}{h.count ? '' : '. None in the deck yet.'}</div>
       {(['input', 'scale'] as const).map((role) => {
         const ts = h.triggers?.filter((t) => t.role === role);
         return ts?.length ? <div key={role} className="muted small">{role === 'input' ? 'Triggered by' : 'Also counts'}: {ts.map((t) => `${t.count} ${t.label.charAt(0).toLowerCase() + t.label.slice(1)}`).join(' · ')}</div> : null;
       })}
-      {h.names.length > 0 && <div className="tags">{h.names.map((n) => <button key={n} className="tag tag-link" onClick={() => onOpen(n)}>{n}</button>)}</div>}
+      {show && h.names.length > 0 && <div className="tags">{h.names.map((n) => <button key={n} className="tag tag-link" onClick={() => onOpen(n)}>{n}</button>)}</div>}
     </div>
   );
 }
@@ -364,7 +370,7 @@ export function DeckView() {
       {hover && !open && prefs.layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
-          <CardDetails card={openCard} extra={open && hits.get(open) && <HitsSection h={hits.get(open)!} onOpen={setOpen} />} actions={partnerOf ? (
+          <CardDetails card={openCard} extra={open && hits.get(open) && <HitsSection key={open} h={hits.get(open)!} onOpen={setOpen} />} actions={partnerOf ? (
             <button className="btn ghost" onClick={() => setOpen(partnerOf)}>See {partnerOf.split(',')[0]}</button>
           ) : openDc && (
             <>
