@@ -91,6 +91,7 @@ describe('Pauper Commander printings', () => {
     const { exportPrinting } = await import('../src/engine/pauper');
     tuning.network.retryBaseMs = 1;
     tuning.network.scryfallDelayMs = 0;
+    tuning.network.scryfallLimitedGapMs = 0;
     seedCards([
       card('Shipwreck Dowser', { set: 'fdn', rarity: 'uncommon', images: ['fdn.jpg'], priceUsd: 0.21, legalPauper: true }),
       card('Tatyova, Benthic Druid', { set: 'dom', rarity: 'uncommon', images: ['dom.jpg'], priceUsd: 0.5 }),

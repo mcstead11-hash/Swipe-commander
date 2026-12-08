@@ -8,6 +8,7 @@ const orig = globalThis.fetch;
 afterEach(() => { globalThis.fetch = orig; });
 tuning.network.retryBaseMs = 1;
 tuning.network.scryfallDelayMs = 0;
+tuning.network.scryfallLimitedGapMs = 0;
 
 describe('opening a deck while the card sites are down', () => {
   it('says some suggestions did not load, so you can retry', async () => {

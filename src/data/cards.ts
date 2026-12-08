@@ -235,11 +235,41 @@ export async function getCards(names: string[], opts: FetchOpts = {}): Promise<M
   if (missing.length) {
     const fromDb = (await kvGetMany<Card>('cards', missing)).filter(Boolean) as Card[];
     remember(fromDb);
-    // Cards cached before printing details existed, or whose prices are over a week old, are fetched
-    // again; if that fails (offline) the cached copy is still used.
-    const stale = new Set(fromDb.filter((c) => isStale(c) || (pauperLegality && c.legalPauper === undefined)).map((c) => norm(c.name)));
-    missing = missing.filter((n) => (!mem.has(n) && !junkNames.has(n)) || stale.has(n)); // known junk isn't fetched again
+    // Cards cached before printing details existed (or PDH legality, in a Pauper deck) are fetched again
+    // before use. Ones that are only over a week old are used as they are and refreshed in the
+    // background, so reopening a deck after a week doesn't wait on re-downloading its whole pool.
+    // If a fetch fails (offline) the cached copy is still used.
+    const incomplete = new Set(fromDb.filter((c) => !c.rarity || (pauperLegality && c.legalPauper === undefined)).map((c) => norm(c.name)));
+    const old = fromDb.filter((c) => !incomplete.has(norm(c.name)) && isStale(c)).map((c) => norm(c.name));
+    if (old.length) refreshLater(old);
+    missing = missing.filter((n) => (!mem.has(n) && !junkNames.has(n)) || incomplete.has(n)); // known junk isn't fetched again
   }
+  await fetchCollection(missing, opts);
+  for (const n of want) {
+    const c = mem.get(n);
+    if (c) out.set(n, c);
+  }
+  return out;
+}
+
+/** Week-old cards waiting for a background refresh, and ones already refreshed (or asked for) this session. */
+const refreshQueue = new Set<string>();
+const refreshed = new Set<string>();
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+function refreshLater(names: string[]) {
+  for (const n of names) if (!refreshed.has(n)) { refreshed.add(n); refreshQueue.add(n); }
+  if (!refreshQueue.size || refreshTimer) return;
+  // Gather a moment's worth of names so they go out in full batches of 75.
+  refreshTimer = setTimeout(() => {
+    refreshTimer = undefined;
+    const batch = [...refreshQueue];
+    refreshQueue.clear();
+    fetchCollection(batch, { background: true }).catch(() => undefined);
+  }, 50);
+}
+
+/** Fetch cards by (normalized) name from Scryfall's collection endpoint, 75 at a time, and remember them. */
+async function fetchCollection(missing: string[], opts: FetchOpts) {
   for (let i = 0; i < missing.length; i += 75) {
     const batch = missing.slice(i, i + 75);
     try {
@@ -257,11 +287,6 @@ export async function getCards(names: string[], opts: FetchOpts = {}): Promise<M
       /* offline: skip */
     }
   }
-  for (const n of want) {
-    const c = mem.get(n);
-    if (c) out.set(n, c);
-  }
-  return out;
 }
 
 export async function getCard(name: string): Promise<Card | undefined> {
@@ -333,10 +358,26 @@ export async function search(query: string, pages = 1, order = 'edhrec', opts: F
 export async function searchChecked(query: string, pages = 1, order = 'edhrec', opts: FetchOpts = {}): Promise<{ cards: Card[]; ok: boolean }> {
   const key = `search:${order}:${pages}:${query}`;
   const hit = await kvGet<{ at: number; names: string[] }>('meta', key);
-  if (hit && Date.now() - hit.at < 86400e3) {
+  const age = hit ? Date.now() - hit.at : Infinity;
+  // Fresh for a day. Up to tuning.network.searchStaleDays old, the saved answer is used right away and
+  // asked again in the background, so a deck opened the next day doesn't wait on dozens of searches.
+  if (hit && age < tuning.network.searchStaleDays * 86400e3) {
+    if (age >= 86400e3) revalidate(key, () => fetchSearch(key, query, pages, order, { background: true }));
     const m = await getCards(hit.names, opts);
     return { cards: hit.names.map((n) => m.get(norm(n))).filter(Boolean) as Card[], ok: true };
   }
+  return fetchSearch(key, query, pages, order, opts);
+}
+
+/** Background refreshes already asked for this session (each runs once). */
+const revalidating = new Set<string>();
+function revalidate(key: string, run: () => Promise<unknown>) {
+  if (revalidating.has(key)) return;
+  revalidating.add(key);
+  run().catch(() => undefined).finally(() => { /* stays in the set: once per session is enough */ });
+}
+
+async function fetchSearch(key: string, query: string, pages: number, order: string, opts: FetchOpts): Promise<{ cards: Card[]; ok: boolean }> {
   const out: Card[] = [];
   let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
   let complete = true; // false when a page failed: don't cache a partial answer for a day

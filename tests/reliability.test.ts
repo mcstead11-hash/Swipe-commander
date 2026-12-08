@@ -13,6 +13,7 @@ const orig = globalThis.fetch;
 afterEach(() => { globalThis.fetch = orig; });
 tuning.network.retryBaseMs = 1;
 tuning.network.scryfallDelayMs = 0;
+tuning.network.scryfallLimitedGapMs = 0;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const sc = (name: string) => ({ object: 'card', name, oracle_id: name, id: name, type_line: 'Artifact', mana_cost: '{1}', cmc: 1, oracle_text: '', color_identity: [], colors: [], legalities: { commander: 'legal' }, prices: {}, keywords: [], image_uris: {} });
 

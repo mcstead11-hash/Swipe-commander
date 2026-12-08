@@ -505,7 +505,10 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 @keyframes progressSheen { to { transform: translateX(100%); } }
 /* Goal step: the commander(s) as small cards; tap to magnify. */
 .goal-cmdrs { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px; }
-.goal-cmdrs .goal-cmdr { width: 52px; height: auto; border-radius: 4px; } /* height: auto, or the img's height=680 attribute makes a 680px-tall box with a tiny card in it */
+/* Fixed size in px: the <img> carries height=680, so a width-only rule left the box 680px tall (iPhone Safari stretched the whole header). */
+.goal-cmdrs .zoomable { flex: none; width: 52px; height: 72px; }
+.goal-cmdrs .goal-cmdr { display: block; width: 52px !important; height: 72px !important; max-width: none; max-height: none; border-radius: 4px; object-fit: cover; }
+.goal-cmdrs .goal-cmdr .face-img { width: 100%; height: 100%; object-fit: cover; }
 .goal-cmdrs .muted { margin-left: 4px; line-height: 1.35; }
 /* Goal step: a thin real-progress bar along the bottom of the Next button while goal cards load. */
 .goal-next { position: relative; overflow: hidden; }

@@ -10,8 +10,10 @@ const origNet = { ...tuning.network };
 afterEach(() => { globalThis.fetch = orig; Object.assign(tuning.network, origNet); });
 tuning.network.retryBaseMs = 1;
 tuning.network.scryfallDelayMs = 0;
+tuning.network.scryfallLimitedGapMs = 0;
 origNet.retryBaseMs = 1;
 origNet.scryfallDelayMs = 0;
+origNet.scryfallLimitedGapMs = 0;
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** A fetch that never answers unless aborted (a stalled phone connection). */
