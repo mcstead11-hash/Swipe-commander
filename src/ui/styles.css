@@ -502,6 +502,10 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .loader-progress-fill { position: relative; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-lo), var(--accent-hi)); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent); transition: width .5s cubic-bezier(.2,.7,.3,1); overflow: hidden; }
 .loader-progress-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: progressSheen 1.6s ease-in-out infinite; }
 @keyframes progressSheen { to { transform: translateX(100%); } }
+/* Goal step: a thin real-progress bar along the bottom of the Next button while goal cards load. */
+.goal-next { position: relative; overflow: hidden; }
+.goal-progress { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 3px; border-radius: 999px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
+.goal-progress .loader-progress-fill { display: block; }
 .loader-text { font-size: 16px; color: var(--text); min-height: 1.4em; animation: fadeText 1.8s ease-in-out infinite; }
 @keyframes fadeText { 0%, 100% { opacity: .35; } 30%, 70% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .loader-card, .loader-pip, .loader-text, .loader-progress-fill, .loader-progress-fill::after { animation: none; transition: none; } }

@@ -203,3 +203,37 @@ export function goalVision(text: string, pool: Card[] = []): { goal?: string; go
   const avoid = goalAvoid(text);
   return { goal: text.trim() || undefined, goalFeatures: goalFeatures(text, pool), goalAvoid: avoid.length ? avoid : undefined };
 }
+
+/** Chip text compared loosely: case, "&" vs "and", punctuation and a leading "Build around" don't matter. */
+export function chipNorm(s: string): string {
+  return s.toLowerCase().replace(/^\s*build around\s+/, '').replace(/&/g, ' and ').replace(/[^a-z0-9+]+/g, ' ').trim();
+}
+
+/**
+ * The goal chip a Challenge theme lands on: the chip with the same name, or one whose mechanics
+ * are all the theme's and lead with the same one ("Go-wide tokens" = Tokens). Otherwise the theme is its own chip.
+ */
+export function challengeChip(theme: string, chips: string[] = tuning.goal.chips): string {
+  const n = chipNorm(theme);
+  const named = chips.find((c) => chipNorm(c) === n);
+  if (named) return named;
+  const tf = goalFeatures(theme);
+  if (!tf.length) return theme;
+  return chips.find((c) => { const cf = goalFeatures(c); return cf.length > 0 && cf[0] === tf[0] && cf.every((f) => tf.includes(f)); }) ?? theme;
+}
+
+const goalParts = (goal: string) => goal.split(/\s*,\s*/).filter((p) => p.trim());
+
+/** Whether a chip is already in the goal text (by its name or one of `aliases`, e.g. the Challenge theme it stands for). */
+export function chipInGoal(goal: string, chip: string, aliases: string[] = []): boolean {
+  const names = new Set([chip, ...aliases].map(chipNorm));
+  return goalParts(goal).some((p) => names.has(chipNorm(p)));
+}
+
+/** Tapping a chip: removes every part that names it, or adds it once. Never duplicates a theme already there. */
+export function toggleGoalChip(goal: string, chip: string, aliases: string[] = []): string {
+  const names = new Set([chip, ...aliases].map(chipNorm));
+  const parts = goalParts(goal);
+  const kept = parts.filter((p) => !names.has(chipNorm(p)));
+  return (kept.length < parts.length ? kept : [...parts, chip]).join(', ');
+}

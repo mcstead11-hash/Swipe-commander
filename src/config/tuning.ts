@@ -141,6 +141,7 @@ export const tuning = {
       fadeFrom: 20, // goal cards in the deck before the goal boost starts fading...
       fadeTo: 45, // ...down to fadeFloor by this many
       fadeFloor: 0.35,
+      searchShare: 0.85, // goal step's progress bar: share of the bar the searches fill; fetching the found cards fills the rest
     },
     // Quick chips: real Commander archetypes. Each inserts its label into the goal text, which goal.otags/keywords map to mechanics
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
