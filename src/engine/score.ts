@@ -8,7 +8,7 @@ import type { Candidate } from '../sources/types';
 import { fitsIdentity, isPlayable, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles';
-import { themeOfFeature, themeLabel, isThemeKey, backsFeature } from './themes';
+import { themeOfFeature, themeLabel, isThemeKey, backsFeature, chipWord, themeOfWord } from './themes';
 export { backsFeature };
 import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats';
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
@@ -167,7 +167,10 @@ export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
 /** Labels for a list of features, each shown once (several otags share a label, e.g. three read as Lands Matter). */
 export const featureLabels = (fs: string[], max = Infinity): string[] => [...new Set(fs.map(featureLabel))].slice(0, max);
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
-export const chipLabel = (f: string) => { const t = themeOfFeature(f); return t ? themeLabel(t) : plainChipLabel(f); };
+export const chipLabel = (f: string) => {
+  const t = themeOfFeature(f) ?? themeOfWord(plainChipLabel(f));
+  return t ? themeLabel(t) : plainChipLabel(f);
+};
 const plainChipLabel = (f: string) => rawFeatureLabel(f).replace(/ cards$/, '').replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
   .replace(/\b(Etb|Ltb|Mv)\b/g, (m) => m.toUpperCase());
 /** Themes that read as the same idea on a chip ("Flicker Creature" is Blink, "Sacrifice Outlet" is Sacrifice). */
@@ -181,8 +184,9 @@ const CHIP_SYNONYMS: Record<string, string> = {
 export const chipKey = (f: string) => {
   const t = themeOfFeature(f);
   if (t) return t;
-  const k = chipLabel(f).toLowerCase().replace(/s matter$/, '').replace(/s$/, '');
-  return CHIP_SYNONYMS[k] ?? k;
+  const k = chipWord(plainChipLabel(f));
+  const syn = CHIP_SYNONYMS[k] ?? k;
+  return themeOfWord(syn) ?? syn; // a plain word that names a curated theme is that theme ("Aura" is Auras)
 };
 /**
  * Theme names for the "Why this card" text: real deck directions only (no Trample,

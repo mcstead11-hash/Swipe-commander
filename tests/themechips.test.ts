@@ -61,3 +61,11 @@ describe('off themes', () => {
     expect(setThemeOn(off, ['theme:lifegain'], true).features).toContain('theme:lifegain');
   });
 });
+
+describe('singular and plural chips', () => {
+  it('reads Aura and Auras as one chip (Halfway screenshot showed both)', () => {
+    expect(chipKey('sub:aura')).toBe(chipKey('theme:auras'));
+    expect(chipKey('otag:aura')).toBe(chipKey('theme:auras'));
+    expect(chipLabel('sub:aura')).toBe('Auras');
+  });
+});

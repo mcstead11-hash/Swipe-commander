@@ -19,21 +19,16 @@ export function HalfwayCheck({ stats, onClose, onRedo }: { stats: DeckStats; onC
   const byKey = new Map(themes.map((t) => [t.key, t]));
   const thin = thinThemes(themes);
   const { spells, slots } = spellProgress(deck, stats);
-  const starred = new Set(v.starred || []);
   return (
     <Sheet onClose={onClose} title="Halfway There">
       <div className="halfway">
         <p>You've added {spells} of about {slots} spells. {themes.some((t) => t.inDeck) ? "Here's what your deck is about so far." : 'No clear theme yet, your picks are nicely spread out.'}</p>
         {themes.length > 0 && <ThemeChips items={themes}
-          onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })}
-          onStar={(k, star) => {
-            const fs = byKey.get(k)!.features;
-            updateDeck({ vision: { ...v, starred: star ? [...new Set([...starred, ...fs])] : [...starred].filter((x) => !fs.includes(x)) } });
-          }} />}
+          onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })} />}
         {thin.length > 0 && (
           <p className="muted small">Still light: {thin.map((t) => `${t.label} (${t.count})`).join(', ')}. The feed keeps looking for {thin.length === 1 ? 'it' : 'them'}.</p>
         )}
-        {themes.length > 0 && <p className="muted small">Lit themes steer your feed. Tap one to lean in or ease off, ☆ for extra weight. Nothing gets hidden.</p>}
+        {themes.length > 0 && <p className="muted small">Lit themes steer your feed. Tap one to lean in or ease off. Nothing gets hidden.</p>}
         <div className="halfway-actions">
           <button className="btn" onClick={onClose}>Looks Right</button>
           {onRedo && <button className="btn ghost" onClick={() => { onClose(); onRedo(); }}>Redo Direction</button>}
