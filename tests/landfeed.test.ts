@@ -94,20 +94,26 @@ describe('only on-theme lands before spells are full', () => {
     expect(onThemeLand(lands[1], withSpells(50), { 'edhrec.synergy': 0.1 })).toBe(false);
   });
 
-  it('a land slot with the on-theme filter skips generic lands and the MDFC slot', () => {
+  it('a land slot with the on-theme filter skips generic lands; spell // land cards still come up now and then', () => {
     const d = { ...withSpells(55), vision: { picks: [], features: ['otag:landfall'] } };
     const stats = deckStats(d);
     const ctx = { deck: d, stats, baseline, settings };
     const rankedSpells = rank([...spells.slice(60), mdfc], new Map(), ctx, id);
     const rankedLands = rank([...lands, fetchy], new Map(), ctx, id);
     const onTheme = (r: { card: Card; signals: Record<string, number> }) => onThemeLand(r.card, d, r.signals);
-    for (let i = 0; i < 10; i++) {
-      const p = pickLandSlot(rankedSpells, rankedLands, stats, id, true, Math.random, () => true, onTheme);
-      expect(p?.card.name).toBe('Landfall Field');
+    const seen = new Map<string, number>();
+    for (let i = 0; i < 200; i++) {
+      let s = i * 0.37;
+      const rng = () => (s = (s + 0.6180339887) % 1);
+      const p = pickLandSlot(rankedSpells, rankedLands, stats, id, true, rng, () => true, onTheme);
+      seen.set(p!.card.name, (seen.get(p!.card.name) ?? 0) + 1);
     }
-    // Nothing on theme: no land at all (the slot goes back to spells).
+    expect([...seen.keys()].sort()).toEqual(['Landfall Field', 'Spell // Land']);
+    expect(seen.get('Spell // Land')!).toBeLessThan(seen.get('Landfall Field')!);
+    // Nothing on theme and no MDFC: no land at all (the slot goes back to spells).
     const plain = rank(lands, new Map(), ctx, id);
-    expect(pickLandSlot(rankedSpells, plain, stats, id, true, Math.random, () => true, onTheme)).toBeUndefined();
+    const noMdfc = rank(spells.slice(60), new Map(), ctx, id);
+    expect(pickLandSlot(noMdfc, plain, stats, id, true, Math.random, () => true, onTheme)).toBeUndefined();
   });
 });
 
@@ -121,5 +127,17 @@ describe('deck needs lands nudge', () => {
     expect(landsNeeded(deckStats(some))).toBe(28);
     const done = withSpells(61, lands.slice(0, 38).map((c) => c.name));
     expect(landsNeeded(deckStats(done))).toBeUndefined();
+  });
+});
+
+describe('spell // land cards get a nudge (Matt 2026-12-08: show more of them)', () => {
+  it('an MDFC ranks above the same spell without a land back', () => {
+    const plainTwin = card('Plain Twin', { identity: ['R'], manaCost: '{2}{R}', mv: 3, typeLine: 'Sorcery', edhrecRank: 300 });
+    seedCards([plainTwin]);
+    const d = withSpells(30);
+    const r = rank([plainTwin, mdfc], new Map(), { deck: d, stats: deckStats(d), baseline, settings }, id);
+    const s = Object.fromEntries(r.map((x) => [x.card.name, x]));
+    expect(s['Spell // Land'].signals.mdfcLand).toBe(1);
+    expect(s['Spell // Land'].score - s['Plain Twin'].score).toBeGreaterThan(tuning.landFeed.mdfcBonus - 2 * tuning.weights.jitter);
   });
 });

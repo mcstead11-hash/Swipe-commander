@@ -1,4 +1,5 @@
 import { overBudget } from './budget';
+import { landEntry, untappedPressure, untappedness } from './tapped';
 import { isConditional, roleWeight } from './reliable';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck, DeckCard, Settings } from '../data/types';
@@ -286,26 +287,34 @@ function colorNeed(identity: Color[], pips: Record<string, number>, sources: Rec
  */
 export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], stats: ReturnType<typeof deckStats>): { s: Scored; why?: string }[] {
   if (n <= 0) return [];
-  if (identity.length <= 1) return ranked.slice(0, n).map((s) => ({ s }));
   const F = tuning.finish.fixing;
-  const top = ranked.slice(0, F.considerTop);
+  const U = tuning.lands.untapped;
+  const mono = identity.length <= 1;
+  // Each tapped land picked adds to the deck's count, so a batch (Finish) doesn't fill up on triomes.
+  let tapped = stats.tappedLands ?? 0;
+  if (mono && untappedPressure(tapped + n) <= 0) return ranked.slice(0, n).map((s) => ({ s }));
+  const top = ranked.slice(0, Math.max(F.considerTop, mono ? n : 0));
   const sources = { ...stats.sources };
   const out: { s: Scored; why?: string }[] = [];
   const used = new Set<number>();
   for (let k = 0; k < n && used.size < top.length; k++) {
     const need = colorNeed(identity, stats.pips, sources);
+    const press = untappedPressure(tapped);
     let best = -1, bestV = -Infinity;
     top.forEach((s, i) => {
       if (used.has(i)) return;
       const cols = landColors(s.card, identity);
-      const fix = Math.min(1, cols.reduce((a, c) => a + need[c], 0) * F.needScale) * F.needWeight
+      const fix = mono ? 0 : Math.min(1, cols.reduce((a, c) => a + need[c], 0) * F.needScale) * F.needWeight
         + Math.min(1, Math.max(0, cols.length - 1) / 2) * F.multiWeight
         - (cols.length === 0 ? F.colorlessPenalty : 0);
-      const v = 1 - i / top.length + fix;
+      const v = 1 - i / top.length + fix + press * untappedness(s.card) * U.pickWeight;
       if (v > bestV) { bestV = v; best = i; }
     });
     used.add(best);
     const s = top[best];
+    const e = landEntry(s.card);
+    if (e === 'tapped') tapped += 1; else if (e === 'maybe') tapped += U.maybeCounts;
+    if (mono) { out.push({ s }); continue; }
     const cols = landColors(s.card, identity);
     for (const c of cols) sources[c] = (sources[c] || 0) + 1;
     out.push({ s, why: cols.length >= 2 ? `Fixes ${cols.join('')}` : undefined });

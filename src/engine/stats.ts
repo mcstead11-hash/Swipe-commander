@@ -1,4 +1,5 @@
 import { priceOf, isBasicLand } from './budget';
+import { tappedWeight } from './tapped';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
@@ -18,6 +19,8 @@ export interface DeckStats {
   curve: number[]; // nonland count by MV (6 = 6+)
   lands: number; // effective lands incl. MDFC value
   realLands: number;
+  /** Lands that enter tapped, weighted (engine/tapped.ts tappedWeight): steers toward untapped lands. Optional for old callers. */
+  tappedLands?: number;
   mdfcs: number;
   pips: Record<string, number>;
   sources: Record<string, number>;
@@ -100,7 +103,7 @@ export function deckStats(deck: Deck): DeckStats {
   roles.removal += removalFromCounters;
   const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
   return {
-    size, nonland, roles, removalFromCounters, curve, realLands, mdfcs,
+    size, nonland, roles, removalFromCounters, curve, realLands, mdfcs, tappedLands: tappedWeight(deck),
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
     gameChangers, massLandDenial, extraTurns, tutors, cleanWipes, conditional,

@@ -798,10 +798,19 @@ export const tuning = {
     // a little deeper in the land ranking (past the top few, up to varietyDepth) instead of the very best one.
     varietyBySpice: { 1: 0, 2: 0.1, 3: 0.2, 4: 0.3, 5: 0.4 } as Record<number, number>,
     varietyDepth: 30,
+    // Lands tab: this share of cards is a spell // land card (best-ranked first), when one is around.
+    mdfcTabShare: 0.25,
     // Auto-cut a basic (Matt 2026-12-07): adding a nonbasic land or MDFC to a deck already at its land target
     // takes one basic out (Lands tab, main feed, search adds). Pip weighted: the basic whose color has the most
     // sources over its pip-share target goes; colors you cast keep finish.basics.minEach. Undo puts it back.
     autoCutBasics: { on: true, noteMs: 2600 },
+    // Untapped lands (Matt 2026-12-08): once the deck has a bunch of lands that enter tapped, lands that come in
+    // untapped rank higher and always-tapped ones lower (Lands tab, main-feed land slots, Finish). Tapped lands are
+    // counted from engine/tapped.ts: always tapped (triomes, gain lands, bounce lands) = 1, sometimes tapped
+    // (check, fast, slow, shock "pay 2 life" lands) = maybeCounts, so they read as mostly untapped. The lean grows
+    // from 0 at startAt tapped lands to full at fullAt; weight is its size in a land's score (landQuality is 4),
+    // pickWeight its size when Finish and land slots pick among the top lands (positions score 1..0).
+    untapped: { on: true, startAt: 3, fullAt: 8, maybeCounts: 0.25, weight: 1.5, pickWeight: 0.5 },
   },
 
   /* ---------- Lands in the main swipe feed ----------
@@ -825,10 +834,14 @@ export const tuning = {
     themedFeatures: ['otag:landfall', 'otag:lands-matter', 'otag:extra-land', 'theme:landfall', 'kw:landfall'],
     mdfcShare: 0.35,
     mdfcDepth: 120,
+    // Spell // land cards (Matt 2026-12-08: "show more" of them): a bonus in their score as spells (weights scale,
+    // curveFit is 1), and they can take a land slot before spells are full too (they're spells first).
+    // The Lands tab shows one about lands.mdfcTabShare of the time when a decent one is around.
+    mdfcBonus: 1,
     topN: 4,
     // Before spells fill every non-land slot (Matt 2026-12-01: "only highly synergistic lands before the 63 playable mark"),
     // a land slot only takes a land with Fit at least this (0-1: landfall payoffs, theme lands, EDHREC synergy 0.35+),
-    // at most this share of the feed. No forced MDFC slot then; generic lands wait for the Lands tab.
+    // at most this share of the feed. Generic lands wait for the Lands tab; spell // land cards can still take the slot mdfcShare of the time.
     onThemeFit: 0.75,
     onThemeShare: 0.15,
     // Once spells fill up, the swipe screen moves you to the Lands tab once (with a short note). Off = false.
