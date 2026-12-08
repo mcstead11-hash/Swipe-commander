@@ -27,15 +27,25 @@ export function maybeShare(deck: Deck, stats: DeckStats): number {
 /** Was this card already brought back from the Maybe pile (and swiped)? Undo takes the swipe back, so it can return. */
 export const maybeReviewed = (deck: Deck, name: string) => deck.history.some((a) => a.kind === 'swipe' && a.fromMaybe && a.name === name);
 
+/** Sent to the Maybe pile in the last few steps: too soon to ask about it again (tuning.maybeFeed.rest). */
+export function maybeResting(deck: Deck, name: string): boolean {
+  const h = deck.history;
+  for (let i = h.length - 1; i >= Math.max(0, h.length - tuning.maybeFeed.rest); i--) {
+    const a = h[i];
+    if (a.kind === 'swipe' && a.name === name && a.dir === 'up') return true;
+  }
+  return false;
+}
+
 /**
- * Maybe pile cards that can come back now: not also in the main deck, not brought back before, and still
+ * Maybe pile cards that can come back now: not also in the main deck, not brought back before, not just put there, and still
  * allowed by the deck's rules (colors, budget, concept, companion). Pile order.
  */
 export function maybeCandidates(deck: Deck, stats: DeckStats, identity: string[]): Card[] {
   const main = new Set(deck.cards.filter((c) => c.board === 'main').map((c) => c.name));
   const out: Card[] = [];
   for (const dc of deck.cards) {
-    if (dc.board !== 'maybe' || main.has(dc.name) || maybeReviewed(deck, dc.name)) continue;
+    if (dc.board !== 'maybe' || main.has(dc.name) || maybeReviewed(deck, dc.name) || maybeResting(deck, dc.name)) continue;
     const card = cached(dc.name);
     if (!card) continue;
     // Judge it as if it weren't in the pile (otherwise it's "in deck").

@@ -84,4 +84,24 @@ describe('skipped cards', () => {
     expect(skipState(deck({ skipped: ['X'] }), 'X')).toBe('skipped');
     expect(skipState(deck({ skipped: ['X'], swipeCount: R }), 'X')).toBeNull();
   });
+
+  it('moves on after a Maybe even when the card is still valid as a Maybe card (blank card bug)', () => {
+    const pin = newPin();
+    const gone = new Set<string>();
+    const order = ['A', 'B', 'C'];
+    const e0 = { kind: 'swipe', name: 'X' };
+    expect(feedQueue(pin, { key: 'd', histLen: 1, acted: { entry: e0, name: 'X' }, ...feed(order, gone) }).current).toBe('A');
+    // Maybe on A: it's in the pile now, and near the end Maybe cards count as valid feed cards.
+    const e1 = { kind: 'swipe', name: 'A' };
+    const after = feedQueue(pin, { key: 'd', histLen: 2, acted: { entry: e1, name: 'A' }, ...feed(order, gone) });
+    expect(after.current).toBe('B');
+    expect(after.queue).not.toContain('A');
+    // A re-render with the same history doesn't skip ahead again.
+    expect(feedQueue(pin, { key: 'd', histLen: 2, acted: { entry: e1, name: 'A' }, ...feed(order, gone) }).current).toBe('B');
+    // History is capped: its length stays put, but a new entry still moves the card on.
+    const e2 = { kind: 'swipe', name: 'B' };
+    expect(feedQueue(pin, { key: 'd', histLen: 2, acted: { entry: e2, name: 'B' }, ...feed(order, gone) }).current).toBe('C');
+    // Undo brings the Maybe'd card back.
+    expect(feedQueue(pin, { key: 'd', histLen: 1, acted: { entry: e1, name: 'A' }, ...feed(order, gone) }).current).toBe('B');
+  });
 });

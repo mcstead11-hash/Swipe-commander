@@ -53,7 +53,7 @@ export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { k
  * once the fresh ranking lands, so steering is felt one card later at most.
  */
 export interface QueueEntry { name: string; fresh: boolean }
-export interface Pin { key: string; stack: string[]; len: number; queue: QueueEntry[] }
+export interface Pin { key: string; stack: string[]; len: number; queue: QueueEntry[]; last?: unknown }
 export const newPin = (): Pin => ({ key: '', stack: [], len: 0, queue: [] });
 
 export interface QueueArgs {
@@ -67,20 +67,33 @@ export interface QueueArgs {
   fresh: boolean;
   buffer: number;
   saved?: string;
+  /** The deck's newest history entry and the card it acted on. When a new entry acts on the card on screen, the
+   *  feed moves on even if that card is still "valid" (a card you just sent to the Maybe pile is valid again as a
+   *  Maybe card near the end). The entry itself is compared, since history is capped and its length stops growing. */
+  acted?: { entry: unknown; name?: string };
 }
 
 /** Returns the name on screen and the buffered names after it. Mutates `pin`. */
+/** The deck's newest history entry and the card it acted on, if any. */
+function actedOn(deck: Deck): QueueArgs['acted'] {
+  const last = deck.history[deck.history.length - 1] as { name?: string; inName?: string } | undefined;
+  return last ? { entry: last, name: last.name ?? last.inName } : undefined;
+}
+
 export function feedQueue(pin: Pin, a: QueueArgs): { current?: string; queue: string[] } {
-  if (pin.key !== a.key) { pin.key = a.key; pin.stack = a.saved ? [a.saved] : []; pin.len = a.histLen; pin.queue = []; }
+  if (pin.key !== a.key) { pin.key = a.key; pin.stack = a.saved ? [a.saved] : []; pin.len = a.histLen; pin.queue = []; pin.last = a.acted?.entry; }
   // Undo: the card you just swiped comes back, and the one that was showing goes back to the front of the buffer.
   if (a.histLen < pin.len && pin.stack.length > 1 && a.valid(pin.stack[pin.stack.length - 2])) {
     const was = pin.stack.pop()!;
     if (a.valid(was)) pin.queue = [{ name: was, fresh: true }, ...pin.queue.filter((q) => q.name !== was)];
   }
+  const newEntry = !!a.acted && a.acted.entry !== pin.last && a.histLen >= pin.len;
+  if (a.acted) pin.last = a.acted.entry;
   pin.len = a.histLen;
-  pin.queue = pin.queue.filter((q) => a.valid(q.name)).slice(0, Math.max(a.buffer, 1));
   const top = pin.stack[pin.stack.length - 1];
-  if (!top || !a.valid(top)) {
+  const actedOn = newEntry && !!top && top === a.acted!.name;
+  pin.queue = pin.queue.filter((q) => a.valid(q.name)).slice(0, Math.max(a.buffer, 1));
+  if (!top || actedOn || !a.valid(top)) {
     // Acted on (or nothing yet): the buffered card steps up, no re-rank needed.
     const taken = new Set([...pin.stack, ...pin.queue.map((q) => q.name)]);
     const next = pin.queue.shift()?.name ?? a.pick(taken, 0);
@@ -243,7 +256,7 @@ function useFeedInner(filter: FeedFilter) {
       }
       return avail.find((r) => valid(r.card.name))?.card.name;
     };
-    const q = feedQueue(pin.current, { key, histLen: deck.history.length, valid, pick, fresh: upToDate, buffer: Math.min(2, Math.max(1, tuning.feed.buffer)), saved: deck.pinned?.[feedKey] });
+    const q = feedQueue(pin.current, { key, histLen: deck.history.length, valid, pick, fresh: upToDate, buffer: Math.min(2, Math.max(1, tuning.feed.buffer)), saved: deck.pinned?.[feedKey], acted: actedOn(deck) });
     const scored = (n: string) => byName.get(n) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
     const current = q.current ? scored(q.current) : undefined;
     const next = q.queue.map(scored).filter((s): s is Scored => !!s);
