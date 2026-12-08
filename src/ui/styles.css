@@ -781,7 +781,7 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
 /* Open-forge sparks behind Home (canvas) */
 .forge-embers { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity .4s; }
 /* Sparks live behind every screen: everything in the app sits above the canvas. */
-#root > :not(.forge-embers) { position: relative; z-index: 1; }
+#root > :not(.forge-embers):not(.feedback-fab) { position: relative; z-index: 1; }
 #root > .app { position: fixed; } /* stays pinned (see .app above), still above the embers */
 body[data-embers='off'] .forge-embers { opacity: 0; }
 
@@ -1166,6 +1166,14 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .feedback-context dt { min-width: 104px; }
 .feedback-context dd { margin: 0; color: var(--text); word-break: break-word; }
 .feedback-sent { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.home-foot { margin: 28px 0 8px; text-align: center; }
-.home-foot .link { font-size: 13px; color: var(--muted); }
+/* Feedback button: floats bottom-right on Home and Profile; a top-bar icon on the Deck, Stats and Overview tabs. */
+.feedback-fab { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 14px); z-index: 40;
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px 8px 11px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--text); background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); cursor: pointer; transition: transform .15s, border-color .15s; }
+.feedback-fab .icon { color: var(--accent); }
+.feedback-fab:hover { border-color: var(--accent); }
+.feedback-fab:active { transform: scale(.95); }
+.pad.home, .pad.profile { padding-bottom: calc(env(safe-area-inset-bottom) + 72px); }
+.feedback-bar-btn { color: var(--muted); }
 .crash > .link { justify-self: start; }
