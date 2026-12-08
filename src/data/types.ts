@@ -186,6 +186,7 @@ export interface Settings {
   gistToken?: string;
   lastSync?: number;
   deletedDecks?: Record<string, number>; // deck id -> when it was deleted, so sync doesn't bring it back
+  introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
 }
 
 export interface DirectionDraft {

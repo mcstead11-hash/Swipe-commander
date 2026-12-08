@@ -31,7 +31,7 @@ export function ProfileButton({ onClick }: { onClick: () => void }) {
  * Profile: the account card on top (a local name for now; sign-in slots in here later),
  * then the app-wide settings grouped by what they're for.
  */
-export function ProfileScreen({ onBack, onFeedback }: { onBack: () => void; onFeedback: () => void }) {
+export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => void; onFeedback: () => void; onIntro?: () => void }) {
   const { settings, updateSettings } = useStore();
   const [collMsg, setCollMsg] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
@@ -124,6 +124,13 @@ export function ProfileScreen({ onBack, onFeedback }: { onBack: () => void; onFe
         </div>
         {settings.lastSync && <div className="muted small">Last sync {new Date(settings.lastSync).toLocaleString()}</div>}
         {syncMsg && <div className="muted small">{syncMsg}</div>}
+      </div>
+
+      <h5>How It Works</h5>
+      <div className="panel">
+        <b>Intro Tour</b>
+        <p className="muted small">The quick tour from your first visit: swipes, strong picks, spice and stars.</p>
+        <button className="btn ghost" onClick={onIntro}>Replay the Intro</button>
       </div>
 
       <h5>Feedback</h5>
