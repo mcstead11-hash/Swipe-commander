@@ -1052,6 +1052,17 @@ export const tuning = {
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.
     corsProxy: 'https://jolly-wave-86e5.mcstead11.workers.dev/?url=', // your Cloudflare worker (proxy/worker.js); overridable in Profile > Advanced
   },
+  /** In-app bug reports and ideas (Profile > Send Feedback). They become GitHub issues via the worker's /feedback route. engine/feedback.ts */
+  feedback: {
+    url: 'https://jolly-wave-86e5.mcstead11.workers.dev/feedback', // proxy/worker.js handleFeedback; GET says whether it's set up
+    maxLength: 4000, // characters (the worker checks the same)
+    maxPictures: 3,
+    pictureMaxSide: 1600, // px: pictures are shrunk to this long edge and re-saved as JPEG before sending
+    pictureQuality: 0.82,
+    pictureMaxBytes: 1_100_000, // after shrinking; the worker allows up to 1.5 MB each
+    trail: 4, // recent screens sent along ("deck/swipe > home > profile")
+    errors: 3, // recent error messages sent along
+  },
   /** Collection links (Profile > Collection). engine/collectionImport.ts */
   collectionImport: {
     moxfieldPageSize: 100, // rows per Moxfield page (what Moxfield's own page asks for)
