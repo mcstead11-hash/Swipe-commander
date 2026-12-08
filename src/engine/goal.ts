@@ -1,5 +1,7 @@
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
+import { cached } from '../data/cards';
+import { themesOf, isBroadTheme } from './themes';
 
 export interface PlanStep { text: string; features: string[]; role: 'engine' | 'finisher' }
 
@@ -69,7 +71,7 @@ function dist(a: string, b: string, max: number): number {
 /** "sacrafice" -> "sacrifice", "vehicals" -> "vehicles": a word within one letter (two for long words) of exactly one deck word. */
 function fixWord(w: string): string {
   const L = lex();
-  if (w.length < 5 || L.words.has(w) || L.stems.some((s) => w.startsWith(s))) return w;
+  if (w.length < 5 || w.startsWith(CMDR) || L.words.has(w) || L.stems.some((s) => w.startsWith(s))) return w;
   // "cheaply", "passively": adverbs are never deck words, so never "fix" them into one ("cheat", "massive").
   if (/ly$/.test(w)) return w;
   const max = w.length >= 8 ? 2 : 1;
@@ -88,13 +90,28 @@ function fixWord(w: string): string {
  * before matching, misspelt too ("kamber"), so its words never read as mechanics ("Gravetide" -> graveyard).
  * Only the personal name (before the comma) and words no phrase list knows: "The Ur-Dragon" keeps "dragon".
  */
+// The commander's name becomes this marker (+ a letter per commander), so the plan step that names it ("fuel Kamber")
+// can stand for the commander's own mechanics. Never a deck word, never typo-fixed.
+const CMDR = 'qqcmdr';
 function forgetCommanders(t: string, commanders: string[]): string {
   const L = lex();
-  const names = commanders.flatMap((n) => strip(n.toLowerCase()).split(' // ')[0].split(',')[0].split(/[^a-z]+/))
-    .filter((w) => w.length >= 4 && !L.words.has(w) && !L.stems.some((s) => w.startsWith(s)));
+  const names = commanders.map((n, i) => strip(n.toLowerCase()).split(' // ')[0].split(',')[0].split(/[^a-z]+/)
+    .filter((w) => w.length >= 4 && !L.words.has(w) && !L.stems.some((s) => w.startsWith(s))).map((w) => [w, i] as const)).flat();
   if (!names.length) return t;
-  return t.replace(/[a-z]+/g, (w) => names.some((n) => w === n || (w.length >= 4 && w[0] === n[0] && dist(w, n, 2) <= (n.length >= 5 ? 2 : 1))) ? ' ' : w)
-    .replace(/\s+/g, ' ');
+  return t.replace(/[a-z]+/g, (w) => {
+    const hit = names.find(([n]) => w === n || (w.length >= 4 && w[0] === n[0] && dist(w, n, 2) <= (n.length >= 5 ? 2 : 1)));
+    return hit ? ' ' + CMDR + 'abcd'[hit[1]] + ' ' : w;
+  }).replace(/(qqcmdr[a-d])(?: qqcmdr[a-d])+/g, '$1').replace(/\s+/g, ' ');
+}
+
+/** "fuel Kamber": the named commander's own themes (Kamber: opponents' creatures dying, Blood tokens). */
+function commanderSteps(p: string, commanders: string[]): string[] {
+  const out: string[] = [];
+  for (const m of p.matchAll(/qqcmdr([a-d])/g)) {
+    const c = cached(commanders['abcd'.indexOf(m[1])] || '');
+    if (c) for (const k of themesOf(c)) if (!isBroadTheme(k) && !out.includes('theme:' + k)) out.push('theme:' + k);
+  }
+  return out;
 }
 
 /** Lower case, no apostrophes, commander names out, typos fixed, slang rewritten to the words the phrase lists know. */
@@ -177,8 +194,10 @@ export function phraseRead(text: string, commanders: string[] = []): GoalRead {
       if (wanted.length) steps.push({ text: rest.trim(), features: wanted, role: 'engine' });
     }
     for (const p of pos.split(SPLIT).map((x) => x?.trim()).filter((x): x is string => !!x && x.length > 1)) {
-      const features = phraseFeatures(p).filter((f) => !avoid.has(f));
-      if (features.length) steps.push({ text: p, features, role: 'engine' });
+      // The named commander's mechanics come right after the step's own lead, so goal searches reach them.
+      const own = phraseFeatures(p), cmd = commanderSteps(p, commanders);
+      const features = [...new Set([...own.slice(0, 1), ...cmd, ...own.slice(1)])].filter((f) => !avoid.has(f));
+      if (features.length) steps.push({ text: p.replace(/qqcmdr[a-d]/g, 'your commander'), features, role: 'engine' });
     }
   }
   steps.forEach((x, i) => { if (FINISH.test(x.text) || (i === steps.length - 1 && steps.length > 1)) x.role = 'finisher'; });
