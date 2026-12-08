@@ -40,7 +40,8 @@ const isLandCard = (c: Card) => /\bLand\b/.test(frontType(c));
 export function groupOf(c: Card | undefined, by: GroupBy): { key: string; order: number } {
   if (!c) return { key: 'Other', order: 99 };
   if (by === 'type') {
-    const i = TYPES.findIndex(([t]) => frontType(c).includes(t));
+    // Any card whose front face is a land (artifact lands, Dryad Arbor, enchantment lands) sits under Lands.
+    const i = isLandCard(c) ? TYPES.length - 1 : TYPES.findIndex(([t]) => frontType(c).includes(t));
     return i < 0 ? { key: 'Other', order: 98 } : { key: TYPES[i][1], order: i };
   }
   if (isLandCard(c)) return { key: 'Lands', order: 90 };

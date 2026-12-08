@@ -10,6 +10,9 @@ seedCards([
   card('Big Spell', { typeLine: 'Sorcery', mv: 9 }),
   card('Lightning Bolt', { typeLine: 'Instant', mv: 1, oracle: 'Lightning Bolt deals 3 damage to any target.' }),
   card('Forest', { typeLine: 'Basic Land — Forest', mv: 0, isLand: true }),
+  card('Darksteel Citadel', { typeLine: 'Artifact Land', mv: 0, isLand: true }),
+  card('Dryad Arbor', { typeLine: 'Land Creature — Forest Dryad', mv: 0, isLand: true }),
+  card('Urza\'s Saga', { typeLine: 'Enchantment Land — Urza\'s Saga', mv: 0, isLand: true }),
   card('Bala Ged Recovery // Bala Ged Sanctuary', { typeLine: 'Sorcery // Land', mv: 3 }),
 ]);
 const dc = (name: string, qty = 1): DeckCard => ({ name, qty, board: 'main' } as DeckCard);
@@ -21,6 +24,12 @@ describe('Deck tab grouping', () => {
     expect(g[0].cards.map((c) => c.name)).toEqual(['Grizzly Bears', 'Artifact Creature Guy']);
     expect(g[1].count).toBe(2); // the MDFC counts as its spell face
     expect(g[2].count).toBe(10);
+  });
+  it('puts every card with a land front face under Lands (artifact lands, Dryad Arbor, enchantment lands)', () => {
+    for (const n of ['Darksteel Citadel', 'Dryad Arbor', "Urza's Saga"]) {
+      const g = groupCards([dc(n)], 'type', 'mv');
+      expect(g.map((x) => x.key)).toEqual(['Lands']);
+    }
   });
   it('groups by mana value with lands last and 7+ together', () => {
     expect(groupOf(undefined, 'mv').key).toBe('Other');
