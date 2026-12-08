@@ -326,11 +326,16 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
 
 /** Run a Scryfall search; returns up to `pages` pages of trimmed cards. Cached for a day. */
 export async function search(query: string, pages = 1, order = 'edhrec', opts: FetchOpts = {}): Promise<Card[]> {
+  return (await searchChecked(query, pages, order, opts)).cards;
+}
+
+/** search(), plus whether Scryfall actually answered (false = offline, busy or refused: "nothing found" can't be trusted). */
+export async function searchChecked(query: string, pages = 1, order = 'edhrec', opts: FetchOpts = {}): Promise<{ cards: Card[]; ok: boolean }> {
   const key = `search:${order}:${pages}:${query}`;
   const hit = await kvGet<{ at: number; names: string[] }>('meta', key);
   if (hit && Date.now() - hit.at < 86400e3) {
     const m = await getCards(hit.names, opts);
-    return hit.names.map((n) => m.get(norm(n))).filter(Boolean) as Card[];
+    return { cards: hit.names.map((n) => m.get(norm(n))).filter(Boolean) as Card[], ok: true };
   }
   const out: Card[] = [];
   let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
@@ -352,7 +357,30 @@ export async function search(query: string, pages = 1, order = 'edhrec', opts: F
   if (complete) {
     await kvSet('meta', key, { at: Date.now(), names: out.map((c) => c.name) });
   }
-  return out;
+  return { cards: out, ok: complete };
+}
+
+/**
+ * Card picker search (commander, partner): cards matching a Scryfall filter whose names match what
+ * was typed, word by word ("omnath locus" finds all four Omnath, Locus of ...). Names starting with
+ * the typed text come first, then by popularity. If the filtered search comes back empty or fails,
+ * falls back to name autocomplete checked on the device (`keep`), so a hiccup in the filtered
+ * search never leaves the picker blank. ok = false: Scryfall couldn't be reached at all.
+ */
+export async function pickerSearch(q: string, filter: string, keep?: (c: Card) => boolean, limit = 6): Promise<{ cards: Card[]; ok: boolean }> {
+  const f = fold(q);
+  if (f.length < 2) return { cards: [], ok: true };
+  const first = await searchChecked(`${filter} ${nameQuery(q)}`, 1, 'edhrec');
+  let cards = first.cards.filter((c) => !isJunk(c));
+  let ok = first.ok;
+  if (!cards.length && keep) {
+    const names = await autocomplete(q);
+    const m = names.length ? await getCards(names.slice(0, 20)) : new Map<string, Card>();
+    cards = names.map((n) => m.get(norm(n))).filter((c): c is Card => !!c && keep(c));
+    ok = ok || names.length > 0 || cards.length > 0;
+  }
+  const starts = (c: Card) => Number(!fold(c.name).startsWith(f));
+  return { cards: cards.sort((a, b) => starts(a) - starts(b)).slice(0, limit), ok };
 }
 
 /** One random card matching a Scryfall query (not cached, on purpose). */
