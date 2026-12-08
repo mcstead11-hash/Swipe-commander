@@ -56,7 +56,7 @@ export function Sheet({ onClose, children, title }: { onClose: () => void; child
 const roleLabel = (k: string) => tuning.roles.find((r) => r.key === k)?.label || k;
 
 /** The drill-down: why this card, role tags, price, stats. */
-export function CardDetails({ card, scored, flags = [], actions }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode }) {
+export function CardDetails({ card, scored, flags = [], actions, extra }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode; extra?: React.ReactNode }) {
   const roles = rolesOf(card);
   const themes = definingThemes(card);
   return (
@@ -97,6 +97,7 @@ export function CardDetails({ card, scored, flags = [], actions }: { card: Card;
           <div className="tags">{themes.map((t) => <span key={t} className="tag">{themeLabel(t)}</span>)}</div>
         </>
       )}
+      {extra}
       <p className="oracle"><ManaText text={card.oracle} /></p>
       {scored && (
         <details className="score-debug">

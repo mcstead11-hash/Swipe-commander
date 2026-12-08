@@ -69,6 +69,7 @@ export function trimCard(c: any): Card {
     setName: c.set_name || undefined,
     flavorText: c.flavor_text ?? (faces.map((f) => f.flavor_text || '').join(' ').trim() || undefined),
     artist: c.artist ?? front.artist ?? undefined,
+    power: c.power ?? front.power ?? undefined,
   };
 }
 
