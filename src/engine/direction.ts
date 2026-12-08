@@ -431,3 +431,14 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
   }
   return out.map((x) => x.c);
 }
+
+/**
+ * Which vision picks go into the deck. Every starred pick is added unless the user
+ * unticked it (addOff); anything the user ticked themselves (addPicks) stays ticked
+ * even when unstarred. Works the same wherever the star was set (signpost rounds or
+ * the vision review), so the checkbox always shows the real state.
+ */
+export function visionAdds(picks: string[], perfect: Iterable<string>, addPicks: Iterable<string>, addOff: Iterable<string> = []): Set<string> {
+  const stars = new Set(perfect), ticked = new Set(addPicks), off = new Set(addOff);
+  return new Set(picks.filter((n) => ticked.has(n) || (stars.has(n) && !off.has(n))));
+}

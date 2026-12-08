@@ -4,7 +4,7 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, type DirectionRound, type ThemeOption } from '../engine/direction';
+import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
 import { featureLabel, chipLabel, chipKey } from '../engine/score';
@@ -38,6 +38,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
+  const [addOff, setAddOff] = useState<Set<string>>(new Set());
   const [perfect, setPerfect] = useState<Set<string>>(new Set());
   const [themeToggle, setThemeToggle] = useState<Map<string, boolean>>(new Map());
   const [starToggle, setStarToggle] = useState<Map<string, boolean>>(new Map());
@@ -62,7 +63,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       setGoal(d.goal); setGoalDone(d.goalDone); setLog(lg);
       setPicks(lg.flatMap((r) => r.picks));
       setOptions(all(d.options)); setOptRound(d.options.length ? d.log.length : -1);
-      setShown(new Set(d.shown)); setPerfect(new Set(d.perfect)); setAddPicks(new Set(d.addPicks)); setDone(d.done);
+      setShown(new Set(d.shown)); setPerfect(new Set(d.perfect)); setAddPicks(new Set(d.addPicks)); setAddOff(new Set(d.addOff ?? [])); setDone(d.done);
       setRestored(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,10 +72,10 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     if (!restored || !deck) return;
     updateDeck({ directionDraft: {
       goal, goalDone, log: log.map((r) => ({ shown: r.shown.map((c) => c.name), picks: r.picks.map((c) => c.name) })),
-      options: options.map((o) => o.name), shown: [...shown], perfect: [...perfect], addPicks: [...addPicks], done,
+      options: options.map((o) => o.name), shown: [...shown], perfect: [...perfect], addPicks: [...addPicks], addOff: [...addOff], done,
     } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored, goal, goalDone, log, options, perfect, addPicks, done]);
+  }, [restored, goal, goalDone, log, options, perfect, addPicks, addOff, done]);
 
   useEffect(() => {
     if (!deck || !restored || !ready || finished || !goalDone || optRound === round) return;
@@ -91,6 +92,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }, [q]);
 
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
+  const adds = visionAdds(picks.map((p) => p.name), perfect, addPicks, addOff);
   const themeOpts = useMemo(() => themeOptions(goalFeats, picks, commanders, perfect), [goalFeats, picks, commanders, perfect]);
   const themesOn = useMemo(() => defaultThemesOn(themeOpts), [themeOpts]);
   const isOn = (o: ThemeOption) => themeToggle.get(o.key) ?? themesOn.has(o.key);
@@ -152,7 +154,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     updateDeck({ directionDraft: undefined, vision: { picks: picks.map((p) => p.name), features: on.flatMap((o) => o.features), perfect: [...perfect], starred: on.filter(isStar).flatMap((o) => o.features),
       ...gv, goalFeatures: gv.goalFeatures.filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
-    for (const name of addPicks) await addCard(name, 'search');
+    for (const name of adds) await addCard(name, 'search');
     onDone();
   };
 
@@ -245,18 +247,19 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
                   if (n.has(c.name)) n.delete(c.name);
                   else {
                     n.add(c.name);
-                    // Star picks go straight into the deck; untick Add to Deck to keep one as steering only.
-                    if (!addPicks.has(c.name)) setAddPicks(new Set(addPicks).add(c.name));
+                    // Starring again puts it back in the deck even if it was unticked earlier.
+                    if (addOff.has(c.name)) { const o = new Set(addOff); o.delete(c.name); setAddOff(o); }
                   }
                   setPerfect(n);
                 }}>★</button>
               </div>
               <CardTags card={c} pool={poolCards} />
               <span className="toggle small">
-                <input type="checkbox" checked={addPicks.has(c.name)} onChange={(e) => {
-                  const s = new Set(addPicks);
-                  if (e.target.checked) s.add(c.name); else s.delete(c.name);
-                  setAddPicks(s);
+                <input type="checkbox" checked={adds.has(c.name)} onChange={(e) => {
+                  // Star picks go in the deck by default; unticking one keeps it as steering only.
+                  const s = new Set(addPicks), o = new Set(addOff);
+                  if (e.target.checked) { s.add(c.name); o.delete(c.name); } else { s.delete(c.name); o.add(c.name); }
+                  setAddPicks(s); setAddOff(o);
                 }} />
                 Add to Deck
               </span>

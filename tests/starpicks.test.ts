@@ -26,3 +26,18 @@ describe('star picks in the deck', () => {
     expect(get().cards.some((c) => c.name === 'Shiny' && c.board === 'main')).toBe(true); // still in the deck
   });
 });
+
+import { visionAdds } from '../src/engine/direction';
+describe('vision review Add to Deck', () => {
+  const picks = ['Emeria Angel', 'Nesting Dragon', 'Plain Pick', 'Ticked'];
+  it('starred picks are added, wherever the star was set', () => {
+    expect([...visionAdds(picks, ['Emeria Angel', 'Nesting Dragon'], [])].sort()).toEqual(['Emeria Angel', 'Nesting Dragon']);
+  });
+  it('unticking a star keeps it as steering only; own ticks survive unstarring', () => {
+    const a = visionAdds(picks, ['Emeria Angel'], ['Ticked'], ['Emeria Angel']);
+    expect(a.has('Emeria Angel')).toBe(false);
+    expect(a.has('Ticked')).toBe(true);
+    expect(visionAdds(picks, [], ['Ticked']).has('Ticked')).toBe(true);
+    expect(visionAdds(picks, [], []).size).toBe(0);
+  });
+});
