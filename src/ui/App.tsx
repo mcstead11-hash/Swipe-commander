@@ -14,6 +14,8 @@ import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { ChallengeScreen } from './Challenge';
 import { ProfileScreen } from './Profile';
+import { FeedbackScreen } from './Feedback';
+import { notePlace } from '../engine/feedback';
 import { Icon } from './Icons';
 import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
@@ -22,7 +24,7 @@ import { tuning } from '../config/tuning';
 import { CutView } from './CutView';
 import { cutMode } from '../engine/cut';
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile';
+type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
@@ -106,7 +108,11 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   const [tab, setTab] = useState<Tab>('swipe');
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
+  const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
+  const openFeedback = () => { setFeedbackFrom(screen); setScreen('feedback'); };
   const { stats } = useStats();
+  // A short trail of where people were, sent with bug reports (engine/feedback.ts).
+  useEffect(() => { if (screen !== 'feedback') notePlace(screen === 'deck' ? `deck/${tab}` : screen); }, [screen, tab]);
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
   // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
   const full = !!deck && !!stats && deck.mode !== 'upgrade' && spellsFull(stats);
@@ -143,13 +149,16 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
 
   if (screen === 'profile')
-    return <ProfileScreen onBack={() => setScreen('home')} />;
+    return <ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} />;
+
+  if (screen === 'feedback')
+    return <FeedbackScreen onBack={() => setScreen(feedbackFrom === 'feedback' ? 'home' : feedbackFrom)} />;
 
   if (screen === 'direction' && deck)
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <Home onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished) => { setTab(finished ? 'deck' : 'swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
+    return <Home onProfile={() => setScreen('profile')} onFeedback={openFeedback} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished) => { setTab(finished ? 'deck' : 'swipe'); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} />;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : cutting ? 'Cut' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (

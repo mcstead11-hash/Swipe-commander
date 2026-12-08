@@ -31,7 +31,7 @@ export function ProfileButton({ onClick }: { onClick: () => void }) {
  * Profile: the account card on top (a local name for now; sign-in slots in here later),
  * then the app-wide settings grouped by what they're for.
  */
-export function ProfileScreen({ onBack }: { onBack: () => void }) {
+export function ProfileScreen({ onBack, onFeedback }: { onBack: () => void; onFeedback: () => void }) {
   const { settings, updateSettings } = useStore();
   const [collMsg, setCollMsg] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
@@ -124,6 +124,13 @@ export function ProfileScreen({ onBack }: { onBack: () => void }) {
         </div>
         {settings.lastSync && <div className="muted small">Last sync {new Date(settings.lastSync).toLocaleString()}</div>}
         {syncMsg && <div className="muted small">{syncMsg}</div>}
+      </div>
+
+      <h5>Feedback</h5>
+      <div className="panel">
+        <b>Bugs and Ideas</b>
+        <p className="muted small">Something broken, or something you wish it did? Send it in, screenshots welcome.</p>
+        <button className="btn ghost" onClick={onFeedback}>Send Feedback</button>
       </div>
 
       <h5>Advanced</h5>
