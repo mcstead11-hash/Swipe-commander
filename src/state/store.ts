@@ -277,7 +277,10 @@ export const useStore = create<Store>((set, get) => {
         await mergeCandidates(results.flat(), gen);
         progress(gen, 0.78);
         step(gen, 'Loading lands…');
-        const lands = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
+        const lands: Card[] = await search(`t:land -t:basic id<=${identityQuery(identity)} f:commander`, 2).catch(() => []);
+        if (!current()) return abandon();
+        // Spell // land cards (Witch Enchanter and friends): the spell sources search -t:land, which leaves them out.
+        lands.push(...(await search(`is:mdfc t:land id<=${identityQuery(identity)} f:commander`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
         if (!current()) return abandon();
         progress(gen, 0.9);
         await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })), gen);

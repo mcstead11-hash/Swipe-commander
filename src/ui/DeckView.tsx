@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tappedSplit } from '../engine/tapped';
 import { useStore } from '../state/store';
 import { cached, fold } from '../data/cards';
 import type { Card, DeckCard } from '../data/types';
@@ -237,12 +238,19 @@ export function DeckView() {
     ) : null;
   })();
 
+  const landSplit = tappedSplit(deck);
   const renderGroup = (g: { key: string; cards: DeckCard[]; count: number }, extra?: string) => {
     const shut = collapsed.has(g.key) && !q;
     return (
       <section key={g.key} className={'deck-group' + (extra ? ' ' + extra : '') + (shut ? ' shut' : '')}>
         <button className="group-head" onClick={() => flip(g.key)} aria-expanded={!shut}>
-          <span>{g.key}</span><span className="group-count">{g.count}</span><Icon name="down" size={16} className="group-chev" />
+          <span>{g.key}</span><span className="group-count">{g.count}</span>
+          {g.key === 'Lands' && landSplit.tapped + landSplit.untapped > 0 && (
+            <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">
+              {landSplit.untapped} untapped · {landSplit.tapped} tapped
+            </span>
+          )}
+          <Icon name="down" size={16} className="group-chev" />
         </button>
         {!shut && (prefs.layout === 'list'
           ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>

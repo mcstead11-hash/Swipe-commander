@@ -1,4 +1,5 @@
 import { overBudget, priceOf, evenShare, budgetPace } from './budget';
+import { landEntry, untappedPressure, untappedness } from './tapped';
 import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
@@ -289,6 +290,19 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     w.jitter = tuning.weights.jitter;
     signals.landQuality = popularityOf(card, signals);
     w.landQuality = tuning.lands.qualityWeight;
+    // A deck with a bunch of tapped lands leans toward ones that come in untapped (tuning.lands.untapped).
+    const press = untappedPressure(ctx.stats.tappedLands ?? 0);
+    if (press > 0) {
+      signals.untapped = press * untappedness(card);
+      w.untapped = tuning.lands.untapped.weight;
+      if (full && signals.untapped > 0) reasons.push(landEntry(card) === 'untapped' ? 'Enters untapped' : 'Can enter untapped');
+    }
+  }
+  // Spell // land cards: a spell now, a land when you need one (Matt 2026-12-08: show more of them).
+  if (card.isMdfcLand) {
+    signals.mdfcLand = 1;
+    w.mdfcLand = tuning.landFeed.mdfcBonus;
+    full && reasons.push('Doubles as a land');
   }
 
   // Role gaps

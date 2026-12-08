@@ -145,9 +145,12 @@ function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baselin
   const land = filter.kind === 'main' ? landShare(deck, stats, identity) : { share: 0, nonbasicRoom: false, onThemeOnly: true };
   const lands: Scored[] = land.share > 0 && land.nonbasicRoom
     ? yield* rankSteps(landCards.filter((c) => !isBasic(c.name)), pool, { ...ctxM, momentum: null }, identity, sliceMs) : [];
+  // Lands tab: spell // land cards come up now and then too (tuning.lands.mdfcTabShare), best-ranked first.
+  const mdfcs: Scored[] = filter.kind === 'lands' && tuning.lands.mdfcTabShare > 0
+    ? yield* rankSteps(poolCards.filter((c) => c.isMdfcLand), pool, ctxM, identity, sliceMs) : [];
   const byName = new Map(ranked.map((r) => [r.card.name, r]));
-  for (const r of lands) if (!byName.has(r.card.name)) byName.set(r.card.name, r);
-  return { ranked, ctxM, gapRole, land, lands, byName };
+  for (const r of [...lands, ...mdfcs]) if (!byName.has(r.card.name)) byName.set(r.card.name, r);
+  return { ranked, ctxM, gapRole, land, lands, mdfcs, byName };
 }
 type Ranking = ReturnType<typeof computeRank> extends Generator<void, infer R> ? R : never;
 
@@ -196,7 +199,7 @@ function useFeedInner(filter: FeedFilter) {
 
   return useMemo(() => {
     if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined, fromMaybe: false };
-    const { ranked, ctxM, gapRole, land, lands: rankedLands, byName } = ranking.current.r;
+    const { ranked, ctxM, gapRole, land, lands: rankedLands, mdfcs, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
     // Steering as of the latest ranking (momentum scans the whole pool, so it's left to the background re-rank).
@@ -223,6 +226,11 @@ function useFeedInner(filter: FeedFilter) {
     const pick = (taken: Set<string>, offset: number) => {
       const avail = ranked.filter((r) => !taken.has(r.card.name));
       if (lands) {
+        // Now and then a spell // land card (its own roll per swipe position, so undo lands on the same answer).
+        if (mdfcs.length && seeded((n0 + offset + 1) * 31337 + 7)() < tuning.lands.mdfcTabShare) {
+          const md = mdfcs.find((r) => !taken.has(r.card.name) && valid(r.card.name));
+          if (md) return md.card.name;
+        }
         // Best land first; at higher spice some picks come from a little deeper in the list (variety, not worse lands).
         const ok: Scored[] = [];
         for (const r of avail) {

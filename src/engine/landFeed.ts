@@ -94,7 +94,7 @@ export function varietyLand<T>(ranked: T[], spice: number, rng: () => number, sk
 /**
  * A land slot's card: sometimes a good MDFC from the spell ranking, otherwise one of the best nonbasic
  * lands (fixing-nudged). `valid` filters out anything the feed can't show right now.
- * `onTheme` (before spells are full): only lands passing it, and no MDFC slot (MDFCs still come up as spells).
+ * `onTheme` (before spells are full): only lands passing it; an MDFC still takes the slot mdfcShare of the time.
  */
 export function pickLandSlot(
   spells: Scored[], lands: Scored[], stats: DeckStats, identity: Color[], nonbasicRoom: boolean,
@@ -102,9 +102,11 @@ export function pickLandSlot(
 ): Scored | undefined {
   const L = tuning.landFeed;
   if (onTheme) lands = lands.filter(onTheme);
-  const mdfc = onTheme ? undefined : spells.slice(0, L.mdfcDepth).find((r) => r.card.isMdfcLand && valid(r.card.name));
+  const mdfc = spells.slice(0, L.mdfcDepth).find((r) => r.card.isMdfcLand && valid(r.card.name));
   const okLands = nonbasicRoom ? lands.filter((r) => r.card.isLand && !isBasic(r.card.name) && valid(r.card.name)) : [];
-  if (mdfc && (!okLands.length || rng() < L.mdfcShare)) return mdfc;
+  // Spell // land cards are spells first, so they can take a land slot before spells are full too (Matt 2026-12-08),
+  // but only mdfcShare of the time then, so they don't crowd the feed.
+  if (mdfc && ((!okLands.length && !onTheme) || rng() < L.mdfcShare)) return mdfc;
   if (!okLands.length) return undefined;
   const odd = varietyLand(okLands, spice, rng, L.topN);
   if (odd) return odd;
