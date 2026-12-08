@@ -85,7 +85,8 @@ interface Actions {
   applyFinish(adds: { name: string; qty: number }[], cuts?: string[]): void;
   superLike(name: string, addToDeck: boolean): Promise<void>;
   /** Pull the deck goal's own cards (Scryfall searches per goal mechanic) into the pool now. */
-  loadGoalCards(features: string[]): Promise<void>;
+  /** `onProgress` (0..1) moves forward as each goal search and the final card fetch finish. */
+  loadGoalCards(features: string[], onProgress?: (p: number) => void): Promise<void>;
   /** Bracket 1: pull cards for the deck's concept (and its rules) into the pool now. */
   loadConceptCards(concept: DeckConcept): Promise<void>;
 }
@@ -299,12 +300,17 @@ export const useStore = create<Store>((set, get) => {
       }).catch(() => undefined);
     },
 
-    async loadGoalCards(features) {
+    async loadGoalCards(features, onProgress) {
       const ctx = sourceCtx();
       if (!ctx) return;
       const gen = loadGen;
-      const cands = await gatherGoal({ ...ctx, deck: { ...ctx.deck, vision: { picks: [], features: [], ...ctx.deck.vision, goalFeatures: features } } });
+      // Searches are most of the wait; fetching the found cards is the last step.
+      const share = tuning.goal.feed.searchShare;
+      onProgress?.(0.04);
+      const cands = await gatherGoal({ ...ctx, deck: { ...ctx.deck, vision: { picks: [], features: [], ...ctx.deck.vision, goalFeatures: features } } },
+        (done, total) => onProgress?.(0.04 + (share - 0.04) * (done / total)));
       await mergeCandidates(cands, gen);
+      onProgress?.(1);
       bumpOtagVersion();
     },
 

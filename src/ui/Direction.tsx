@@ -5,7 +5,7 @@ import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, type DirectionRound, type ThemeOption } from '../engine/direction';
-import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips } from '../engine/goal';
+import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
 import { featureLabel, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
@@ -94,7 +94,15 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const themeOpts = useMemo(() => themeOptions(goalFeats, picks, commanders, perfect), [goalFeats, picks, commanders, perfect]);
   const themesOn = useMemo(() => defaultThemesOn(themeOpts), [themeOpts]);
   const isOn = (o: ThemeOption) => themeToggle.get(o.key) ?? themesOn.has(o.key);
-  const rankedChips = useMemo(() => rankChips(tuning.goal.chips, commanders, poolCards, steeringFeatures), [commanders, poolCards]);
+  // A Challenge deck's theme leads the chips (its own chip when no archetype matches), so it shows as picked.
+  const challengeTheme = deck?.challenge && deck.theme ? deck.theme : '';
+  const pinnedChip = challengeTheme ? challengeChip(challengeTheme) : '';
+  const rankedChips = useMemo(() => {
+    const ranked = rankChips(tuning.goal.chips, commanders, poolCards, steeringFeatures);
+    return pinnedChip ? [pinnedChip, ...ranked.filter((c) => c !== pinnedChip)] : ranked;
+  }, [commanders, poolCards, pinnedChip]);
+  const chipAliases = (c: string) => (c === pinnedChip ? [challengeTheme] : []);
+  const [goalProgress, setGoalProgress] = useState(0);
   const [moreChips, setMoreChips] = useState(false);
   const isStar = (o: ThemeOption) => isOn(o) && (starToggle.get(o.key) ?? o.starred);
 
@@ -182,11 +190,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }
 
   if (!goalDone) {
-    const toggleChip = (c: string) => {
-      const parts = goal.split(/\s*,\s*/).filter(Boolean);
-      const has = parts.some((p) => p.toLowerCase() === c.toLowerCase());
-      setGoal((has ? parts.filter((p) => p.toLowerCase() !== c.toLowerCase()) : [...parts, c]).join(', '));
-    };
+    const toggleChip = (c: string) => setGoal(toggleGoalChip(goal, c, chipAliases(c)));
     return (
       <div className="pad direction goal-step">
         <div className="subhead">
@@ -198,8 +202,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
         <div className="chips goal-chips">
           {(() => {
-            const parts = new Set(goal.split(/\s*,\s*/).map((p) => p.toLowerCase()));
-            const on = (c: string) => parts.has(c.toLowerCase());
+            const on = (c: string) => chipInGoal(goal, c, chipAliases(c));
             const shown = moreChips ? rankedChips : rankedChips.filter((c, i) => i < tuning.goal.chipsShown || on(c));
             return <>
               {shown.map((c) => <button key={c} className={'chip' + (on(c) ? ' on' : '')} onClick={() => toggleChip(c)}>{c}</button>)}
@@ -217,13 +220,20 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
             ? <div className="muted small">Engine: {eng.join(', ') || '—'} · Finish: {fin.join(', ')}</div>
             : <div className="muted small">Looking for: {goalFeats.slice(0, 6).map(featureLabel).join(', ')}</div>}{not}</>;
         })()}
-        <button className="btn wide" disabled={goalLoading} onClick={async () => {
+        <button className="btn wide goal-next" disabled={goalLoading} onClick={async () => {
           setGoalLoading(true);
+          setGoalProgress(0);
           const feats = goalFeatures(goal, poolCards);
-          if (feats.length) await loadGoalCards(feats).catch(() => {});
+          if (feats.length) await loadGoalCards(feats, (p) => setGoalProgress((x) => Math.max(x, p))).catch(() => {});
           setGoalLoading(false);
           setGoalDone(true);
-        }}>{goalLoading ? 'Finding cards for your goal…' : goal.trim() ? 'Next: Pick Cards' : 'Skip to Picking Cards'}</button>
+        }}>{goalLoading ? 'Finding cards for your goal…' : goal.trim() ? 'Next: Pick Cards' : 'Skip to Picking Cards'}
+          {goalLoading && (
+            <span className="goal-progress" role="progressbar" aria-label="Finding cards" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goalProgress * 100)}>
+              <span className="loader-progress-fill" style={{ width: `${Math.max(3, Math.round(goalProgress * 100))}%` }} />
+            </span>
+          )}
+        </button>
       </div>
     );
   }
