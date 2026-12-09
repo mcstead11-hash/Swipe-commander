@@ -70,7 +70,7 @@ function useCheapestPrice(card: Card): string {
 }
 
 /** The drill-down: why this card, role tags, price, stats. */
-export function CardDetails({ card: raw, scored, flags = [], actions, extra }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode; extra?: React.ReactNode }) {
+export function CardDetails({ card: raw, scored, flags = [], actions }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode }) {
   const card = shown(raw);
   const roles = rolesOf(card);
   const themes = definingThemes(card);
@@ -113,7 +113,6 @@ export function CardDetails({ card: raw, scored, flags = [], actions, extra }: {
           <div className="tags">{themes.map((t) => <span key={t} className="tag">{themeLabel(t)}</span>)}</div>
         </>
       )}
-      {extra}
       <p className="oracle"><ManaText text={card.oracle} /></p>
       {scored && (
         <details className="score-debug">

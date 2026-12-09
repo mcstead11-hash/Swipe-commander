@@ -1263,23 +1263,6 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
   .key-hint kbd { font: inherit; font-size: 10px; padding: 0 4px; border: 1px solid var(--line, rgba(255,255,255,.15)); border-radius: 4px; margin-right: 2px; }
 }
 
-/* Hits: how many deck cards a card counts (engine/hits.ts) */
-.hits-badge { flex: none; padding: 1px 7px; border-radius: 999px; font: 600 11px/16px var(--font); font-variant-numeric: tabular-nums; color: var(--accent-hi); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); white-space: nowrap; }
-.hits-badge.none, .sc-hits.none { color: var(--muted); background: transparent; border-color: var(--hairline); }
-.sc-hits { position: absolute; left: 6%; bottom: 6%; padding: 1px 7px; border-radius: 999px; background: rgba(12,8,6,.82); color: var(--accent-hi); font: 600 11px/16px var(--font); font-variant-numeric: tabular-nums; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); pointer-events: none; }
-.sc .sc-hits { bottom: auto; top: 2.4%; left: auto; right: 9%; padding: 0 6px; font-size: 10px; line-height: 14px; }
-.sc .sc-qty ~ .sc-hits, .sc .sc-star ~ .sc-hits { right: 30%; }
-.sc .sc-hits.none { background: rgba(12,8,6,.82); }
-.hero-hits b { color: var(--accent-hi); }
-.hits-section h5 { display: flex; align-items: center; gap: 8px; }
-.hits-num { padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hi); font: 700 12px/18px var(--font); font-variant-numeric: tabular-nums; }
-.hits-section .tags { margin-top: 8px; }
-.tag-link { color: var(--text); cursor: pointer; font: inherit; font-size: 12px; }
-.tag-link:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.hits-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
-.hits-chev { color: var(--muted); transition: transform .2s var(--ease); }
-.hits-section.open .hits-chev { transform: rotate(180deg); }
-
 /* Card picker: quiet searching / nothing-found line under the search box. */
 .picker-note { display: flex; align-items: center; gap: 8px; margin: 8px 2px 2px; line-height: 1.35; animation: enter .2s var(--ease); }
 .picker-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; animation: picker-pulse 1s ease-in-out infinite; }
