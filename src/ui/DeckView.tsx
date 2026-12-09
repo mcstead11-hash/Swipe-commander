@@ -259,12 +259,18 @@ export function DeckView() {
     return (
       <section key={g.key} className={'deck-group' + (extra ? ' ' + extra : '') + (shut ? ' shut' : '')}>
         <button className="group-head" onClick={() => flip(g.key)} aria-expanded={!shut}>
-          <span>{g.key}</span><span className="group-count">{g.count}</span>
-          {g.key === 'Lands' && landSplit.tapped + landSplit.untapped > 0 && (
-            <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">
-              {landSplit.untapped} untapped · {landSplit.tapped} tapped
+          {g.key === 'Lands' ? (
+            <span className="group-title">
+              <span className="group-line"><span>{g.key}</span><span className="group-count">{g.count}</span>
+                {landSplit.mdfc > 0 && <span className="group-mdfc" title={`${landSplit.mdfc} spell // land card${landSplit.mdfc > 1 ? 's' : ''} (MDFCs) in your spell groups, each counting as half a land`}>+{landSplit.mdfc} MDFC</span>}
+              </span>
+              {landSplit.tapped + landSplit.untapped > 0 && (
+                <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">
+                  {landSplit.untapped} untapped · {landSplit.tapped} tapped
+                </span>
+              )}
             </span>
-          )}
+          ) : <><span>{g.key}</span><span className="group-count">{g.count}</span></>}
           <Icon name="down" size={16} className="group-chev" />
         </button>
         {!shut && (prefs.layout === 'list'

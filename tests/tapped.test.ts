@@ -46,7 +46,7 @@ describe('which lands enter tapped', () => {
   });
   it('the Deck tab count: shocks count untapped, triomes tapped', () => {
     const s = tappedSplit(deck({ cards: main(['Zagoti Triome', 'Dimir Guildgate', 'Watery Grave', 'Drowned Catacomb', 'Underground River', 'Witch Enchanter // Witch-Blessed Meadow']) }));
-    expect(s).toEqual({ tapped: 2, untapped: 3 });
+    expect(s).toEqual({ tapped: 2, untapped: 3, mdfc: 1 });
   });
 });
 
