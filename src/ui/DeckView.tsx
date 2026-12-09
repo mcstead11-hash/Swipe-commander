@@ -1,6 +1,5 @@
 import { isPauper, legalInPauper } from '../engine/pauper';
-import { useMemo, useState } from 'react';
-import { deckHits, type Hits } from '../engine/hits';
+import { useState } from 'react';
 import { tappedSplit } from '../engine/tapped';
 import { useStore } from '../state/store';
 import { cached, fold, shown } from '../data/cards';
@@ -118,20 +117,13 @@ function MoveBtn({ to, onMove }: { to: 'main' | 'maybe'; onMove: () => void }) {
 
 type CardHandlers = { onTap: () => void; onLong?: () => void; onMove?: () => void };
 
-/** Quiet count of the deck cards a card cares about (engine/hits.ts). */
-function HitsBadge({ h, className = 'hits-badge' }: { h?: Hits; className?: string }) {
-  if (!h) return null;
-  return <span className={className + (h.count ? '' : ' none')} title={`Hits ${h.count}: ${h.labels.join('; ')} in this deck`}>{h.count} {h.count === 1 ? 'Hit' : 'Hits'}</span>;
-}
-
-function Row({ dc, star, hits, onTap, onLong, onHover, onMove }: CardHandlers & { dc: DeckCard; star?: boolean; hits?: Hits; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
+function Row({ dc, star, onTap, onLong, onHover, onMove }: CardHandlers & { dc: DeckCard; star?: boolean; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
   const card = cached(dc.name);
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
     <li className="deck-row" {...press} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
       <span className="qty">{dc.qty}</span>
       <span className="name">{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}</span>
-      <HitsBadge h={hits} />
       {card && <ManaCost cost={card.manaCost} />}
       {onMove && <MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} />}
     </li>
@@ -139,7 +131,7 @@ function Row({ dc, star, hits, onTap, onLong, onHover, onMove }: CardHandlers & 
 }
 
 /** Full card image, for the Grid and Stacks views. */
-function Tile({ dc, star, hits, onTap, onLong, onMove, className }: CardHandlers & { dc: DeckCard; star?: boolean; hits?: Hits; className: string }) {
+function Tile({ dc, star, onTap, onLong, onMove, className }: CardHandlers & { dc: DeckCard; star?: boolean; className: string }) {
   const raw = cached(dc.name);
   const card = raw && shown(raw);
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
@@ -148,7 +140,6 @@ function Tile({ dc, star, hits, onTap, onLong, onMove, className }: CardHandlers
       {card?.images[0] ? <img src={card.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} /> : <span className="sc-fallback">{dc.name}</span>}
       {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
       {star && <span className="sc-star"><StarMark /></span>}
-      <HitsBadge h={hits} className="sc-hits" />
       {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} /></span>}
     </li>
   );
@@ -203,27 +194,6 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-/** Card sheet: what the card counts and which deck cards those are (tap one to open it). */
-function HitsSection({ h, onOpen }: { h: Hits; onOpen: (name: string) => void }) {
-  // Starts collapsed (Matt 2026-12-08): a long list of chips buries the card text.
-  const [show, setShow] = useState(false);
-  return (
-    <div className={'hits-section' + (show ? ' open' : '')}>
-      <h5>
-        {h.names.length > 0
-          ? <button className="hits-toggle" aria-expanded={show} onClick={() => setShow(!show)}>Hits <span className="hits-num">{h.count}</span><Icon name="down" size={16} className="hits-chev" /></button>
-          : <>Hits <span className="hits-num">{h.count}</span></>}
-      </h5>
-      <div className="muted small">Counts: {h.labels.join(' · ')}{h.count ? '' : '. None in the deck yet.'}</div>
-      {(['input', 'scale'] as const).map((role) => {
-        const ts = h.triggers?.filter((t) => t.role === role);
-        return ts?.length ? <div key={role} className="muted small">{role === 'input' ? 'Triggered by' : 'Also counts'}: {ts.map((t) => `${t.count} ${t.label.charAt(0).toLowerCase() + t.label.slice(1)}`).join(' · ')}</div> : null;
-      })}
-      {show && h.names.length > 0 && <div className="tags">{h.names.map((n) => <button key={n} className="tag tag-link" onClick={() => onOpen(n)}>{n}</button>)}</div>}
-    </div>
-  );
-}
-
 /* ---------- the Deck tab ---------- */
 
 export function DeckView() {
@@ -243,9 +213,6 @@ export function DeckView() {
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
   const { copy, copied, label: siteLabel } = useCopyDeck();
-  const poolVersion = useStore((s) => s.poolVersion);
-  // Once per deck change (and when new card data arrives), never on the swipe path.
-  const hits = useMemo(() => (deck ? deckHits(deck) : new Map<string, Hits>()), [deck?.cards, deck?.commanders, poolVersion]);
   if (!deck || !stats) return null;
 
   const q = fold(filter);
@@ -301,8 +268,8 @@ export function DeckView() {
           <Icon name="down" size={16} className="group-chev" />
         </button>
         {!shut && (prefs.layout === 'list'
-          ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} hits={hits.get(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
-          : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} hits={hits.get(dc.name)} {...handlers(dc)} />)}</ul>)}
+          ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
+          : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
         {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{q ? 'No matches.' : 'Cards you mark Maybe land here. Open a deck card and tap To Maybe to park it here.'}</p>}
       </section>
     );
@@ -324,11 +291,6 @@ export function DeckView() {
             <span><b>{stats.avgMv.toFixed(2)}</b> Avg MV</span>
             {stats.price > 0 && <span><b>{money(stats.price, undefined, 0)}</b></span>}
             {isPauper(deck) ? <span><b>Pauper</b> Commander</span> : <span>Bracket <b>{deck.bracket}</b></span>}
-            {deck.commanders.map((n) => hits.get(n) && (
-              <span key={n} className="hero-hits" title={`${n} counts ${hits.get(n)!.labels.join('; ')}`}>
-                {deck.commanders.length > 1 && <>{n.split(/[, ]/)[0]} </>}<b>{hits.get(n)!.count}</b> {hits.get(n)!.count === 1 ? 'Hit' : 'Hits'}
-              </span>
-            ))}
           </div>
         </div>
       </header>
@@ -372,7 +334,7 @@ export function DeckView() {
       {hover && !open && prefs.layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
-          <CardDetails card={openCard} extra={open && hits.get(open) && <HitsSection key={open} h={hits.get(open)!} onOpen={setOpen} />} actions={partnerOf ? (
+          <CardDetails card={openCard} actions={partnerOf ? (
             <button className="btn ghost" onClick={() => setOpen(partnerOf)}>See {partnerOf.split(',')[0]}</button>
           ) : openDc && (
             <>
