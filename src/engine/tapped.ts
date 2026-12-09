@@ -70,14 +70,16 @@ export function untappedness(card: Card): number {
   return e === 'untapped' ? 1 : e === 'tapped' ? -1 : 1 - 2 * tuning.lands.untapped.maybeCounts;
 }
 
-/** The Deck tab's count (Matt): lands that always enter tapped vs lands that can come in untapped (shocks count as untapped). */
-export function tappedSplit(deck: Deck): { tapped: number; untapped: number } {
-  let tapped = 0, untapped = 0;
+/** The Deck tab's count (Matt): lands that always enter tapped vs lands that can come in untapped (shocks count as untapped),
+ *  plus how many spell // land MDFCs back the land count (they sit in their spell groups, half a land each). */
+export function tappedSplit(deck: Deck): { tapped: number; untapped: number; mdfc: number } {
+  let tapped = 0, untapped = 0, mdfc = 0;
   for (const dc of deck.cards) {
     if (dc.board !== 'main') continue;
     const c = cached(dc.name);
+    if (c?.isMdfcLand && !deck.commanders.includes(dc.name)) mdfc += dc.qty;
     if (!c?.isLand) continue;
     if (landEntry(c) === 'tapped') tapped += dc.qty; else untapped += dc.qty;
   }
-  return { tapped, untapped };
+  return { tapped, untapped, mdfc };
 }
