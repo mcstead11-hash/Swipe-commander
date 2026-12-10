@@ -64,7 +64,7 @@ export function UpgradeView() {
         onUndo={undo}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
-        overlay={loading ? <Loader progress={loadProgress} /> : <div className="empty-note">No more swaps for this goal. Try another goal, or the Swipe tab.</div>}
+        overlay={loading ? <Loader progress={loadProgress} /> : <div className="empty-note">No more swaps for this goal.</div>}
       />
       <div className="swipe-buttons">
         <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo last action">↺</button></Cap>

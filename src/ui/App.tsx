@@ -37,7 +37,7 @@ function LoadWarning({ on }: { on: boolean }) {
   if (!on || !show || hidden) return null;
   return (
     <div className="load-warning" role="status">
-      <span>Some suggestions didn't load. The card sites may be busy, or you're offline.</span>
+      <span>Some suggestions didn't load.</span>
       <button className="link" onClick={() => void openDeck()}>Retry</button>
       <button className="link" aria-label="Dismiss" onClick={() => setHidden(true)}>✕</button>
     </div>
@@ -93,7 +93,7 @@ export function App() {
     <>
     <LoadWarning on={screen === 'deck'} />
     <LandNote on={screen === 'deck'} />
-    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device right now. Keep this tab open and download a backup from your Profile.</div>}
+    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving. Keep this tab open and download a backup from Profile.</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
       resetLabel="Restart Deck Direction">

@@ -80,7 +80,7 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
     const json = await fetchDeckJson(`https://api2.moxfield.com/v3/decks/all/${mox[1]}`, proxy);
     if (!json) return { error: proxy.trim()
       ? `Moxfield didn't answer through your link proxy. ${MOXFIELD_HELP}`
-      : `Moxfield links need a link proxy (Home > Collection & sync). ${MOXFIELD_HELP}` };
+      : `Moxfield links need a link proxy (Profile > Advanced). ${MOXFIELD_HELP}` };
     const board = (b: any) => Object.values(b?.cards || {}).map((e: any) => ({ name: e.card.name, qty: e.quantity }));
     const boards = json.boards || {};
     return {

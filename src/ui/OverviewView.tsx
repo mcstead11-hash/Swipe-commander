@@ -56,7 +56,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       {isPauper(deck) ? (
         <>
           <h5>Pauper Commander</h5>
-          <div className="muted small">Uncommon commander, every other card printed at common. Feeds, Finish and packages only offer commons; anything else in the deck gets flagged on the Deck tab. No brackets or Game Changers in this format.</div>
+          <div className="muted small">Uncommon commander, commons in the 99. Anything else gets flagged.</div>
         </>
       ) : (
         <>
@@ -69,13 +69,13 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         </div>
         <div className="muted small">{bracketHint(deck.bracket)}</div>
         <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
-          {status.within ? `Within bracket ${deck.bracket}. Cards that would break it are flagged while you swipe.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
+          {status.within ? `Within bracket ${deck.bracket}.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
           <div className="muted small">Game Changers: {stats.gameChangers.length}{stats.gameChangers.length ? ` (${stats.gameChangers.join(', ')})` : ''}</div>
         </div>
         </>
       )}
 
-      <button className="btn ghost wide" onClick={onOpenStats}>See Full Stats<span className="muted small"> roles, curve, colors, themes</span></button>
+      <button className="btn ghost wide" onClick={onOpenStats}>See Full Stats</button>
 
       {relevantCombos(combos.included).length > 0 && (
         <>
@@ -89,7 +89,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <button className="btn ghost" onClick={() => doExport('site')}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
         <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
       </div>
-      <p className="muted small">Copies the list and opens {SITE_INFO[site].label} so you can paste it in. You can switch sites in your Profile.</p>
+      <p className="muted small">Copies the list and opens {SITE_INFO[site].label}.</p>
 
       <h5>Deck settings</h5>
       <div className="field">Spice
@@ -98,9 +98,9 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       </div>
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />
-        {combos.available === false && <div className="muted small">Couldn't reach Commander Spellbook just now, so combos aren't being checked. It retries as you build.</div>}
+        {combos.available === false && <div className="muted small">Combo check is offline. Retrying as you build.</div>}
       </div>
-      {deck.theme && <label className="field">Theme notes (older decks; the goal now covers this)<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>}
+      {deck.theme && <label className="field">Theme notes<input className="input" value={deck.theme} onChange={(e) => updateDeck({ theme: e.target.value })} /></label>}
       <div className="row">
         <MoneyInput label="Max per card" value={deck.budgetCard} onChange={(v) => updateDeck({ budgetCard: v })} />
         <MoneyInput label="Max deck" value={deck.budgetDeck} onChange={(v) => updateDeck({ budgetDeck: v })} />

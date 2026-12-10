@@ -44,7 +44,7 @@ export function CollectionImport({ onAdd, onMsg, children }: {
       <textarea
         className="input"
         rows={3}
-        placeholder="Paste a Moxfield or Archidekt collection link, a CSV export, or one card per line"
+        placeholder="Paste a collection link, CSV or card list"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />

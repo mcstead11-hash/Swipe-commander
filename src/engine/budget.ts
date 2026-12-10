@@ -195,8 +195,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function budgetPaceLine(t: BudgetTrack, c: Currency = current): string {
   const share = `${pct(t.spentShare)} of the budget for ${pct(t.filledShare)} of the deck`;
   switch (t.pace) {
-    case 'over': return `Over by ${money(-t.left, c)}. Find Replacement on a pricey card can bring it back under.`;
-    case 'ahead': return `Spending is running ahead: ${share}. Suggestions lean cheaper until it evens out.`;
+    case 'over': return `Over by ${money(-t.left, c)}.`;
+    case 'ahead': return `Running ahead: ${share}. Leaning cheaper.`;
     case 'room': return `Plenty of room: ${share}.`;
     default: return `On pace: ${share}.`;
   }
