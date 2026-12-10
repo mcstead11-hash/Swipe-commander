@@ -13,31 +13,31 @@ import { MARKS } from './SwipeStack';
 export const COPY: Record<IntroTile, { title: string; body: string }> = {
   welcome: {
     title: `Welcome to ${BRAND.name}`,
-    body: 'Build a Commander deck one card at a time. Pick a commander, say what you want the deck to do, pick a direction, then swipe through cards chosen for it.',
+    body: 'Build a Commander deck one swipe at a time.',
   },
   swipe: {
     title: 'Right to add, left to skip',
-    body: 'Swipe a card right to put it in your deck, or left to pass. Every swipe teaches the feed what you like, so it gets sharper as you go.',
+    body: 'Every swipe teaches the feed what you like.',
   },
   strong: {
-    title: 'Say how you really feel',
-    body: 'Some cards deserve more than a plain yes or no. Tap any card to read it, and Undo takes back a swipe.',
+    title: 'A few more moves',
+    body: 'Tap a card to read it. Undo takes back a swipe.',
   },
   spice: {
     title: 'Pick your spice',
-    body: `The chili at the top of the swipe screen sets how adventurous picks are, from tried-and-true to deep cuts. New decks start at ${tuning.spice.levels[tuning.spice.default].label}. Star a theme when you pick your direction to lean into it. Change either any time.`,
+    body: `Sets how adventurous picks are. New decks start at ${tuning.spice.levels[tuning.spice.default].label}.`,
   },
   install: {
     title: 'Keep it on your home screen',
-    body: 'In Safari, tap the Share button, then Add to Home Screen. It opens full screen like an app, and your decks stay on this phone.',
+    body: 'In Safari, tap Share, then Add to Home Screen.',
   },
 };
 
 /** The three strong moves, with the same stamp names the swipe screen shows. */
 export const MOVES: { mark: keyof typeof MARKS; how: string }[] = [
-  { mark: 'yes', how: 'Swipe up or hold Add. It goes in and its themes get a boost.' },
-  { mark: 'maybe', how: 'Swipe down to save it to your Maybe pile for later.' },
-  { mark: 'no', how: "Hold Skip and it won't show up in this deck again." },
+  { mark: 'yes', how: 'Swipe up or hold Add' },
+  { mark: 'maybe', how: 'Swipe down' },
+  { mark: 'no', how: 'Hold Skip' },
 ];
 
 function ShareGlyph() {
@@ -116,7 +116,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         {tile === 'strong' && (
           <ul className="intro-moves">
             {MOVES.map((m) => (
-              <li key={m.mark}><span className={'intro-move-icon ' + m.mark} aria-hidden>{MARKS[m.mark].icon}</span><span><b>{MARKS[m.mark].title}</b> {m.how}</span></li>
+              <li key={m.mark}><span className={'intro-move-icon ' + m.mark} aria-hidden>{MARKS[m.mark].icon}</span><b>{MARKS[m.mark].title}</b><span className="intro-move-how">{m.how}</span></li>
             ))}
           </ul>
         )}
