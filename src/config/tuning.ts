@@ -397,7 +397,7 @@ export const tuning = {
     themeFromCommander: 0.4, // chance the theme comes from the commander's own mechanics instead of the list
     // Every wheel (commander, theme, partner) spins the same way: same duration, same distance, same easing,
     // so a Both reroll starts and lands in sync. While waiting for a roll, wheels free-spin at the landing's start speed.
-    wheel: { spinMs: 3000, turns: 3, flickSpeed: 0.8 }, // spinMs: time to land; turns: full turns per spin; flickSpeed: degrees per ms, a faster release counts as a real spin
+    wheel: { spinMs: 2000, turns: 3, flickSpeed: 0.8 }, // spinMs: time to land; turns: full turns per spin; flickSpeed: degrees per ms, a faster release counts as a real spin
     // The partner wheel that pops out under the commander wheel when the roll has Partner, a Background, etc.
     partnerWheel: { scale: 0.8 }, // size relative to the commander wheel (keep in sync with .wheel.small in styles.css)
     reelLength: 18, // decoy rows that fly past before the result
