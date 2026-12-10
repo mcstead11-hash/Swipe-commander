@@ -1,5 +1,5 @@
 import { symbol } from '../engine/budget';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
@@ -78,10 +78,19 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored, goal, goalDone, log, options, perfect, addPicks, addOff, done]);
 
+  // The next round, worked out ahead from this round's current picks so its pictures load while you choose.
+  // Used only when nothing it depends on changed by the time you tap Next.
+  const ahead = useRef<{ key: string; opts: Card[] } | null>(null);
+  const roundKey = (r: number, ps: Card[], perf: Set<string>) =>
+    [r, poolCards.length, shown.size, goalFeats.join(','), ps.map((p) => p.name).join(','), [...perf].sort().join(',')].join('|');
+
   useEffect(() => {
     if (!deck || !restored || !ready || finished || !goalDone || optRound === round) return;
     setOptRound(round);
-    const opts = nextRound(poolCards, pool, picks, shown, deck, perfect, Math.random, goalFeats, rejectedFeatures(log));
+    const pre = ahead.current;
+    ahead.current = null;
+    const opts = pre && pre.key === roundKey(round, picks, perfect) ? pre.opts
+      : nextRound(poolCards, pool, picks, shown, deck, perfect, Math.random, goalFeats, rejectedFeatures(log));
     setOptions(opts);
     setShown((s) => new Set([...s, ...opts.map((o) => o.name)]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,12 +128,24 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     let left = options.length, alive = true;
     const doneOne = () => { if (!alive) return; setImgsLoaded((n) => n + 1); if (--left <= 0) setImgsReady(optKey); };
     for (const o of options) { const im = new Image(); im.onload = im.onerror = doneOne; im.src = o.images[0] || ''; if (!o.images[0]) doneOne(); }
-    const t = setTimeout(() => alive && setImgsReady(optKey), 8000);
+    const t = setTimeout(() => alive && setImgsReady(optKey), tuning.direction.imageWaitMs);
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [optKey]);
 
   const [extra, setExtra] = useState<Card[]>([]); // your own signpost cards added this round
+  useEffect(() => {
+    if (!deck || !ready || finished || !goalDone || round + 1 >= tuning.direction.rounds || !options.length || imgsReady !== optKey) return;
+    const t = setTimeout(() => {
+      const chosen = [...options, ...extra].filter((c) => selected.has(c.name));
+      const nextPicks = [...picks, ...chosen];
+      const opts = nextRound(poolCards, pool, nextPicks, shown, deck, perfect, Math.random, goalFeats, rejectedFeatures([...log, { shown: options, picks: chosen }]));
+      ahead.current = { key: roundKey(round + 1, nextPicks, perfect), opts };
+      for (const o of opts) if (o.images[0]) { const im = new Image(); im.decoding = 'async'; im.src = o.images[0]; }
+    }, tuning.direction.prefetchDelayMs);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, extra, perfect, imgsReady, optKey, round, ready, goalDone]);
 
   if (!deck) return null;
   if (!restored) return <div className="direction-screen"><Loader full text="Picking up where you left off" /></div>;

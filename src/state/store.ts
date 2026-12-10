@@ -270,6 +270,13 @@ export const useStore = create<Store>((set, get) => {
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
         const ctx = sourceCtx()!;
+        // Lands don't depend on the card sources, so their searches start now and overlap the EDHREC wait.
+        const landsAhead = (async () => {
+          const found: Card[] = await search(`t:land -t:basic id<=${identityQuery(identity)} ${formatQuery(d)}`, 2).catch(() => []);
+          // Spell // land cards (Witch Enchanter and friends): the spell sources search -t:land, which leaves them out.
+          found.push(...(await search(`is:mdfc t:land id<=${identityQuery(identity)} ${formatQuery(d)}`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
+          return found;
+        })();
         step(gen, 'Gathering suggestions…');
         const results = await tracked(gen,
           sources.map(async (s) => {
@@ -281,10 +288,7 @@ export const useStore = create<Store>((set, get) => {
         await mergeCandidates(results.flat(), gen);
         progress(gen, 0.78);
         step(gen, 'Loading lands…');
-        const lands: Card[] = await search(`t:land -t:basic id<=${identityQuery(identity)} ${formatQuery(d)}`, 2).catch(() => []);
-        if (!current()) return abandon();
-        // Spell // land cards (Witch Enchanter and friends): the spell sources search -t:land, which leaves them out.
-        lands.push(...(await search(`is:mdfc t:land id<=${identityQuery(identity)} ${formatQuery(d)}`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
+        const lands = await landsAhead;
         if (!current()) return abandon();
         progress(gen, 0.9);
         await mergeCandidates(lands.map((c) => ({ name: c.name, signals: { 'scryfall.popularity': c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0 }, reasons: [] })), gen);
