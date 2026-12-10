@@ -14,3 +14,37 @@ describe('intro tiles', () => {
     expect(introTiles({ ios: true, installed: false })).toEqual([...base, 'install']);
   });
 });
+
+/**
+ * Keeps the intro honest. If one of these fails, a gesture, stamp label or spice default changed:
+ * update COPY / MOVES in src/ui/Intro.tsx to match the app, then update these checks.
+ */
+describe('intro copy matches the app', () => {
+  it('teaches the current swipe gestures', async () => {
+    const { dragIntent, buttonAction } = await import('../src/ui/SwipeStack');
+    const { MOVES } = await import('../src/ui/Intro');
+    const main = { up: true, down: true };
+    expect(dragIntent(200, 0, main)).toBe('right'); // right = add
+    expect(dragIntent(-200, 0, main)).toBe('left'); // left = skip
+    expect(dragIntent(0, -200, main)).toBe('up'); // up = Love It
+    expect(dragIntent(0, 200, main)).toBe('down'); // down = Maybe
+    expect(buttonAction({ dir: 'right', strong: true })).toEqual({ dir: 'right', strong: true }); // hold Add
+    expect(buttonAction({ dir: 'left', strong: true })).toEqual({ dir: 'left', strong: true }); // hold Skip
+    const how = Object.fromEntries(MOVES.map((m) => [m.mark, m.how]));
+    expect(how.yes).toMatch(/swipe up/i);
+    expect(how.yes).toMatch(/hold add/i);
+    expect(how.maybe).toMatch(/swipe down/i);
+    expect(how.no).toMatch(/hold skip/i);
+  });
+  it('uses the same stamp names as the swipe screen', async () => {
+    const { MARKS } = await import('../src/ui/SwipeStack');
+    const { MOVES } = await import('../src/ui/Intro');
+    expect(MOVES.map((m) => m.mark).sort()).toEqual(Object.keys(MARKS).sort());
+  });
+  it('names the spice level new decks start at', async () => {
+    const { tuning } = await import('../src/config/tuning');
+    const { COPY } = await import('../src/ui/Intro');
+    expect(COPY.spice.body).toContain(`start at ${tuning.spice.levels[tuning.spice.default].label}`);
+    expect(COPY.swipe.title).toMatch(/right to add, left to skip/i);
+  });
+});
