@@ -278,7 +278,7 @@ export function DeckView() {
         {!shut && (prefs.layout === 'list'
           ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
           : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
-        {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{q ? 'No matches.' : 'Cards you mark Maybe land here. Open a deck card and tap To Maybe to park it here.'}</p>}
+        {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{q ? 'No matches.' : 'Maybe cards land here.'}</p>}
       </section>
     );
   };
@@ -337,7 +337,7 @@ export function DeckView() {
         {q && !groups.length && !maybe.length && <p className="muted small group-empty">No cards match “{filter}”.</p>}
         {(maybe.length > 0 || !q) && renderGroup(maybeGroup, 'maybe-deck')}
       </div>
-      <p className="muted small deck-hint">Tap a card for details. Hold it to find a replacement.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
+      <p className="muted small deck-hint">Hold a card to find a replacement.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
 
       {hover && !open && prefs.layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (

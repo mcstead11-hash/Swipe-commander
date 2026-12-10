@@ -23,7 +23,7 @@ export function BudgetTracker({ deck, stats, detailed, onOpenCard }: { deck: Dec
         <div className="budget-tick" style={{ left: t.filledShare * 100 + '%' }} title="How much of the deck is built" />
       </div>
       <div className="budget-line small">{budgetPaceLine(t)}</div>
-      {t.openSlots > 0 && t.left > 0 && <div className="muted small">About {money(t.perSlot)} for each of the {t.openSlots} open spell slots. Basic lands are free.</div>}
+      {t.openSlots > 0 && t.left > 0 && <div className="muted small">About {money(t.perSlot)} per open slot.</div>}
       {deck.budgetSkipCommander && <div className="muted small">Your commander isn't counted.</div>}
       {top.length > 0 && (
         <ul className="budget-top">

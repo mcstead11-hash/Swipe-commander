@@ -79,7 +79,7 @@ function StapleRounds({ input, onClose, onDone }: { input: FinishInput; onClose:
         {justBuild}
       </div>
       <h4 className="staple-title">{role.label}</h4>
-      <p className="muted small center">You have {role.have} of about {role.want}. Tap any you'd play, hold for details. Finish fills in the rest.</p>
+      <p className="muted small center">{role.have} of about {role.want}. Tap any you'd play.</p>
       <div className="staple-row">
         {options.map((c) => (
           <div key={c.name} className="direction-card">
@@ -170,7 +170,7 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
   const balance = plan.swaps.length > 0 && (
     <section>
       <h5>Balance <span className="muted">optional</span></h5>
-      <div className="muted small">Still short on {[...new Set(plan.swaps.map((s) => s.role.toLowerCase()))].join(', ')}. Tap a swap to take it.</div>
+      <div className="muted small">Short on {[...new Set(plan.swaps.map((s) => s.role.toLowerCase()))].join(', ')}.</div>
       {plan.swaps.map((sw, i) => (
         <div key={sw.cut + sw.add} className={'finish-row' + (balanceOn.has(i) ? '' : ' muted')}>
           {cached(sw.add) && <CardImage card={cached(sw.add)!} className="thumb" zoom />}
@@ -190,7 +190,7 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
         {balanceOn.size > 0 && <div className="sheet-actions"><button className="btn wide" onClick={accept}>Make {balanceOn.size} Swap{balanceOn.size > 1 ? 's' : ''}</button></div>}</> : (
         <>
           <div className="muted small">
-            {total} of {open} open slots: {spells} spells, {total - spells} lands. Built from your vision, spice, bracket, combo setting and budget.
+            {total} of {open} open slots: {spells} spells, {total - spells} lands.
             {shortBy > 0 && ` ${shortBy} slot${shortBy > 1 ? 's' : ''} left open.`}
             {deck.budgetDeck ? <> Deck total <span className={after > deck.budgetDeck ? 'over-budget' : undefined}>{money(after, undefined, 0)}</span> of your {money(deck.budgetDeck, undefined, 0)} budget.</> : null}
           </div>
@@ -229,7 +229,7 @@ function FinishReview({ input, onClose, onBack }: { input: FinishInput; onClose:
           {balance}
           <div className="sheet-actions">
             <button className="btn wide" disabled={!total && !balanceOn.size} onClick={accept}>Add {total} Cards{balanceOn.size ? `, ${balanceOn.size} Swap${balanceOn.size > 1 ? 's' : ''}` : ''}</button>
-            <div className="muted small center">“Undo Finish” on the Deck tab (or ↺ while swiping) removes them all in one step.</div>
+            <div className="muted small center">Undo Finish on the Deck tab takes them all back out.</div>
           </div>
         </>
       )}

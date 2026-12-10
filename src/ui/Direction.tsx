@@ -197,7 +197,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
         </div>
         <h2 className="goal-q">What's the idea behind this deck?</h2>
-        <p className="muted small">Bracket 1 is about the deck's idea more than its power. A flavor, a story or an art style. Cards that fit it lead the way.</p>
+        <p className="muted small">A flavor, a story or an art style. Cards that fit lead the way.</p>
         <ConceptForm value={concept} onChange={setConcept} />
         <button className="btn wide" disabled={goalLoading} onClick={async () => {
           setGoalLoading(true);
@@ -273,7 +273,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       <div className="pad direction">
         <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck vision</span></div>
         <h2 className="direction-q">Here's where your deck is headed</h2>
-        <p className="muted small">Your suggestions will lean toward cards like these and the themes below. Tap ★ on a card that's exactly what you want and it counts extra and goes in the deck. Tick Add to Deck for any others you want in the list right now.</p>
+        <p className="muted small">Suggestions lean toward these. ★ a perfect fit to weigh it extra and add it.</p>
         <div className="vision-picks">
           {picks.map((c) => (
             <label key={c.name} className="vision-pick">
@@ -304,12 +304,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
             </label>
           ))}
         </div>
-        {picks.length === 0 && <div className="muted">You skipped every round, so there's no vision yet. That's fine.</div>}
+        {picks.length === 0 && <div className="muted">No picks yet. That's fine.</div>}
         {goal.trim() && <div className="goal-line">“{goal.trim()}”</div>}
         {themeOpts.length > 0 && (
           <>
             <h5>Themes</h5>
-            <p className="muted small theme-hint">We turned on the strongest few. Tap another to add it, or ☆ one to make it count extra. Themes left off still turn up, just less often.</p>
+            <p className="muted small theme-hint">Tap to turn on, ☆ to weigh extra.</p>
             <ThemeChips items={themeOpts.map((o) => ({ key: o.key, label: o.label, on: isOn(o), starred: isStar(o) }))}
               onToggle={(k, on) => setThemeToggle(new Map(themeToggle).set(k, on))}
               onStar={(k, star) => setStarToggle(new Map(starToggle).set(k, star))} />
@@ -336,7 +336,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
       </div>
       <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
-      <p className="muted small center">{round === 0 ? 'Three quick rounds to point your deck in a direction. ' : ''}Tap any that match what you have in mind, or none. Picks aren't added to your deck, they steer what you'll swipe on. ★ means perfect fit. Hold a card for details.</p>
+      <p className="muted small center">Tap any that fit, or none. Picks steer your feed. Hold for details.</p>
       {(
         <div className="direction-row">
           {options.map((c) => (
@@ -364,8 +364,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && <button className="link" onClick={() => { next(); setDone(true); }}>Done</button>}
         </div>
         {extra.length > 0 && <div className="muted small center">Your own: {extra.map((c) => c.name).join(' · ')}</div>}
-        <div className="muted small center">None of These tells the next round to try something different.</div>
-        {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
+                {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
       </div>
       {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); toggle(peek); }}>{selected.has(peek.name) ? 'Unpick' : 'Pick This'}</button><button className="btn ghost" onClick={() => { setPeek(null); toggle(peek, true); }}>★ Perfect Fit</button></>} /></Sheet>}
     </div>
@@ -417,7 +416,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
               );
             })}
           </div>
-          <div className="muted small">Tap a card to star it as a perfect fit. Tap a theme to turn it on or off.</div>
+          <div className="muted small">Tap a card to ★ it, a theme to toggle it.</div>
           <GoalEditor />
           <ConceptEditor />
           {(() => {
@@ -431,7 +430,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
               }} />;
           })()}
         </>
-      ) : <><div className="muted small">No direction set. Pick a few cards to steer suggestions.</div><GoalEditor /><ConceptEditor /></>}
+      ) : <><div className="muted small">No direction set yet.</div><GoalEditor /><ConceptEditor /></>}
     </div>
   );
 }
@@ -501,8 +500,8 @@ export function ConceptForm({ value, onChange, compact = false }: { value: DeckC
           {IDEAS.map((c) => <button key={c} className="chip" onClick={() => onChange({ ...value, text: c })}>{c}</button>)}
         </div>
       )}
-      {words.length > 0 && <div className="muted small">Looking for cards with: {words.join(', ')} (in the name, type, text, flavor text or artist)</div>}
-      <h5>Your Rules <span className="muted small">(optional, only cards that follow them are suggested)</span></h5>
+      {words.length > 0 && <div className="muted small">Looking for: {words.join(', ')}</div>}
+      <h5>Your Rules <span className="muted small">(optional)</span></h5>
       <div className="chips">
         {CONCEPT_RULES.map((r) => <button key={r.key} className={'chip' + (has(r.key) ? ' on' : '')} onClick={() => toggle(r.key)}>{r.label.replace('$', symbol())}</button>)}
       </div>

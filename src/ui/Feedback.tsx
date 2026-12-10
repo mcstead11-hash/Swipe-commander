@@ -11,7 +11,7 @@ declare const __APP_VERSION__: string;
 const appVersion = () => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
 
 const PROMPTS: Record<FeedbackKind, { placeholder: string; hint: string }> = {
-  bug: { placeholder: 'What happened, and what did you expect? Steps to make it happen again help a lot.', hint: 'Every report gets read.' },
+  bug: { placeholder: 'What happened, and what did you expect?', hint: 'Every report gets read.' },
   idea: { placeholder: 'What would make SwipeForge better for you?', hint: 'Every idea gets read.' },
   other: { placeholder: 'Anything on your mind.', hint: '' },
 };
@@ -134,14 +134,14 @@ export function FeedbackForm({ initialKind = 'bug', onSent }: { initialKind?: Fe
 
       <details className="feedback-context muted small">
         <summary>What gets sent along</summary>
-        <p>These details help track things down. No names, decklists, collection or sign-in info.</p>
+        <p>No names, decklists or sign-in info.</p>
         <dl>
           {(Object.keys(context) as (keyof FeedbackContext)[]).map((k) => <div key={k}><dt>{CONTEXT_LABELS[k]}</dt><dd>{context[k]}</dd></div>)}
         </dl>
       </details>
 
-      {!offline && <p className="muted small">{PROMPTS[kind].hint && `${PROMPTS[kind].hint} `}Reports show up publicly on GitHub, so leave out anything private.</p>}
-      {offline && <p className="muted small">Sending from the app isn't switched on yet. Copy your report and text it over instead.</p>}
+      {!offline && <p className="muted small">{PROMPTS[kind].hint && `${PROMPTS[kind].hint} `}Reports are public, so skip anything private.</p>}
+      {offline && <p className="muted small">Sending isn't on yet. Copy it and text it over.</p>}
 
       <div className="row wrap">
         {offline
@@ -163,7 +163,7 @@ export function FeedbackScreen({ onBack }: { onBack: () => void }) {
         <span>Send Feedback</span>
         <span style={{ width: 64 }} aria-hidden />
       </div>
-      <p className="muted">Found a bug, or have an idea? Tell us here. Screenshots help.</p>
+      <p className="muted">Found a bug or have an idea?</p>
       <div className="panel"><FeedbackForm /></div>
     </div>
   );

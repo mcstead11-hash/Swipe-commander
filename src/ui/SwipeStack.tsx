@@ -116,7 +116,7 @@ export function CardZoom({ card, onClose }: { card: Card; onClose: () => void })
 
 /** Small corner stamp for cards on the Commander Game Changers list. */
 export function GcStamp({ small }: { small?: boolean }) {
-  return <span className={'gc-stamp' + (small ? ' small' : '')} title="Game Changer: on the official Commander Game Changers list (counts toward your bracket)">GC</span>;
+  return <span className={'gc-stamp' + (small ? ' small' : '')} title="Game Changer (counts toward your bracket)">GC</span>;
 }
 
 interface Props {

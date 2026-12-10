@@ -68,10 +68,10 @@ export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boole
 /** One line on how the bracket steers picks (shown under the bracket chips). */
 export function bracketHint(bracket: number): string {
   return ({
-    1: 'Fast mana, tutors and Game Changers are pushed way down. Tutors for your theme are fine.',
-    2: 'Game Changers are pushed down, fast mana and tutors a little.',
-    3: 'A few Game Changers and cheap interaction get a small nudge.',
-    4: 'Fast mana, efficient tutors, free spells and Game Changers are favored.',
-    5: 'Fast mana, tutors, free spells and cheap interaction are favored strongly.',
+    1: 'Fast mana, tutors and Game Changers pushed way down.',
+    2: 'Game Changers pushed down.',
+    3: 'A few Game Changers allowed.',
+    4: 'Fast mana, tutors and Game Changers favored.',
+    5: 'Everything fast and efficient, favored strongly.',
   } as Record<number, string>)[bracket] || '';
 }

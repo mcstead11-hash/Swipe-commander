@@ -48,7 +48,7 @@ export function PackagesPanel() {
   const [editing, setEditing] = useState<CardPackage | 'new' | null>(null);
   return (
     <div className="panel">
-      <p className="muted small">Bundles of cards you like to run, like a ramp core or a removal suite. Add one to any deck in one tap from the Deck tab. Only cards in that deck's colors get added.</p>
+      <p className="muted small">Card bundles, like a ramp core, added in one tap from the Deck tab.</p>
       {packages.map((p) => (
         <button key={p.id} className="fav" onClick={() => setEditing(p)}>
           <span>{p.name}</span><span className="muted small">{p.cards.length} cards ›</span>
@@ -106,14 +106,14 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
                     })}
                   </ul>
                 ) : <div className="muted small">Nothing new to add for these colors.</div>}
-                {(plan.notCommon?.length || 0) > 0 && <div className="muted small">Not commons, so left out of this Pauper deck: {plan.notCommon!.join(', ')}</div>}
+                {(plan.notCommon?.length || 0) > 0 && <div className="muted small">Not commons, left out: {plan.notCommon!.join(', ')}</div>}
                 {plan.overBudget.length > 0 && <div className="muted small">Over your per-card cap: {plan.overBudget.join(', ')}</div>}
                 {plan.overDeckBudget && <div className="muted small">{plan.overDeckBudget}</div>}
                 {plan.unknown.length > 0 && <div className="muted small">Not found: {plan.unknown.join(', ')}</div>}
                 <div className="row wrap">
                   <button className="btn" disabled={!plan.add.length} onClick={async () => {
                     await applyPackage(p.name, plan.add.map((c) => c.name));
-                    setDone(`Added ${plan.add.length} cards from ${p.name}. Undo on the Swipe tab takes them back out.`);
+                    setDone(`Added ${plan.add.length} cards from ${p.name}.`);
                     setOpen(null);
                   }}>Add {plan.add.length} cards</button>
                 </div>

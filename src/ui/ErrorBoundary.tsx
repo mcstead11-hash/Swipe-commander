@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
       <div className="app"><main className="content">
         <div className="crash">
           <h2>Something went wrong on this screen</h2>
-          <p className="muted">Your deck is saved. You can head home, or start this step again.</p>
+          <p className="muted">Your deck is saved.</p>
           <div className="row">
             {this.props.onReset && <button className="btn" onClick={() => { this.props.onReset!(); clear(); }}>{this.props.resetLabel || 'Start This Step Again'}</button>}
             <button className="btn ghost" onClick={() => { clear(); this.props.onHome(); }}>Back to Home</button>

@@ -22,14 +22,13 @@ export function HalfwayCheck({ stats, onClose, onRedo }: { stats: DeckStats; onC
   return (
     <Sheet onClose={onClose} title="Halfway There">
       <div className="halfway">
-        <p>You've added {spells} of about {slots} spells. {themes.some((t) => t.inDeck) ? "Here's what your deck is about so far." : 'No clear theme yet, your picks are nicely spread out.'}</p>
+        <p>{spells} of about {slots} spells in. {themes.some((t) => t.inDeck) ? 'Your themes so far:' : 'No clear theme yet.'}</p>
         {themes.length > 0 && <ThemeChips items={themes}
           onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })} />}
         {thin.length > 0 && (
-          <p className="muted small">Still light: {thin.map((t) => `${t.label} (${t.count})`).join(', ')}. The feed keeps looking for {thin.length === 1 ? 'it' : 'them'}.</p>
+          <p className="muted small">Still light: {thin.map((t) => `${t.label} (${t.count})`).join(', ')}.</p>
         )}
-        {themes.length > 0 && <p className="muted small">Lit themes steer your feed. Tap one to lean in or ease off. Nothing gets hidden.</p>}
-        <div className="halfway-actions">
+                <div className="halfway-actions">
           <button className="btn" onClick={onClose}>Looks Right</button>
           {onRedo && <button className="btn ghost" onClick={() => { onClose(); onRedo(); }}>Redo Direction</button>}
         </div>

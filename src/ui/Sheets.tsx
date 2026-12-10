@@ -222,7 +222,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
   const cur = stack[i];
   return (
     <Sheet onClose={onClose} title={`Replace ${original.name}`}>
-      <div className="muted small center">Cards that do the same job at about the same cost. Swipe right to put one in place of {original.name}, left to see the next.</div>
+      <div className="muted small center">Same job, similar cost. Swipe right to swap in for {original.name}.</div>
       <div className="swap-stage">
         {cur ? (
           <SwipeStack
@@ -236,7 +236,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
             }}
           />
         ) : (
-          <div className="empty-note">No more replacements in this role and price range.</div>
+          <div className="empty-note">No more replacements.</div>
         )}
       </div>
       {cur && (

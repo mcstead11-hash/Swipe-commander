@@ -29,7 +29,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
   const summary = preview ? lookingForSummary(preview, tags || []) : { themes: [], tags: [] };
   return (
     <Sheet onClose={onClose} title="What are you looking for?">
-      <p className="muted small">Pick any card that captures what you want. Its themes get perfect-fit weight, so the next cards steer toward it.</p>
+      <p className="muted small">Pick a card that captures what you want. The feed steers toward it.</p>
       {perfect.length > 0 && !preview && (
         <div className="vision-thumbs">
           {perfect.map((n) => { const c = cached(n); return c ? <span key={n} className="thumb-wrap"><CardImage card={c} className="mini" zoom /><span className="mini-star">★</span></span> : null; })}

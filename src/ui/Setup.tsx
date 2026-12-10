@@ -71,7 +71,7 @@ function CardPicker({ label, value, onPick, query, keep }: { label: string; valu
       {typed.length >= 2 && !settled && found === 0 && <div className="muted small picker-note" role="status"><span className="picker-dot" aria-hidden /> Searching…</div>}
       {typed.length >= 2 && settled && found === 0 && (
         <div className="muted small picker-note" role="status">
-          {status.state === 'offline' ? "Couldn't reach the card database. Check your connection and try again." : `No ${noun} Found. Check the spelling or try part of the name.`}
+          {status.state === 'offline' ? "Couldn't reach the card database. Check your connection and try again." : `No ${noun} Found. Try part of the name.`}
         </div>
       )}
       {query && typed.length >= 2 && cards.length > 0 && (
@@ -175,7 +175,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
           onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goLink()} />
         <button className="btn" disabled={busy || !link.trim()} onClick={goLink}>{busy ? '…' : 'Import'}</button>
       </div>
-      {!proxy && site === 'moxfield' && <span className="muted small">Moxfield links need a link proxy, set under Profile &gt; Advanced.</span>}
+      {!proxy && site === 'moxfield' && <span className="muted small">Moxfield links need a proxy (Profile &gt; Advanced).</span>}
       {err && <div className="error">{err}</div>}
       <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
       <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
@@ -287,14 +287,14 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <summary>Advanced options</summary>
             <label className="toggle small pauper-toggle"><input type="checkbox" checked={pauper} onChange={(e) => { setPauper(e.target.checked); setErr(''); if (e.target.checked) setCompanion(undefined); }} />Pauper Commander</label>
             <div className="muted small">{pauper
-              ? 'Commander: any creature printed at uncommon, legendary or not. The other 99: only cards printed at common. No brackets.'
+              ? 'Uncommon creature commander, commons in the 99.'
               : 'Uncommon commander, every other card a common.'}</div>
             {!pauper && <div className="companion-slot">
               {showCompanion
                 ? <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} />
                 : <button className="link small" onClick={() => setShowCompanion(true)}>+ Add a Companion (optional)</button>}
               {companion && companionRule(companion.name) && (
-                <div className="muted small">The feed will only show cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
+                <div className="muted small">Only shows cards that fit: {companionRule(companion.name)!.rule.toLowerCase()}.
                   {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
               )}
             </div>}
@@ -317,7 +317,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
 export const COMBO_LABELS = { off: 'Off', flag: 'Flag', seek: 'Seek' } as const;
 const COMBO_HELP = {
   off: 'Combo pieces get pushed way down.',
-  flag: 'Combo pieces show an ∞ badge naming the partner cards.',
+  flag: 'Combo pieces get an ∞ badge.',
   seek: 'Combo pieces get boosted.',
 };
 export function ComboChips({ value, onChange }: { value: 'off' | 'flag' | 'seek'; onChange: (v: 'off' | 'flag' | 'seek') => void }) {

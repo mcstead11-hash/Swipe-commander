@@ -83,7 +83,7 @@ export function StatsView() {
 
   return (
     <div className="pad">
-      <p className="muted small">{baseline.deckCount ? `Compared with your ${baseline.deckCount} favorite decks.` : 'Compared with typical Commander decks. Import favorite decks on the home screen to use your own.'} Tap a row to see its cards.{a.stats.size < 100 ? ' Light allows for how far along the deck is.' : ''}</p>
+      <p className="muted small">{baseline.deckCount ? `Compared with your ${baseline.deckCount} favorite decks.` : 'Compared with typical Commander decks.'} Tap a row for its cards.</p>
 
       {deck.budgetDeck && stats ? (
         <>
@@ -105,8 +105,8 @@ export function StatsView() {
                 <button className="btn ghost wide" onClick={() => setSwipeRole(r.key)}>Swipe More {r.label}</button>
               </div>
               {r.key === 'wipe' && wipeNote && <p className="muted small">{wipeNote}</p>}
-              {r.key === 'removal' && a.stats.removalFromCounters > 0 && <p className="muted small">Includes {+a.stats.removalFromCounters.toFixed(1)} from counterspells: in blue, each one past the first {tuning.roles.find((x) => x.key === 'counter')?.target ?? 2} counts as half a removal.</p>}
-              {r.conditional.length > 0 && <p className="muted small">Conditional cards only work some of the time (extra land drops, combat triggers, narrow targets), so each counts as half.</p>}
+              {r.key === 'removal' && a.stats.removalFromCounters > 0 && <p className="muted small">Includes {+a.stats.removalFromCounters.toFixed(1)} from extra counterspells.</p>}
+              {r.conditional.length > 0 && <p className="muted small">Conditional cards count as half.</p>}
               {r.cards.length > 0 && <p className="muted small">{r.fromOtags} of {r.cards.length} tagged by Scryfall, the rest read from card text.</p>}
             </div>
           )}
@@ -143,7 +143,7 @@ export function StatsView() {
               )}
             </div>
           ))}
-          <div className="muted small">Guided mode nudges suggestions toward anything missing. Turn it off in Preferences.</div>
+          <div className="muted small">Suggestions nudge toward anything missing.</div>
         </>
       )}
 
@@ -160,7 +160,7 @@ export function StatsView() {
           </button>
         ))}
       </div>
-      <div className="muted small">Average mana value {a.stats.avgMv.toFixed(2)}. Outline = typical curve. Tap a column for its cards.</div>
+      <div className="muted small">Average mana value {a.stats.avgMv.toFixed(2)}. Outline is a typical curve.</div>
       {open?.startsWith('mv:') && (
         <div className="stats-drawer">
           <CardList cards={a.curve.cards[Number(open.slice(3))]} onOpen={setCard} empty="No cards at this mana value" />
@@ -174,7 +174,7 @@ export function StatsView() {
           {c.low && <p className="muted small stats-note">Aim for about {c.want} {colorName(c.color).toLowerCase()} sources{c.heaviest ? `; ${c.heaviest.name} needs ${c.heaviest.pips} pips` : ''}.</p>}
         </div>
       ))}
-      <div className="muted small">Lands count fully, spell/land MDFCs and mana rocks or dorks count half.</div>
+      <div className="muted small">MDFCs, rocks and dorks count half.</div>
 
       {a.types.length > 0 && (
         <>
