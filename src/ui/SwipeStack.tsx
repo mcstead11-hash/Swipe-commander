@@ -240,7 +240,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     struck.current = false;
     setMark(dir === 'right' ? 'yes' : 'no');
     if (navigator.vibrate) navigator.vibrate(dir === 'right' ? [12, 40, 22] : 25);
-    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 300 : 560); // long enough to read the stamp's line
+    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 250 : 320); // long enough to catch the stamp's line
   };
   const commit = (dir: SwipeDir, fromDrag = false, down = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
@@ -251,7 +251,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
       setMode('idle');
       setMark('maybe');
       if (navigator.vibrate) navigator.vibrate(8);
-      go(dir, reduced() ? 220 : 380, down ? 'down' : 'up');
+      go(dir, reduced() ? 150 : 170, down ? 'down' : 'up');
       return;
     }
     if (dir !== 'right' || reduced()) {
@@ -271,7 +271,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
     // Add button: the hammer swings down on its own, onto the card where it sits.
     setHx(0);
     setMode('swing');
-    setTimeout(() => { impact(); setMode('lift'); go(dir, 110); }, 150);
+    setTimeout(() => { impact(); setMode('lift'); go(dir, 50); }, 100);
   };
 
   // Expose button-triggered swipes
@@ -335,7 +335,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   const hammerStyle: React.CSSProperties =
     mode === 'drag' ? { transition: 'none' }
     : mode === 'lift' ? { transform: 'rotate(18deg)', opacity: 0, transition: 'transform .3s ease-out .06s, opacity .25s ease-out .1s' }
-    : mode === 'swing' ? { transform: 'rotate(0deg)', opacity: 1, transition: 'transform .15s cubic-bezier(.55,0,.9,.5), opacity .06s' }
+    : mode === 'swing' ? { transform: 'rotate(0deg)', opacity: 1, transition: 'transform .1s cubic-bezier(.55,0,.9,.5), opacity .05s' }
     : { transform: `rotate(${RAISED}deg)`, opacity: 0 };
   const strikeFx = (
     <div className="strike" aria-hidden style={{ ['--hx' as string]: `${hx}px` }}>

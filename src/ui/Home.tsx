@@ -5,7 +5,7 @@ import type { Deck } from '../data/types';
 import { cached, withPrint } from '../data/cards';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
-import { ProfileButton } from './Profile';
+import { ProfileButton } from './ProfileButton';
 
 export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean) => void }) {
   const { decks, deleteDeck } = useStore();

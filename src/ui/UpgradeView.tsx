@@ -11,7 +11,9 @@ import { useStats } from './hooks';
 import { CardImage, swipeVia } from './SwipeStack';
 import { KeyHint, SwipeStack } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
-import { FinishSheet } from './Finish';
+import { lazyNamed, Lazy } from './lazy';
+
+const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { UpgradeGoalText } from './Setup';
 import { CopyExport } from './CopyExport';
 
@@ -74,7 +76,7 @@ export function UpgradeView() {
       </div>
       <KeyHint left="Keep" right="Swap" up="Add, Cut Later" maybe={false} />
       {deck.history.some((h) => (h.kind === 'upgradePair' && h.accepted) || h.kind === 'finish') && <CopyExport compact />}
-      {finish && <FinishSheet onClose={() => setFinish(false)} />}
+      {finish && <Lazy quiet><FinishSheet onClose={() => setFinish(false)} /></Lazy>}
       {drawer && pair && (
         <div className="drawer-backdrop" onClick={() => setDrawer(false)}>
           <div className="drawer" onClick={(e) => e.stopPropagation()}>

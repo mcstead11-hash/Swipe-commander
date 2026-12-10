@@ -13,7 +13,9 @@ import { useCopyDeck } from './CopyExport';
 import { BuyMissingItems } from './BuyMissing';
 import { LookingForSheet } from './LookingFor';
 import { companionRule, companionBlock } from '../engine/companion';
-import { FinishSheet } from './Finish';
+import { lazyNamed, Lazy } from './lazy';
+
+const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { isStarPick } from '../engine/swipe';
 import { rolesOf } from '../engine/roles';
 import { fmt } from '../engine/stats';
@@ -357,7 +359,7 @@ export function DeckView() {
       {swap && <SwapSheet name={swap} onClose={() => setSwap(null)} />}
       {sheet === 'search' && <SearchSheet onClose={() => setSheet(null)} />}
       {sheet === 'packages' && <ApplyPackageSheet onClose={() => setSheet(null)} />}
-      {sheet === 'finish' && <FinishSheet onClose={() => setSheet(null)} />}
+      {sheet === 'finish' && <Lazy quiet><FinishSheet onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'playtest' && <PlaytestSheet onClose={() => setSheet(null)} />}
       {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>

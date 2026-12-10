@@ -4,16 +4,12 @@ import { useStats } from './hooks';
 import { Home } from './Home';
 import { NewDeck } from './Setup';
 import { SwipeView } from './SwipeView';
-import { StatsView } from './StatsView';
 import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
 import { OverviewView } from './OverviewView';
-import { UpgradeView } from './UpgradeView';
 import { SearchSheet, CommanderSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
-import { ChallengeScreen } from './Challenge';
-import { ProfileScreen } from './Profile';
 import { FeedbackButton, FeedbackScreen } from './Feedback';
 import { notePlace } from '../engine/feedback';
 import { Icon } from './Icons';
@@ -21,10 +17,24 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
-import { CutView } from './CutView';
 import { cutMode } from '../engine/cut';
-import { Intro } from './Intro';
 import { shouldShowIntro } from '../engine/intro';
+import { lazyNamed, Lazy, warmScreens } from './lazy';
+
+// Screens you don't need on first open load on demand (and warm up in the background once the app is idle).
+const loadStats = () => import('./StatsView');
+const loadUpgrade = () => import('./UpgradeView');
+const loadChallenge = () => import('./Challenge');
+const loadProfile = () => import('./Profile');
+const loadCut = () => import('./CutView');
+const loadIntro = () => import('./Intro');
+const loadFinish = () => import('./Finish');
+const StatsView = lazyNamed(loadStats, 'StatsView');
+const UpgradeView = lazyNamed(loadUpgrade, 'UpgradeView');
+const ChallengeScreen = lazyNamed(loadChallenge, 'ChallengeScreen');
+const ProfileScreen = lazyNamed(loadProfile, 'ProfileScreen');
+const CutView = lazyNamed(loadCut, 'CutView');
+const Intro = lazyNamed(loadIntro, 'Intro');
 
 type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
@@ -86,6 +96,7 @@ export function App() {
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
+  useEffect(() => warmScreens([loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro]), []);
   // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
   useEffect(() => keepPagePinned(), []);
@@ -153,16 +164,16 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
   if (!ready) return <div className="loading">Loading…</div>;
-  const fab = intro ? <Intro onDone={closeIntro} /> : <FeedbackButton variant="float" onClick={openFeedback} />;
+  const fab = intro ? <Lazy quiet><Intro onDone={closeIntro} /></Lazy> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
   if (screen === 'new' || screen === 'upgrade')
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
 
   if (screen === 'challenge')
-    return <ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} />;
+    return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} /></Lazy>;
 
   if (screen === 'profile')
-    return <>{fab}<ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} onIntro={() => setIntro(true)} /></>;
+    return <>{fab}<Lazy><ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} onIntro={() => setIntro(true)} /></Lazy></>;
 
   if (screen === 'feedback')
     return <FeedbackScreen onBack={() => setScreen(feedbackFrom === 'feedback' ? 'home' : feedbackFrom)} />;
@@ -186,11 +197,13 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
       <main className="content">
+        <Lazy>
         {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} onEditVision={() => setScreen('direction')} />)}
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
         {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} />}
+        </Lazy>
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
