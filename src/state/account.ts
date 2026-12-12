@@ -6,6 +6,7 @@ import { changedDeckRows, cloudSettings, latestStamp, rowsToSnapshot, type DeckR
 import { useStore } from './store';
 import { mergeSnapshot, type Snap } from './sync';
 import { flushEvents, setEventSender, type AppEvent } from '../engine/events';
+import { cleanUsername, usernameProblem } from '../engine/username';
 
 /**
  * Sign-in accounts. The app works fully signed out; signing in keeps decks and settings
@@ -16,7 +17,7 @@ import { flushEvents, setEventSender, type AppEvent } from '../engine/events';
  * device pulls everything and pushes every local deck, so nothing made signed out is lost.
  */
 
-export interface AccountUser { id: string; name?: string; avatar?: string; email?: string; provider?: string }
+export interface AccountUser { id: string; name?: string; avatar?: string; email?: string; provider?: string; username?: string }
 
 interface AccountState {
   /** guest = the automatic background account every visitor gets (anonymous); the UI treats it as signed out. */
@@ -118,12 +119,12 @@ function onSignedOut() {
 
 async function loadProfile(uid: string) {
   const sb = await client();
-  const { data } = await sb.from('profiles').select('display_name, avatar_url, tier').eq('id', uid).maybeSingle();
+  const { data } = await sb.from('profiles').select('display_name, avatar_url, tier, username').eq('id', uid).maybeSingle();
   if (!data) return;
   const tier: Tier = data.tier === 'supporter' ? 'supporter' : 'free';
   setTier(tier);
   const cur = useAccount.getState().user;
-  set({ tier, user: cur && { ...cur, name: data.display_name || cur.name, avatar: data.avatar_url || cur.avatar } });
+  set({ tier, user: cur && { ...cur, name: data.display_name || cur.name, avatar: data.avatar_url || cur.avatar, username: data.username || undefined } });
 }
 
 export async function signIn(provider: ProviderId) {
@@ -157,8 +158,9 @@ export const passwordSignIn = (email: string, password: string) =>
   run((sb) => sb.auth.signInWithPassword({ email: email.trim(), password }));
 
 /** Returns true when the account still needs its email code. */
-export async function signUp(email: string, password: string): Promise<boolean> {
-  const { data } = await run((sb) => sb.auth.signUp({ email: email.trim(), password }));
+export async function signUp(email: string, password: string, username?: string): Promise<boolean> {
+  const name = username ? cleanUsername(username) : undefined;
+  const { data } = await run((sb) => sb.auth.signUp({ email: email.trim(), password, options: name ? { data: { username: name } } : undefined }));
   // Supabase hides whether an email is taken: a known address comes back with no identities.
   if (data.user && !data.user.identities?.length) throw new Error(friendly('already registered'));
   return !data.session;
@@ -176,6 +178,31 @@ export const verifyCode = (email: string, code: string, kind: CodeKind) =>
   run((sb) => sb.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: kind }));
 
 export const setPassword = (password: string) => run((sb) => sb.auth.updateUser({ password }));
+
+/** Is this @handle free? Taken, reserved or badly formed names come back false. Your own counts as free. */
+export async function usernameAvailable(name: string): Promise<boolean> {
+  const u = cleanUsername(name);
+  if (usernameProblem(u)) return false;
+  const sb = await client();
+  const { data, error } = await sb.rpc('username_available', { name: u });
+  if (error) throw new Error('Couldn’t check that name. Try again.');
+  return data === true;
+}
+
+/** Change your own username (RLS lets each user update only their own row). */
+export async function setUsername(name: string) {
+  const uid = useAccount.getState().user?.id;
+  if (!uid) return;
+  const u = cleanUsername(name);
+  const bad = usernameProblem(u);
+  if (bad) throw new Error(bad);
+  if (!(await usernameAvailable(u))) throw new Error('That username is taken.');
+  const sb = await client();
+  const { error } = await sb.from('profiles').update({ username: u }).eq('id', uid);
+  if (error) throw new Error(error.code === '23505' ? 'That username is taken.' : 'Couldn’t save the username.');
+  const cur = useAccount.getState().user;
+  if (cur) set({ user: { ...cur, username: u } });
+}
 
 /** Profile photo: stored at avatars/<uid>/avatar.webp (public read, owner-only write). */
 export async function uploadAvatar(blob: Blob) {

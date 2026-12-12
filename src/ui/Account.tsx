@@ -3,7 +3,8 @@ import { Sheet } from './Sheets';
 import { toAvatar } from './avatarImage';
 import { accounts, accountsOn } from '../config/accounts';
 import { useStore } from '../state/store';
-import { useAccount, signIn, signOut, deleteAccount, syncAccount, uploadAvatar, removeAvatar, passwordSignIn, signUp, sendCode, verifyCode, setPassword } from '../state/account';
+import { useAccount, signIn, signOut, deleteAccount, syncAccount, uploadAvatar, removeAvatar, passwordSignIn, signUp, sendCode, verifyCode, setPassword, usernameAvailable, setUsername } from '../state/account';
+import { cleanUsername, usernameProblem } from '../engine/username';
 import { Avatar } from './ProfileButton';
 
 const ago = (t?: number) => {
@@ -34,6 +35,7 @@ export function AccountCard() {
         />
         {signedIn ? (
           <>
+            <UsernameEditor />
             <span className="muted small">
               {providerLabel ? `Signed in with ${providerLabel}` : 'Signed in'}
               {acct.syncing ? ' · Syncing…' : acct.syncedAt ? ` · Synced ${ago(acct.syncedAt)}` : ''}
@@ -137,6 +139,8 @@ export function EmailForm({ step, setStep }: { step: Step; setStep: (s: Step) =>
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [code, setCode] = useState('');
+  const [handle, setHandle] = useState('');
+  const check = useUsernameCheck(step === 'signup' ? handle : '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const min = accounts.email.minPassword;
@@ -152,7 +156,7 @@ export function EmailForm({ step, setStep }: { step: Step; setStep: (s: Step) =>
     e.preventDefault();
     if (busy) return;
     if (step === 'signin') void act(async () => { await passwordSignIn(email, pw); });
-    if (step === 'signup') void act(async () => { if (await signUp(email, pw)) go('confirm', `We sent a code to ${email.trim()}.`); });
+    if (step === 'signup') void act(async () => { if (await signUp(email, pw, handle)) go('confirm', `We sent a code to ${email.trim()}.`); });
     if (step === 'confirm') void act(async () => { await verifyCode(email, code, 'signup'); });
     if (step === 'forgot') void act(async () => { await sendCode(email, 'recovery'); go('reset', `We sent a code to ${email.trim()}.`); });
     if (step === 'reset') void act(async () => { await verifyCode(email, code, 'recovery'); await setPassword(pw); });
@@ -161,7 +165,8 @@ export function EmailForm({ step, setStep }: { step: Step; setStep: (s: Step) =>
   const needsEmail = step !== 'confirm' && step !== 'reset';
   const needsPw = step === 'signin' || step === 'signup' || step === 'reset';
   const needsCode = step === 'confirm' || step === 'reset';
-  const ready = (!needsEmail || emailOk) && (!needsPw || (step === 'signin' ? pw.length > 0 : pwOk)) && (!needsCode || code.replace(/\s/g, '').length >= 6);
+  const ready = (!needsEmail || emailOk) && (!needsPw || (step === 'signin' ? pw.length > 0 : pwOk)) && (!needsCode || code.replace(/\s/g, '').length >= 6)
+    && (step !== 'signup' || check.state === 'free');
   const label = { signin: 'Sign In', signup: 'Create Account', confirm: 'Confirm', forgot: 'Send Reset Code', reset: 'Save New Password' }[step];
 
   const tabbed = step === 'signin' || step === 'signup';
@@ -172,6 +177,12 @@ export function EmailForm({ step, setStep }: { step: Step; setStep: (s: Step) =>
           {(['signin', 'signup'] as const).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={step === t} className={step === t ? 'on' : ''} onClick={() => go(t)}>{t === 'signin' ? 'Sign In' : 'Create Account'}</button>
           ))}
+        </div>
+      )}
+      {step === 'signup' && (
+        <div className="username-field">
+          <div className="username-input"><span aria-hidden>@</span><input className="input" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={24} placeholder="Username" aria-label="Username" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase())} /></div>
+          <UsernameNote check={check} />
         </div>
       )}
       {needsEmail && <input className="input" type="email" autoComplete="email" inputMode="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />}
@@ -219,5 +230,69 @@ function PhotoPicker() {
       {msg && <span className="muted small warn">{msg}</span>}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
     </div>
+  );
+}
+
+type Check = { state: 'idle' | 'bad' | 'checking' | 'free' | 'taken' | 'error'; msg?: string };
+
+/** Live check of a typed username: format first, then (after a short pause) whether it's free. */
+function useUsernameCheck(value: string, current?: string): Check {
+  const [check, setCheck] = useState<Check>({ state: 'idle' });
+  useEffect(() => {
+    const u = cleanUsername(value);
+    if (!u) { setCheck({ state: 'idle' }); return; }
+    const bad = usernameProblem(u);
+    if (bad) { setCheck({ state: 'bad', msg: bad }); return; }
+    if (u === current) { setCheck({ state: 'free' }); return; }
+    setCheck({ state: 'checking' });
+    let live = true;
+    const t = setTimeout(() => {
+      usernameAvailable(u).then(
+        (ok) => live && setCheck(ok ? { state: 'free' } : { state: 'taken', msg: 'That username is taken.' }),
+        (e: Error) => live && setCheck({ state: 'error', msg: e.message }),
+      );
+    }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [value, current]);
+  return check;
+}
+
+function UsernameNote({ check }: { check: Check }) {
+  if (check.state === 'idle') return <span className="muted small">3 to 20 letters, numbers or _</span>;
+  if (check.state === 'checking') return <span className="muted small">Checking…</span>;
+  if (check.state === 'free') return <span className="small ok">✓ Available</span>;
+  return <span className="small warn">{check.msg}</span>;
+}
+
+/** Signed-in Profile: your @username, tap to change it. Google and Discord users pick one here. */
+function UsernameEditor() {
+  const current = useAccount((s) => s.user?.username);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const check = useUsernameCheck(editing ? value : '', current);
+  const open = () => { setValue(current || ''); setMsg(''); setEditing(true); };
+  if (!editing) {
+    return current
+      ? <button className="link username-show" onClick={open} aria-label="Change username">@{current}</button>
+      : <button className="link username-show" onClick={open}>Pick a Username</button>;
+  }
+  const changed = cleanUsername(value) !== current;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !changed || check.state !== 'free') return;
+    setBusy(true); setMsg('');
+    try { await setUsername(value); setEditing(false); } catch (err) { setMsg((err as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <form className="username-field" onSubmit={save}>
+      <div className="username-input"><span aria-hidden>@</span><input className="input" autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={24} placeholder="Username" aria-label="Username" value={value} onChange={(e) => setValue(e.target.value.toLowerCase())} /></div>
+      {msg ? <span className="small warn">{msg}</span> : changed ? <UsernameNote check={check} /> : null}
+      <div className="row wrap account-actions">
+        <button className="btn small" type="submit" disabled={busy || !changed || check.state !== 'free'}>{busy ? 'One Sec…' : 'Save'}</button>
+        <button className="btn ghost small" type="button" onClick={() => setEditing(false)}>Cancel</button>
+      </div>
+    </form>
   );
 }
