@@ -7,10 +7,10 @@ import { CollectionImport } from './CollectionImport';
 import { Icon } from './Icons';
 import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
-import { Avatar } from './ProfileButton';
+import { AccountCard, DeleteAccount } from './Account';
 
 /**
- * Profile: the account card on top (a local name for now; sign-in slots in here later),
+ * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
  * then the app-wide settings grouped by what they're for.
  */
 export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => void; onFeedback: () => void; onIntro?: () => void }) {
@@ -27,20 +27,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
         <span style={{ width: 64 }} aria-hidden />
       </div>
 
-      <section className="account-card" aria-label="Account">
-        <Avatar size={56} />
-        <div className="account-body">
-          <input
-            className="account-name"
-            aria-label="Your name"
-            placeholder="Add your name"
-            maxLength={40}
-            value={settings.profileName || ''}
-            onChange={(e) => updateSettings({ profileName: e.target.value || undefined })}
-          />
-          <span className="muted small">Saved on this device.</span>
-        </div>
-      </section>
+      <AccountCard />
 
       <h5>Favorite Decks</h5>
       <FavoriteDecksPanel />
@@ -125,6 +112,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
         <b>Link Proxy</b>
         <p className="muted small">Leave blank to use the built-in one.</p>
         <input className="input" inputMode="url" placeholder={`Using ${tuning.network.corsProxy.replace(/^https:\/\//, '').replace(/\/\?url=$/, '')}`} value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
+        <DeleteAccount />
       </div>
     </div>
   );
