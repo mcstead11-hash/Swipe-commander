@@ -163,7 +163,7 @@ export interface Deck {
   themeSteer?: Record<string, 'enabler' | 'payoff'>;
   mode: 'build' | 'upgrade';
   upgradeGoal?: string;
-  /** Made from the Challenge wheels; cheated = a wheel was dragged onto a pick. Shown as a flair on the deck tile. */
+  /** Made from the Challenge wheels; cheated = a wheel was dragged off its roll or spun alone (not one clean Both spin). Shown as a flair on the deck tile. */
   challenge?: { cheated?: boolean };
   /** Bracket 1 concept: the idea behind the deck (flavor, story, art) and self-imposed rules that limit the pool. */
   concept?: DeckConcept;
