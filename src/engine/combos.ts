@@ -2,9 +2,13 @@ import { tuning } from '../config/tuning';
 import type { Deck } from '../data/types';
 import type { Combo } from '../sources/spellbook';
 
-/** Only 2-3 card combos (and only infinite ones, if configured). */
+/**
+ * Only 2-3 card combos (and only infinite ones, if configured). Every piece must be a named card:
+ * a combo that also needs "a permanent castable for {C}" can't be confirmed from the list, so it's left out.
+ */
 export function relevantCombos(combos: Combo[]): Combo[] {
   return combos.filter((c) =>
+    c.legal !== false && !c.templates &&
     c.cards.length >= 2 && c.cards.length <= tuning.combos.maxCards &&
     (!tuning.combos.infiniteOnly || c.produces.some((p) => /infinite/i.test(p))));
 }

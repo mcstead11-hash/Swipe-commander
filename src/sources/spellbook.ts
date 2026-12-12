@@ -1,13 +1,22 @@
 import type { CardSource, Candidate, SourceContext } from './types';
 import { getJson, withProxy } from '../data/http';
-import { relevantCombos } from '../engine/combos';
+import { comboPieces } from '../engine/combos';
 
 /** Commander Spellbook: cards that complete a combo with what's already in the deck. */
 
 const URL = 'https://backend.commanderspellbook.com/find-my-combos';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export interface Combo { cards: string[]; produces: string[] }
+export interface Combo {
+  cards: string[];
+  produces: string[];
+  /** Unnamed pieces ("a permanent castable for {C}"): count toward size, but we can't tell if the deck has one. */
+  templates?: number;
+  /** How many Commander Spellbook decks run it (for picking which one to show). */
+  popularity?: number;
+  /** false when the combo isn't Commander-legal. */
+  legal?: boolean;
+}
 export interface ComboResult { included: Combo[]; almost: Combo[]; /** false when Commander Spellbook couldn't be reached */ available?: boolean }
 
 let lastKey = '';
@@ -32,10 +41,14 @@ export async function findCombos(commanders: string[], main: string[], proxy?: s
   const toCombo = (v: any): Combo => ({
     cards: (v.uses || []).map((u: any) => u.card?.name).filter(Boolean),
     produces: (v.produces || []).map((p: any) => p.feature?.name || p.name).filter(Boolean),
+    templates: (v.requires || []).reduce((n: number, r: any) => n + (r.quantity || 1), 0),
+    popularity: typeof v.popularity === 'number' ? v.popularity : undefined,
+    legal: v.legalities?.commander !== false,
   });
+  const byPopularity = (a: Combo, b: Combo) => (b.popularity ?? 0) - (a.popularity ?? 0);
   const result: ComboResult = {
-    included: (json?.results?.included || []).map(toCombo),
-    almost: (json?.results?.almostIncluded || []).map(toCombo),
+    included: (json?.results?.included || []).map(toCombo).sort(byPopularity),
+    almost: (json?.results?.almostIncluded || []).map(toCombo).sort(byPopularity),
     available: !!json?.results,
   };
   if (result.available) { lastKey = key; lastResult = result; } // a failure is retried next time
@@ -45,18 +58,9 @@ export async function findCombos(commanders: string[], main: string[], proxy?: s
 async function combosFor(ctx: SourceContext): Promise<Candidate[]> {
   const main = ctx.deck.cards.filter((c) => c.board === 'main').map((c) => c.name);
   if (!main.length) return [];
-  const { almost: all } = await findCombos(ctx.deck.commanders, main, ctx.settings.corsProxy);
-  const almost = relevantCombos(all); // 2-3 card infinites only
-  const have = new Set([...main, ...ctx.deck.commanders]);
-  const out = new Map<string, Candidate>();
-  for (const combo of almost) {
-    const missing = combo.cards.filter((n) => !have.has(n));
-    if (missing.length !== 1) continue;
-    const name = missing[0];
-    const cand = out.get(name) || { name, signals: { 'spellbook.combo': 1 }, reasons: [] };
-    out.set(name, cand);
-  }
-  return [...out.values()];
+  const { almost } = await findCombos(ctx.deck.commanders, main, ctx.settings.corsProxy);
+  // 2-3 card infinites the deck is one card away from
+  return [...comboPieces(almost, ctx.deck).keys()].map((name) => ({ name, signals: { 'spellbook.combo': 1 }, reasons: [] }));
 }
 
 export const spellbookSource: CardSource = {
