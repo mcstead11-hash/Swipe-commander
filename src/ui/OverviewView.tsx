@@ -20,6 +20,7 @@ import { lazyNamed, Lazy } from './lazy';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { relevantCombos, comboMode } from '../engine/combos';
+import { BracketWhyBody } from './BracketWhy';
 
 export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
   const { deck, stats } = useStats();
@@ -28,6 +29,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const site = settings.deckSite ?? 'moxfield';
   const [copied, setCopied] = useState('');
   const [finishing, setFinishing] = useState(false);
+  const [why, setWhy] = useState(false);
   if (!deck || !stats) return null;
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
@@ -80,8 +82,9 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <div className="muted small">{bracketHint(deck.bracket)}</div>
         <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
           {status.within ? `Within bracket ${deck.bracket}.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
-          <div className="muted small">Game Changers: {stats.gameChangers.length}{stats.gameChangers.length ? ` (${stats.gameChangers.join(', ')})` : ''}</div>
+          <button className="link small bwhy-toggle" onClick={() => setWhy(!why)} aria-expanded={why}>Why Bracket {deck.bracket}? {why ? '▴' : '▾'}</button>
         </div>
+        {why && <div className="bwhy-inline"><BracketWhyBody deck={deck} stats={stats} /></div>}
         </>
       )}
 

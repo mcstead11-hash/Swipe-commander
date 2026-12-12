@@ -1453,3 +1453,25 @@ button.combo-pill:active { transform: scale(.96); }
 .copy-step button { width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2); font-size: 20px; line-height: 1; }
 .copy-step button:disabled { opacity: 0.35; }
 .copy-step b { min-width: 28px; text-align: center; font-size: 18px; }
+
+/* Bracket pill that explains itself (Deck tab header) + Overview "Why Bracket N?" */
+.bracket-pill { all: unset; cursor: pointer; padding: 1px 7px; margin: -1px -7px; border-radius: 999px; color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; }
+.bracket-pill b { color: #fff; font-weight: 700; }
+.bracket-pill:hover, .bracket-pill[aria-expanded="true"] { background: rgba(255,255,255,.16); }
+.bracket-pill:focus-visible { outline: 2px solid var(--accent); }
+.bracket-pill::after { content: 'ⓘ'; margin-left: 4px; opacity: .65; font-size: 11px; }
+.bwhy-scrim { position: fixed; inset: 0; z-index: 60; }
+.bwhy-pop { position: fixed; z-index: 61; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow-2); color: var(--text); font-size: 13.5px; cursor: default; }
+.bwhy-title { font-weight: 600; font-size: 15px; }
+.bwhy-verdict { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.bwhy-verdict.over, .bwhy-verdict.under { color: var(--accent); font-weight: 600; }
+.bwhy-list { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; gap: 6px; }
+.bwhy-list li { padding: 6px 8px; border-radius: 9px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.bwhy-list li.deciding { background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+.bwhy-row { display: flex; justify-content: space-between; gap: 8px; }
+.bwhy-cards { margin-top: 2px; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.bwhy-tag { margin-top: 3px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
+.bwhy-move { margin-top: 4px; font-size: 12.5px; line-height: 1.35; }
+.bwhy-foot { margin-top: 6px; }
+.bwhy-toggle { display: block; margin-top: 4px; padding: 0; }
+.bwhy-inline { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
