@@ -26,6 +26,7 @@ import { money } from '../engine/budget';
 import { tuning } from '../config/tuning';
 import { ManaCost } from './Mana';
 import { Icon } from './Icons';
+import { BracketPill } from './BracketWhy';
 
 /* ---------- grouping (like a deck site: by type, mana value or job) ---------- */
 
@@ -308,7 +309,7 @@ export function DeckView() {
             <span><b>{fmt(stats.lands)}</b> Lands</span>
             <span><b>{stats.avgMv.toFixed(2)}</b> Avg MV</span>
             {stats.price > 0 && <span><b>{money(stats.price, undefined, 0)}</b></span>}
-            {isPauper(deck) ? <span><b>Pauper</b> Commander</span> : <span>Bracket <b>{deck.bracket}</b></span>}
+            {isPauper(deck) ? <span><b>Pauper</b> Commander</span> : <BracketPill deck={deck} stats={stats} />}
           </div>
         </div>
       </header>
