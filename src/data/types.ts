@@ -148,6 +148,8 @@ export interface Deck {
   themePrompts?: Record<string, { n: number; at: number }>; // "You keep picking X" declined (✕ or timed out) n times, with at = deck cards in that theme then
   /** Cut mode: cards you chose to keep while cutting down to 100 (cleared once the deck is back to 100). */
   cutKept?: string[];
+  /** Where an imported deck came from (`moxfield:<publicId>` / `archidekt:<id>`), so a profile import skips decks already here. */
+  importedFrom?: string;
   /** Themes read from an imported list, shown once on the swipe screen ("Reading your deck: ..."); cleared when it closes. */
   importRead?: string[];
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)

@@ -1133,6 +1133,13 @@ export const tuning = {
     maxPages: 400, // safety stop: ~40k distinct cards on Moxfield
     pageDelayMs: 250, // pause between pages so big collections don't get rate-limited
   },
+  /** Whole-profile import (Upgrade or Finish > Import a Whole Profile). engine/profileImport.ts */
+  profileImport: {
+    pageSize: 100, // decks per list page
+    maxPages: 10, // safety stop: the newest 1,000 decks
+    pageDelayMs: 300, // pause between list pages
+    deckDelayMs: 600, // pause between deck imports so neither site gets hammered
+  },
 };
 
 export interface BracketRule {
