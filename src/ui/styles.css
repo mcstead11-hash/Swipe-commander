@@ -1180,6 +1180,11 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .menu-choice .seg { align-self: flex-start; }
 .menu-choice .seg button { padding: 7px 11px; }
 .deck-note { display: block; margin: 0 2px 6px; }
+.deck-types { display: flex; gap: 6px; overflow-x: auto; margin: 0 -14px 8px; padding: 0 14px 2px; scrollbar-width: none; }
+.deck-types::-webkit-scrollbar { display: none; }
+.deck-types .chip { flex: none; padding: 5px 11px; font-size: 13px; color: var(--muted); }
+.deck-types .chip b { color: var(--text); font-weight: 600; margin-left: 2px; }
+.deck-types .chip.on, .deck-types .chip.on b { color: var(--accent-ink); }
 .deck-hint { margin: 4px 2px 0; text-align: center; }
 .group-empty { margin: 2px 10px 8px; }
 
