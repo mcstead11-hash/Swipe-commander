@@ -1,3 +1,4 @@
+import { Pic } from './picture';
 import { commanderQueryFor, isPauperCommander } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
 import { useEffect, useState } from 'react';
@@ -78,7 +79,7 @@ function CardPicker({ label, value, onPick, query, keep }: { label: string; valu
         <div className="pick-grid">
           {cards.map((c) => (
             <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
-              {c.images[0] ? <img src={c.images[0]} alt={c.name} loading="lazy" draggable={false} /> : <span className="pick-fallback">{c.name}</span>}
+              <Pic src={c.images[0]} alt={c.name} loading="lazy" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />
             </button>
           ))}
         </div>
@@ -129,7 +130,7 @@ function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; va
           <div className="pick-grid">
             {options.map((c) => (
               <button key={c.name} className="pick-card" onClick={() => onPick(c)} title={`${c.name}: ${companionRule(c.name)?.rule || ''}`}>
-                {c.images[0] ? <img src={c.images[0]} alt={c.name} loading="lazy" draggable={false} /> : <span className="pick-fallback">{c.name}</span>}
+                <Pic src={c.images[0]} alt={c.name} loading="lazy" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />
               </button>
             ))}
           </div>
