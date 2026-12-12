@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { heuristicRoles, rolesOf, wipesCreatures } from '../src/engine/roles';
 import { card } from './fixtures';
+import { tuning } from '../src/config/tuning';
 
 const c = (name: string, oracle: string, typeLine = 'Sorcery') => card(name, { oracle, typeLine });
 const yes = [
@@ -30,7 +31,6 @@ describe('board wipes mean creature wipes', () => {
   });
   it.each(no.map((x) => [x.name, x]))('%s is not a board wipe', (_, x) => {
     expect(wipesCreatures(x)).toBe(false);
-    expect(rolesOf(x)).not.toContain('wipe');
   });
   it('the text heuristic and the filter agree on classic wipes', () => {
     expect(rolesOf(yes[0])).toContain('wipe');
@@ -38,17 +38,21 @@ describe('board wipes mean creature wipes', () => {
   });
 });
 
-describe('mass interaction and graveyard hate (Matt 2026-11-29)', () => {
-  it('sweepers that skip creatures, fogs and attack taxes count as mass interaction', () => {
-    expect(rolesOf(no[0])).toContain('mass'); // Fade from History
-    expect(rolesOf(no[1])).toContain('mass'); // Multani's Decree
-    expect(rolesOf(c('Fog', 'Prevent all combat damage that would be dealt this turn.', 'Instant'))).toContain('mass');
-    expect(rolesOf(c('Propaganda', "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.", 'Enchantment'))).toContain('mass');
-    expect(rolesOf(yes[0])).not.toContain('mass'); // a creature wipe stays a board wipe
+describe('mass interaction (one role since 2026-12-12) and graveyard hate (Matt 2026-11-29)', () => {
+  it('creature wipes, sweepers that skip creatures, fogs and attack taxes all count as Mass Interaction', () => {
+    expect(rolesOf(yes[0])).toContain('wipe');
+    expect(rolesOf(no[0])).toContain('wipe'); // Fade from History
+    expect(rolesOf(no[1])).toContain('wipe'); // Multani's Decree
+    expect(rolesOf(c('Fog', 'Prevent all combat damage that would be dealt this turn.', 'Instant'))).toContain('wipe');
+    expect(rolesOf(c('Propaganda', "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.", 'Enchantment'))).toContain('wipe');
+    expect(rolesOf(no[3])).not.toContain('wipe'); // Doom Blade: spot removal
+  });
+  it('there is one bar for it, not two', () => {
+    expect(tuning.roles.filter((r) => /wipe|mass/i.test(r.key + r.label)).map((r) => r.label)).toEqual(['Mass Interaction']);
   });
   it('graveyard hate is its own role', () => {
     expect(rolesOf(no[4])).toContain('gyhate'); // Rest in Peace
-    expect(rolesOf(no[4])).not.toContain('mass');
+    expect(rolesOf(no[4])).not.toContain('wipe');
     expect(rolesOf(c('Relic of Progenitus', '{T}: Target player exiles a card from their graveyard.\n{1}, Exile Relic of Progenitus: Exile all graveyards. Draw a card.', 'Artifact'))).toContain('gyhate');
   });
 });

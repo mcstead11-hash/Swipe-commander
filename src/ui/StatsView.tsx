@@ -25,7 +25,7 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
 }
 
 const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
-const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'wipes', mass: 'mass', counter: 'counters' };
+const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'mass interaction', counter: 'counters' };
 
 function CardList({ cards, onOpen, empty = 'None yet', dim }: { cards: Card[]; onOpen: (n: string) => void; empty?: string; dim?: readonly string[] }) {
   if (!cards.length) return <p className="muted small stats-empty">{empty}</p>;
