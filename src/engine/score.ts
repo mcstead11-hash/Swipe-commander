@@ -530,12 +530,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
-  // Combos (2-3 card infinites)
+  // Combos (2-3 card infinites). Only Seek pulls combo pieces up; Flag just marks them, Off pushes them down.
+  const mode = comboMode(ctx.deck);
+  if (mode !== 'seek') delete signals['spellbook.combo'];
   const combos = ctx.comboMap?.get(card.name);
   if (combos?.length) {
-    const mode = comboMode(ctx.deck);
     const partners = combos[0].cards.filter((n) => n !== card.name).join(' + ');
-    if (mode === 'off') { signals.comboOff = 1; delete signals['spellbook.combo']; }
+    if (mode === 'off') signals.comboOff = 1;
     if (mode === 'seek') signals.comboSeek = 1;
     full && reasons.unshift(`Completes an infinite combo with ${partners}${combos[0].produces[0] ? ` (${combos[0].produces[0]})` : ''}`);
   }

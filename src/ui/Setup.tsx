@@ -354,9 +354,9 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
 
 export const COMBO_LABELS = { off: 'Off', flag: 'Flag', seek: 'Seek' } as const;
 const COMBO_HELP = {
-  off: 'Combo pieces get pushed way down.',
-  flag: 'Combo pieces get an ∞ badge.',
-  seek: 'Combo pieces get boosted.',
+  off: 'Cards that finish a combo with your deck get pushed way down.',
+  flag: 'Cards that finish a combo with your deck get an ∞ badge.',
+  seek: 'Cards that finish a combo with your deck get boosted.',
 };
 export function ComboChips({ value, onChange }: { value: 'off' | 'flag' | 'seek'; onChange: (v: 'off' | 'flag' | 'seek') => void }) {
   return (

@@ -360,6 +360,17 @@ describe('combo setting', () => {
     expect(score('off')).toBeLessThan(score('flag'));
     expect(score('seek')).toBeGreaterThan(score('flag'));
   });
+  it('flag only marks: no pull-up from the combo source, and nothing for combos the deck is not one card from', () => {
+    const base = deck({ comboMode: 'flag' });
+    const pool = { name: 'Piece B', signals: { 'spellbook.combo': 1, 'edhrec.inclusion': 0.2 }, reasons: [] };
+    const plain = { name: 'Piece B', signals: { 'edhrec.inclusion': 0.2 }, reasons: [] };
+    const ctx = { deck: base, stats: deckStats(base), baseline, settings };
+    // Sol Ring isn't in the deck, so Piece B doesn't finish anything: no badge, no boost
+    expect(comboPieces([three], base).has('Piece B')).toBe(false);
+    expect(scoreCard(pb, pool, ctx).score).toBe(scoreCard(pb, plain, ctx).score);
+    const seek = { ...base, comboMode: 'seek' as const };
+    expect(scoreCard(pb, pool, { ...ctx, deck: seek }).score).toBeGreaterThan(scoreCard(pb, plain, { ...ctx, deck: seek }).score);
+  });
 });
 
 import { tidyReasons, themeNames } from '../src/engine/score';
