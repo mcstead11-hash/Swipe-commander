@@ -1410,3 +1410,5 @@ body:has(.sheet-backdrop) .feedback-fab { display: none; }
 .username-field .ok { color: var(--yes); }
 .username-field .warn { color: var(--warn, #e0a050); }
 .username-show { align-self: flex-start; font-weight: 600; padding: 0; }
+.profile-foot { text-align: center; padding: 20px 0 8px; }
+.profile-foot a { text-decoration: underline; }
