@@ -1424,3 +1424,5 @@ body:has(.sheet-backdrop) .feedback-fab { display: none; }
 .pi-progress { width: 100%; height: 4px; }
 .pi-summary { margin: 4px 0 0; }
 .pi-failed { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.profile-foot { text-align: center; padding: 20px 0 8px; }
+.profile-foot a { text-decoration: underline; }
