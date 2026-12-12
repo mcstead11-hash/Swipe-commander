@@ -422,6 +422,12 @@ select.input { appearance: none; }
 .goal-chips { margin: 12px 0; }
 .goal-line { font-style: italic; color: var(--muted); margin: 6px 0; }
 .goal-step .subhead { justify-content: space-between; }
+.direction-screen .subhead, .goal-step .subhead { white-space: nowrap; gap: 6px; }
+.skip-to-swipe { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 359px) {
+  .direction-screen .subhead, .goal-step .subhead { font-size: 14px; gap: 4px; }
+  .skip-to-swipe { white-space: normal; text-align: right; line-height: 1.15; flex-shrink: 1; }
+}
 
 /* Challenge */
 .challenge-tile { display: flex; gap: 12px; align-items: center; width: 100%; margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; border: 1px dashed var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: inherit; text-align: left; font: inherit; cursor: pointer; }
