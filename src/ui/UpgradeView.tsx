@@ -69,8 +69,8 @@ export function UpgradeView() {
         overlay={loading ? <Loader progress={loadProgress} /> : <div className="empty-note">No more swaps for this goal.</div>}
       />
       <div className="swipe-buttons">
-        <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo last action">↺</button></Cap>
         <Cap label="Keep"><button className="round" onClick={() => swipeVia('left')} disabled={!pair} title="Keep your card, skip this swap">✕</button></Cap>
+        <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo last action">↺</button></Cap>
         <Cap label="Add only"><button className="round small" onClick={() => swipeVia('up')} disabled={!pair} aria-label="Add, cut later" title="Add now, choose a cut later">＋</button></Cap>
         <Cap label="Swap"><button className="round yes" onClick={() => swipeVia('right')} disabled={!pair} title="Swap: cut the card above, add this one">✓</button></Cap>
       </div>

@@ -67,8 +67,8 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         </div>
       )}
       <div className="swipe-buttons">
-        <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo">↺</button></Cap>
         <Cap label="Cut"><button className="round" onClick={() => swipeVia('left')} aria-label="Cut" title="Cut it to the Maybe Deck (swipe left)" disabled={!cur}>✂</button></Cap>
+        <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo">↺</button></Cap>
         <Cap label="Keep"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Keep" title="Keep it (swipe right)" disabled={!cur}>✓</button></Cap>
       </div>
       <KeyHint left="Cut" right="Keep" maybe={false} />

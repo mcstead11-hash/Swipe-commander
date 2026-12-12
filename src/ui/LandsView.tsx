@@ -75,12 +75,12 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           overlay={<div className="empty-note">No more nonbasic lands to suggest.</div>}
         />
         <div className="swipe-buttons">
-          <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo">↺</button></Cap>
           <Cap label="Skip"><button className="round" onClick={() => swipeVia('left')} aria-label="Skip" disabled={!cur}>✕</button></Cap>
+          <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo">↺</button></Cap>
           <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>?</button></Cap>
           <Cap label="Add"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" disabled={!cur}>✓</button></Cap>
         </div>
-        <KeyHint up="Maybe" maybe={false} />
+        <KeyHint />
       </div>
       {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
     </div>
