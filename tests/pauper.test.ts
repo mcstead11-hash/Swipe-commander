@@ -136,12 +136,42 @@ describe('Pauper Commander printings', () => {
 describe('Pauper Commander printings in the swipe feed', () => {
   it('knows which cards still need their common printing looked up', async () => {
     const { pdhPrintKnown, needPauperLegality } = await import('../src/data/cards');
-    seedCards([card('Boros Signet', { rarity: 'uncommon' }), card('Ghost Card', { rarity: 'common', pdhPrintAt: 5, pdhPrint: null })]);
+    seedCards([card('Boros Signet', { rarity: 'uncommon' }), card('Ghost Card', { rarity: 'common', pdhPrintAt: Math.max(Date.now(), Date.UTC(2026, 11, 12, 16)), pdhPrint: null })]);
     needPauperLegality(true, ['Caparocti Sunborn']);
     try {
       expect(pdhPrintKnown(card('Boros Signet'))).toBe(false);
       expect(pdhPrintKnown(card('Ghost Card'))).toBe(true); // looked up, no paper common: keeps its default printing
       expect(pdhPrintKnown(card('Mountain'))).toBe(true);
     } finally { needPauperLegality(false); }
+  });
+});
+
+describe('Pauper Commander printing lookup races', () => {
+  const orig = globalThis.fetch;
+  it('still finds the printing when the cached card is replaced while the search runs (Boros Signet)', async () => {
+    const { tuning } = await import('../src/config/tuning');
+    const { refreshPdhPrints, cached } = await import('../src/data/cards');
+    tuning.network.retryBaseMs = 1;
+    tuning.network.scryfallDelayMs = 0;
+    tuning.network.scryfallLimitedGapMs = 0;
+    seedCards([card('Boros Signet', { set: 'tdc', rarity: 'uncommon', images: ['tdc.jpg'] })]);
+    globalThis.fetch = (async () => {
+      // A background refresh swaps in a fresher copy of the card mid-search.
+      seedCards([card('Boros Signet', { set: 'tdc', rarity: 'uncommon', images: ['tdc.jpg'], priceUsd: 2 })]);
+      const raw = { object: 'card', id: 'cmr-signet', name: 'Boros Signet', oracle_id: 'bs', set: 'cmr', collector_number: '334', rarity: 'common', type_line: 'Artifact', legalities: {}, keywords: [], image_uris: { normal: 'cmr.jpg' }, prices: { usd: '0.60' } };
+      return new Response(JSON.stringify({ data: [raw], has_more: false }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      await refreshPdhPrints(['Boros Signet'], [], 'usd', Date.UTC(2026, 11, 13));
+      expect(cached('Boros Signet')!.pdhPrint?.set).toBe('cmr');
+      expect(cached('Boros Signet')!.priceUsd).toBe(2); // written onto the fresher copy
+    } finally { globalThis.fetch = orig; }
+  });
+
+  it('asks again about "no common printing" answers saved before the fix', async () => {
+    const { pdhPrintKnown, needPauperLegality } = await import('../src/data/cards');
+    seedCards([card('Old None', { pdhPrint: null, pdhPrintAt: Date.UTC(2026, 11, 10) })]);
+    needPauperLegality(true, []);
+    try { expect(pdhPrintKnown(card('Old None'))).toBe(false); } finally { needPauperLegality(false); }
   });
 });
