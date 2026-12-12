@@ -52,6 +52,13 @@ export function withPrint(c: Card, p: Printing | null | undefined): Card {
     artist: p.artist ?? c.artist, flavorText: p.flavorText ?? c.flavorText, scryfallUri: p.scryfallUri || c.scryfallUri,
     priceUsd: p.priceUsd, priceEur: p.priceEur ?? null };
 }
+/** Has this card's PDH printing been looked up (or does it not need one)? */
+export function pdhPrintKnown(c: Card): boolean {
+  const latest = mem.get(norm(c.name)) || c;
+  if (isBasic(c.name)) return true;
+  return (pauperCommanders.has(norm(c.name)) ? latest.pdhCmdrPrintAt : latest.pdhPrintAt) !== undefined;
+}
+
 /** The card as it should look right now: its PDH printing while a Pauper Commander deck is open, else as is. */
 export function shown(c: Card): Card {
   if (!pauperLegality) return c;
@@ -70,7 +77,7 @@ const printOf = (t: Card, number?: string): Printing => ({
  * tuning.budget.priceMaxAgeDays. Cards with no such paper printing (an MTGO-only common) keep their
  * default printing. Returns how many cards changed.
  */
-export async function refreshPdhPrints(names: string[], commanders: string[] = [], cur: Currency = 'usd', now = Date.now(), onBatch?: () => void): Promise<number> {
+export async function refreshPdhPrints(names: string[], commanders: string[] = [], cur: Currency = 'usd', now = Date.now(), onBatch?: () => void, fetchOpts: FetchOpts = { background: true }): Promise<number> {
   const maxAge = tuning.budget.priceMaxAgeDays * 86400e3;
   const cmdrs = new Set(commanders.map(norm));
   let changed = 0;
@@ -94,7 +101,7 @@ export async function refreshPdhPrints(names: string[], commanders: string[] = [
       let answered = true;
       try {
         while (url) {
-          const res = await scryfallFetch(url, undefined, { background: true });
+          const res = await scryfallFetch(url, undefined, fetchOpts);
           if (!res.ok) { answered = res.status === 404; break; }
           const json: any = await res.json();
           for (const raw of json.data || []) {

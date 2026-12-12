@@ -303,12 +303,15 @@ export const useStore = create<Store>((set, get) => {
       if (!current()) return abandon();
       set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore });
       get().refreshCombos();
-      lowPrices(d);
       // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
+      // Those printings carry their own prices, so the general cheapest-printing pass is skipped (it would only
+      // queue ahead of them). Commanders go first; the swipe stack looks up the cards it is about to show itself.
       if (isPauper(d)) {
-        const names = [...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
-        refreshPdhPrints(names, d.commanders, currency(), Date.now(), () => { if (current()) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
-      }
+        const bump = () => { if (current()) set({ poolVersion: get().poolVersion + 1 }); };
+        refreshPdhPrints([], d.commanders, currency(), Date.now(), bump, {}).catch(() => undefined);
+        const names = [...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)].filter((n) => !d.commanders.includes(n));
+        refreshPdhPrints(names, [], currency(), Date.now(), bump).catch(() => undefined);
+      } else lowPrices(d);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }

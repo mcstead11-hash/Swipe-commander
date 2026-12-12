@@ -132,3 +132,16 @@ describe('Pauper Commander printings', () => {
     }
   });
 });
+
+describe('Pauper Commander printings in the swipe feed', () => {
+  it('knows which cards still need their common printing looked up', async () => {
+    const { pdhPrintKnown, needPauperLegality } = await import('../src/data/cards');
+    seedCards([card('Boros Signet', { rarity: 'uncommon' }), card('Ghost Card', { rarity: 'common', pdhPrintAt: 5, pdhPrint: null })]);
+    needPauperLegality(true, ['Caparocti Sunborn']);
+    try {
+      expect(pdhPrintKnown(card('Boros Signet'))).toBe(false);
+      expect(pdhPrintKnown(card('Ghost Card'))).toBe(true); // looked up, no paper common: keeps its default printing
+      expect(pdhPrintKnown(card('Mountain'))).toBe(true);
+    } finally { needPauperLegality(false); }
+  });
+});

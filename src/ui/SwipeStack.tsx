@@ -1,4 +1,5 @@
-import { shown } from '../data/cards';
+import { shown, pauperView, pdhPrintKnown, refreshPdhPrints } from '../data/cards';
+import { currency } from '../engine/budget';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Card, SwipeDir } from '../data/types';
@@ -194,10 +195,21 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
   useEffect(() => { setFly(null); setMark(null); drag.current = { x: 0, y: 0 }; setActive(false); setDir(null); struck.current = false; }, [card?.name]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
+  // Pauper Commander: look up the common printing of this card and the next few right away (ahead of the
+  // background pass over the whole pool), so the feed shows commons from the first card.
+  const [, printsFound] = useState(0);
+  const pdhKey = pauperView() ? [card, ...upcoming.slice(0, tuning.feed.lookahead)].filter((c): c is Card => !!c && !pdhPrintKnown(c)).map((c) => c.name).join('|') : '';
+  useEffect(() => {
+    if (!pdhKey) return;
+    let live = true;
+    refreshPdhPrints(pdhKey.split('|'), [], currency(), Date.now(), undefined, {}).then((n) => { if (live && n) printsFound((x) => x + 1); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [pdhKey]);
+
   // Preload the next few images, decoded, so a new card never waits on the network or the decoder.
   useEffect(() => {
-    for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of c.images.slice(0, 1)) warm(src);
-  }, [upcoming]);
+    for (const c of upcoming.slice(0, tuning.feed.lookahead)) for (const src of shown(c).images.slice(0, 1)) warm(src);
+  }, [upcoming, pdhKey]);
 
   /** The hammer lands: flash, sparks, buzz, shake, and the card squashes. */
   const impact = () => {
