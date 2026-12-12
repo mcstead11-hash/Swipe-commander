@@ -12,6 +12,8 @@ import { importVision } from '../engine/importThemes';
 import { featureLabels } from '../engine/score';
 import { parseText, importUrl, isDeckLink, isUnfinishedImport, importedCount, SITE_INFO, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
+import { isProfileLink } from '../engine/profileImport';
+import { ProfileImport } from './ProfileImport';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
 
@@ -140,7 +142,7 @@ function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; va
   );
 }
 
-export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) {
+export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) => void; onProfile?: (input: string) => void }) {
   const proxy = useStore((s) => s.settings.corsProxy || tuning.network.corsProxy);
   const site = useStore((s) => s.settings.deckSite ?? 'moxfield');
   const [link, setLink] = useState('');
@@ -156,6 +158,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
     setErr('');
     const t = link.trim();
     if (!t) return;
+    if (onProfile && isProfileLink(t)) return onProfile(t);
     if (!isDeckLink(t)) return setErr(`That doesn't look like a deck link. Try a ${SITE_INFO[site].label} link or paste the list below.`);
     setBusy(true);
     const res = await importUrl(t, proxy);
@@ -166,6 +169,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
     setErr('');
     const t = text.trim();
     if (!t) return;
+    if (onProfile && /^\S+$/.test(t) && isProfileLink(t)) return onProfile(t);
     if (/^https?:\/\//.test(t) && isDeckLink(t)) { setLink(t); setText(''); return void importUrl(t, proxy).then(done); }
     done(parseText(t));
   };
@@ -182,6 +186,9 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
       <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
       <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
       <button className="btn ghost" disabled={busy || !text.trim()} onClick={goText}>Import List</button>
+      {onProfile && (
+        <button className="btn ghost wide pi-entry" onClick={() => onProfile('')}><Icon name="user" size={18} />Import a Whole Profile<Icon name="chevron" size={16} /></button>
+      )}
     </div>
   );
 }
@@ -205,6 +212,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [imported, setImported] = useState<ParsedDeck | null>(null);
   const [err, setErr] = useState('');
   const [starting, setStarting] = useState(false);
+  const [profile, setProfile] = useState<string | null>(null);
   // An imported list under 100 cards is a deck to finish: build mode (the swipe feed), not the Upgrade goal page.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
@@ -259,7 +267,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     const created = createDeck({
       name: imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : commanders.join(' + '),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? goal : undefined,
-      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined,
+      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
       vision: deckMode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
         ? [
@@ -275,10 +283,12 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     await openDeck();
   };
 
+  if (profile !== null) return <div className="pad setup"><ProfileImport initial={profile} onBack={() => setProfile(null)} onDone={onCancel} /></div>;
+
   return (
     <div className="pad setup">
       <div className="subhead"><button className="link home-btn" onClick={onCancel} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>{mode === 'build' ? 'New Deck' : 'Upgrade or Finish a Deck'}</span></div>
-      {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} />}
+      {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} onProfile={setProfile} />}
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>

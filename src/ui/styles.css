@@ -1410,5 +1410,19 @@ body:has(.sheet-backdrop) .feedback-fab { display: none; }
 .username-field .ok { color: var(--yes); }
 .username-field .warn { color: var(--warn, #e0a050); }
 .username-show { align-self: flex-start; font-weight: 600; padding: 0; }
+
+/* Import a whole profile (ui/ProfileImport.tsx) */
+.pi-entry { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
+.pi { display: flex; flex-direction: column; gap: 10px; }
+.pi .chips { margin: 4px 0 0; }
+.pi-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pi-rows li { padding-right: 12px; }
+.pi-rows li:not(.on) { opacity: .55; }
+.pi-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; display: block; }
+.pi-check { flex: none; width: 20px; height: 20px; accent-color: var(--accent); pointer-events: none; }
+.pi-go { position: sticky; bottom: 12px; margin-top: 4px; }
+.pi-progress { width: 100%; height: 4px; }
+.pi-summary { margin: 4px 0 0; }
+.pi-failed { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .profile-foot { text-align: center; padding: 20px 0 8px; }
 .profile-foot a { text-decoration: underline; }

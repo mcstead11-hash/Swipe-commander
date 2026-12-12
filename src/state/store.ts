@@ -239,7 +239,7 @@ export const useStore = create<Store>((set, get) => {
         companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
-        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,
+        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom,
       };
       const settings = get().settings;
       set({ decks: [d, ...get().decks], currentDeckId: d.id, ...(settings.startedAt ? {} : { settings: { ...settings, startedAt: Date.now() } }) });

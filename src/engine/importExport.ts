@@ -8,6 +8,8 @@ export interface ParsedDeck {
   companion?: string;
   cards: { name: string; qty: number }[];
   maybe: { name: string; qty: number }[];
+  /** `moxfield:<publicId>` / `archidekt:<id>` for a link import (saved as the deck's importedFrom). */
+  source?: string;
 }
 
 /** Cards in an import's main deck, commanders counted once. */
@@ -79,6 +81,7 @@ async function fetchDeckJson(url: string, proxy: string): Promise<any | null> {
 }
 
 export function isDeckLink(s: string) {
+  // (moxfield.com/users/… and archidekt.com/u/… are whole profiles: engine/profileImport.ts)
   return /moxfield\.com\/decks\/|archidekt\.com\/(api\/)?decks\//.test(s);
 }
 
@@ -97,13 +100,14 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
       companion: board(boards.companions)[0]?.name,
       cards: board(boards.mainboard),
       maybe: board(boards.maybeboard),
+      source: `moxfield:${json.publicId || mox[1]}`,
     };
   }
   const arch = url.match(/archidekt\.com\/(?:api\/)?decks\/(\d+)/);
   if (arch) {
     const json = await fetchDeckJson(`https://archidekt.com/api/decks/${arch[1]}/`, proxy);
     if (!json) return { error: `Couldn't reach Archidekt${proxy.trim() ? '' : ' (a link proxy may help: Home > Collection & sync)'}. ${ARCHIDEKT_HELP}` };
-    const out: ParsedDeck = { name: json.name || 'Archidekt deck', commanders: [], cards: [], maybe: [] };
+    const out: ParsedDeck = { name: json.name || 'Archidekt deck', commanders: [], cards: [], maybe: [], source: `archidekt:${arch[1]}` };
     const excludedCats = new Set((json.categories || []).filter((c: any) => c.includedInDeck === false).map((c: any) => c.name));
     for (const e of json.cards || []) {
       const name = e.card?.oracleCard?.name || e.card?.name;
