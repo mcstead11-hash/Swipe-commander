@@ -53,3 +53,11 @@ describe('SwipeForge email accounts', () => {
     expect(accounts.email.minPassword).toBeGreaterThanOrEqual(8);
   });
 });
+
+import { squareCrop } from '../src/ui/avatarImage';
+describe('profile photo crop', () => {
+  it('takes the centered square', () => {
+    expect(squareCrop(400, 300)).toEqual({ sx: 50, sy: 0, side: 300 });
+    expect(squareCrop(300, 500)).toEqual({ sx: 0, sy: 100, side: 300 });
+  });
+});
