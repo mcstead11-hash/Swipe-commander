@@ -1,4 +1,5 @@
 import type { Deck } from '../data/types';
+import { comboMode } from './combos';
 
 /**
  * Lean activity log for macro insights across all users (Matt 2026-12-12): swipes, adds, decks made
@@ -29,7 +30,7 @@ export function deckContext(d?: Deck) {
   return {
     deck_id: d.id,
     commander: d.commanders.join(' + ') || undefined,
-    data: { spice: d.spice, bracket: d.bracket, mode: d.mode, format: d.format ?? 'commander', size: deckCount(d) },
+    data: { spice: d.spice, bracket: d.bracket, mode: d.mode, format: d.format ?? 'commander', combos: comboMode(d), size: deckCount(d) },
   };
 }
 

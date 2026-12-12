@@ -11,6 +11,7 @@ import { scryfallFailures } from '../data/http';
 import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
+import { comboPieces } from '../engine/combos';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, otagsOf } from '../engine/roles';
 import { learn } from '../engine/score';
@@ -366,8 +367,9 @@ export const useStore = create<Store>((set, get) => {
       set({ settings: r.settings });
       const ac = dir === 'right' && sc ? autoCutBasic(r.deck, sc, get().identity) : { deck: r.deck };
       const before = deck()!;
+      const combo = comboPieces(get().combos.almost, before).has(name) || undefined; // completes a 2-3 card infinite
       mutateDeck(() => ac.deck);
-      logEvent('swipe', deck(), { card: name, data: { dir, strong, land: sc?.isLand, quality: grades?.quality, fit: grades?.fit } });
+      logEvent('swipe', deck(), { card: name, data: { dir, strong, land: sc?.isLand, quality: grades?.quality, fit: grades?.fit, combo } });
       noteFull(before);
       if (ac.cut) set({ landNote: { text: basicCutNote(ac.cut), at: Date.now() } });
       if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }

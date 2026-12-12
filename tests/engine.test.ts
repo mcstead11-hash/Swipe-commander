@@ -338,6 +338,12 @@ describe('combo setting', () => {
   it('keeps only 2-3 card infinites', () => {
     expect(relevantCombos([inf, three, four, finite])).toEqual([inf, three]);
   });
+  it('leaves out combos that need an unnamed piece or are not Commander-legal', () => {
+    // Live shape: Hullbreaker Horror + Sol Ring also needs "a permanent castable for {C}"
+    const templ = { cards: ['Cmdr', 'Piece A'], produces: ['Infinite mana'], templates: 1 };
+    const banned = { cards: ['Cmdr', 'Piece A'], produces: ['Infinite mana'], legal: false };
+    expect(relevantCombos([templ, banned, inf])).toEqual([inf]);
+  });
   it('maps missing pieces and names partners', () => {
     const d = deck({ cards: [{ name: 'Sol Ring', qty: 1, board: 'main', addedBy: 'swipe' }] });
     const m = comboPieces([inf, three, four, finite], d);
@@ -373,5 +379,19 @@ describe('why this card text', () => {
     const c = card('Burnham', { typeLine: 'Legendary Creature — Human Officer', oracle: 'Trample\nLandfall — Whenever a land you control enters, deal 1 damage to each opponent.' });
     expect(themeNames(['sub:human', 'kw:trample', 'kw:trample'], c)).toEqual([]);
     expect(themeNames(['sub:human'], c, 3, true)).toEqual(['Human']);
+  });
+});
+
+import { pendingEvents, clearEvents, logEvent } from '../src/engine/events';
+describe('combo insights', () => {
+  it('every event carries the deck combo setting', () => {
+    clearEvents();
+    logEvent('deck_created', deck({ comboMode: 'seek' }));
+    logEvent('swipe', deck(), { card: 'X', data: { dir: 'right', combo: true } });
+    const [a, b] = pendingEvents();
+    expect(a.data?.combos).toBe('seek');
+    expect(b.data?.combos).toBe('flag');
+    expect(b.data?.combo).toBe(true);
+    clearEvents();
   });
 });
