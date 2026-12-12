@@ -1372,3 +1372,4 @@ body:has(.sheet-backdrop) .feedback-fab { display: none; }
 .signin-head h3 { margin: 6px 0 0; font: 800 21px/1.2 var(--display); }
 .signin-head p { margin: 0; }
 .signin-provider { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.panel > .rule:first-child { display: none; }
