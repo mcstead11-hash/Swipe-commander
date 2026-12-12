@@ -26,7 +26,7 @@ function Pills({ d }: { d: Deck }) {
       {isPauper(d) ? <span className="deck-pill pauper" title="Pauper Commander: uncommon commander, commons in the 99">Pauper</span> : <span className="deck-pill">Bracket {d.bracket}</span>}
       {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
       {d.challenge && (
-        <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, and a wheel was dragged' : 'Made from a Challenge spin'}>
+        <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, not one clean spin of both wheels' : 'Made from a Challenge spin'}>
           <Icon name="dice" size={12} />{d.challenge.cheated ? 'Cheater' : 'Challenge'}
         </span>
       )}
