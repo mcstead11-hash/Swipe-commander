@@ -20,7 +20,7 @@ const versionFile = (): Plugin => ({
 // The public address of the site, used in SEO tags, robots.txt, sitemap.xml and
 // llms.txt. Set SITE_URL (a GitHub repo variable, passed in by deploy.yml) to
 // switch to a custom domain; the app itself uses relative paths and runs anywhere.
-const siteUrl = (process.env.SITE_URL || 'https://mcstead11-hash.github.io/Swipe-commander/').replace(/\/?$/, '/');
+const siteUrl = (process.env.SITE_URL || 'https://getswipeforge.com/').replace(/\/?$/, '/');
 
 const siteUrlFiles = (): Plugin => {
   let outDir = 'dist';
