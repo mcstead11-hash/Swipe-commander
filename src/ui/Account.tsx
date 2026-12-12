@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { toAvatar } from './avatarImage';
 import { accounts, accountsOn } from '../config/accounts';
 import { useStore } from '../state/store';
-import { useAccount, signIn, signOut, deleteAccount, syncAccount, passwordSignIn, signUp, sendCode, verifyCode, setPassword } from '../state/account';
+import { useAccount, signIn, signOut, deleteAccount, syncAccount, uploadAvatar, removeAvatar, passwordSignIn, signUp, sendCode, verifyCode, setPassword } from '../state/account';
 import { Avatar } from './ProfileButton';
 
 const ago = (t?: number) => {
@@ -19,7 +20,7 @@ export function AccountCard() {
   const providerLabel = acct.user?.provider === 'email' ? 'Email' : accounts.providers.find((p) => p.id === acct.user?.provider)?.label;
   return (
     <section className="account-card" aria-label="Account">
-      <Avatar size={56} />
+      <PhotoPicker />
       <div className="account-body">
         <input
           className="account-name"
@@ -145,5 +146,34 @@ export function EmailForm() {
         {(step === 'forgot' || step === 'confirm' || step === 'reset') && <button type="button" className="link" onClick={() => go('signin')}>Back to Sign In</button>}
       </div>
     </form>
+  );
+}
+
+/** Tap the avatar to pick a photo. Kept on the device, and on the account when signed in. */
+function PhotoPicker() {
+  const { settings, updateSettings } = useStore();
+  const signedIn = useAccount((s) => s.status === 'signedIn');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pick = async (f?: File) => {
+    if (!f) return;
+    setBusy(true); setMsg('');
+    try {
+      const { dataUrl, blob } = await toAvatar(f);
+      updateSettings({ profilePic: dataUrl });
+      if (signedIn) await uploadAvatar(blob);
+    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+  };
+  return (
+    <div className="photo-picker">
+      <button className="avatar-btn" onClick={() => fileRef.current?.click()} aria-label={settings.profilePic ? 'Change photo' : 'Add a photo'} disabled={busy}>
+        <Avatar size={56} />
+        <span className="avatar-cam" aria-hidden>{busy ? '…' : '+'}</span>
+      </button>
+      {settings.profilePic && <button className="link small" onClick={() => { updateSettings({ profilePic: undefined }); if (signedIn) void removeAvatar(); }}>Remove</button>}
+      {msg && <span className="muted small warn">{msg}</span>}
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+    </div>
   );
 }

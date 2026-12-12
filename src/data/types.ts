@@ -207,7 +207,8 @@ export interface Settings {
   pickCounts: Record<string, number>; // name -> times picked across decks
   rejected?: Record<string, RejectEntry>; // name -> decks you skipped it in (engine/rejected.ts): pushes it down every feed
   gistId?: string;
-  profileName?: string; // local display name until real accounts exist
+  profileName?: string; // display name (synced with the account when signed in)
+  profilePic?: string; // small square photo as a data URL (ui/avatarImage.ts); also uploaded to the account when signed in
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
   guided?: boolean; // Guided mode (default on): deck checks, notes and nudges toward fixing gaps (engine/checks.ts)
   currency?: Currency; // prices and budget caps (default usd)

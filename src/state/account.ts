@@ -156,6 +156,28 @@ export const verifyCode = (email: string, code: string, kind: CodeKind) =>
 
 export const setPassword = (password: string) => run((sb) => sb.auth.updateUser({ password }));
 
+/** Profile photo: stored at avatars/<uid>/avatar.webp (public read, owner-only write). */
+export async function uploadAvatar(blob: Blob) {
+  const uid = useAccount.getState().user?.id;
+  if (!uid) return;
+  const sb = await client();
+  const path = `${uid}/avatar.webp`;
+  const { error } = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: blob.type || 'image/webp', cacheControl: '3600' });
+  if (error) throw new Error('Couldn’t upload the photo.');
+  const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + `?v=${Date.now()}`;
+  await sb.from('profiles').update({ avatar_url: url }).eq('id', uid);
+  const cur = useAccount.getState().user;
+  if (cur) set({ user: { ...cur, avatar: url } });
+}
+
+export async function removeAvatar() {
+  const uid = useAccount.getState().user?.id;
+  if (!uid) return;
+  const sb = await client();
+  await sb.storage.from('avatars').remove([`${uid}/avatar.webp`]);
+  await sb.from('profiles').update({ avatar_url: null }).eq('id', uid);
+}
+
 export async function signOut() {
   const sb = await client();
   await syncAccount().catch(() => undefined); // last changes up first

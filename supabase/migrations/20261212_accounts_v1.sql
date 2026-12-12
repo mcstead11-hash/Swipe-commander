@@ -68,3 +68,17 @@ revoke all on function public.touch_synced_at() from public, anon, authenticated
 -- Keep-alive: .github/workflows/keepalive.yml calls this every 3 days so the free project never pauses.
 create or replace function public.ping() returns int language sql stable security invoker set search_path = '' as $$ select 1 $$;
 grant execute on function public.ping() to anon, authenticated;
+
+-- Profile pictures (2026-12-12): public read, owner-only write in avatars/<uid>/.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 262144, array['image/webp','image/jpeg','image/png'])
+on conflict (id) do nothing;
+create policy "avatar insert own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "avatar update own" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "avatar delete own" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "avatar read own" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
