@@ -8,6 +8,8 @@ import type { Deck } from '../data/types';
 import { cached, withPrint } from '../data/cards';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
+import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
+import { deckStats } from '../engine/stats';
 import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { GetStarted } from './GetStarted';
@@ -21,10 +23,22 @@ function Art({ d, className }: { d: Deck; className: string }) {
   return <div className={className} aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url(${a})` }} />)}</div>;
 }
 
+/** Tag what the cards fit (engine/bracketWhy taggedBracket); falls back to a combo-less check for decks not opened since. */
+function homeBracket(d: Deck): number {
+  const size = d.cards.filter((c) => c.board === 'main').reduce((s, c) => s + c.qty, 0) + d.commanders.length;
+  let cards = d.cardBracket;
+  if (cards === undefined) {
+    if (!d.cards.every((c) => c.board !== 'main' || cached(c.name))) return d.bracket; // cards not loaded: can't tell yet
+    try { cards = bracketWhy(d, deckStats(d), []).cards; } catch { cards = d.bracket; }
+  }
+  return taggedBracket(d.bracket, cards, size);
+}
+const tagTitle = (d: Deck) => (homeBracket(d) === d.bracket ? `Bracket ${d.bracket}` : `Cards fit bracket ${homeBracket(d)} (target ${d.bracket})`);
+
 function Pills({ d }: { d: Deck }) {
   return (
     <>
-      {isPauper(d) ? <span className="deck-pill pauper" title="Pauper Commander: uncommon commander, commons in the 99">Pauper</span> : <span className="deck-pill">Bracket {d.bracket}</span>}
+      {isPauper(d) ? <span className="deck-pill pauper" title="Pauper Commander: uncommon commander, commons in the 99">Pauper</span> : <span className="deck-pill" title={tagTitle(d)}>Bracket {homeBracket(d)}</span>}
       {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
       {d.challenge && (
         <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, not one clean spin of both wheels' : 'Made from a Challenge spin'}>

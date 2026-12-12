@@ -74,6 +74,18 @@ export function bracketWhy(deck: Pick<Deck, 'bracket'>, stats: Stats, combos: Co
   return { picked, cards, factors, up: upLine(cards), down: downLine(cards, all) };
 }
 
+/**
+ * The bracket a deck is tagged with (Home, resume card, Deck header). Matt 2026-12-12: tag what the
+ * cards actually fit, not the bracket picked at setup. Finished decks (100 cards) show what the cards
+ * say. While building, early lists read low, so the tag shows the target unless the cards are already
+ * above it. Brackets 1 and 5 are about intent, so a picked 1 or 5 stays as is. The feed still steers by the pick.
+ */
+export function taggedBracket(picked: number, cardsSay: number, size: number): number {
+  const p = Math.min(5, Math.max(1, Math.round(picked || 3)));
+  if (p === 1 || p === 5) return p;
+  return size >= 100 ? cardsSay : Math.max(p, cardsSay);
+}
+
 /** What would push the cards up, grouped by the bracket each thing lands them in. */
 function upLine(cards: number): string | undefined {
   if (cards >= 4) return 'Cards can\'t tell 4 from 5: 5 is cEDH, built to win fast.';

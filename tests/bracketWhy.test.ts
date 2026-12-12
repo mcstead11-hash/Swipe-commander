@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bracketWhy } from '../src/engine/bracketWhy';
+import { bracketWhy, taggedBracket } from '../src/engine/bracketWhy';
 import type { Combo } from '../src/sources/spellbook';
 
 const none = { gameChangers: [] as string[], massLandDenial: [] as string[], extraTurns: [] as string[], tutors: [] as string[] };
@@ -56,5 +56,21 @@ describe('why a deck sits at its bracket', () => {
     const w = bracketWhy({ bracket: 5 }, { ...none, gameChangers: ['A', 'B', 'C', 'D', 'E'] }, []);
     expect(w.cards).toBe(4);
     expect(w.up).toMatch(/4 from 5/);
+  });
+});
+
+describe('the bracket a deck is tagged with', () => {
+  it('a finished deck shows what its cards fit, not the pick', () => {
+    expect(taggedBracket(3, 2, 100)).toBe(2); // no Game Changers or combos: a 2
+    expect(taggedBracket(2, 4, 100)).toBe(4);
+    expect(taggedBracket(3, 3, 100)).toBe(3);
+  });
+  it('while building, the target shows unless the cards are already above it', () => {
+    expect(taggedBracket(3, 2, 7)).toBe(3);
+    expect(taggedBracket(3, 4, 40)).toBe(4);
+  });
+  it('a picked 1 or 5 stays: those are about intent', () => {
+    expect(taggedBracket(1, 2, 100)).toBe(1);
+    expect(taggedBracket(5, 4, 100)).toBe(5);
   });
 });

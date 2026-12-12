@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { useStats } from './hooks';
+import { useSaveCardBracket } from './BracketWhy';
 import { Home } from './Home';
 import { NewDeck } from './Setup';
 import { SwipeView } from './SwipeView';
@@ -124,6 +125,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
   const openFeedback = () => { setFeedbackFrom(screen); setScreen('feedback'); };
   const { stats } = useStats();
+  useSaveCardBracket(deck, stats);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
   useEffect(() => { if (screen !== 'feedback') notePlace(screen === 'deck' ? `deck/${tab}` : screen); }, [screen, tab]);
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a

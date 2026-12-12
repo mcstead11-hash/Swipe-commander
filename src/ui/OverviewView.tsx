@@ -21,6 +21,7 @@ import { lazyNamed, Lazy } from './lazy';
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { relevantCombos, comboMode } from '../engine/combos';
 import { BracketWhyBody } from './BracketWhy';
+import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
 import { deckName, nicknameOf, NICKNAME_MAX, commanderName } from '../engine/deckName';
 import type { Deck } from '../data/types';
 
@@ -85,7 +86,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         </>
       ) : (
         <>
-        <h5>Bracket</h5>
+        <h5>Target Bracket</h5>
         <div className="chips">
           {[1, 2, 3, 4, 5].map((b) => (
             <button key={b} className={'chip' + (deck.bracket === b ? ' on' : '')} onClick={() => updateDeck({ bracket: b })}>{b}</button>
@@ -95,7 +96,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <div className="muted small">{bracketHint(deck.bracket)}</div>
         <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
           {status.within ? `Within bracket ${deck.bracket}.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
-          <button className="link small bwhy-toggle" onClick={() => setWhy(!why)} aria-expanded={why}>Why Bracket {deck.bracket}? {why ? '▴' : '▾'}</button>
+          <button className="link small bwhy-toggle" onClick={() => setWhy(!why)} aria-expanded={why}>Why Bracket {taggedBracket(deck.bracket, bracketWhy(deck, stats, combos.included).cards, stats.size)}? {why ? '▴' : '▾'}</button>
         </div>
         {why && <div className="bwhy-inline"><BracketWhyBody deck={deck} stats={stats} /></div>}
         </>
