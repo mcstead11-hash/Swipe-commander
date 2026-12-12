@@ -38,8 +38,9 @@ describe('account sync helpers', () => {
   });
 
   it('stays hidden until a provider is set up, and holds no secret key', () => {
-    expect(accountsOn({ ...accounts, providers: accounts.providers.map((p) => ({ ...p, ready: false })) })).toBe(false);
-    expect(accountsOn({ ...accounts, providers: [{ id: 'google', label: 'Google', ready: true }] })).toBe(true);
+    const emailOff = { ...accounts.email, ready: false };
+    expect(accountsOn({ ...accounts, email: emailOff, providers: accounts.providers.map((p) => ({ ...p, ready: false })) })).toBe(false);
+    expect(accountsOn({ ...accounts, email: emailOff, providers: [{ id: 'google', label: 'Google', ready: true }] })).toBe(true);
     expect(accounts.key.startsWith('sb_publishable_')).toBe(true);
   });
 });
