@@ -176,7 +176,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     return <>{fab}<Lazy><ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} onIntro={() => setIntro(true)} /></Lazy></>;
 
   if (screen === 'feedback')
-    return <FeedbackScreen onBack={() => setScreen(feedbackFrom === 'feedback' ? 'home' : feedbackFrom)} />;
+    return <FeedbackScreen withDeck={feedbackFrom === 'deck'} onBack={() => setScreen(feedbackFrom === 'feedback' ? 'home' : feedbackFrom)} />;
 
   if (screen === 'direction' && deck)
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import {
-  buildContext, checkMessage, feedbackReady, reportText, sendFeedback, CONTEXT_LABELS, KIND_LABEL,
+  buildContext, checkMessage, feedbackReady, reportText, sendFeedback, KIND_LABEL,
   type FeedbackContext, type FeedbackKind, type FeedbackPicture,
 } from '../engine/feedback';
 import { Icon } from './Icons';
@@ -44,11 +44,12 @@ async function shrink(file: File): Promise<{ pic: FeedbackPicture; preview: stri
 }
 
 /**
- * The report form: Bug / Idea / Other, a message, up to 3 pictures, and a peek at the app
- * details that go along. If sending isn't switched on yet, it offers to copy the report instead.
+ * The report form: Bug / Idea / Other, a message and up to 3 pictures. App details (engine/feedback.ts)
+ * go along quietly; Matt wants them sent but not shown on the form. If sending isn't switched on yet, it offers to copy the report instead.
  */
-export function FeedbackForm({ initialKind = 'bug', onSent }: { initialKind?: FeedbackKind; onSent?: () => void }) {
-  const deck = useStore((s) => s.decks.find((d) => d.id === s.currentDeckId));
+export function FeedbackForm({ initialKind = 'bug', onSent, withDeck = false }: { initialKind?: FeedbackKind; onSent?: () => void; withDeck?: boolean }) {
+  // Only describe a deck when the report starts from a deck screen; Home and Profile keep the last-opened deck around, which isn't what you're on.
+  const deck = useStore((s) => (withDeck ? s.decks.find((d) => d.id === s.currentDeckId) : undefined));
   const [kind, setKind] = useState<FeedbackKind>(initialKind);
   const [message, setMessage] = useState('');
   const [pics, setPics] = useState<{ pic: FeedbackPicture; preview: string }[]>([]);
@@ -132,13 +133,6 @@ export function FeedbackForm({ initialKind = 'bug', onSent }: { initialKind?: Fe
         </div>
       )}
 
-      <details className="feedback-context muted small">
-        <summary>What gets sent along</summary>
-        <p>No names, decklists or sign-in info.</p>
-        <dl>
-          {(Object.keys(context) as (keyof FeedbackContext)[]).map((k) => <div key={k}><dt>{CONTEXT_LABELS[k]}</dt><dd>{context[k]}</dd></div>)}
-        </dl>
-      </details>
 
       {!offline && <p className="muted small">{PROMPTS[kind].hint && `${PROMPTS[kind].hint} `}Reports are public, so skip anything private.</p>}
       {offline && <p className="muted small">Sending isn't on yet. Copy it and text it over.</p>}
@@ -155,7 +149,7 @@ export function FeedbackForm({ initialKind = 'bug', onSent }: { initialKind?: Fe
 }
 
 /** Full-screen feedback page, opened from Home and Profile. */
-export function FeedbackScreen({ onBack }: { onBack: () => void }) {
+export function FeedbackScreen({ onBack, withDeck }: { onBack: () => void; withDeck?: boolean }) {
   return (
     <div className="pad profile">
       <div className="subhead" style={{ justifyContent: 'space-between' }}>
@@ -164,7 +158,7 @@ export function FeedbackScreen({ onBack }: { onBack: () => void }) {
         <span style={{ width: 64 }} aria-hidden />
       </div>
       <p className="muted">Found a bug or have an idea?</p>
-      <div className="panel"><FeedbackForm /></div>
+      <div className="panel"><FeedbackForm withDeck={withDeck} /></div>
     </div>
   );
 }
