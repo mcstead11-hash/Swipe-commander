@@ -1367,6 +1367,8 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .hm-thumb { flex: none; width: 56px; height: 42px; border-radius: 9px; overflow: hidden; display: flex; background: var(--panel-2); }
 .hm-thumb > span { flex: 1; background: center 25% / cover no-repeat; }
 .hm-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hm-cmdr { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-resume .hm-cmdr { font-size: 13px; color: rgba(255,255,255,.75); text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 .hm-row-body b { font-family: var(--display); font-size: 15.5px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-rows .deck-meta { color: var(--muted); flex-wrap: wrap; row-gap: 3px; }
 .hm-rows .deck-pill { background: var(--panel-2); backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--muted); }

@@ -1,4 +1,5 @@
 import { isPauper } from '../engine/pauper';
+import { nicknameOf, commanderName } from '../engine/deckName';
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import { useAccount } from '../state/account';
@@ -58,6 +59,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
       <Art d={d} className="hm-thumb" />
       <div className="hm-row-body">
         <b>{d.name}</b>
+        {nicknameOf(d) && <span className="hm-cmdr">{commanderName(d.commanders)}</span>}
         <span className="deck-meta">
           {size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
@@ -89,6 +91,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
           <div className="hm-resume-body">
             <span className="hm-eyebrow">Pick up where you left off</span>
             <b className="hm-resume-name">{resume.d.name}</b>
+            {nicknameOf(resume.d) && <span className="hm-cmdr">{commanderName(resume.d.commanders)}</span>}
             <span className="deck-meta">
               <span className="deck-count">{resume.size}/100</span>
               <span className="deck-progress"><span style={{ width: `${resume.size}%` }} /></span>
