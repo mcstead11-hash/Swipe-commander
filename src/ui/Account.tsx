@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { accounts, accountsOn } from '../config/accounts';
 import { useStore } from '../state/store';
-import { useAccount, signIn, signOut, deleteAccount, syncAccount } from '../state/account';
+import { useAccount, signIn, signOut, deleteAccount, syncAccount, passwordSignIn, signUp, sendCode, verifyCode, setPassword } from '../state/account';
 import { Avatar } from './ProfileButton';
 
 const ago = (t?: number) => {
@@ -16,7 +16,8 @@ export function AccountCard() {
   const acct = useAccount();
   const on = accountsOn();
   const signedIn = acct.status === 'signedIn';
-  const providerLabel = accounts.providers.find((p) => p.id === acct.user?.provider)?.label;
+  const providerLabel = acct.user?.provider === 'email' ? 'Email' : accounts.providers.find((p) => p.id === acct.user?.provider)?.label;
+  const [emailOpen, setEmailOpen] = useState(false);
 
   return (
     <section className="account-card" aria-label="Account">
@@ -48,10 +49,12 @@ export function AccountCard() {
           <div className="account-signin" style={{ marginTop: 2 }}>
             <span className="muted small">Sign in to keep your decks on every device.</span>
             <div className="row wrap account-actions">
+              {accounts.email.ready && <button className={'btn small' + (emailOpen ? ' ghost' : '')} disabled={acct.status === 'checking'} onClick={() => setEmailOpen(!emailOpen)}>Email</button>}
               {accounts.providers.filter((p) => p.ready).map((p) => (
                 <button key={p.id} className="btn small" disabled={acct.status === 'checking'} onClick={() => void signIn(p.id)}>{p.label}</button>
               ))}
             </div>
+            {emailOpen && accounts.email.ready && <EmailForm />}
           </div>
         )}
         {acct.error && <span className="muted small warn">{acct.error}</span>}
@@ -76,5 +79,62 @@ export function DeleteAccount() {
       }}>Delete Account</button>
       {msg && <div className="muted small">{msg}</div>}
     </>
+  );
+}
+
+type Step = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset';
+
+/** SwipeForge account: email + password. Confirm and reset go by emailed code. */
+export function EmailForm() {
+  const [step, setStep] = useState<Step>('signin');
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const min = accounts.email.minPassword;
+  const go = (s: Step, m = '') => { setStep(s); setMsg(m); setCode(''); };
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true); setMsg('');
+    try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
+  const pwOk = pw.length >= min;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (step === 'signin') void act(async () => { await passwordSignIn(email, pw); });
+    if (step === 'signup') void act(async () => { if (await signUp(email, pw)) go('confirm', `We emailed a code to ${email.trim()}.`); });
+    if (step === 'confirm') void act(async () => { await verifyCode(email, code, 'signup'); });
+    if (step === 'forgot') void act(async () => { await sendCode(email, 'recovery'); go('reset', `We emailed a code to ${email.trim()}.`); });
+    if (step === 'reset') void act(async () => { await verifyCode(email, code, 'recovery'); await setPassword(pw); });
+  };
+
+  const needsEmail = step !== 'confirm' && step !== 'reset';
+  const needsPw = step === 'signin' || step === 'signup' || step === 'reset';
+  const needsCode = step === 'confirm' || step === 'reset';
+  const ready = (!needsEmail || emailOk) && (!needsPw || (step === 'signin' ? pw.length > 0 : pwOk)) && (!needsCode || code.replace(/\s/g, '').length >= 6);
+  const label = { signin: 'Sign In', signup: 'Create Account', confirm: 'Confirm', forgot: 'Send Reset Code', reset: 'Save New Password' }[step];
+
+  return (
+    <form className="email-form" onSubmit={submit}>
+      {needsEmail && <input className="input" type="email" autoComplete="email" inputMode="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />}
+      {needsCode && <input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="Code from the email" maxLength={12} value={code} onChange={(e) => setCode(e.target.value)} />}
+      {needsPw && (
+        <input className="input" type="password" autoComplete={step === 'signin' ? 'current-password' : 'new-password'}
+          placeholder={step === 'reset' ? `New password (${min}+ characters)` : step === 'signup' ? `Password (${min}+ characters)` : 'Password'}
+          value={pw} onChange={(e) => setPw(e.target.value)} />
+      )}
+      <button className="btn" type="submit" disabled={busy || !ready}>{busy ? 'One Sec…' : label}</button>
+      {msg && <span className="muted small">{msg}</span>}
+      <div className="row wrap email-links">
+        {step === 'signin' && <><button type="button" className="link" onClick={() => go('signup')}>Create Account</button><button type="button" className="link" onClick={() => go('forgot')}>Forgot Password?</button></>}
+        {step === 'signup' && <button type="button" className="link" onClick={() => go('signin')}>I Have an Account</button>}
+        {step === 'confirm' && <button type="button" className="link" disabled={busy} onClick={() => void act(async () => { await sendCode(email, 'signup'); setMsg('New code sent.'); })}>Send a New Code</button>}
+        {step === 'reset' && <button type="button" className="link" disabled={busy} onClick={() => void act(async () => { await sendCode(email, 'recovery'); setMsg('New code sent.'); })}>Send a New Code</button>}
+        {(step === 'forgot' || step === 'confirm' || step === 'reset') && <button type="button" className="link" onClick={() => go('signin')}>Back to Sign In</button>}
+      </div>
+    </form>
   );
 }
