@@ -61,3 +61,18 @@ describe('profile photo crop', () => {
     expect(squareCrop(300, 500)).toEqual({ sx: 0, sy: 100, side: 300 });
   });
 });
+
+import { logEvent, pendingEvents, clearEvents, deckContext } from '../src/engine/events';
+describe('activity log', () => {
+  it('carries deck context but no deck name or personal data', () => {
+    clearEvents();
+    const d = { id: 'd1', name: 'My Secret Deck', commanders: ['Atraxa'], cards: [{ name: 'Sol Ring', qty: 1, board: 'main' }], spice: 3, bracket: 3, mode: 'build' } as unknown as Deck;
+    logEvent('swipe', d, { card: 'Sol Ring', data: { dir: 'right' } });
+    const e = pendingEvents()[0];
+    expect(e).toMatchObject({ kind: 'swipe', deck_id: 'd1', commander: 'Atraxa', card: 'Sol Ring' });
+    expect(e.data).toMatchObject({ dir: 'right', spice: 3, bracket: 3, size: 2 });
+    expect(JSON.stringify(e)).not.toContain('My Secret Deck');
+    expect(deckContext(undefined)).toEqual({});
+    clearEvents();
+  });
+});

@@ -37,7 +37,7 @@ function Pills({ d }: { d: Deck }) {
 export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean) => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const status = useAccount((s) => s.status);
-  const signedOut = accountsOn() && status === 'signedOut';
+  const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
   const closeSignIn = useCallback(() => setSignInOpen(false), []);
   useEffect(() => { if (status === 'signedIn') setSignInOpen(false); }, [status]);

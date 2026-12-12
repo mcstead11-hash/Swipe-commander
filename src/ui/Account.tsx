@@ -48,7 +48,7 @@ export function AccountCard() {
         ) : null}
         {on && !signedIn && (
           <div className="account-signin">
-            <span className="muted small">Saved on this device.</span>
+            <span className="muted small">{acct.status === 'guest' ? 'Backed up. Sign in to use it on any device.' : 'Saved on this device.'}</span>
             <div className="row wrap account-actions">
               <button className="btn small" disabled={acct.status === 'checking'} onClick={() => setSheet(true)}>Sign In</button>
             </div>

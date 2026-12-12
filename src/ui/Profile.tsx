@@ -92,6 +92,10 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
       <div className="panel">
         <b>Intro Tour</b>
                 <button className="btn ghost" onClick={onIntro}>Replay the Intro</button>
+        <hr className="rule" />
+        <b>Privacy</b>
+        <p className="muted small">Your decks and settings are backed up to SwipeForge's server.</p>
+        <a className="btn ghost" href="./privacy.html" target="_blank" rel="noopener">How Your Data Is Used</a>
       </div>
 
       <h5>Feedback</h5>

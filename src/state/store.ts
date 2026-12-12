@@ -23,6 +23,7 @@ import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
+import { logEvent, deckCount } from '../engine/events';
 
 /** Basics and "any number of cards named …" cards can have several copies. */
 const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
@@ -147,6 +148,12 @@ export const useStore = create<Store>((set, get) => {
     }).catch(() => undefined);
   };
 
+  /** Log the moment a deck reaches 100. */
+  const noteFull = (before: Deck) => {
+    const after = deck();
+    if (after && deckCount(before) < 100 && deckCount(after) >= 100) logEvent('deck_full', after);
+  };
+
   const applyLearning = (features: string[], signal: number) => {
     const d = deck()!;
     const s = get().settings;
@@ -236,10 +243,12 @@ export const useStore = create<Store>((set, get) => {
       const settings = get().settings;
       set({ decks: [d, ...get().decks], currentDeckId: d.id, ...(settings.startedAt ? {} : { settings: { ...settings, startedAt: Date.now() } }) });
       persist();
+      logEvent('deck_created', d, { data: { goal: d.vision?.goal?.slice(0, 200), themes: d.vision?.features.slice(0, 8).join(','), challenge: !!d.challenge, budget: !!d.budgetDeck, imported: (d.cards.length > 0) } });
       return d;
     },
 
     deleteDeck(id) {
+      logEvent('deck_deleted', get().decks.find((d) => d.id === id));
       // Remember the delete so a sync from another device doesn't bring the deck back.
       const deletedDecks = { ...(get().settings.deletedDecks || {}), [id]: Date.now() };
       set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId, settings: { ...get().settings, deletedDecks } });
@@ -356,7 +365,10 @@ export const useStore = create<Store>((set, get) => {
       const r = swipeDeck(deck()!, get().settings, name, dir, strong, grades);
       set({ settings: r.settings });
       const ac = dir === 'right' && sc ? autoCutBasic(r.deck, sc, get().identity) : { deck: r.deck };
+      const before = deck()!;
       mutateDeck(() => ac.deck);
+      logEvent('swipe', deck(), { card: name, data: { dir, strong, land: sc?.isLand, quality: grades?.quality, fit: grades?.fit } });
+      noteFull(before);
       if (ac.cut) set({ landNote: { text: basicCutNote(ac.cut), at: Date.now() } });
       if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }
       // Steering pulls in more cards: accepting a card brings its mechanics' other cards into the pool.
@@ -381,6 +393,7 @@ export const useStore = create<Store>((set, get) => {
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
       set({ settings: { ...get().settings, globalAffinity: global, ...(board === 'main' ? { rejected: notePick(get().settings.rejected, card.name) } : {}) } });
       let cut: string | undefined;
+      const before = deck()!;
       mutateDeck((d) => {
         const cards = [...d.cards];
         if (board === 'main') { const m = cards.findIndex((c) => c.name === card.name && c.board === 'maybe'); if (m >= 0) cards.splice(m, 1); }
@@ -394,9 +407,12 @@ export const useStore = create<Store>((set, get) => {
         return ac.deck;
       });
       if (cut) set({ landNote: { text: basicCutNote(cut), at: Date.now() } });
+      logEvent('add', deck(), { card: card.name, data: { by, board } });
+      if (before) noteFull(before);
     },
 
     removeCard(name) {
+      logEvent('remove', deck(), { card: name });
       mutateDeck((d) => {
         const c = d.cards.find((x) => x.name === name);
         if (!c) return d;
@@ -432,6 +448,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     cutCard(name) {
+      logEvent('cut', deck(), { card: name });
       mutateDeck((d) => {
         const dc = d.cards.find((c) => c.name === name && c.board === 'main');
         if (!dc) return d;
@@ -475,6 +492,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       const last = d?.history[d.history.length - 1];
       if (!d || !last) return;
+      logEvent('undo', d, { card: 'name' in last ? (last as { name?: string }).name : undefined, data: { what: last.kind } });
       const L = tuning.learning;
       const reverse = (features: string[], signal: number) => applyLearning(features, -signal);
       let affinity = d.affinity;
@@ -652,16 +670,21 @@ export const useStore = create<Store>((set, get) => {
         const cards = add ? [...x.cards.filter((c) => c.name !== card.name), { name: card.name, qty: 1, board: 'main' as const, addedBy: 'search' as const }] : x.cards;
         return { ...x, cards, vision, affinity, history: [...x.history, { kind: 'superLike', name: card.name, prevVision: d.vision, added: add, features }] };
       });
+      logEvent('love', deck(), { card: card.name, data: { added: addToDeck } });
+      noteFull(d);
       starOtags(card);
     },
 
     applyFinish(adds, cuts = []) {
       if (!adds.length) return;
+      const before = deck();
       mutateDeck((d) => ({
         ...d,
         cards: applyAdds(d.cards, adds, cuts),
         history: [...d.history, { kind: 'finish', before: d.cards, added: adds.reduce((n, a) => n + a.qty, 0) }],
       }));
+      logEvent('finish', deck(), { data: { added: adds.reduce((n, a) => n + a.qty, 0), cut: cuts.length } });
+      if (before) noteFull(before);
     },
 
     replaceAll(p) {
