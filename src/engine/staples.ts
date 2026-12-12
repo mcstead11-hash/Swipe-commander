@@ -31,11 +31,10 @@ export function offThemeStaple(card: Card, signals: Sig): boolean {
 
 /* ---------- Role-aware cap (Matt 2026-11-29) ---------- */
 
-/** How many off-theme staples each core role may take for free at this spice (finish.staples.freeByRole). */
-export function freeAllowance(spice: number): Record<string, number> {
-  const C = tuning.finish.staples;
-  const k = C.freeScaleBySpice[spice] ?? 1;
-  return Object.fromEntries(Object.entries(C.freeByRole).map(([r, n]) => [r, Math.round(n * k)]));
+/** How many off-theme staples each core role may take for free (finish.staples.freeByRole).
+ *  Fixed at every spice level (Matt 2026-12-12); spice only moves the share cap. */
+export function freeAllowance(_spice?: number): Record<string, number> {
+  return { ...tuning.finish.staples.freeByRole };
 }
 
 /** Card draw never counts against the staple cap (but gets no extra priority either). */

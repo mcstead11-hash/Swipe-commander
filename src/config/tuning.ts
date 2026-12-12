@@ -346,10 +346,9 @@ export const tuning = {
       considerTop: 40, // how far down the ranking to look for swaps and alternatives
       // Role-aware (Matt 2026-11-29, from the reference videos): card draw is never capped (but gets no extra
       // priority either). The first few off-theme staples in each core role are free (Swords, Arcane Signet...),
-      // fewer at high spice (freeScaleBySpice, rounded). Past that they count against the share above.
+      // the same at every spice (Matt 2026-12-12). Past that they count against the share above.
       uncappedRoles: ['draw'],
       freeByRole: { removal: 3, ramp: 4, wipe: 2, counter: 2 } as Record<string, number>,
-      freeScaleBySpice: { 1: 1, 2: 1, 3: 1, 4: 0.67, 5: 0.34 } as Record<number, number>,
       // Ramp fit: a ramp card fits when it costs less than the commander (no 3-mana ramp into a 3-drop commander),
       // and land-to-hand fixing ramp (Cultivate, Kodama's Reach) fits only 3+ color decks or decks with
       // fixingTopEnd+ cards at 6+ mana. A misfit ramp staple never gets a free slot, and scores weights.rampMisfit.
