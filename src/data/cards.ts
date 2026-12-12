@@ -52,11 +52,24 @@ export function withPrint(c: Card, p: Printing | null | undefined): Card {
     artist: p.artist ?? c.artist, flavorText: p.flavorText ?? c.flavorText, scryfallUri: p.scryfallUri || c.scryfallUri,
     priceUsd: p.priceUsd, priceEur: p.priceEur ?? null };
 }
+/**
+ * "No such printing" answers saved before 2026-12-12 can be wrong (a lookup raced a cache refresh and
+ * dropped matches, e.g. Boros Signet), so they're asked again; newer ones are kept a day.
+ */
+const PDH_NONE_TRUSTED_FROM = Date.UTC(2026, 11, 12, 16);
+function pdhPrintFresh(c: Card, asCmdr: boolean, now = Date.now()): boolean {
+  const at = asCmdr ? c.pdhCmdrPrintAt : c.pdhPrintAt;
+  const p = asCmdr ? c.pdhCmdrPrint : c.pdhPrint;
+  if (!at) return false;
+  if (!p) return at >= PDH_NONE_TRUSTED_FROM && now - at < 86400e3;
+  return now - at < tuning.budget.priceMaxAgeDays * 86400e3;
+}
+
 /** Has this card's PDH printing been looked up (or does it not need one)? */
 export function pdhPrintKnown(c: Card): boolean {
-  const latest = mem.get(norm(c.name)) || c;
   if (isBasic(c.name)) return true;
-  return (pauperCommanders.has(norm(c.name)) ? latest.pdhCmdrPrintAt : latest.pdhPrintAt) !== undefined;
+  const latest = mem.get(norm(c.name)) || c;
+  return pdhPrintFresh(latest, pauperCommanders.has(norm(c.name)));
 }
 
 /** The card as it should look right now: its PDH printing while a Pauper Commander deck is open, else as is. */
@@ -78,7 +91,6 @@ const printOf = (t: Card, number?: string): Printing => ({
  * default printing. Returns how many cards changed.
  */
 export async function refreshPdhPrints(names: string[], commanders: string[] = [], cur: Currency = 'usd', now = Date.now(), onBatch?: () => void, fetchOpts: FetchOpts = { background: true }): Promise<number> {
-  const maxAge = tuning.budget.priceMaxAgeDays * 86400e3;
   const cmdrs = new Set(commanders.map(norm));
   let changed = 0;
   for (const asCmdr of [true, false]) {
@@ -88,8 +100,7 @@ export async function refreshPdhPrints(names: string[], commanders: string[] = [
       const c = mem.get(norm(n));
       if (!c || seen.has(c.name) || isBasic(c.name) || (!asCmdr && cmdrs.has(norm(c.name)))) continue;
       seen.add(c.name);
-      const at = asCmdr ? c.pdhCmdrPrintAt : c.pdhPrintAt;
-      if (at && now - at < maxAge) continue;
+      if (pdhPrintFresh(c, asCmdr, now)) continue;
       todo.push(c);
     }
     const N = tuning.budget.lowPriceBatch;
@@ -98,6 +109,7 @@ export async function refreshPdhPrints(names: string[], commanders: string[] = [
       const q = `(${batch.map((c) => `!"${frontFace(c.name).replace(/"/g, '')}"`).join(' or ')}) r:${asCmdr ? 'uncommon' : 'common'} game:paper prefer:${cur}-low`;
       let url: string | null = `${API}/cards/search?unique=cards&q=${encodeURIComponent(q)}`;
       const found = new Map<string, Printing>();
+      const byName = new Map(batch.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
       let answered = true;
       try {
         while (url) {
@@ -105,8 +117,9 @@ export async function refreshPdhPrints(names: string[], commanders: string[] = [
           if (!res.ok) { answered = res.status === 404; break; }
           const json: any = await res.json();
           for (const raw of json.data || []) {
-            const c = mem.get(norm(raw.name)) || mem.get(norm(frontFace(raw.name)));
-            if (c && batch.includes(c)) found.set(c.name, printOf(trimCard(raw), raw.collector_number));
+            // Matched by name: the cached card may have been replaced by a fresher copy while this search ran.
+            const c = byName.get(norm(raw.name)) || byName.get(norm(frontFace(raw.name)));
+            if (c) found.set(c.name, printOf(trimCard(raw), raw.collector_number));
           }
           url = json.has_more ? json.next_page : null;
         }
@@ -114,8 +127,9 @@ export async function refreshPdhPrints(names: string[], commanders: string[] = [
         continue; // offline: try again next time
       }
       if (!answered) continue;
-      const updated = batch.map((c) => {
-        const p = found.get(c.name) ?? null;
+      const updated = batch.map((old) => {
+        const c = mem.get(norm(old.name)) || old; // write onto the newest copy, not the one the search started with
+        const p = found.get(old.name) ?? null;
         const was = asCmdr ? c.pdhCmdrPrint : c.pdhPrint;
         if ((was?.id ?? null) !== (p?.id ?? null)) changed++;
         return asCmdr ? { ...c, pdhCmdrPrint: p, pdhCmdrPrintAt: now } : { ...c, pdhPrint: p, pdhPrintAt: now };
