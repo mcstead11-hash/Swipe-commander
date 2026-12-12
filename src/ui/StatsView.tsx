@@ -124,7 +124,7 @@ export function StatsView() {
       </button>
       {open === 'lands' && (
         <div className="stats-drawer">
-          <p className="small">{a.lands.basics} basic, {a.lands.nonbasics} nonbasic{a.lands.mdfcs.length ? `, ${a.lands.mdfcs.length} spell/land MDFC (half a land each)` : ''}.</p>
+          <p className="small">{a.lands.basics} basic, {a.lands.nonbasics} nonbasic{a.lands.mdfcs.length ? `, ${a.lands.mdfcs.length} spell/land MDFC${a.lands.mdfcs.length > 1 ? 's' : ''}` : ''}.</p>
           {a.lands.mdfcs.length > 0 && <CardList cards={a.lands.mdfcs} onOpen={setCard} />}
         </div>
       )}
@@ -176,7 +176,7 @@ export function StatsView() {
           {c.low && <p className="muted small stats-note">Aim for about {c.want} {colorName(c.color).toLowerCase()} sources{c.heaviest ? `; ${c.heaviest.name} needs ${c.heaviest.pips} pips` : ''}.</p>}
         </div>
       ))}
-      <div className="muted small">MDFCs, rocks and dorks count half.</div>
+      <div className="muted small">Rocks and dorks count half.</div>
 
       {a.types.length > 0 && (
         <>

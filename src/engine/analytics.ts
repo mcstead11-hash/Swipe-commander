@@ -54,6 +54,20 @@ function spells(deck: Deck): Card[] {
   return out;
 }
 
+/** True when a card's front face has this type (how Stats and the Deck tab chips count). */
+export const hasType = (c: Card, label: string) => c.typeLine.split(' // ')[0].includes(label);
+
+/** Card type counts (front face, nonland, commanders left out), shared by Stats and the Deck tab chips. */
+export function cardTypes(nonland: Card[], unique: Card[] = [...new Map(nonland.map((c) => [c.name, c])).values()].sort(byMv)): { label: string; count: number; cards: Card[] }[] {
+  return TYPES.map((label) => {
+    const cards = unique.filter((c) => hasType(c, label));
+    return { label, count: cards.reduce((s, c) => s + nonland.filter((x) => x === c).length, 0), cards };
+  }).filter((x) => x.count);
+}
+
+/** The Deck tab's type chips: same numbers as Stats' Card types. */
+export const deckTypeCounts = (deck: Deck) => cardTypes(spells(deck));
+
 export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats: DeckStats = deckStats(deck)): Analytics {
   const t = targets(baseline, stats, identity);
   const nonland = spells(deck);
@@ -102,11 +116,7 @@ export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats
     return { color: c, pips, sources, want: Math.round(want), low: want > 0 && sources / want < tuning.analytics.sourcesLowBelow, heaviest };
   });
 
-  // Card types (front face)
-  const types = TYPES.map((label) => {
-    const cards = unique.filter((c) => c.typeLine.split(' // ')[0].includes(label));
-    return { label, count: cards.reduce((s, c) => s + nonland.filter((x) => x === c).length, 0), cards };
-  }).filter((x) => x.count);
+  const types = cardTypes(nonland, unique);
 
   return {
     stats,

@@ -36,8 +36,8 @@ describe('favorite deck baseline', () => {
     expect(b.deckCount).toBe(2);
     expect(b.roles.draw).toBe(Math.round(3 / 2)); // Harmonize x2 + Mesa; Pentarch Ward is a cantrip
   });
-  it('counts real lands plus half of each MDFC land', () => {
-    expect(b.lands).toBe(Math.round((36 + 0.5 + 34) / 2));
+  it('counts real lands plus each MDFC land', () => {
+    expect(b.lands).toBe(Math.round((36 + 1 + 34) / 2));
   });
   it('does not count land tutors as tutors', () => {
     expect(b.roles.tutor).toBe(Math.round(1 / 2));

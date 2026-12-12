@@ -790,7 +790,7 @@ export const tuning = {
 
   /* ---------- Lands ---------- */
   lands: {
-    mdfcLandValue: 0.5, // a spell // land double-faced card counts as this much of a land
+    mdfcLandValue: 1, // a spell // land double-faced card counts as this much of a land (Matt 2026-12-12: a full land, was 0.5)
     // Land target for every deck (Matt: 38, counting MDFCs and other land sources toward it).
     // Favorite Decks don't change it. Only a very low curve goes lower: once a deck has `lowCurveMinSpells`
     // spells, each `lowCurveStep` of average mana value under `lowCurveBelow` drops one land, down to `minTarget` (Matt: 36 is the low end).
@@ -827,7 +827,7 @@ export const tuning = {
    * Lands live in their own Lands feed, but once the deck is past `startAt` cards (Matt: "past 45/50") the
    * main feed starts mixing in nonbasic lands and spell // land MDFCs, more and more as it fills. The chance
    * a card is a land grows from `startShare` at `startAt` cards to `endShare` at `fullAt`, and never goes over
-   * the share of open slots that still need to be lands (land target minus lands you have, MDFCs count 0.5).
+   * the share of open slots that still need to be lands (land target minus lands you have, MDFCs count as 1).
    * Land slots stop once nonbasics reach `maxNonbasic` of the land target (the rest is left for basics);
    * decks about lands (landfall, lands matter) get `themedMaxNonbasic` instead. A land slot is an MDFC
    * `mdfcShare` of the time, if a good one (in the top `mdfcDepth` of the spell ranking) is around; otherwise

@@ -51,7 +51,7 @@ export function landShare(deck: Deck, stats: DeckStats, identity: readonly strin
 
 /**
  * Spells fill every slot that isn't for lands: the open slots are no more than the lands still needed
- * (MDFCs counting 0.5). Derived from the land target, so 38 lands = 62 cards with the commander.
+ * (MDFCs counting as lands). Derived from the land target, so 38 lands = 62 cards with the commander.
  */
 export function spellsFull(stats: DeckStats): boolean {
   const need = Math.ceil(landTarget(stats) - stats.lands - 1e-9);
@@ -71,7 +71,7 @@ export function onThemeLand(card: Card, deck: Deck, signals: Record<string, numb
 
 /**
  * The "your deck needs lands" nudge: once spells fill every slot that isn't for lands (open slots are no more
- * than lands still needed, MDFCs counting 0.5), how many lands are still missing. Undefined otherwise.
+ * than lands still needed, MDFCs counting as lands), how many lands are still missing. Undefined otherwise.
  */
 export function landsNeeded(stats: DeckStats): number | undefined {
   if (!tuning.landFeed.alert || !spellsFull(stats)) return undefined;

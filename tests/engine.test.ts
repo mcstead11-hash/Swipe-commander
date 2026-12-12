@@ -50,11 +50,11 @@ describe('roles', () => {
 });
 
 describe('stats', () => {
-  it('counts MDFCs as half a land', () => {
+  it('counts MDFCs as a full land', () => {
     const s = deckStats(deck({ cards: [{ name: 'Forest', qty: 10, board: 'main', addedBy: 'lands' }, { name: mdfc.name, qty: 2, board: 'main', addedBy: 'swipe' }] }));
     expect(s.realLands).toBe(10);
     expect(s.mdfcs).toBe(2);
-    expect(s.lands).toBe(11);
+    expect(s.lands).toBe(12);
   });
   it('notes light categories', () => {
     const s = deckStats(deck({ cards: [{ name: 'Harmonize', qty: 1, board: 'main', addedBy: 'swipe' }] }));

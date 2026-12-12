@@ -21,6 +21,7 @@ import { isStarPick } from '../engine/swipe';
 import { maxCopies } from '../engine/copies';
 import { rolesOf } from '../engine/roles';
 import { fmt } from '../engine/stats';
+import { deckTypeCounts, hasType } from '../engine/analytics';
 import { money } from '../engine/budget';
 import { tuning } from '../config/tuning';
 import { ManaCost } from './Mana';
@@ -213,6 +214,7 @@ export function DeckView() {
   const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
   const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode */ } };
   const [filter, setFilter] = useState('');
+  const [typeOnly, setTypeOnly] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const flip = (k: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
@@ -222,7 +224,10 @@ export function DeckView() {
   if (!deck || !stats) return null;
 
   const q = fold(filter);
-  const match = (name: string) => !q || fold(name).includes(q);
+  const ofType = (name: string) => { if (!typeOnly) return true; const c = cached(name); return !!c && !c.isLand && hasType(c, typeOnly); };
+  const match = (name: string) => (!q || fold(name).includes(q)) && ofType(name);
+  const types = deckTypeCounts(deck);
+  const narrowed = !!q || !!typeOnly;
   const main = deck.cards.filter((c) => c.board === 'main' && match(c.name));
   const maybe = deck.cards.filter((c) => c.board === 'maybe' && match(c.name));
   // Commanders live in the art header (tap it to open them), not in the card groups.
@@ -262,14 +267,14 @@ export function DeckView() {
 
   const landSplit = tappedSplit(deck);
   const renderGroup = (g: { key: string; cards: DeckCard[]; count: number }, extra?: string) => {
-    const shut = collapsed.has(g.key) && !q;
+    const shut = collapsed.has(g.key) && !narrowed;
     return (
       <section key={g.key} className={'deck-group' + (extra ? ' ' + extra : '') + (shut ? ' shut' : '')}>
         <button className="group-head" onClick={() => flip(g.key)} aria-expanded={!shut}>
           {g.key === 'Lands' ? (
             <span className="group-title">
               <span className="group-line"><span>{g.key}</span><span className="group-count">{g.count}</span>
-                {landSplit.mdfc > 0 && <span className="group-mdfc" title={`${landSplit.mdfc} spell // land card${landSplit.mdfc > 1 ? 's' : ''} (MDFCs) in your spell groups, each counting as half a land`}>+{landSplit.mdfc} MDFC</span>}
+                {landSplit.mdfc > 0 && <span className="group-mdfc" title={`${landSplit.mdfc} spell // land card${landSplit.mdfc > 1 ? 's' : ''} (MDFCs) in your spell groups, each counting as a land`}>+{landSplit.mdfc} MDFC = {fmt(stats.lands)}</span>}
               </span>
               {landSplit.tapped + landSplit.untapped > 0 && (
                 <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">
@@ -283,7 +288,7 @@ export function DeckView() {
         {!shut && (prefs.layout === 'list'
           ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
           : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
-        {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{q ? 'No matches.' : 'Maybe cards land here.'}</p>}
+        {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{narrowed ? 'No matches.' : 'Maybe cards land here.'}</p>}
       </section>
     );
   };
@@ -336,6 +341,14 @@ export function DeckView() {
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>
       </div>
+      {types.length > 0 && (
+        <div className="deck-types" role="group" aria-label="Card types">
+          {types.map((x) => (
+            <button key={x.label} className={'chip' + (typeOnly === x.label ? ' on' : '')} aria-pressed={typeOnly === x.label}
+              onClick={() => setTypeOnly(typeOnly === x.label ? null : x.label)}>{x.label} <b>{x.count}</b></button>
+          ))}
+        </div>
+      )}
       {copied && <p className="deck-note small" role="status">✓ Copied. Paste it into {siteLabel}.</p>}
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
       {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
@@ -344,8 +357,8 @@ export function DeckView() {
 
       <div className={'deck-groups layout-' + prefs.layout}>
         {groups.map((g) => renderGroup(g))}
-        {q && !groups.length && !maybe.length && <p className="muted small group-empty">No cards match “{filter}”.</p>}
-        {(maybe.length > 0 || !q) && renderGroup(maybeGroup, 'maybe-deck')}
+        {narrowed && !groups.length && !maybe.length && <p className="muted small group-empty">{q ? <>No cards match “{filter}”{typeOnly ? ` in ${typeOnly}` : ''}.</> : `No ${typeOnly} cards.`}</p>}
+        {(maybe.length > 0 || !narrowed) && renderGroup(maybeGroup, 'maybe-deck')}
       </div>
       <p className="muted small deck-hint">Hold a card to find a replacement.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
 
