@@ -48,7 +48,7 @@ export function featureRarity(pool: Card[], rareShare: number, floor: number): (
 export interface Momentum {
   /** Net pull per mechanic, newest swipes weighted most (positive = toward). */
   pull: Map<string, number>;
-  /** Recent accepted cards with their weight and mechanics, for "because you added X". */
+  /** Recent picks (Adds, never Maybes) with their weight and mechanics, for "because you added X" and "You keep picking X". */
   accepts: { name: string; w: number; feats: Set<string> }[];
   idf: (f: string) => number;
   /** Which of your picks' shared traits you want, learned from skips that had some of them but not all (engine/contrast.ts). */
@@ -79,7 +79,10 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
     const w = sign * Math.pow(0.5, age / S.halfLife);
     const feats = new Set(steerFeatures(card));
     for (const f of feats) pull.set(f, (pull.get(f) || 0) + w);
-    if (sign > 0) accepts.push({ name: card.name, w, feats });
+    // Only real picks count as accepts ("You keep picking X", "Because you added X"). A Maybe still nudges the feed
+    // through its pull, but it isn't a pick: three Maybes must never make a theme look like one you keep choosing.
+    const maybe = a.kind === 'swipe' && a.dir === 'up';
+    if (sign > 0 && !maybe) accepts.push({ name: card.name, w, feats });
     age++;
   }
   if (!pull.size) return undefined;

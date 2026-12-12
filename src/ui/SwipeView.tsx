@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
-import { chipLabel, chipKey } from '../engine/score';
+import { chipLabel } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
-import { declinePrompt } from '../engine/steer';
+import { answerPrompt } from '../engine/sidePrompt';
 import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
@@ -22,14 +22,9 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const { stats } = useStats();
   const deck = useDeck();
   const side = feed.side;
-  // yes: add to goal. no (✕): stop prioritizing it. undefined: timed out. ✕ and timeout both count against showing it again.
-  const addSide = (yes?: boolean) => {
-    if (!deck || !side) return;
-    const v = deck.vision || { picks: [], features: [] };
-    const others = (deck.dismissedThemes || []).filter((f) => f !== side.feature);
-    updateDeck(yes
-      ? { vision: { ...v, goalFeatures: [...(v.goalFeatures || []), side.feature], offThemes: v.offThemes?.filter((f) => chipKey(f) !== chipKey(side.feature)) }, dismissedThemes: others }
-      : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
+  // Only Add to Goal changes the deck's themes; ✕ and timing out just count as a decline (engine/steer.ts answerPrompt).
+  const addSide = (answer: 'yes' | 'no' | 'timeout') => {
+    if (deck && side) updateDeck(answerPrompt(deck, side.feature, answer));
   };
   const [details, setDetails] = useState(false);
   const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
@@ -105,10 +100,10 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
       {side && (
         <div className="side-theme">
           <span>You keep picking {chipLabel(side.feature)}.</span>
-          <button className="link" onClick={() => addSide(true)}>Add to Goal</button>
-          <button className="link muted" onClick={() => addSide(false)} aria-label="No thanks">✕</button>
+          <button className="link" onClick={() => addSide('yes')}>Add to Goal</button>
+          <button className="link muted" onClick={() => addSide('no')} aria-label="No thanks">✕</button>
           <div key={side.feature} className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }}
-            onAnimationEnd={() => addSide()} />
+            onAnimationEnd={(e) => { if (e.target === e.currentTarget) addSide('timeout'); }} />
         </div>
       )}
       <div className="swipe-buttons">

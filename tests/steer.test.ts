@@ -131,3 +131,53 @@ describe('definitely yes / definitely not', () => {
     expect(d.cards.find((c) => c.name === 'Donate 0')?.board).toBe('maybe');
   });
 });
+
+describe('"You keep picking X" prompt (Matt 2026-12-12)', () => {
+  it('Maybes never count as picks: three Maybes raise no prompt, three Adds do', async () => {
+    const { momentum, sideTheme } = await import('../src/engine/steer');
+    const { tuning } = await import('../src/config/tuning');
+    const n = tuning.steering.suggestAt;
+    const { cards } = pool();
+    let maybes = deck({ spice: 2 });
+    for (let i = 0; i < n + 2; i++) ({ deck: maybes } = swipeDeck(maybes, settings, `Donate ${i}`, 'up'));
+    const mm = momentum(maybes, cards);
+    expect(mm?.accepts ?? []).toHaveLength(0);
+    expect(sideTheme(maybes, mm, n, true)).toBeUndefined();
+    let adds = deck({ spice: 2 });
+    for (let i = 0; i < n; i++) ({ deck: adds } = swipeDeck(adds, settings, `Donate ${i}`, 'right'));
+    expect(sideTheme(adds, momentum(adds, cards), n, true)?.feature).toMatch(/donate|gifts/);
+    // Mixed: Adds short of the bar plus Maybes still isn't "keep picking".
+    let mixed = deck({ spice: 2 });
+    for (let i = 0; i < n - 1; i++) ({ deck: mixed } = swipeDeck(mixed, settings, `Donate ${i}`, 'right'));
+    for (let i = n; i < n + 3; i++) ({ deck: mixed } = swipeDeck(mixed, settings, `Donate ${i}`, 'up'));
+    expect(sideTheme(mixed, momentum(mixed, cards), n, true)).toBeUndefined();
+  });
+
+  it('a Maybe is never the "Because you added" card', () => {
+    const { cards, cands } = pool();
+    let d = deck({ spice: 2 });
+    ({ deck: d } = swipeDeck(d, settings, 'Donate 0', 'up'));
+    const r = rank(cards, cands, { deck: d, stats: deckStats(d), baseline, settings }, []);
+    expect(r.flatMap((x) => x.reasons).some((t) => t.includes('Because you added Donate 0'))).toBe(false);
+  });
+
+  it('only Add to Goal changes themes; ✕ and timing out leave the vision exactly as it was', async () => {
+    const { answerPrompt } = await import('../src/engine/sidePrompt');
+    const f = 'theme:reanimator';
+    const vision = { picks: ['A'], features: ['theme:tokens'], goalFeatures: ['theme:tokens'], offThemes: [f], starred: [] };
+    const d = deck({ vision });
+    for (const answer of ['no', 'timeout'] as const) {
+      const p = answerPrompt(d, f, answer);
+      expect(p.vision).toBeUndefined();
+      const after = { ...d, ...p };
+      expect(after.vision).toEqual(vision);
+      expect(after.themePrompts?.[f]?.n).toBe(1);
+      expect(after.dismissedThemes?.includes(f) ?? false).toBe(answer === 'no');
+    }
+    const yes = { ...d, ...answerPrompt({ ...d, dismissedThemes: [f] }, f, 'yes') };
+    expect(yes.vision?.goalFeatures).toEqual(['theme:tokens', f]);
+    expect(yes.vision?.offThemes).toEqual([]);
+    expect(yes.dismissedThemes).toEqual([]);
+    expect(yes.themePrompts).toBeUndefined();
+  });
+});
