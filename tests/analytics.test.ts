@@ -38,11 +38,11 @@ describe('deck analytics', () => {
     expect(a.interaction.count).toBe(3); // kill, tagged, wipe
   });
 
-  it('counts lands with MDFCs as half', () => {
+  it('counts lands with MDFCs as full lands', () => {
     expect(a.lands.basics).toBe(10);
     expect(a.lands.nonbasics).toBe(2);
     expect(a.lands.mdfcs.map((c) => c.name)).toEqual(['An Mdfc // An Land']);
-    expect(a.lands.effective).toBe(12.5);
+    expect(a.lands.effective).toBe(13);
   });
 
   it('groups the curve by mana value', () => {
@@ -53,7 +53,7 @@ describe('deck analytics', () => {
   it('flags a color whose sources trail its pips, naming the heaviest card', () => {
     const b = a.colors.find((c) => c.color === 'B')!;
     expect(b.pips).toBe(5);
-    expect(b.sources).toBe(2.5);
+    expect(b.sources).toBe(3);
     expect(b.low).toBe(true);
     expect(b.heaviest?.pips).toBe(2);
   });

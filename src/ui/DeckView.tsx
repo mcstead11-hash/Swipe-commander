@@ -274,7 +274,7 @@ export function DeckView() {
           {g.key === 'Lands' ? (
             <span className="group-title">
               <span className="group-line"><span>{g.key}</span><span className="group-count">{g.count}</span>
-                {landSplit.mdfc > 0 && <span className="group-mdfc" title={`${landSplit.mdfc} spell // land card${landSplit.mdfc > 1 ? 's' : ''} (MDFCs) in your spell groups, each counting as half a land`}>+{landSplit.mdfc} MDFC at ½ = {fmt(stats.lands)} lands</span>}
+                {landSplit.mdfc > 0 && <span className="group-mdfc" title={`${landSplit.mdfc} spell // land card${landSplit.mdfc > 1 ? 's' : ''} (MDFCs) in your spell groups, each counting as a land`}>+{landSplit.mdfc} MDFC = {fmt(stats.lands)}</span>}
               </span>
               {landSplit.tapped + landSplit.untapped > 0 && (
                 <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">

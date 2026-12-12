@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { targets, fmt } from '../engine/stats';
 import { ManaSymbol } from './Mana';
@@ -42,7 +41,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
       <div className="pad tight">
         <div className="land-summary">
           <b>{fmt(stats.lands)}</b> / {want} lands
-          {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''} counted as {fmt(stats.mdfcs * tuning.lands.mdfcLandValue)} land{stats.mdfcs * tuning.lands.mdfcLandValue === 1 ? '' : 's'}</div>}
+          {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''}</div>}
         </div>
         <div className="basics">
           {basics.map((b) => (

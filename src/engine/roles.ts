@@ -51,7 +51,7 @@ const compiled = tuning.roles.map((r) => ({ key: r.key, res: r.patterns.map((p) 
 
 /**
  * Rules text that counts for a spell's roles: for spell // land cards
- * (MDFCs) the land face is left out, since it only counts as half a land.
+ * (MDFCs) the land face is left out, since the land count already covers it.
  */
 export function spellText(card: Card): string {
   const faces = card.oracle.split('\n//\n');

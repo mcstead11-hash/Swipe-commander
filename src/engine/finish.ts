@@ -127,8 +127,6 @@ export function planFinish(input: FinishInput): FinishPlan {
 
   // Lands: the rest of the 100 (only up to the land target when spells ran out,
   // so a thin pool isn't padded with lands), some nonbasics, the rest basics split by pips.
-  // Filling to 100 matters when a spell we just added was a spell // land card: it moves
-  // the land count by half, and capping at the target again would leave the deck at 99.
   const spellsRanOut = adds.length < spellsWanted;
   const landCap = () => Math.max(0, spellsRanOut ? Math.min(100 - stats.size, Math.ceil(t.lands - stats.lands)) : 100 - stats.size);
   let landSlots = landCap();
