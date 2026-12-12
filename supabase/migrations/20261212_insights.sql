@@ -29,6 +29,7 @@ create table insights.card_daily (
   n int not null, users int not null,
   primary key (day, kind, commander, card, dir)
 );
+alter table insights.card_daily enable row level security; -- no policies: only the owner (dashboard) reads it
 
 create or replace function insights.rollup_and_trim() returns void language plpgsql security definer set search_path = '' as $$
 declare cutoff date := (now() - interval '120 days')::date;
@@ -70,7 +71,7 @@ create view insights.cards as
 select card, count(*) filter (where data->>'dir' = 'right') as yes, count(*) filter (where data->>'dir' = 'left') as no,
   round(100.0 * count(*) filter (where data->>'dir' = 'right') / nullif(count(*), 0), 1) as yes_pct,
   count(distinct commander) as commanders, count(distinct user_id) as people
-from public.events where kind = 'swipe' and card is not null group by 1 order by yes + no desc;
+from public.events where kind = 'swipe' and card is not null group by 1 order by count(*) desc;
 
 -- Themes people pick for their decks (from the deck direction when a deck is made).
 create view insights.themes as
@@ -82,11 +83,11 @@ where kind = 'deck_created' and coalesce(data->>'themes','') <> '' group by 1 or
 create view insights.funnel as
 with per_deck as (
   select deck_id, max((data->>'size')::int) as size, count(*) filter (where kind = 'swipe') as swipes,
-    bool_or(kind = 'deck_created') as started, bool_or(kind = 'deck_full') as full
+    bool_or(kind = 'deck_created') as started, bool_or(kind = 'deck_full') as is_full
   from public.events where deck_id is not null group by 1
 )
 select count(*) filter (where started) as started, count(*) filter (where started and swipes >= 10) as swiped_10,
-  count(*) filter (where started and size >= 50) as reached_50, count(*) filter (where full) as reached_100
+  count(*) filter (where started and size >= 50) as reached_50, count(*) filter (where is_full) as reached_100
 from per_deck;
 
 -- Spice and bracket choices.
