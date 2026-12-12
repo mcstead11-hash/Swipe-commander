@@ -1,3 +1,4 @@
+import { Pic } from './picture';
 import { isPauper, legalInPauper } from '../engine/pauper';
 import { useState } from 'react';
 import { tappedSplit } from '../engine/tapped';
@@ -139,7 +140,7 @@ function Tile({ dc, star, onTap, onLong, onMove, className }: CardHandlers & { d
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
     <li className={className} {...press} title={dc.name}>
-      {card?.images[0] ? <img src={card.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} /> : <span className="sc-fallback">{dc.name}</span>}
+      <Pic src={card?.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} fallback={<span className="sc-fallback">{dc.name}</span>} />
       {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
       {star && <span className="sc-star"><StarMark /></span>}
       {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} /></span>}

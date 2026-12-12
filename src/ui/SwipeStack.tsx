@@ -6,6 +6,7 @@ import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
 import { ManaCost, ManaText } from './Mana';
 import { releaseImage, warm } from './imageMemory';
+import { usePicture } from './picture';
 
 /**
  * The swipe card. Shows only the card image (plus a tiny bracket flag
@@ -28,26 +29,21 @@ function CardFace({ card, face = 0, className = '' }: { card: Card; face?: numbe
   const imgEl = useRef<HTMLImageElement | null>(null);
   const imgRef = useCallback((el: HTMLImageElement | null) => { if (imgEl.current && imgEl.current !== el) releaseImage(imgEl.current); imgEl.current = el; }, []);
   const src = card.images[shown] || card.images[0];
-  // An image that fails (flaky phone signal) gets one retry; if that fails too, the text version shows instead of a blank card.
-  const [failed, setFailed] = useState<Record<string, number>>({});
-  useEffect(() => { setFailed({}); }, [card.name]);
-  const tries = src ? failed[src] || 0 : 0;
-  const onError = () => {
-    if (!src) return;
-    if (tries === 0) setTimeout(() => setFailed((f) => ({ ...f, [src]: Math.max(f[src] || 0, 1) })), 1200);
-    else setFailed((f) => ({ ...f, [src]: 2 }));
-  };
-  if (!src || tries >= 2) return (
-    <div className={'card-img card-fallback ' + className}>
-      <b>{card.name}</b>
-      <ManaCost cost={card.manaCost} />
-      <i>{card.typeLine}</i>
-      <p><ManaText text={card.oracle} /></p>
+  // A picture that fails or stalls shows the text version instead of a blank card, and swaps back in once it loads (picture.ts).
+  const pic = usePicture(src);
+  if (pic.down) return (
+    <div className={'card-img card-fallback ' + className} role="img" aria-label={card.name}>
+      <div className="cf-in">
+        <b>{card.name}</b>
+        <ManaCost cost={card.manaCost} />
+        <i>{card.typeLine}</i>
+        <p><ManaText text={card.oracle} /></p>
+      </div>
     </div>
   );
   // width/height give the image its card shape before it loads, so the card never collapses to nothing while it downloads.
-  const img = <img ref={imgRef} key={src + ':' + tries} className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={tries ? src + (src.includes('?') ? '&' : '?') + 'retry=1' : src}
-    width={488} height={680} alt={card.name} draggable={false} onError={onError} />;
+  const img = <img ref={imgRef} key={src + ':' + pic.tries} className={card.images.length > 1 ? 'face-img' : 'card-img ' + className} src={pic.url}
+    width={488} height={680} alt={card.name} draggable={false} onLoad={pic.onLoad} onError={pic.onError} />;
   if (card.images.length < 2) return img;
 
   // Double-faced: a little 3D card turn. Rotate edge-on, swap the face, rotate back.

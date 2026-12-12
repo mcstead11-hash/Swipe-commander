@@ -99,8 +99,20 @@ textarea.input { resize: vertical; }
 .stack-card.top.dragging { transition: none; }
 .card-img { max-width: 100%; max-height: 100%; aspect-ratio: 488 / 680; border-radius: 4.5% / 3.3%; box-shadow: 0 10px 30px rgba(0,0,0,.5); object-fit: contain; pointer-events: none; }
 .stack-card .card-img { height: 100%; width: auto; }
-.card-fallback { background: var(--panel-2); padding: 18px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; font-size: 13px; width: min(100%, 72vh * 0.718); }
-.card-fallback p { white-space: pre-wrap; }
+/* The text version of a card, shown when its picture won't load. Keeps the card's shape and scales its text to
+   whatever size the picture would have been: thumbnails show just the name. */
+.card-fallback { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4.75% / 3.5%; overflow: hidden;
+  width: min(100%, 72vh * 0.718); aspect-ratio: 488 / 680; container-type: inline-size; box-sizing: border-box; text-align: left; }
+.card-fallback .cf-in { height: 100%; box-sizing: border-box; padding: 7cqw; display: flex; flex-direction: column; gap: 2.5cqw; overflow: hidden;
+  font-size: clamp(9px, 5.4cqw, 14px); line-height: 1.3; }
+.card-fallback b { font-size: clamp(10px, 7cqw, 18px); line-height: 1.15; overflow-wrap: anywhere; }
+.card-fallback i { color: var(--muted); }
+.card-fallback p { white-space: pre-wrap; margin: 0; overflow: hidden; }
+@container (max-width: 150px) {
+  .card-fallback .cf-in > :not(b) { display: none; }
+  .card-fallback .cf-in { padding: 8cqw; }
+  .card-fallback b { font-size: clamp(8px, 13cqw, 15px); }
+}
 .flag-pill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(17,12,10,.88); color: var(--accent); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); white-space: nowrap; }
 .card-flip { position: relative; display: inline-block; line-height: 0; }
 .card-flip .face-img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; pointer-events: none; }

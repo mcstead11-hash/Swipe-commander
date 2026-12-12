@@ -954,6 +954,15 @@ export const tuning = {
     maxCards: 3000, // cards remembered; the least recently touched drop off first
   },
 
+  /* ---------- Card pictures ---------- */
+  // Scryfall's image host sometimes stalls (Matt 2026-12-12). A picture still not in after slowMs shows the card's
+  // text instead, then is re-checked every probeEveryMs (up to probeTries times) and swaps back in once it loads.
+  images: {
+    slowMs: 6000,
+    probeEveryMs: 15000,
+    probeTries: 20,
+  },
+
   /* ---------- Feed ---------- */
   feed: {
     longPressMs: 450, // hold Add or Skip this long for "definitely yes" / "definitely not" (swipe up is also definitely yes)
