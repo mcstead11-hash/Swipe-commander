@@ -376,7 +376,9 @@ function CardTags({ card, pool }: { card: Card; pool?: Card[] }) {
     const role = tuning.roles.find((r) => rolesOf(card).includes(r.key));
     if (role) t = [role.label];
   }
-  return t.length ? <div className="card-themes">{t.join(' · ')}</div> : null;
+  // Always rendered, two lines tall, so the checkbox / Perfect Fit button below sits level across the row.
+  const text = t.join(' · ');
+  return <div className="card-themes" title={text || undefined}>{text}</div>;
 }
 
 /** Small summary on the Overview tab with a way back into the rounds. */
