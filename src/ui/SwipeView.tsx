@@ -91,6 +91,14 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
           </div>
         }
       />
+      {filter.kind === 'main' && deck?.importRead?.length && !side ? (
+        <div className="side-theme">
+          <span>Reading your deck: {deck.importRead.join(', ')}</span>
+          <button className="link muted" onClick={() => updateDeck({ importRead: undefined })} aria-label="Hide">✕</button>
+          <div className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }}
+            onAnimationEnd={() => updateDeck({ importRead: undefined })} />
+        </div>
+      ) : null}
       {side && (
         <div className="side-theme">
           <span>You keep picking {chipLabel(side.feature)}.</span>

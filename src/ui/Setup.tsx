@@ -8,6 +8,7 @@ import { useStore } from '../state/store';
 import { autocomplete, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
+import { importVision } from '../engine/importThemes';
 import { featureLabels } from '../engine/score';
 import { parseText, importUrl, isDeckLink, isUnfinishedImport, importedCount, SITE_INFO, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
@@ -187,7 +188,7 @@ export function DeckImport({ onParsed }: { onParsed: (d: ParsedDeck) => void }) 
 
 /** New deck (build) or import an existing deck (upgrade). */
 export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void }) {
-  const { createDeck, openDeck } = useStore();
+  const { createDeck, openDeck, updateDeck } = useStore();
   const [cmdr, setCmdr] = useState<Card>();
   const [second, setSecond] = useState<Card>();
   const [companion, setCompanion] = useState<Card>();
@@ -255,7 +256,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     } else if (!canBeCommander(cmdr)) return setErr(`${cmdr.name} can't be a commander.`);
     const commanders = [cmdr.name, ...(second ? [second.name] : [])];
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
-    createDeck({
+    const created = createDeck({
       name: imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : commanders.join(' + '),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? goal : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined,
@@ -267,6 +268,9 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
           ]
         : [],
     });
+    // A deck to finish: its own cards say what it's about, so they set the theme chips.
+    const read = deckMode === 'build' && imported ? importVision(created) : undefined;
+    if (read) updateDeck({ vision: read.vision, importRead: read.on });
     onDone();
     await openDeck();
   };
@@ -275,7 +279,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     <div className="pad setup">
       <div className="subhead"><button className="link home-btn" onClick={onCancel} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>{mode === 'build' ? 'New Deck' : 'Upgrade or Finish a Deck'}</span></div>
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} />}
-      {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Getting your deck ready…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.`}</p>}
+      {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
           <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} />
