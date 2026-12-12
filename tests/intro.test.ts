@@ -18,6 +18,7 @@ describe('intro tiles', () => {
 /**
  * Keeps the intro honest. If one of these fails, a gesture, stamp label or spice default changed:
  * update COPY / MOVES in src/ui/Intro.tsx to match the app, then update these checks.
+ * The action bar order (Skip, Undo, Maybe, Add) is pinned below too.
  */
 describe('intro copy matches the app', () => {
   it('teaches the current swipe gestures', async () => {
@@ -46,6 +47,17 @@ describe('intro copy matches the app', () => {
     const { COPY } = await import('../src/ui/Intro');
     expect(COPY.spice.body).toContain(`start at ${tuning.spice.levels[tuning.spice.default].label}`);
     expect(COPY.swipe.title).toMatch(/right to add, left to skip/i);
+  });
+});
+
+describe('action bar order', () => {
+  it('reads Skip, Undo, Maybe, Add so the sides match the swipe directions', async () => {
+    const { readFileSync } = await import('node:fs');
+    const caps = (f: string) => [...readFileSync(`src/ui/${f}.tsx`, 'utf8').matchAll(/<Cap label="([^"]+)">/g)].map((m) => m[1]);
+    expect(caps('SwipeView')).toEqual(['Skip', 'Undo', 'Maybe', 'Add']);
+    expect(caps('LandsView')).toEqual(['Skip', 'Undo', 'Maybe', 'Add']);
+    expect(caps('UpgradeView')).toEqual(['Keep', 'Undo', 'Add only', 'Swap']);
+    expect(caps('CutView')).toEqual(['Cut', 'Undo', 'Keep']);
   });
 });
 

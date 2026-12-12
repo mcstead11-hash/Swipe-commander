@@ -514,15 +514,15 @@ function onTop(stack: HTMLElement | null) {
   return true;
 }
 
-/** A tiny line of key hints, shown only with a mouse on a wide screen. */
+/** A tiny line of key hints, shown only with a mouse on a wide screen. Same left-to-right order as the action bar (Skip, Undo, Maybe, Add). */
 export function KeyHint({ up, maybe = true, undo = true, left = 'Skip', right = 'Add' }: { up?: string; maybe?: boolean; undo?: boolean; left?: string; right?: string }) {
   return (
     <div className="key-hint" aria-hidden>
       <span><kbd>←</kbd> {left}</span>
-      <span><kbd>→</kbd> {right}</span>
-      {up && <span><kbd>↑</kbd> {up}</span>}
-      {maybe && <span><kbd>↓</kbd> Maybe</span>}
       {undo && <span><kbd>Z</kbd> Undo</span>}
+      {maybe && <span><kbd>↓</kbd> Maybe</span>}
+      {up && <span><kbd>↑</kbd> {up}</span>}
+      <span><kbd>→</kbd> {right}</span>
     </div>
   );
 }
