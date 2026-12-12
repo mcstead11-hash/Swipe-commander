@@ -22,6 +22,16 @@ function CardFace({ card, face = 0, className = '' }: { card: Card; face?: numbe
   const [shown, setShown] = useState(face);
   const boxRef = useRef<HTMLSpanElement>(null);
   const busy = useRef(false);
+  // Big cards (swipe stack, magnified view, commander sheet) get a "Flip" word beside the icon; small ones keep just the icon, smaller.
+  const [size, setSize] = useState<'' | 'wide' | 'tight'>('');
+  const dfc = card.images.length > 1;
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!dfc || !el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => { const w = e.contentRect.width; setSize(w >= 200 ? 'wide' : w && w < 150 ? 'tight' : ''); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [dfc]);
   useEffect(() => { setShown(face); }, [card.name, face]);
   // Warm the cache for the other face so the turn never shows a blank card.
   useEffect(() => { card.images.slice(1).forEach(warm); }, [card.images]);
@@ -65,7 +75,9 @@ function CardFace({ card, face = 0, className = '' }: { card: Card; face?: numbe
     <span ref={boxRef} className={'card-img card-flip ' + className}>
       {img}
       {!/\bmini\b/.test(className) && (
-        <button className="flip-btn" onPointerDown={stop} onPointerUp={stop} onTouchStart={stop} onClick={flip} aria-label="Turn card over" title="Turn card over">⟲</button>
+        <button className={'flip-btn' + (size ? ' ' + size : '')} onPointerDown={stop} onPointerUp={stop} onTouchStart={stop} onClick={flip} aria-label="Turn card over" title="Turn card over">
+          <span className="flip-ico" aria-hidden="true">⟲</span>{size === 'wide' && <span className="flip-word">Flip</span>}
+        </button>
       )}
     </span>
   );

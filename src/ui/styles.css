@@ -116,9 +116,16 @@ textarea.input { resize: vertical; }
 .flag-pill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(17,12,10,.88); color: var(--accent); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); white-space: nowrap; }
 .card-flip { position: relative; display: inline-block; line-height: 0; }
 .card-flip .face-img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; pointer-events: none; }
-.flip-btn { position: absolute; top: 34%; right: 6%; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); background: rgba(17,12,10,.62); color: #fff; font-size: 18px; line-height: 1; display: grid; place-items: center; padding: 0; cursor: pointer; pointer-events: auto; backdrop-filter: blur(3px); box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .15s; }
-.flip-btn:active { transform: scale(.88) rotate(-40deg); }
-.thumb .flip-btn { width: 22px; height: 22px; font-size: 12px; right: 4%; }
+/* Flip button: an ember-ringed pill that reads at a glance on any card art. The ::before pads the tap target. */
+.flip-btn { position: absolute; top: 34%; right: 5%; height: 40px; min-width: 40px; border-radius: 999px; border: 2px solid var(--accent); background: rgba(20,12,8,.84); color: var(--accent-hi); font-size: 20px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0; cursor: pointer; pointer-events: auto; backdrop-filter: blur(3px); box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent); transition: transform .15s; touch-action: manipulation; }
+.flip-btn::before { content: ''; position: absolute; inset: -8px; border-radius: inherit; }
+.flip-btn.wide { padding: 0 13px 0 10px; }
+.flip-btn.tight { height: 30px; min-width: 30px; font-size: 15px; right: 4%; }
+.flip-btn .flip-ico { display: inline-block; transition: transform .15s; }
+.flip-btn .flip-word { font-size: 14px; font-weight: 600; color: #fff; letter-spacing: .01em; }
+.flip-btn:active { transform: scale(.92); }
+.flip-btn:active .flip-ico { transform: rotate(-40deg); }
+.thumb .flip-btn { height: 24px; min-width: 24px; font-size: 13px; border-width: 1.5px; right: 4%; }
 .swipe-label { position: absolute; font-family: var(--display); top: 40%; padding: 8px 18px; border-radius: 10px; font-size: 24px; font-weight: 800; border: 3px solid; background: rgba(0,0,0,.45); white-space: nowrap; }
 .swipe-label.right { color: var(--yes); left: 18px; transform: rotate(-12deg); }
 .swipe-label.left { color: var(--no); right: 18px; transform: rotate(12deg); }
@@ -881,7 +888,7 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
   .topbar, .tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--bg) 94%, transparent); }
   .sheet-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(0,0,0,.62); }
   .deck-pill, .deck-cards .x { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(12,8,6,.55); }
-  .flip-btn { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(17,12,10,.78); }
+  .flip-btn { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20,12,8,.9); }
   .reel-strip.looping { filter: none; }
   /* Pills on the swipe card ride along with it as it flies off: a blur there is redrawn every frame. */
   .price-tag, .card-tag, .deck-toolbar, .feedback-fab { backdrop-filter: none; -webkit-backdrop-filter: none; }
