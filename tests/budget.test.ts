@@ -339,6 +339,47 @@ describe('cheapest printing', () => {
     expect(deckStats({ ...deck(), cards: [{ name: 'Goblin Chirurgeon', qty: 1, board: 'main' }] } as never).price).toBeCloseTo(0.8);
   });
 
+  it('a later search or collection fetch of the card keeps the cheapest-printing price it found', async () => {
+    seedCards([trimCard(raw('Night\'s Whisper', { usd: '1.40' }))]);
+    globalThis.fetch = (async () => new Response(JSON.stringify({ object: 'list', has_more: false, data: [
+      raw('Night\'s Whisper', { usd: '0.25' }),
+    ] }), { status: 200 })) as typeof fetch;
+    expect(await refreshLowPrices(['Night\'s Whisper'])).toBe(1);
+    const at = cached('Night\'s Whisper')!.lowPriceAt;
+    seedCards([trimCard(raw('Night\'s Whisper', { usd: '1.40' }))]); // the feed fetched it again: default printing
+    expect(cached('Night\'s Whisper')!.priceUsd).toBe(0.25);
+    expect(cached('Night\'s Whisper')!.lowPriceAt).toBe(at);
+    // Still fresh: not looked up again.
+    let asked = 0;
+    globalThis.fetch = (async () => { asked++; return new Response('{}', { status: 200 }); }) as typeof fetch;
+    await refreshLowPrices(['Night\'s Whisper']);
+    expect(asked).toBe(0);
+  });
+
+  it('a card replaced by a fresher copy mid-lookup still gets its cheapest price', async () => {
+    seedCards([trimCard(raw('Harmonize', { usd: '0.90' }))]);
+    globalThis.fetch = (async () => {
+      seedCards([trimCard(raw('Harmonize', { usd: '0.95' }))]); // a feed search lands while the lookup runs
+      return new Response(JSON.stringify({ object: 'list', has_more: false, data: [raw('Harmonize', { usd: '0.20' })] }), { status: 200 });
+    }) as typeof fetch;
+    expect(await refreshLowPrices(['Harmonize'])).toBe(1);
+    expect(cached('Harmonize')!.priceUsd).toBe(0.2);
+  });
+
+  it('a week later the cheapest printing is looked up again and followed up if it rose', async () => {
+    seedCards([trimCard(raw('Read the Bones', { usd: '0.60' }))]);
+    let price = '0.30';
+    globalThis.fetch = (async () => new Response(JSON.stringify({ object: 'list', has_more: false, data: [
+      raw('Read the Bones', { usd: price }),
+    ] }), { status: 200 })) as typeof fetch;
+    const t0 = Date.now();
+    await refreshLowPrices(['Read the Bones'], 'usd', t0);
+    expect(cached('Read the Bones')!.priceUsd).toBe(0.3);
+    price = '0.45';
+    await refreshLowPrices(['Read the Bones'], 'usd', t0 + (tuning.budget.priceMaxAgeDays + 1) * 86400e3);
+    expect(cached('Read the Bones')!.priceUsd).toBe(0.45);
+  });
+
   it('a failed lookup keeps the default-printing price and tries again later', async () => {
     seedCards([trimCard(raw('Farseek', { usd: '0.90' }))]);
     globalThis.fetch = (async () => new Response('busy', { status: 400 })) as typeof fetch;

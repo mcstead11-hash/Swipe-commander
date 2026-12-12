@@ -233,6 +233,15 @@ function remember(cards: Card[]) {
     const prev = mem.get(norm(c.name));
     if (prev && c.pdhPrintAt === undefined && prev.pdhPrintAt !== undefined) { c.pdhPrint = prev.pdhPrint; c.pdhPrintAt = prev.pdhPrintAt; }
     if (prev && c.pdhCmdrPrintAt === undefined && prev.pdhCmdrPrintAt !== undefined) { c.pdhCmdrPrint = prev.pdhCmdrPrint; c.pdhCmdrPrintAt = prev.pdhCmdrPrintAt; }
+    // Searches and collection lookups return the default printing: keep the cheapest-printing price
+    // already found, or every later fetch of the card wipes it from the cache and it's looked up again.
+    if (prev?.lowPriceAt && c.lowPriceAt === undefined) {
+      const key = prev.lowPriceCur === 'eur' ? 'priceEur' : 'priceUsd';
+      const low = prev[key];
+      if (low != null && (c[key] == null || low < c[key]!)) c[key] = low;
+      c.lowPriceAt = prev.lowPriceAt;
+      c.lowPriceCur = prev.lowPriceCur;
+    }
     mem.set(norm(c.name), c);
     mem.set(norm(frontFace(c.name)), c);
     if (c.lowPriceAt) noteLowPrice(c);
@@ -340,6 +349,9 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
     const q = `(${batch.map((c) => `!"${frontFace(c.name).replace(/"/g, '')}"`).join(' or ')}) game:paper prefer:${cur}-low`;
     let url: string | null = `${API}/cards/search?unique=cards&q=${encodeURIComponent(q)}`;
     const updated: Card[] = [];
+    // Matched by name: the cached card may be replaced by a fresher copy (a feed search) while this runs.
+    const byName = new Map(batch.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
+    const newest = (old: Card) => mem.get(norm(old.name)) || old;
     let answered = true;
     try {
       while (url) {
@@ -347,13 +359,17 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
         if (!res.ok) { answered = res.status === 404; break; } // 404 = none matched; anything else: try again next time
         const json: any = await res.json();
         for (const raw of json.data || []) {
-          const c = mem.get(norm(raw.name)) || mem.get(norm(frontFace(raw.name)));
-          if (!c || !batch.includes(c)) continue;
+          const old = byName.get(norm(raw.name)) || byName.get(norm(frontFace(raw.name)));
+          if (!old || updated.some((u) => u.name === old.name)) continue;
+          const c = newest(old);
           const t = trimCard(raw);
           const low = cur === 'eur' ? t.priceEur : t.priceUsd;
           const key = cur === 'eur' ? 'priceEur' : 'priceUsd';
           const was = c[key] ?? null;
-          const next = low != null && (was == null || low < was) ? low : was;
+          // Against a default-printing price, only ever lower it. A price from an earlier lookup is
+          // replaced outright, so a cheapest printing that has gone up is followed up too.
+          const relook = c.lowPriceAt !== undefined && c.lowPriceCur === cur;
+          const next = low != null && (relook || was == null || low < was) ? low : was;
           if (next !== was) cheaper++;
           updated.push({ ...c, [key]: next, lowPriceAt: now, lowPriceCur: cur });
         }
@@ -363,7 +379,7 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
       continue; // offline: keep default-printing prices
     }
     // Names Scryfall didn't return still count as looked up, so they aren't asked about on every open.
-    if (answered) for (const c of batch) if (!updated.some((u) => u.name === c.name)) updated.push({ ...c, lowPriceAt: now, lowPriceCur: cur });
+    if (answered) for (const c of batch) if (!updated.some((u) => u.name === c.name)) updated.push({ ...newest(c), lowPriceAt: now, lowPriceCur: cur });
     remember(updated);
     if (updated.length) await kvSetMany('cards', updated.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
   }
