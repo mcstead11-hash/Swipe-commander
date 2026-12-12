@@ -67,7 +67,7 @@ export const tuning = {
    * cards. Staples that synergize with your picks are allowed early.
    */
   phasing: {
-    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'mass', 'gyhate', 'counter', 'protection', 'tutor'],
+    stapleRoles: ['ramp', 'draw', 'removal', 'wipe', 'gyhate', 'counter', 'protection', 'tutor'],
     ubiquitousRank: 300, // EDHREC rank at or below this = played in nearly every deck of its colors (staple whatever its role)
     ubiquitousInclusion: 0.4, // ...or in this share of this commander's decks with no synergy
     tutorPenalty: -14, // tutors (not land fetches) are held back like ubiquitous staples early...
@@ -754,12 +754,13 @@ export const tuning = {
       patterns: ['draw (a|two|three|\\w+) cards?', 'draws? \\w+ additional cards?', 'draws? cards? equal', 'exile the top .* you may play'] },
     { key: 'removal', label: 'Removal', otags: ['spot-removal', 'removal'], excludeOtags: ['board-wipe', 'sweeper'], target: 8,
       patterns: ['destroy target', 'exile target (creature|artifact|enchantment|permanent|nonland)', 'deals? \\d+ damage to (any )?target', 'return target .* to its owner\'s hand'] },
-    { key: 'wipe', label: 'Board Wipes', otags: ['board-wipe', 'sweeper'], target: 3,
-      patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get [-−](\\d|x)', 'creatures your opponents control get [-−]', 'damage to each creature', 'return all (creatures|nonland permanents)', 'each creature deals? .* damage'] },
-    // Mass interaction other than creature wipes (Matt 2026-11-29): fogs, Propaganda-style attack taxes, and
+    // Mass Interaction (Matt 2026-12-12: one role, not two): board wipes (creature sweepers) plus everything else
+    // that answers the whole table at once: fogs, Propaganda-style attack taxes, edicts for each opponent, and
     // sweepers that only hit artifacts or enchantments (Fade from History, Vandalblast's overload).
-    { key: 'mass', label: 'Mass Interaction', otags: ['fog'], target: 2,
-      patterns: ['prevent all combat damage', "creatures can't attack you", "can't attack you or (?:a )?planeswalkers? you control unless", '(?:destroy|exile) all (?:artifacts|enchantments|noncreature)', 'each opponent sacrifices (?:a|an|one) (?:creature|nonland)'] },
+    // Key stays 'wipe' so saved decks, goal words (role:wipe) and the full-wipe rule (tuning.wipes) keep working.
+    { key: 'wipe', label: 'Mass Interaction', otags: ['board-wipe', 'sweeper', 'fog'], target: 4,
+      patterns: ['destroy all', 'exile all (creatures|nonland|permanents)', 'all creatures get [-−](\\d|x)', 'creatures your opponents control get [-−]', 'damage to each creature', 'return all (creatures|nonland permanents)', 'each creature deals? .* damage',
+        'prevent all combat damage', "creatures can't attack you", "can't attack you or (?:a )?planeswalkers? you control unless", '(?:destroy|exile) all (?:artifacts|enchantments|noncreature)', 'each opponent sacrifices (?:a|an|one) (?:creature|nonland)'] },
     // Graveyard hate (Matt 2026-11-29): every deck should have 1, separate from mass interaction.
     { key: 'gyhate', label: 'Graveyard Hate', otags: ['graveyard-hate'], target: 1,
       patterns: ['exile (?:all cards from )?(?:all|each opponent\'s|target player\'s|each player\'s) graveyards?', 'exile all graveyards', 'exile (?:up to \\w+ )?target cards? from (?:a|an opponent\'s|any) graveyard', "cards in graveyards can't", 'if a card would be put into an opponent\'s graveyard'] },
@@ -877,7 +878,7 @@ export const tuning = {
   /* ---------- Stats tab ---------- */
   analytics: {
     // Roles that count as interaction (a card in several counts once).
-    interaction: ['removal', 'wipe', 'mass', 'counter'],
+    interaction: ['removal', 'wipe', 'counter'],
     roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
     neverLight: ['tutor'], // roles never marked Light (roles outside the deck's colors are hidden entirely)
     flagsFrom: 30, // deck size before Stats shows Light / Missing flags, so a new deck doesn't look broken (Matt 2026-12-12)
