@@ -14,6 +14,7 @@ import { useStats } from './hooks';
 import { landsNeeded } from '../engine/landFeed';
 import { halfwayDue } from '../engine/halfway';
 import { HalfwayCheck } from './Halfway';
+import { ComboSheet } from './ComboSheet';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
@@ -31,9 +32,10 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
       : { themePrompts: declinePrompt(deck, side.feature), ...(yes === false ? { dismissedThemes: [...others, side.feature] } : {}) });
   };
   const [details, setDetails] = useState(false);
+  const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
   // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).
   const [halfway, setHalfway] = useState(false);
-  const halfwayNow = filter.kind === 'main' && !!deck && !!stats && !details && !loading && halfwayDue(deck, stats);
+  const halfwayNow = filter.kind === 'main' && !!deck && !!stats && !details && !comboOpen && !loading && halfwayDue(deck, stats);
   useEffect(() => {
     if (!halfwayNow) return;
     setHalfway(true);
@@ -78,6 +80,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         upcoming={feed.next.map((n) => n.card)}
         flags={pillFlags}
         combo={combo}
+        onCombo={cur ? () => setComboOpen(cur.card.name) : undefined}
         price={price}
         tag={feed.fromMaybe ? 'From your Maybe pile' : undefined}
         onTap={() => setDetails(true)}
@@ -116,6 +119,10 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
       </div>
       <KeyHint up="Definitely Yes" />
       {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} />}
+      {comboOpen && deck && cur?.card.name === comboOpen && (
+        <ComboSheet combos={feed.combosFor(cur.card)} card={comboOpen} onClose={() => setComboOpen(undefined)}
+          have={new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)])} />
+      )}
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={cur} flags={flags} actions={

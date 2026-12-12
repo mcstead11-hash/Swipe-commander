@@ -16,7 +16,18 @@ export interface Combo {
   popularity?: number;
   /** false when the combo isn't Commander-legal. */
   legal?: boolean;
+  /** For the combo readout (tap the ∞ badge): Spellbook variant id, card images (same order as cards), setup and steps. */
+  id?: string;
+  images?: (string | undefined)[];
+  prereqs?: string[];
+  steps?: string[];
+  mana?: string;
 }
+
+/** The combo's page on Commander Spellbook. */
+export const comboUrl = (c: Combo) => c.id ? `https://commanderspellbook.com/combo/${encodeURIComponent(c.id)}/` : 'https://commanderspellbook.com/';
+
+const lines = (t: unknown): string[] => typeof t === 'string' ? t.split(/\n+/).map((l) => l.trim()).filter(Boolean) : [];
 export interface ComboResult { included: Combo[]; almost: Combo[]; /** false when Commander Spellbook couldn't be reached */ available?: boolean }
 
 let lastKey = '';
@@ -40,6 +51,11 @@ export async function findCombos(commanders: string[], main: string[], proxy?: s
   if (!json) json = await getJson<any>(URL, init);
   const toCombo = (v: any): Combo => ({
     cards: (v.uses || []).map((u: any) => u.card?.name).filter(Boolean),
+    images: (v.uses || []).filter((u: any) => u.card?.name).map((u: any) => u.card.imageUriFrontNormal || u.card.imageUriFrontSmall || undefined),
+    id: v.id != null ? String(v.id) : undefined,
+    prereqs: [...lines(v.easyPrerequisites), ...lines(v.notablePrerequisites)],
+    steps: lines(v.description),
+    mana: typeof v.manaNeeded === 'string' && v.manaNeeded.trim() ? v.manaNeeded.trim() : undefined,
     produces: (v.produces || []).map((p: any) => p.feature?.name || p.name).filter(Boolean),
     templates: (v.requires || []).reduce((n: number, r: any) => n + (r.quantity || 1), 0),
     popularity: typeof v.popularity === 'number' ? v.popularity : undefined,

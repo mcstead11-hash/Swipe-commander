@@ -121,6 +121,8 @@ interface Props {
   upcoming?: Card[];
   flags?: string[];
   combo?: string;
+  /** Tap the ∞ badge: open the combo readout. */
+  onCombo?: () => void;
   /** A quiet price tag on the card's corner (budget decks only). `pricey`: a big bite of what's left. */
   price?: { text: string; pricey?: boolean };
   /** A quiet note on the card's other corner (e.g. "From your Maybe pile"). */
@@ -162,7 +164,7 @@ export function dragIntent(dx: number, dy: number, o: { up?: boolean; down?: boo
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay, onUndo }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onCombo, price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay, onUndo }: Props) {
   // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
   // State only changes when something visible switches: dragging on/off, or which label shows.
   const drag = useRef({ x: 0, y: 0 });
@@ -440,7 +442,11 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', price,
         {(flags.length > 0 || combo) && (
           <div className="pills">
             {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
-            {combo && <div className="flag-pill combo-pill">{combo}</div>}
+            {combo && (onCombo
+              ? <button className="flag-pill combo-pill" aria-label={`${combo}. Show combo`}
+                  onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); onCombo(); }}>{combo} ›</button>
+              : <div className="flag-pill combo-pill">{combo}</div>)}
           </div>
         )}
         {dir && !mark && <div className={'swipe-label ' + dir + (dir === 'up' && upStrong ? ' strong' : '')}>{L[dir]}</div>}

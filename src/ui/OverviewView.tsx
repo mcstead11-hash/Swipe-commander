@@ -15,6 +15,7 @@ import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { VisionSummary } from './Direction';
 import { ComboChips } from './Setup';
+import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
@@ -23,6 +24,7 @@ import { relevantCombos, comboMode } from '../engine/combos';
 export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, updateDeck, identity, settings } = useStore();
+  const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
   const site = settings.deckSite ?? 'moxfield';
   const [copied, setCopied] = useState('');
   const [finishing, setFinishing] = useState(false);
@@ -88,7 +90,13 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       {relevantCombos(combos.included).length > 0 && (
         <>
           <h5>Infinite combos in deck</h5>
-          <ul className="notes">{relevantCombos(combos.included).slice(0, 8).map((c, i) => <li key={i}>{c.cards.join(' + ')}{c.produces[0] ? `: ${c.produces[0]}` : ''}</li>)}</ul>
+          <ul className="notes">{relevantCombos(combos.included).slice(0, 8).map((c, i) => (
+            <li key={i}><button className="link combo-row" onClick={() => setComboAt(i)}>{c.cards.join(' + ')}{c.produces[0] ? `: ${c.produces[0]}` : ''} ›</button></li>
+          ))}</ul>
+          {comboAt !== undefined && (
+            <ComboSheet combos={relevantCombos(combos.included).slice(comboAt, comboAt + 1)} onClose={() => setComboAt(undefined)}
+              have={new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)])} />
+          )}
         </>
       )}
 
