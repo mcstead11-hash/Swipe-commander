@@ -1355,6 +1355,7 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .hm-progress { flex: none; width: 54px; margin: 0; }
 .hm-x { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 18px; color: var(--muted); opacity: .6; }
 .hm-x:hover { opacity: 1; }
+.hm-resume-x { position: absolute; top: 8px; right: 8px; z-index: 1; color: var(--text); background: rgba(12,8,6,.45); opacity: .75; }
 .hm-act.gold { background: var(--gold); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 22px color-mix(in srgb, var(--accent) 22%, transparent); }
 .hm-act.gold .icon { color: var(--accent-ink); }
 .hm-signin-sheet > p { margin: 0 0 10px; }

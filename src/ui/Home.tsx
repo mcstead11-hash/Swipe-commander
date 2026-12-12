@@ -46,6 +46,10 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
   const pickFilter = (f: Filter) => { setFilter(f); try { localStorage.setItem(FILTER_KEY, f); } catch { /* private mode */ } };
 
   const { resume, building, finished } = homeLists(decks);
+  // Every deck can be deleted, the one in the resume card too (it never appears in the list below).
+  const deleteX = (d: Deck, className = '') => (
+    <button className={'hm-x ' + className} onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label={`Delete ${d.name}`}>×</button>
+  );
   const both = building.length > 0 && finished.length > 0;
   const shown = !both || filter === 'all' ? [...building, ...finished].sort(byLastChange) : filter === 'building' ? building : finished;
 
@@ -60,7 +64,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
-      <button className="hm-x" onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label={`Delete ${d.name}`}>×</button>
+      {deleteX(d)}
     </li>
   );
 
@@ -81,6 +85,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
       {resume ? (
         <section className="hm-resume" onClick={() => onOpen(resume.d.id, false)} aria-label={`Keep building ${resume.d.name}`}>
           <Art d={resume.d} className="hm-resume-art" />
+          {deleteX(resume.d, 'hm-resume-x')}
           <div className="hm-resume-body">
             <span className="hm-eyebrow">Pick up where you left off</span>
             <b className="hm-resume-name">{resume.d.name}</b>
