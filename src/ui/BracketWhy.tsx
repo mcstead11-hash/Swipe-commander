@@ -4,7 +4,7 @@ import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import type { Deck } from '../data/types';
 import type { DeckStats } from '../engine/stats';
-import { bracketWhy } from '../engine/bracketWhy';
+import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
 
 const canHover = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 const MAX_NAMES = 6;
@@ -13,13 +13,16 @@ const MAX_NAMES = 6;
 export function BracketWhyBody({ deck, stats }: { deck: Deck; stats: DeckStats }) {
   const combos = useStore((s) => s.combos);
   const w = bracketWhy(deck, stats, combos.included);
+  const tag = taggedBracket(w.picked, w.cards, stats.size);
   const name = (b: number) => tuning.brackets[b]?.label;
+  const verdict = w.picked === w.cards ? 'Cards agree.'
+    : w.picked === 1 || w.picked === 5 ? `Cards say ${w.cards}. ${w.picked} is about intent, so your pick stands.`
+    : tag === w.picked ? `Aiming for ${w.picked}. Cards say ${w.cards} so far.`
+    : `Your target was ${w.picked}. Cards say ${w.cards}.`;
   return (
     <div className="bwhy">
-      <div className="bwhy-title">Bracket {w.picked} <span className="muted">{name(w.picked)}</span></div>
-      {w.picked === w.cards
-        ? <div className="bwhy-verdict ok">Cards agree.</div>
-        : <div className={'bwhy-verdict ' + (w.cards > w.picked ? 'over' : 'under')}>You picked {w.picked}. Cards say {w.cards}.</div>}
+      <div className="bwhy-title">Bracket {tag} <span className="muted">{name(tag)}</span></div>
+      <div className={'bwhy-verdict ' + (w.picked === w.cards ? 'ok' : 'over')}>{verdict}</div>
       <ul className="bwhy-list">
         {w.factors.map((f) => (
           <li key={f.key} className={f.deciding ? 'deciding' : ''}>
@@ -33,13 +36,14 @@ export function BracketWhyBody({ deck, stats }: { deck: Deck; stats: DeckStats }
       </ul>
       {w.down && <div className="bwhy-move">↓ {w.down}</div>}
       {w.up && <div className="bwhy-move">↑ {w.up}</div>}
-      {w.picked !== w.cards && <div className="muted small bwhy-foot">Suggestions follow your pick.</div>}
+      {w.picked !== w.cards && <div className="muted small bwhy-foot">Suggestions follow your target ({w.picked}).</div>}
     </div>
   );
 }
 
 /** "Bracket N" that explains itself: hover on desktop, tap on phones. */
 export function BracketPill({ deck, stats, className = '' }: { deck: Deck; stats: DeckStats; className?: string }) {
+  const tag = useTaggedBracket(deck, stats);
   const [open, setOpen] = useState<'hover' | 'tap' | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number; width: number }>();
   const btn = useRef<HTMLButtonElement>(null);
@@ -67,10 +71,10 @@ export function BracketPill({ deck, stats, className = '' }: { deck: Deck; stats
   return (
     <>
       <button ref={btn} type="button" className={'bracket-pill ' + className} aria-haspopup="dialog" aria-expanded={!!open}
-        aria-label={`Bracket ${deck.bracket}. Why this bracket?`}
+        aria-label={`Bracket ${tag}. Why this bracket?`}
         onClick={(e) => { e.stopPropagation(); setOpen(open === 'tap' ? null : 'tap'); }}
         onMouseEnter={hoverIn} onMouseLeave={hoverOut}>
-        Bracket <b>{deck.bracket}</b>
+        Bracket <b>{tag}</b>
       </button>
       {open && pos && createPortal(
         <>
@@ -84,4 +88,18 @@ export function BracketPill({ deck, stats, className = '' }: { deck: Deck; stats
       )}
     </>
   );
+}
+
+/** The deck's tag (taggedBracket) for the open deck. */
+export function useTaggedBracket(deck: Deck, stats: DeckStats): number {
+  const combos = useStore((s) => s.combos);
+  return taggedBracket(deck.bracket, bracketWhy(deck, stats, combos.included).cards, stats.size);
+}
+
+/** Saves the bracket the open deck's cards fit on the deck, so Home tags it the same way without combo data. */
+export function useSaveCardBracket(deck: Deck | undefined, stats: DeckStats | null) {
+  const combos = useStore((s) => s.combos);
+  const updateDeck = useStore((s) => s.updateDeck);
+  const cards = deck && stats && deck.format !== 'pauper' ? bracketWhy(deck, stats, combos.included).cards : undefined;
+  useEffect(() => { if (cards !== undefined && deck?.cardBracket !== cards) updateDeck({ cardBracket: cards }); }, [cards, deck?.cardBracket, updateDeck]);
 }
