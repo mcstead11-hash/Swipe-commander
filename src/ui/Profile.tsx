@@ -8,6 +8,7 @@ import { Icon } from './Icons';
 import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
 import { AccountCard, DeleteAccount } from './Account';
+import { useAccount } from '../state/account';
 
 /**
  * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
@@ -15,6 +16,7 @@ import { AccountCard, DeleteAccount } from './Account';
  */
 export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => void; onFeedback: () => void; onIntro?: () => void }) {
   const { settings, updateSettings } = useStore();
+  const signedIn = useAccount((a) => a.status === 'signedIn');
   const [collMsg, setCollMsg] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,19 +81,26 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
         {collMsg && <div className="muted small">{collMsg}</div>}
       </div>
 
-      <h5>Sync & Backup</h5>
+      <h5>Backup</h5>
       <div className="panel">
-        <b>Sync With Desktop</b>
-        <p className="muted small">Paste a GitHub token with “gist” scope on both devices, then tap Sync.</p>
-        <input className="input" type="password" placeholder="GitHub token (gist scope)" value={settings.gistToken || ''} onChange={(e) => updateSettings({ gistToken: e.target.value.trim() })} />
-        <input className="input" placeholder="Gist ID (fills in after first sync)" value={settings.gistId || ''} onChange={(e) => updateSettings({ gistId: e.target.value.trim() || undefined })} />
+        <p className="muted small">Save everything to a file, or bring a saved file back.</p>
         <div className="row wrap">
-          <button className="btn" onClick={async () => { setSyncMsg('Syncing…'); try { setSyncMsg(await syncNow()); } catch (e) { setSyncMsg(String((e as Error).message)); } }}>Sync Now</button>
           <button className="btn ghost" onClick={downloadBackup}>Download Backup</button>
           <button className="btn ghost" onClick={() => fileRef.current?.click()}>Restore Backup</button>
           <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { await restoreBackup(f); setSyncMsg('Restored.'); } }} />
         </div>
-        {settings.lastSync && <div className="muted small">Last sync {new Date(settings.lastSync).toLocaleString()}</div>}
+        {/* Old GitHub Gist sync: hidden now that accounts sync (Matt 2026-12-12); kept only for devices already set up. */}
+        {settings.gistToken && (
+          <>
+            <hr className="rule" />
+            <b>GitHub Sync (Old)</b>
+            <p className="muted small">Signing in does this for you now.</p>
+            <div className="row wrap">
+              <button className="btn ghost" onClick={async () => { setSyncMsg('Syncing…'); try { setSyncMsg(await syncNow()); } catch (e) { setSyncMsg(String((e as Error).message)); } }}>Sync Now</button>
+              <button className="btn ghost" onClick={() => { updateSettings({ gistToken: undefined, gistId: undefined }); setSyncMsg('GitHub sync turned off.'); }}>Turn Off</button>
+            </div>
+          </>
+        )}
         {syncMsg && <div className="muted small">{syncMsg}</div>}
       </div>
 
@@ -107,13 +116,22 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
                 <button className="btn ghost" onClick={onFeedback}>Send Feedback</button>
       </div>
 
-      <h5>Advanced</h5>
-      <div className="panel">
-        <b>Link Proxy</b>
-        <p className="muted small">Leave blank to use the built-in one.</p>
-        <input className="input" inputMode="url" placeholder={`Using ${tuning.network.corsProxy.replace(/^https:\/\//, '').replace(/\/\?url=$/, '')}`} value={settings.corsProxy || ''} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
-        <DeleteAccount />
-      </div>
+      {(signedIn || settings.corsProxy) && (
+        <>
+          <h5>Advanced</h5>
+          <div className="panel">
+            {/* Link proxy only shows for someone who already set a custom one. */}
+            {settings.corsProxy && (
+              <>
+                <b>Link Proxy</b>
+                <p className="muted small">Clear it to use the built-in one.</p>
+                <input className="input" inputMode="url" value={settings.corsProxy} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
+              </>
+            )}
+            <DeleteAccount />
+          </div>
+        </>
+      )}
     </div>
   );
 }
