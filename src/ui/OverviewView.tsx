@@ -15,6 +15,9 @@ import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { VisionSummary } from './Direction';
 import { ComboChips } from './Setup';
+import { lazyNamed, Lazy } from './lazy';
+
+const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { relevantCombos, comboMode } from '../engine/combos';
 
 export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
@@ -22,6 +25,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const { baseline, combos, updateDeck, identity, settings } = useStore();
   const site = settings.deckSite ?? 'moxfield';
   const [copied, setCopied] = useState('');
+  const [finishing, setFinishing] = useState(false);
   if (!deck || !stats) return null;
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
@@ -44,6 +48,10 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
         <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
       </div>
+      {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
+        <button className="finish-banner" onClick={() => setFinishing(true)}>✨ Finish My Deck</button>
+      )}
+      {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
 
       {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 

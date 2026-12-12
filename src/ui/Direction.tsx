@@ -42,7 +42,6 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [addOff, setAddOff] = useState<Set<string>>(new Set());
   const [perfect, setPerfect] = useState<Set<string>>(new Set());
   const [themeToggle, setThemeToggle] = useState<Map<string, boolean>>(new Map());
-  const [starToggle, setStarToggle] = useState<Map<string, boolean>>(new Map());
   const D = tuning.direction;
   const [done, setDone] = useState(false);
   const finished = done || round >= D.rounds;
@@ -116,7 +115,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const chipAliases = (c: string) => (c === pinnedChip ? [challengeTheme] : []);
   const [goalProgress, setGoalProgress] = useState(0);
   const [moreChips, setMoreChips] = useState(false);
-  const isStar = (o: ThemeOption) => isOn(o) && (starToggle.get(o.key) ?? o.starred);
+  const isStar = (o: ThemeOption) => isOn(o) && o.starred;
 
   // Hold the round until every option's image has loaded, so the three appear together.
   const optKey = options.map((o) => o.name).join('|');
@@ -193,7 +192,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       <div className="pad direction goal-step">
         <div className="subhead">
           <span className="subhead-left">{home}</span>
-          <span>Deck concept</span>
+          <span>Deck Concept</span>
           <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
         </div>
         <h2 className="goal-q">What's the idea behind this deck?</h2>
@@ -208,7 +207,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           await Promise.all([feats.length ? loadGoalCards(feats) : undefined, loadConceptCards(c)]).catch(() => {});
           setGoalLoading(false);
           setGoalDone(true);
-        }}>{goalLoading ? 'Finding cards for your idea…' : concept.text.trim() || concept.rules.length ? 'Next: Pick Cards' : 'Skip to Picking Cards'}</button>
+        }}>{goalLoading ? 'Finding cards for your idea…' : 'Next'}</button>
       </div>
     );
   }
@@ -219,7 +218,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       <div className="pad direction goal-step">
         <div className="subhead">
           <span className="subhead-left">{home}</span>
-          <span>Deck direction</span>
+          <span>Deck Direction</span>
           <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
         </div>
         {commanders.length > 0 && (
@@ -257,7 +256,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           if (feats.length) await loadGoalCards(feats, (p) => setGoalProgress((x) => Math.max(x, p))).catch(() => {});
           setGoalLoading(false);
           setGoalDone(true);
-        }}>{goalLoading ? 'Finding cards for your goal…' : goal.trim() ? 'Next: Pick Cards' : 'Skip to Picking Cards'}
+        }}>{goalLoading ? 'Finding cards for your goal…' : 'Next'}
           {goalLoading && (
             <span className="goal-progress" role="progressbar" aria-label="Finding cards" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goalProgress * 100)}>
               <span className="loader-progress-fill" style={{ width: `${Math.max(3, Math.round(goalProgress * 100))}%` }} />
@@ -271,9 +270,9 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   if (finished) {
     return (
       <div className="pad direction">
-        <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck vision</span></div>
+        <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck Vision</span></div>
         <h2 className="direction-q">Here's where your deck is headed</h2>
-        <p className="muted small">Suggestions lean toward these. ★ a perfect fit to weigh it extra and add it.</p>
+        <p className="muted small">Suggestions lean toward these. ★ a perfect fit for extra weight.</p>
         <div className="vision-picks">
           {picks.map((c) => (
             <label key={c.name} className="vision-pick">
@@ -309,10 +308,9 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         {themeOpts.length > 0 && (
           <>
             <h5>Themes</h5>
-            <p className="muted small theme-hint">Tap to turn on, ☆ to weigh extra.</p>
+            <p className="muted small theme-hint">Tap to turn on or off.</p>
             <ThemeChips items={themeOpts.map((o) => ({ key: o.key, label: o.label, on: isOn(o), starred: isStar(o) }))}
-              onToggle={(k, on) => setThemeToggle(new Map(themeToggle).set(k, on))}
-              onStar={(k, star) => setStarToggle(new Map(starToggle).set(k, star))} />
+              onToggle={(k, on) => setThemeToggle(new Map(themeToggle).set(k, on))} />
           </>
         )}
         <button className="btn wide" onClick={finish}>Start Swiping</button>
@@ -336,7 +334,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
       </div>
       <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
-      <p className="muted small center">Tap any that fit, or none. Picks steer your feed. Hold for details.</p>
+      <p className="muted small center">Tap to pick, hold to read.</p>
       {(
         <div className="direction-row">
           {options.map((c) => (
@@ -353,7 +351,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         </div>
       )}
       <div className="pad tight">
-        <input className="input" placeholder="Add your own signpost card…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder="Add a card you have in mind…" value={q} onChange={(e) => setQ(e.target.value)} />
         {hits.length > 0 && (
           <ul className="list">
             {hits.slice(0, 6).map((h) => <li key={h} onClick={async () => { const c = await getCard(h); if (c) addOwn(c); }}>{h}</li>)}
@@ -361,7 +359,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         )}
         <div className="row center">
           <button className={selected.size ? 'btn' : 'link'} onClick={next}>{selected.size ? `Next (${selected.size} picked)` : 'None of These'}</button>
-          {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && <button className="link" onClick={() => { next(); setDone(true); }}>Done</button>}
+          {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && <button className="link" onClick={() => { next(); setDone(true); }}>Skip Other Rounds</button>}
         </div>
         {extra.length > 0 && <div className="muted small center">Your own: {extra.map((c) => c.name).join(' · ')}</div>}
                 {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}
@@ -386,7 +384,6 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
   const deck = useDeck();
   const updateDeck = useStore((s) => s.updateDeck);
   const v = deck?.vision;
-  const starred = new Set(v?.starred || []);
   const perfect = new Set(v?.perfect || []);
   const togglePerfect = (name: string) => {
     if (!v || !deck) return;
@@ -400,7 +397,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
   return (
     <div className="vision-summary">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <h5 style={{ margin: 0 }}>Deck vision</h5>
+        <h5 style={{ margin: 0 }}>Deck Vision</h5>
         <button className="link" onClick={onEdit}>{v ? 'Redo' : 'Set Direction'}</button>
       </div>
       {v ? (
@@ -423,11 +420,7 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
             const groups = visionThemeGroups(v);
             const byKey = new Map(groups.map((g) => [g.key, g]));
             return <ThemeChips items={groups}
-              onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })}
-              onStar={(k, star) => {
-                const fs = byKey.get(k)!.features;
-                updateDeck({ vision: { ...v, starred: star ? [...new Set([...starred, ...fs])] : [...starred].filter((x) => !fs.includes(x)) } });
-              }} />;
+              onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })} />;
           })()}
         </>
       ) : <><div className="muted small">No direction set yet.</div><GoalEditor /><ConceptEditor /></>}

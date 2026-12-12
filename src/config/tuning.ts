@@ -294,6 +294,7 @@ export const tuning = {
   /* ---------- Challenge: roll a surprising commander + theme ---------- */
   // "Finish my deck": fills the open slots, spells first, then lands.
   finish: {
+    promptFrom: 50, // deck size before Deck and Overview show a Finish My Deck button (Matt 2026-12-12)
     poolDepth: 250, // re-rank only the best N candidates after each pick (speed)
     nonbasicShareMono: 0.2, // share of open land slots given to nonbasic lands
     nonbasicShareMulti: 0.45,
@@ -880,6 +881,7 @@ export const tuning = {
     interaction: ['removal', 'wipe', 'mass', 'counter'],
     roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
     neverLight: ['tutor'], // roles never marked Light (roles outside the deck's colors are hidden entirely)
+    flagsFrom: 30, // deck size before Stats shows Light / Missing flags, so a new deck doesn't look broken (Matt 2026-12-12)
     roleHeavy: 1.4, // above this shows as "Heavy"
     // Color sources: each color should have at least its share of pips times your
     // total sources, and never fewer than this many once it has pips.

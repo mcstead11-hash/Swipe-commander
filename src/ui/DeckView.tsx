@@ -304,6 +304,9 @@ export function DeckView() {
       </header>
       {companionWarning}
       {pauperWarning}
+      {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
+        <button className="finish-banner" onClick={() => setSheet('finish')}>✨ Finish My Deck</button>
+      )}
 
       <div className="deck-toolbar">
         <label className="deck-filter">

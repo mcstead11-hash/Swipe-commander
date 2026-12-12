@@ -5,7 +5,7 @@ import { Icon } from './Icons';
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints } from '../data/cards';
-import { rolesOf, roleSource } from '../engine/roles';
+import { rolesOf } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
 import type { Side } from '../engine/themeBalance';
@@ -103,7 +103,7 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
       )}
       {roles.length > 0 && (
         <>
-          <h5>Roles <span className="muted small">({roleSource(card) === 'otag' ? 'Scryfall tags' : 'from card text'})</span></h5>
+          <h5>Roles</h5>
           <div className="tags">{roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>)}</div>
         </>
       )}
