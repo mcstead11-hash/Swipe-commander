@@ -91,6 +91,13 @@ describe('feedback worker', () => {
     expect(on.headers.get('Access-Control-Allow-Origin')).toBe(origin);
   });
 
+  it('accepts the custom domain, and an ALLOWED_ORIGINS var replaces the list', async () => {
+    const from = (o: string, e: Record<string, string>) => handleFeedback(new Request('https://w.example/feedback', { headers: { Origin: o } }), e);
+    expect((await from('https://getswipeforge.com', {})).headers.get('Access-Control-Allow-Origin')).toBe('https://getswipeforge.com');
+    expect((await from('https://www.getswipeforge.com', {})).headers.get('Access-Control-Allow-Origin')).toBe('https://www.getswipeforge.com');
+    expect((await from('https://other.example', { ALLOWED_ORIGINS: 'https://other.example, https://x.example' })).headers.get('Access-Control-Allow-Origin')).toBe('https://other.example');
+  });
+
   it('still proxies deck sites on the root path', async () => {
     const res = await worker.fetch(new Request('https://w.example/?url=https://evil.example/x'), {});
     expect(res.status).toBe(403);
