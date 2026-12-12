@@ -18,6 +18,11 @@ export function shouldShowIntro(settings: Pick<Settings, 'introSeen'>, deckCount
   return !settings.introSeen && deckCount === 0;
 }
 
+/** Get Started replaces Home's hero only for someone who has never made a deck (Matt 2026-12-12), not after deleting or finishing them. */
+export function showGetStarted(settings: Pick<Settings, 'startedAt'>, deckCount: number): boolean {
+  return !settings.startedAt && deckCount === 0;
+}
+
 /** Tiles in order. The Home Screen tip only shows on iOS when the app isn't installed yet. */
 export function introTiles(env: IntroEnv): IntroTile[] {
   const tiles: IntroTile[] = ['welcome', 'swipe', 'strong', 'spice'];

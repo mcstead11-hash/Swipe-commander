@@ -48,3 +48,12 @@ describe('intro copy matches the app', () => {
     expect(COPY.swipe.title).toMatch(/right to add, left to skip/i);
   });
 });
+
+describe('Get Started on Home', () => {
+  it('only for someone who has never made a deck', async () => {
+    const { showGetStarted } = await import('../src/engine/intro');
+    expect(showGetStarted({}, 0)).toBe(true);
+    expect(showGetStarted({}, 2)).toBe(false); // older saves with decks (hydrate also marks them started)
+    expect(showGetStarted({ startedAt: 1 }, 0)).toBe(false); // deleted or finished everything: normal Home
+  });
+});

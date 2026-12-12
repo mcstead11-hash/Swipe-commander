@@ -215,6 +215,8 @@ export const useStore = create<Store>((set, get) => {
       void requestPersistence();
       const saved = await kvGet<Persisted>('app', 'state');
       if (saved) set({ ...saved, decks: (saved.decks || []).map((d) => (d.vision ? { ...d, vision: cleanVision(d.vision) } : d)), packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      // Anyone who already has decks has started (Get Started is only for people who never have).
+      { const st = get(); if (!st.settings.startedAt && st.decks.length) set({ settings: { ...st.settings, startedAt: Date.now() } }); }
       // Role counting has changed since this baseline was learned: relearn it quietly.
       if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
         computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
@@ -231,7 +233,8 @@ export const useStore = create<Store>((set, get) => {
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
         spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge,
       };
-      set({ decks: [d, ...get().decks], currentDeckId: d.id });
+      const settings = get().settings;
+      set({ decks: [d, ...get().decks], currentDeckId: d.id, ...(settings.startedAt ? {} : { settings: { ...settings, startedAt: Date.now() } }) });
       persist();
       return d;
     },
