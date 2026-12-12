@@ -18,6 +18,7 @@ import { lazyNamed, Lazy } from './lazy';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { isStarPick } from '../engine/swipe';
+import { maxCopies } from '../engine/copies';
 import { rolesOf } from '../engine/roles';
 import { fmt } from '../engine/stats';
 import { money } from '../engine/budget';
@@ -201,9 +202,11 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 
 export function DeckView() {
   const { deck, stats } = useStats();
-  const { removeCard, moveBoard, undo, unstar } = useStore();
+  const { removeCard, changeCount, moveBoard, undo, unstar } = useStore();
   const toggle = (dc: DeckCard) => moveBoard(dc.name, dc.board === 'maybe' ? 'main' : 'maybe');
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpenName] = useState<string | null>(null);
+  const [openBoard, setOpenBoard] = useState<DeckCard['board'] | null>(null);
+  const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
   const [swap, setSwap] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish'>(null);
   const [menu, setMenu] = useState<null | 'add' | 'view' | 'more'>(null);
@@ -227,11 +230,12 @@ export function DeckView() {
   const maybeGroup = { key: 'Maybe Deck', cards: groupCards(maybe, 'type', prefs.sort).flatMap((g) => g.cards), count: maybe.reduce((s, c) => s + c.qty, 0) };
   const star = (name: string) => isStarPick(deck, name);
   const openCard = open ? cached(open) : undefined;
-  const openDc = deck.cards.find((c) => c.name === open);
+  const openDc = deck.cards.find((c) => c.name === open && (!openBoard || c.board === openBoard));
+  const openMax = openCard ? maxCopies(openCard) : 1;
   const arts = deck.commanders.map((n) => artOf(cached(n))).filter(Boolean) as string[];
   const last = deck.history[deck.history.length - 1];
   const handlers = (dc: DeckCard): CardHandlers =>
-    ({ onTap: () => setOpen(dc.name), onLong: () => setSwap(dc.name), onMove: dc.board === 'maybe' || canHover ? () => toggle(dc) : undefined });
+    ({ onTap: () => setOpen(dc.name, dc.board), onLong: () => setSwap(dc.name), onMove: dc.board === 'maybe' || canHover ? () => toggle(dc) : undefined });
   const partnerOf = open && deck.commanders.length > 1 && deck.commanders.includes(open) ? deck.commanders.find((n) => n !== open) : undefined;
 
   const companionWarning = (() => {
@@ -334,6 +338,8 @@ export function DeckView() {
       </div>
       {copied && <p className="deck-note small" role="status">✓ Copied. Paste it into {siteLabel}.</p>}
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
+      {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
+      {last?.kind === 'remove' && last.card.qty > 1 && <button className="link small deck-note" onClick={undo}>Undo: put back {last.card.qty} {last.name}</button>}
       {last?.kind === 'board' && <button className="link small deck-note" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : 'the Maybe Deck'}</button>}
 
       <div className={'deck-groups layout-' + prefs.layout}>
@@ -350,12 +356,20 @@ export function DeckView() {
             <button className="btn ghost" onClick={() => setOpen(partnerOf)}>See {partnerOf.split(',')[0]}</button>
           ) : openDc && (
             <>
+              {openMax > 1 && (
+                <div className="copy-step" role="group" aria-label={`Copies of ${openDc.name}`}>
+                  <button aria-label="Remove one copy" onClick={() => { if (openDc.qty <= 1) setOpen(null); changeCount(openDc.name, -1, openDc.board); }}>−</button>
+                  <b aria-live="polite">{openDc.qty}</b>
+                  <button aria-label="Add one copy" disabled={openDc.qty >= openMax} onClick={() => changeCount(openDc.name, 1, openDc.board)}>+</button>
+                  {Number.isFinite(openMax) && <span className="muted small">of {openMax}</span>}
+                </div>
+              )}
               {openDc.board === 'maybe'
                 ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to Deck</button>
                 : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To Maybe</button>}
               {star(openDc.name) && <button className="btn ghost" onClick={() => { unstar(openDc.name); setOpen(null); }}>Unstar</button>}
               <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Find Replacement</button>
-              <button className="btn danger" onClick={() => { removeCard(openDc.name); setOpen(null); }}>Remove</button>
+              <button className="btn danger" onClick={() => { removeCard(openDc.name, openDc.board); setOpen(null); }}>{openDc.qty > 1 ? 'Remove All' : 'Remove'}</button>
             </>
           )} />
         </Sheet>

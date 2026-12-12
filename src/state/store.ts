@@ -2,7 +2,7 @@ import { formatQuery, isPauper, legalInPauper } from '../engine/pauper';
 import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
-import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept } from '../data/types';
+import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
@@ -26,8 +26,7 @@ import { notePick, restoreReject } from '../engine/rejected';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
 
-/** Basics and "any number of cards named …" cards can have several copies. */
-const canHaveMany = (c: Card) => /^Basic\b/.test(c.typeLine) || /any number of cards named/i.test(c.oracle); // 🎯 themes: Scryfall tags first, then text themes
+import { canHaveMany, maxCopies } from '../engine/copies';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 interface Persisted {
@@ -64,7 +63,10 @@ interface Actions {
   /** `strong`: definitely yes (right) / definitely not (left). */
   swipe(name: string, dir: SwipeDir, strong?: boolean): void;
   addCard(name: string, by: AddSource, board?: 'main' | 'maybe'): Promise<void>;
-  removeCard(name: string): void;
+  /** Takes every copy off the given board (default: the deck, else the Maybe Deck). */
+  removeCard(name: string, board?: Board): void;
+  /** Adds or takes copies (basics, Relentless Rats, Seven Dwarves…), kept within the card's legal count; 0 removes it. */
+  changeCount(name: string, delta: number, board?: Board): void;
   setQty(name: string, qty: number): void;
   moveBoard(name: string, board: 'main' | 'maybe'): void;
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
@@ -390,7 +392,8 @@ export const useStore = create<Store>((set, get) => {
       // Searched-in cards weren't in the pool's price lookup: price them at their cheapest paper printing too.
       refreshLowPrices([card.name], currency()).then((n) => { if (n && get().currentDeckId === did) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
       if (isPauper(deck())) refreshPdhPrints([card.name], [], currency()).then((n) => { if (n && get().currentDeckId === did) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
-      if (!canHaveMany(card) && deck()?.cards.some((c) => c.name === card.name && c.board === board)) return; // Commander is singleton: already there
+      const have = deck()?.cards.find((c) => c.name === card.name && c.board === board)?.qty || 0;
+      if (have >= maxCopies(card)) return; // Commander is singleton (Seven Dwarves 7, Nazgûl 9): already at the cap
       const features = featuresOf(card);
       const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
       set({ settings: { ...get().settings, globalAffinity: global, ...(board === 'main' ? { rejected: notePick(get().settings.rejected, card.name) } : {}) } });
@@ -413,13 +416,28 @@ export const useStore = create<Store>((set, get) => {
       if (before) noteFull(before);
     },
 
-    removeCard(name) {
+    removeCard(name, board) {
       logEvent('remove', deck(), { card: name });
       mutateDeck((d) => {
-        const c = d.cards.find((x) => x.name === name);
+        const c = board ? d.cards.find((x) => x.name === name && x.board === board)
+          : d.cards.find((x) => x.name === name && x.board === 'main') || d.cards.find((x) => x.name === name);
         if (!c) return d;
         return { ...d, cards: d.cards.filter((x) => x !== c), history: [...d.history, { kind: 'remove', name, card: c }] };
       });
+    },
+
+    changeCount(name, delta, board = 'main') {
+      mutateDeck((d) => {
+        const dc = d.cards.find((c) => c.name === name && c.board === board);
+        if (!dc) return d;
+        const card = cached(name);
+        const max = card ? maxCopies(card) : dc.qty;
+        const qty = Math.max(0, Math.min(Math.max(max, dc.qty), dc.qty + delta));
+        if (qty === dc.qty) return d;
+        const cards = qty ? d.cards.map((c) => (c === dc ? { ...c, qty } : c)) : d.cards.filter((c) => c !== dc);
+        return { ...d, cards, history: [...d.history, { kind: 'count', name, before: dc }] };
+      });
+      logEvent(delta < 0 ? 'remove' : 'add', deck(), { card: name, data: { by: 'count', delta } });
     },
 
     setQty(name, qty) {
@@ -529,6 +547,9 @@ export const useStore = create<Store>((set, get) => {
         if (i >= 0) cards = cards[i].qty > 1 ? cards.map((c, j) => (j === i ? { ...c, qty: c.qty - 1 } : c)) : cards.filter((_, j) => j !== i);
       } else if (last.kind === 'remove') {
         cards = [...cards, last.card];
+      } else if (last.kind === 'count') {
+        const b = last.before;
+        cards = cards.some((c) => c.name === b.name && c.board === b.board) ? cards.map((c) => (c.name === b.name && c.board === b.board ? b : c)) : [...cards, b];
       } else if (last.kind === 'swap') {
         ({ affinity, global } = reverse(last.features, L.swapIn));
         cards = cards.map((c) => (c.name === last.inName ? last.out : c));
