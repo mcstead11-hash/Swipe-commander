@@ -48,7 +48,7 @@ async function proxy(request) {
 export const FEEDBACK = {
   repo: 'mcstead11-hash/swipe-commander', // override with env.GITHUB_REPO
   // Sites allowed to send reports (override with env.ALLOWED_ORIGINS, comma separated).
-  origins: ['https://mcstead11-hash.github.io', 'http://localhost:5173', 'http://localhost:4173'],
+  origins: ['https://getswipeforge.com', 'https://www.getswipeforge.com', 'https://mcstead11-hash.github.io', 'http://localhost:5173', 'http://localhost:4173'],
   imageBranch: 'feedback-uploads', // pictures go on their own branch, never main
   kinds: { bug: { label: 'bug', title: 'Bug' }, idea: { label: 'idea', title: 'Idea' }, other: { label: 'feedback', title: 'Feedback' } },
   minLength: 5,
