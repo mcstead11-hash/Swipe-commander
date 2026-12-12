@@ -13,26 +13,54 @@ import { useAccount } from '../state/account';
  * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
  * then the app-wide settings grouped by what they're for.
  */
+type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection';
+const MINE = 'My Cards & Decks';
+
 export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => void; onFeedback: () => void; onIntro?: () => void }) {
-  const { settings, updateSettings } = useStore();
+  const { settings, updateSettings, favorites, packages } = useStore();
   const signedIn = useAccount((a) => a.status === 'signedIn');
-  const [collMsg, setCollMsg] = useState('');
+  // Favorite Decks, Packages and Collection live together in one folder, each on its own page (Matt 2026-12-12).
+  const [page, setPage] = useState<Page>('profile');
+
+  const head = (title: string, back: Page | null) => (
+    <div className="subhead" style={{ justifyContent: 'space-between' }}>
+      {back
+        ? <button className="link" onClick={() => setPage(back)}>‹ {back === 'profile' ? 'Profile' : MINE}</button>
+        : <button className="link home-btn" onClick={onBack} aria-label="Home"><Icon name="home" size={18} /> Home</button>}
+      <span>{title}</span>
+      <span style={{ width: 64 }} aria-hidden />
+    </div>
+  );
+  const row = (to: Page, title: string, sub: string) => (
+    <button className="fav folder-row" onClick={() => setPage(to)}>
+      <span><b>{title}</b><br /><span className="muted small">{sub}</span></span><span className="muted">›</span>
+    </button>
+  );
+  const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+
+  if (page === 'mine') return (
+    <div className="pad profile">
+      {head(MINE, 'profile')}
+      <div className="panel">
+        {row('favorites', 'Favorite Decks', plural(favorites.length, 'deck'))}
+        {row('packages', 'My Packages', plural(packages.length, 'package'))}
+        {row('collection', 'Collection', plural(settings.collection.length, 'card'))}
+      </div>
+    </div>
+  );
+  if (page === 'favorites') return <div className="pad profile">{head('Favorite Decks', 'mine')}<FavoriteDecksPanel /></div>;
+  if (page === 'packages') return <div className="pad profile">{head('My Packages', 'mine')}<PackagesPanel /></div>;
+  if (page === 'collection') return <div className="pad profile">{head('Collection', 'mine')}<CollectionPanel /></div>;
 
   return (
     <div className="pad profile">
-      <div className="subhead" style={{ justifyContent: 'space-between' }}>
-        <button className="link home-btn" onClick={onBack} aria-label="Home"><Icon name="home" size={18} /> Home</button>
-        <span>Profile</span>
-        <span style={{ width: 64 }} aria-hidden />
-      </div>
+      {head('Profile', null)}
 
       <AccountCard />
 
-      <h5>Favorite Decks</h5>
-      <FavoriteDecksPanel />
-
-      <h5>My Packages</h5>
-      <PackagesPanel />
+      <div className="panel">
+        {row('mine', MINE, 'Favorite decks, packages and collection')}
+      </div>
 
       <h5>Preferences</h5>
       <div className="panel">
@@ -58,24 +86,6 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
             <button key={k} className={'chip' + ((settings.currency ?? 'usd') === k ? ' on' : '')} onClick={() => updateSettings({ currency: k })}>{k === 'usd' ? '$ Dollars' : '€ Euros'}</button>
           ))}
         </div>
-      </div>
-
-      <h5>Collection</h5>
-      <div className="panel">
-        <label className="toggle">
-          <input type="checkbox" checked={settings.collectionOn} onChange={(e) => updateSettings({ collectionOn: e.target.checked })} />
-          <span>Favor cards I own</span>
-        </label>
-        <div className="muted small">{settings.collection.length} cards in your collection</div>
-        <CollectionImport onAdd={(cards, from) => {
-          const names = [...new Set([...settings.collection, ...cards.map((c) => c.name)])];
-          const added = names.length - settings.collection.length;
-          updateSettings({ collection: names });
-          setCollMsg(`${from}Added ${added.toLocaleString()} new card${added === 1 ? '' : 's'}.`);
-        }} onMsg={setCollMsg}>
-          <button className="btn ghost" disabled={!settings.collection.length} onClick={() => { if (confirm('Clear your collection?')) { updateSettings({ collection: [] }); setCollMsg(''); } }}>Clear</button>
-        </CollectionImport>
-        {collMsg && <div className="muted small">{collMsg}</div>}
       </div>
 
       <h5>How It Works</h5>
@@ -106,6 +116,30 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** Collection: cards you own, favored in suggestions when switched on. */
+function CollectionPanel() {
+  const { settings, updateSettings } = useStore();
+  const [collMsg, setCollMsg] = useState('');
+  return (
+    <div className="panel">
+      <label className="toggle">
+        <input type="checkbox" checked={settings.collectionOn} onChange={(e) => updateSettings({ collectionOn: e.target.checked })} />
+        <span>Favor cards I own</span>
+      </label>
+      <div className="muted small">{settings.collection.length} cards in your collection</div>
+      <CollectionImport onAdd={(cards, from) => {
+        const names = [...new Set([...settings.collection, ...cards.map((c) => c.name)])];
+        const added = names.length - settings.collection.length;
+        updateSettings({ collection: names });
+        setCollMsg(`${from}Added ${added.toLocaleString()} new card${added === 1 ? '' : 's'}.`);
+      }} onMsg={setCollMsg}>
+        <button className="btn ghost" disabled={!settings.collection.length} onClick={() => { if (confirm('Clear your collection?')) { updateSettings({ collection: [] }); setCollMsg(''); } }}>Clear</button>
+      </CollectionImport>
+      {collMsg && <div className="muted small">{collMsg}</div>}
     </div>
   );
 }

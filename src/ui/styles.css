@@ -1373,3 +1373,7 @@ body:has(.sheet-backdrop) .feedback-fab { display: none; }
 .signin-head p { margin: 0; }
 .signin-provider { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .panel > .rule:first-child { display: none; }
+
+/* Profile folder rows (My Cards & Decks) */
+.folder-row { padding: 10px 0; }
+.folder-row + .folder-row { border-top: 1px solid var(--line); }
