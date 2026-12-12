@@ -21,6 +21,19 @@ import { lazyNamed, Lazy } from './lazy';
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { relevantCombos, comboMode } from '../engine/combos';
 import { BracketWhyBody } from './BracketWhy';
+import { deckName, nicknameOf, NICKNAME_MAX, commanderName } from '../engine/deckName';
+import type { Deck } from '../data/types';
+
+/** Rename a deck; clearing it goes back to the commander's name. */
+function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) => void }) {
+  const [draft, setDraft] = useState(() => nicknameOf(deck));
+  return (
+    <label className="field">Nickname
+      <input className="input" value={draft} maxLength={NICKNAME_MAX} placeholder={commanderName(deck.commanders)}
+        onChange={(e) => { setDraft(e.target.value); onSave(deckName(e.target.value, deck.commanders)); }} />
+    </label>
+  );
+}
 
 export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
   const { deck, stats } = useStats();
@@ -111,6 +124,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       <p className="muted small">Copies the list and opens {SITE_INFO[site].label}.</p>
 
       <h5>Deck settings</h5>
+      <NicknameField key={deck.id} deck={deck} onSave={(name) => name !== deck.name && updateDeck({ name })} />
       <div className="field">Spice
         <div className="muted small">How adventurous your suggestions are</div>
         <SpiceSteps level={spiceLevel(deck)} onChange={(n) => updateDeck({ spice: n })} />

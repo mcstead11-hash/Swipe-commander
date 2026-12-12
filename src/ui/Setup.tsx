@@ -16,6 +16,7 @@ import { isProfileLink } from '../engine/profileImport';
 import { ProfileImport } from './ProfileImport';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
+import { deckName, NICKNAME_MAX } from '../engine/deckName';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
 const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
@@ -213,6 +214,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [err, setErr] = useState('');
   const [starting, setStarting] = useState(false);
   const [profile, setProfile] = useState<string | null>(null);
+  const [nick, setNick] = useState('');
   // An imported list under 100 cards is a deck to finish: build mode (the swipe feed), not the Upgrade goal page.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
@@ -265,7 +267,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     const commanders = [cmdr.name, ...(second ? [second.name] : [])];
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
     const created = createDeck({
-      name: imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : commanders.join(' + '),
+      name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? goal : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
       vision: deckMode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
@@ -298,6 +300,12 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
             <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
           )}
           {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={partnerQ} />}
+          {cmdr && (
+            <label className="field">Nickname (optional)
+              <input className="input" value={nick} maxLength={NICKNAME_MAX} onChange={(e) => setNick(e.target.value)}
+                placeholder={mode === 'upgrade' && imported?.name && imported.name !== 'Imported deck' ? imported.name : [cmdr, second].filter(Boolean).map((c) => c!.name).join(' + ')} />
+            </label>
+          )}
           {!pauper && (
             <>
               <h5>Bracket</h5>
