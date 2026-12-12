@@ -1,14 +1,14 @@
 import { commanderQueryFor, isPauperCommander } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
 import { useEffect, useState } from 'react';
-import { bracketHint } from '../engine/power';
+import { bracketHint, inferBracket } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { autocomplete, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { featureLabels } from '../engine/score';
-import { parseText, importUrl, isDeckLink, SITE_INFO, type ParsedDeck } from '../engine/importExport';
+import { parseText, importUrl, isDeckLink, isUnfinishedImport, importedCount, SITE_INFO, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
@@ -202,6 +202,10 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
   const [err, setErr] = useState('');
+  const [starting, setStarting] = useState(false);
+  // An imported list under 100 cards is a deck to finish: build mode (the swipe feed), not the Upgrade goal page.
+  const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
+  const deckMode = finishing ? 'build' : mode;
   const pk = cmdr ? partnerKind(cmdr) : null;
   // Pauper Commander: the second commander has to be a PDH commander too.
   const partnerQ = pk ? (pauper ? `${pk.query} ${commanderQueryFor(true)}` : pk.query) : '';
@@ -216,14 +220,33 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
   }, [pauper, cmdr?.name, second?.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onImported = async (d: ParsedDeck) => {
+    const unfinished = isUnfinishedImport(d);
+    if (unfinished && d.commanders.length) setStarting(true);
     setImported(d);
-    const db = await getCards([...d.commanders, ...(d.companion ? [d.companion] : [])]);
-    if (d.commanders[0]) setCmdr(db.get(norm(d.commanders[0])));
-    if (d.commanders[1]) setSecond(db.get(norm(d.commanders[1])));
-    if (d.companion) { setCompanion(db.get(norm(d.companion))); setShowCompanion(true); }
+    const db = await getCards([...d.commanders, ...(d.companion ? [d.companion] : []), ...(unfinished ? d.cards.map((c) => c.name) : [])]);
+    const c1 = d.commanders[0] ? db.get(norm(d.commanders[0])) : undefined;
+    const c2 = d.commanders[1] ? db.get(norm(d.commanders[1])) : undefined;
+    const comp = d.companion ? db.get(norm(d.companion)) : undefined;
+    if (c1) setCmdr(c1);
+    if (c2) setSecond(c2);
+    if (comp) { setCompanion(comp); setShowCompanion(true); }
+    // A deck to finish with a commander we can read: use what's in it and go straight to swiping.
+    // The commander, bracket, combos and budget stay editable on the deck's Overview.
+    if (unfinished) {
+      const b = inferBracket(d.cards.map((c) => db.get(norm(c.name))).filter((c): c is Card => !!c));
+      setBracket(b);
+      if (c1 && canBeCommander(c1) && (!d.commanders[1] || c2)) return void start({ imp: d, cmdr: c1, second: c2, companion: comp, bracket: b });
+    }
+    setStarting(false);
   };
 
-  const start = async () => {
+  /** `o`: start right after an import, before the picks above have landed in state. */
+  const start = async (o?: { imp: ParsedDeck; cmdr: Card; second?: Card; companion?: Card; bracket: number }) => {
+    return create(o ? { imported: o.imp, cmdr: o.cmdr, second: o.second, companion: o.companion, bracket: o.bracket, deckMode: 'build' }
+      : { imported, cmdr, second, companion, bracket, deckMode });
+  };
+
+  const create = async ({ imported, cmdr, second, companion, bracket, deckMode }: { imported: ParsedDeck | null; cmdr?: Card; second?: Card; companion?: Card; bracket: number; deckMode: 'build' | 'upgrade' }) => {
     if (!cmdr) return setErr('Pick a commander first.');
     if (pauper) {
       const ok = pauperOk ?? (await Promise.all([cmdr, second].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every(Boolean);
@@ -232,10 +255,10 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     const commanders = [cmdr.name, ...(second ? [second.name] : [])];
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
     createDeck({
-      name: imported?.name && mode === 'upgrade' ? imported.name : commanders.join(' + '),
-      commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode, comboMode: combo, upgradeGoal: mode === 'upgrade' ? goal : undefined,
+      name: imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : commanders.join(' + '),
+      commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? goal : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined,
-      vision: mode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
+      vision: deckMode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
         ? [
             ...imported.cards.filter((c) => !skip.has(norm(c.name))).map((c) => ({ name: c.name, qty: c.qty, board: 'main' as const, addedBy: 'import' as const })),
@@ -251,8 +274,8 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     <div className="pad setup">
       <div className="subhead"><button className="link home-btn" onClick={onCancel} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>{mode === 'build' ? 'New Deck' : 'Upgrade or Finish a Deck'}</span></div>
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} />}
-      {mode === 'upgrade' && imported && <p className="muted small">Imported {imported.cards.reduce((s, c) => s + c.qty, 0)} cards from “{imported.name}”.</p>}
-      {(mode === 'build' || imported) && (
+      {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Getting your deck ready…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.`}</p>}
+      {(mode === 'build' || imported) && !starting && (
         <>
           <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
@@ -272,7 +295,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
               <div className="muted small">{bracketHint(bracket)}</div>
             </>
           )}
-          {mode === 'upgrade' && (
+          {deckMode === 'upgrade' && (
             <>
               <h5>Goal</h5>
               <div className="chips">
@@ -307,7 +330,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
           {budgetDeck && <label className="toggle small"><input type="checkbox" checked={skipCmdr} onChange={(e) => setSkipCmdr(e.target.checked)} />Commander Doesn't Count Toward the Budget</label>}
           </details>
           {err && <div className="error">{err}</div>}
-          <button className="btn wide" onClick={start}>{mode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>
+          <button className="btn wide" onClick={() => start()}>{deckMode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>
         </>
       )}
     </div>

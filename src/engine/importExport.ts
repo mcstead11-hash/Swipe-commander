@@ -10,6 +10,14 @@ export interface ParsedDeck {
   maybe: { name: string; qty: number }[];
 }
 
+/** Cards in an import's main deck, commanders counted once. */
+export function importedCount(d: ParsedDeck): number {
+  const cmdrs = new Set(d.commanders.map((n) => n.toLowerCase()));
+  return d.commanders.length + d.cards.filter((c) => !cmdrs.has(c.name.toLowerCase())).reduce((s, c) => s + c.qty, 0);
+}
+/** Under 100 cards = a deck to finish: it goes straight to swiping, no Upgrade goal page. */
+export const isUnfinishedImport = (d: ParsedDeck) => importedCount(d) < 100;
+
 const LINE = /^\s*(\d+)\s*x?\s+(.+?)\s*$/i;
 
 function cleanName(raw: string) {

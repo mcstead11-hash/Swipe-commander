@@ -65,6 +65,12 @@ export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boole
   return { value: Math.min(P.maxBoost, value), top };
 }
 
+/** A bracket guess for an imported list: past bracket 3's Game Changer limit = 4, else the default 3. */
+export function inferBracket(cards: Card[]): number {
+  const gc = cards.filter((c) => c.gameChanger).length;
+  return gc > tuning.brackets[3].gameChangers ? 4 : 3;
+}
+
 /** One line on how the bracket steers picks (shown under the bracket chips). */
 export function bracketHint(bracket: number): string {
   return ({
