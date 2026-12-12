@@ -5,7 +5,7 @@ import { rolesOf, loadRoleIndex } from './roles';
 import { roleWeight } from './reliable';
 
 /** Bump when role tagging or counting changes, so saved baselines are recomputed. */
-export const BASELINE_VERSION = 6; // 6: conditional Ramp/Removal/Card Draw count as half (reliable.ts)
+export const BASELINE_VERSION = 7; // 6: conditional Ramp/Removal/Card Draw count as half (reliable.ts); 7: board wipes + mass interaction are one role
 
 /** Learns your typical counts (per-deck averages) from favorite decks. */
 export async function computeBaseline(favorites: FavoriteDeck[]): Promise<Baseline> {
