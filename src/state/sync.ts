@@ -16,7 +16,7 @@ function snapshot() {
   return { version: 1, savedAt: Date.now(), decks, favorites, packages, baseline, settings: safeSettings };
 }
 
-type Snap = ReturnType<typeof snapshot>;
+export type Snap = ReturnType<typeof snapshot>;
 
 function mergeById<T extends { id: string }>(a: T[], b: T[], newer: (x: T, y: T) => T): T[] {
   const m = new Map(a.map((x) => [x.id, x]));
@@ -24,7 +24,12 @@ function mergeById<T extends { id: string }>(a: T[], b: T[], newer: (x: T, y: T)
   return [...m.values()];
 }
 
-export function mergeSnapshot(remote: Snap) {
+/**
+ * Merge another copy (gist, backup file or account) into this device.
+ * how.settingsNewer: whether the remote settings win (default: remote saved after our last gist sync).
+ * how.stamp: false leaves lastSync alone (account sync keeps its own bookkeeping).
+ */
+export function mergeSnapshot(remote: Snap, how: { settingsNewer?: boolean; stamp?: boolean } = {}) {
   const s = useStore.getState();
   // Deletes on either device win over older copies of that deck.
   const deletedDecks: Record<string, number> = { ...(remote.settings?.deletedDecks || {}) };
@@ -34,7 +39,7 @@ export function mergeSnapshot(remote: Snap) {
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const favorites = mergeById<FavoriteDeck>(s.favorites, remote.favorites || [], (x) => x);
   const packages = mergeById<CardPackage>(s.packages, remote.packages || [], (x, y) => (y.updatedAt > x.updatedAt ? y : x));
-  const newerRemote = remote.savedAt > (s.settings.lastSync || 0);
+  const newerRemote = how.settingsNewer ?? remote.savedAt > (s.settings.lastSync || 0);
   s.replaceAll({
     decks,
     favorites,
@@ -47,7 +52,7 @@ export function mergeSnapshot(remote: Snap) {
       rejected: mergeRejected(s.settings.rejected, remote.settings?.rejected),
       gistId: s.settings.gistId,
       gistToken: s.settings.gistToken,
-      lastSync: Date.now(),
+      lastSync: how.stamp === false ? s.settings.lastSync : Date.now(),
     },
   });
 }
