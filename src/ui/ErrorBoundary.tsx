@@ -28,7 +28,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
           </div>
           <details className="muted small"><summary>Details</summary><code>{String(this.state.error.message || this.state.error)}</code></details>
           {this.state.reporting
-            ? <div className="panel"><FeedbackForm initialKind="bug" /></div>
+            ? <div className="panel"><FeedbackForm initialKind="bug" withDeck={this.props.resetKey === 'deck' || this.props.resetKey === 'direction'} /></div>
             : <button className="link" onClick={() => this.setState({ reporting: true })}>Report This</button>}
         </div>
       </main></div>
