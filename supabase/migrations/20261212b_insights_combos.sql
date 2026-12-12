@@ -10,7 +10,7 @@ select card, data->>'combos' as combo_setting,
   round(100.0 * count(*) filter (where data->>'dir' = 'right') / nullif(count(*), 0)) as yes_pct,
   count(distinct user_id) as people
 from public.events where kind = 'swipe' and data->>'combo' = 'true'
-group by 1, 2 order by yes + no desc;
+group by 1, 2 order by count(*) filter (where data->>'dir' in ('right', 'left')) desc;
 
 -- Which combo setting new decks use (Off / Flag / Seek), by bracket.
 create or replace view insights.combo_settings as
