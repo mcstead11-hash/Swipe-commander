@@ -8,6 +8,7 @@ import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './SwipeView';
 import { isBasic } from '../data/cards';
+import { autoFillBasics } from '../engine/basicFill';
 
 const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
 
@@ -24,15 +25,8 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   const qty = (n: string) => deck.cards.find((c) => c.name === n && c.board === 'main')?.qty || 0;
 
   const autoBasics = () => {
-    const slotsLeft = Math.max(0, Math.round(want - stats.lands + basics.reduce((s, b) => s + qty(b), 0)));
-    const totalPips = identity.reduce((s, c) => s + stats.pips[c], 0) || identity.length || 1;
-    let left = slotsLeft;
-    basics.forEach((b, i) => {
-      const c = identity[i];
-      const n = i === basics.length - 1 ? left : Math.round((slotsLeft * (c ? stats.pips[c] || 1 : 1)) / totalPips);
-      left -= n;
-      setQty(b, Math.max(0, n));
-    });
+    const fill = autoFillBasics(basics, identity, stats, want, Object.fromEntries(basics.map((b) => [b, qty(b)])));
+    for (const b of basics) if (fill[b] !== qty(b)) setQty(b, fill[b]);
   };
 
   const toGo = Math.max(0, Math.ceil(want - stats.lands - 1e-9));
