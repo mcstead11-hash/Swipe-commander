@@ -88,6 +88,7 @@ export type DeckAction =
       fromMaybe?: boolean; maybeBefore?: DeckCard }
   | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard }
   | { kind: 'remove'; name: string; card: DeckCard }
+  | { kind: 'count'; name: string; before: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
   | { kind: 'upgradePair'; cut: string; add: string; accepted: boolean }
   | { kind: 'package'; name: string; added: string[] }

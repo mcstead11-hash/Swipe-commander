@@ -1447,3 +1447,9 @@ button.combo-pill:active { transform: scale(.96); }
 .combo-steps { padding-left: 20px; }
 .combo-sheet .btn.wide { margin-top: 14px; text-align: center; display: block; text-decoration: none; }
 .combo-row { text-align: left; padding: 0; color: inherit; }
+
+/* Card sheet copy counter (basics, Relentless Rats, Seven Dwarves…) */
+.copy-step { flex-basis: 100%; display: flex; align-items: center; gap: 10px; }
+.copy-step button { width: 40px; height: 40px; border-radius: 10px; background: var(--panel-2); font-size: 20px; line-height: 1; }
+.copy-step button:disabled { opacity: 0.35; }
+.copy-step b { min-width: 28px; text-align: center; font-size: 18px; }
