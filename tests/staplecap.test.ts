@@ -161,9 +161,9 @@ describe('staple cap in the swipe feed', () => {
 });
 
 describe('role-aware cap (draw free, free staples per role, ramp fit)', () => {
-  it('free allowances shrink at high spice', () => {
+  it('free allowances stay the same at every spice', () => {
     expect(freeAllowance(1)).toMatchObject({ removal: 3, ramp: 4, wipe: 2 });
-    expect(freeAllowance(5)).toMatchObject({ removal: 1, ramp: 1, wipe: 1 });
+    expect(freeAllowance(5)).toMatchObject({ removal: 3, ramp: 4, wipe: 2, counter: 2 });
   });
   it('card draw staples never count against the cap in Finish', () => {
     const wild = run(5);
