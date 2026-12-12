@@ -1,7 +1,6 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { syncNow, downloadBackup, restoreBackup } from '../state/sync';
 import { SITE_INFO } from '../engine/importExport';
 import { CollectionImport } from './CollectionImport';
 import { Icon } from './Icons';
@@ -18,8 +17,6 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   const { settings, updateSettings } = useStore();
   const signedIn = useAccount((a) => a.status === 'signedIn');
   const [collMsg, setCollMsg] = useState('');
-  const [syncMsg, setSyncMsg] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
 
   return (
     <div className="pad profile">
@@ -79,29 +76,6 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           <button className="btn ghost" disabled={!settings.collection.length} onClick={() => { if (confirm('Clear your collection?')) { updateSettings({ collection: [] }); setCollMsg(''); } }}>Clear</button>
         </CollectionImport>
         {collMsg && <div className="muted small">{collMsg}</div>}
-      </div>
-
-      <h5>Backup</h5>
-      <div className="panel">
-        <p className="muted small">Save everything to a file, or bring a saved file back.</p>
-        <div className="row wrap">
-          <button className="btn ghost" onClick={downloadBackup}>Download Backup</button>
-          <button className="btn ghost" onClick={() => fileRef.current?.click()}>Restore Backup</button>
-          <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) { await restoreBackup(f); setSyncMsg('Restored.'); } }} />
-        </div>
-        {/* Old GitHub Gist sync: hidden now that accounts sync (Matt 2026-12-12); kept only for devices already set up. */}
-        {settings.gistToken && (
-          <>
-            <hr className="rule" />
-            <b>GitHub Sync (Old)</b>
-            <p className="muted small">Signing in does this for you now.</p>
-            <div className="row wrap">
-              <button className="btn ghost" onClick={async () => { setSyncMsg('Syncing…'); try { setSyncMsg(await syncNow()); } catch (e) { setSyncMsg(String((e as Error).message)); } }}>Sync Now</button>
-              <button className="btn ghost" onClick={() => { updateSettings({ gistToken: undefined, gistId: undefined }); setSyncMsg('GitHub sync turned off.'); }}>Turn Off</button>
-            </div>
-          </>
-        )}
-        {syncMsg && <div className="muted small">{syncMsg}</div>}
       </div>
 
       <h5>How It Works</h5>
