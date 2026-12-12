@@ -9,6 +9,7 @@ import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
 import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
+import { GetStarted } from './GetStarted';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
 const deckArts = (d: Deck) => d.commanders.map((n) => { const c = cached(n); return (c && isPauper(d) ? withPrint(c, c.pdhCmdrPrint) : c)?.images[0]?.replace('/normal/', '/art_crop/'); }).filter(Boolean) as string[];
@@ -71,7 +72,11 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
         <ProfileButton onClick={onProfile} />
       </header>
 
-      {resume ? (
+      {!resume ? (
+        // No deck in progress (new user, or everything finished): Get Started instead of the usual hero (Matt 2026-12-12).
+        <GetStarted first={decks.length === 0} onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
+      ) : (
+        <>
         <section className="hm-resume" onClick={() => onOpen(resume.d.id, false)} aria-label={`Keep building ${resume.d.name}`}>
           <Art d={resume.d} className="hm-resume-art" />
           <div className="hm-resume-body">
@@ -87,18 +92,14 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
             </button>
           </div>
         </section>
-      ) : (
-        <section className="hm-hero">
-          <h2 className="hero-title">Forge your next<br /><span className="accent">Commander deck.</span></h2>
-          <p className="hero-sub">Swipe right on the cards you love.</p>
-        </section>
-      )}
 
       <div className="hm-actions">
-        <button className={'hm-act primary' + (resume ? '' : ' gold')} onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
+        <button className="hm-act primary" onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
         <button className="hm-act" onClick={onUpgrade}><Icon name="upgrade" /><b>Upgrade / Finish</b></button>
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Challenge</b></button>
       </div>
+        </>
+      )}
 
       {signedOut && syncHint && decks.length > 0 && (
         <div className="hm-sync">
