@@ -72,7 +72,9 @@ export function StatsView() {
   const maxCurve = Math.max(...a.curve.counts, ...t, 1);
   const openCard = card ? cached(card) : undefined;
   const balance = themeBalance(deck);
-  const tag = (l: Level) => (LEVEL[l] ? <span className={'level ' + l}>{LEVEL[l]}</span> : null);
+  // Light / Missing wait until the deck has some shape; a 5-card deck isn't "missing" anything yet.
+  const early = a.stats.size < tuning.analytics.flagsFrom;
+  const tag = (l: Level) => (LEVEL[l] && !(early && l === 'light') ? <span className={'level ' + l}>{LEVEL[l]}</span> : null);
   // Board wipes: at least one should clear every creature, no exceptions for flying or toughness (tuning.wipes).
   const wipeRow = a.roles.find((x) => x.key === 'wipe');
   const clean = a.stats.cleanWipes || [];
@@ -133,7 +135,7 @@ export function StatsView() {
           {checks.map((c) => (
             <div key={c.key}>
               <button className={'bar-button' + (open === 'check:' + c.key ? ' on' : '')} onClick={() => toggle('check:' + c.key)}>
-                <Bar overOk have={c.count} want={c.want} label={<>{c.label} {!c.ok && <span className="level light">Missing</span>}</>} right={`${c.count} / ${c.want}`} />
+                <Bar overOk have={c.count} want={c.want} label={<>{c.label} {!c.ok && !early && <span className="level light">Missing</span>}</>} right={`${c.count} / ${c.want}`} />
               </button>
               {open === 'check:' + c.key && (
                 <div className="stats-drawer">

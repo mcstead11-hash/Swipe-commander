@@ -6,6 +6,7 @@ import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
+import { Cap } from './SwipeView';
 import { isBasic } from '../data/cards';
 
 const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
@@ -58,7 +59,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
               <button onClick={() => setQty(b, qty(b) + 1)}>+</button>
             </div>
           ))}
-          <button className="btn ghost small" onClick={autoBasics}>Fill Basics by Pips</button>
+          <button className="btn ghost small" onClick={autoBasics}>Auto-Fill Basics</button>
         </div>
         <div className="muted small">
           Sources: {identity.length ? identity.map((c, i) => <span key={c} className="src-color">{i > 0 && ' · '}<ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : 'colorless'}
@@ -74,10 +75,10 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           overlay={<div className="empty-note">No more nonbasic lands to suggest.</div>}
         />
         <div className="swipe-buttons">
-          <button className="round small" onClick={undo} aria-label="Undo">↺</button>
-          <button className="round" onClick={() => swipeVia('left')} disabled={!cur}>✕</button>
-          <button className="round small maybe-btn" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>Maybe</button>
-          <button className="round yes" onClick={() => swipeVia('right')} disabled={!cur}>✓</button>
+          <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo">↺</button></Cap>
+          <Cap label="Skip"><button className="round" onClick={() => swipeVia('left')} aria-label="Skip" disabled={!cur}>✕</button></Cap>
+          <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!cur}>?</button></Cap>
+          <Cap label="Add"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Add" disabled={!cur}>✓</button></Cap>
         </div>
         <KeyHint up="Maybe" maybe={false} />
       </div>
