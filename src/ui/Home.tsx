@@ -1,5 +1,5 @@
 import { isPauper } from '../engine/pauper';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import { useAccount } from '../state/account';
 import { accountsOn } from '../config/accounts';
@@ -8,8 +8,7 @@ import { cached, withPrint } from '../data/cards';
 import { BRAND } from '../config/brand';
 import { Icon } from './Icons';
 import { ProfileButton } from './ProfileButton';
-import { Sheet } from './Sheets';
-import { SignInOptions } from './Account';
+import { SignInSheet } from './Account';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
 const deckArts = (d: Deck) => d.commanders.map((n) => { const c = cached(n); return (c && isPauper(d) ? withPrint(c, c.pdhCmdrPrint) : c)?.images[0]?.replace('/normal/', '/art_crop/'); }).filter(Boolean) as string[];
@@ -38,6 +37,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && status === 'signedOut';
   const [signInOpen, setSignInOpen] = useState(false);
+  const closeSignIn = useCallback(() => setSignInOpen(false), []);
   useEffect(() => { if (status === 'signedIn') setSignInOpen(false); }, [status]);
   const [syncHint, setSyncHint] = useState(() => readFlag(SYNC_HINT_KEY, true));
   const [filter, setFilter] = useState<Filter>(() => readFilter());
@@ -126,12 +126,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
       )}
 
       {signInOpen && (
-        <Sheet title="Sign In" onClose={() => setSignInOpen(false)}>
-          <div className="hm-signin-sheet">
-            <p className="muted">Keep your decks on every device.</p>
-            <SignInOptions />
-          </div>
-        </Sheet>
+        <SignInSheet onClose={closeSignIn} />
       )}
     </div>
   );
