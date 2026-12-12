@@ -1,6 +1,6 @@
 import type { CardSource, Candidate, SourceContext } from './types';
 import { getJson, withProxy } from '../data/http';
-import { comboPieces } from '../engine/combos';
+import { comboPieces, comboMode } from '../engine/combos';
 
 /** Commander Spellbook: cards that complete a combo with what's already in the deck. */
 
@@ -72,6 +72,8 @@ export async function findCombos(commanders: string[], main: string[], proxy?: s
 }
 
 async function combosFor(ctx: SourceContext): Promise<Candidate[]> {
+  // Only Seek adds combo pieces to the feed; Flag marks the ones that show up anyway.
+  if (comboMode(ctx.deck) !== 'seek') return [];
   const main = ctx.deck.cards.filter((c) => c.board === 'main').map((c) => c.name);
   if (!main.length) return [];
   const { almost } = await findCombos(ctx.deck.commanders, main, ctx.settings.corsProxy);
