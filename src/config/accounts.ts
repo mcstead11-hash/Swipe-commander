@@ -17,7 +17,7 @@ export const accounts = {
   key: 'sb_publishable_ZEpFxDrMFSnB5fLZTveoNw_4dhlI58f',
   providers: [
     { id: 'google', label: 'Google', ready: true },
-    { id: 'discord', label: 'Discord', ready: false },
+    { id: 'discord', label: 'Discord', ready: true },
   ] as { id: ProviderId; label: string; ready: boolean }[],
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
