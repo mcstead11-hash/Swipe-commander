@@ -1,7 +1,7 @@
 import { Icon } from './Icons';
 
 /**
- * Get Started (Matt 2026-12-12): what Home shows when no deck is in progress (no decks yet, or all finished), in place of the usual hero and
+ * Get Started (Matt 2026-12-12): what Home shows someone who has never made a deck, in place of the usual hero and
  * quick actions. Says how a build goes, with the same three ways in.
  */
 export const STEPS: { title: string; body: string }[] = [
@@ -11,12 +11,12 @@ export const STEPS: { title: string; body: string }[] = [
   { title: 'Finish and export', body: 'Fill the rest in one tap, then copy it to Moxfield or Archidekt.' },
 ];
 
-export function GetStarted({ first, onNew, onChallenge, onUpgrade }: { first: boolean; onNew: () => void; onChallenge: () => void; onUpgrade: () => void }) {
+export function GetStarted({ onNew, onChallenge, onUpgrade }: { onNew: () => void; onChallenge: () => void; onUpgrade: () => void }) {
   return (
-    <section className={'gs' + (first ? ' first' : '')} aria-label="Get started">
+    <section className="gs" aria-label="Get started">
       <div className="hm-hero gs-hero">
         <span className="hm-eyebrow">Get Started</span>
-        <h2 className="hero-title">Forge your {first ? 'first' : 'next'}<br /><span className="accent">Commander deck.</span></h2>
+        <h2 className="hero-title">Forge your first<br /><span className="accent">Commander deck.</span></h2>
         <p className="hero-sub">Free, one swipe at a time.</p>
       </div>
 
@@ -26,7 +26,7 @@ export function GetStarted({ first, onNew, onChallenge, onUpgrade }: { first: bo
         ))}
       </ol>
 
-      <button className="btn wide gs-go" onClick={onNew}>{first ? 'Build My First Deck' : 'Start a New Deck'}<Icon name="chevron" size={18} /></button>
+      <button className="btn wide gs-go" onClick={onNew}>Build My First Deck<Icon name="chevron" size={18} /></button>
 
       <div className="gs-ways">
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Spin a Challenge</b><span className="muted small">Random commander and theme</span></button>
