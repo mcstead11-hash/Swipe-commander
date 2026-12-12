@@ -193,7 +193,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <div className="subhead">
           <span className="subhead-left">{home}</span>
           <span>Deck Concept</span>
-          <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
+          <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
         </div>
         <h2 className="goal-q">What's the idea behind this deck?</h2>
         <p className="muted small">A flavor, a story or an art style. Cards that fit lead the way.</p>
@@ -219,7 +219,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <div className="subhead">
           <span className="subhead-left">{home}</span>
           <span>Deck Direction</span>
-          <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
+          <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
         </div>
         {commanders.length > 0 && (
           <div className="goal-cmdrs">
@@ -331,7 +331,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       <div className="subhead">
         <span className="subhead-left">{home}{round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}</span>
         <span>Round {round + 1} of {D.rounds}</span>
-        <button className="link" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip All</button>
+        <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
       </div>
       <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
       <p className="muted small center">Tap to pick, hold to read.</p>
