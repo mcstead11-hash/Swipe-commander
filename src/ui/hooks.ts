@@ -35,7 +35,7 @@ function recentFeatures(deck: Deck): string[][] {
   const out: string[][] = [];
   for (let i = deck.history.length - 1; i >= 0 && out.length < tuning.feed.recentWindow; i--) {
     const a = deck.history[i];
-    if (a.kind === 'swipe' || a.kind === 'add') out.push(a.features);
+    if (a.kind === 'swipe' || (a.kind === 'add' && !a.quiet)) out.push(a.features);
   }
   return out;
 }

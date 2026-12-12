@@ -62,7 +62,7 @@ interface Actions {
   updateDeck(patch: Partial<Deck>): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
   swipe(name: string, dir: SwipeDir, strong?: boolean): void;
-  addCard(name: string, by: AddSource, board?: 'main' | 'maybe'): Promise<void>;
+  addCard(name: string, by: AddSource, board?: 'main' | 'maybe', opts?: { quiet?: boolean }): Promise<void>;
   /** Takes every copy off the given board (default: the deck, else the Maybe Deck). */
   removeCard(name: string, board?: Board): void;
   /** Adds or takes copies (basics, Relentless Rats, Seven Dwarves…), kept within the card's legal count; 0 removes it. */
@@ -385,7 +385,7 @@ export const useStore = create<Store>((set, get) => {
       if (unseen < tuning.feed.refillBelow) get().loadMore();
     },
 
-    async addCard(name, by, board = 'main') {
+    async addCard(name, by, board = 'main', opts = {}) {
       const card = await (async () => cached(name) || (await getCards([name])).get(norm(name)))();
       if (!card) return;
       const did = get().currentDeckId;
@@ -395,7 +395,7 @@ export const useStore = create<Store>((set, get) => {
       const have = deck()?.cards.find((c) => c.name === card.name && c.board === board)?.qty || 0;
       if (have >= maxCopies(card)) return; // Commander is singleton (Seven Dwarves 7, Nazgûl 9): already at the cap
       const features = featuresOf(card);
-      const { affinity, global } = by === 'lands' ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
+      const { affinity, global } = by === 'lands' || opts.quiet ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
       set({ settings: { ...get().settings, globalAffinity: global, ...(board === 'main' ? { rejected: notePick(get().settings.rejected, card.name) } : {}) } });
       let cut: string | undefined;
       const before = deck()!;
@@ -405,7 +405,7 @@ export const useStore = create<Store>((set, get) => {
         const j = cards.findIndex((c) => c.name === card.name && c.board === board);
         if (j >= 0) cards[j] = { ...cards[j], qty: cards[j].qty + 1 };
         else cards.push({ name: card.name, qty: 1, board, addedBy: by });
-        const next = { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features } as DeckAction] };
+        const next = { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features, ...(opts.quiet ? { quiet: true } : {}) } as DeckAction] };
         if (board !== 'main') return next;
         const ac = autoCutBasic(next, card, get().identity);
         if (ac.cut) cut = ac.cut;
@@ -542,7 +542,7 @@ export const useStore = create<Store>((set, get) => {
         if (last.prevReject !== undefined) settings.rejected = restoreReject(settings.rejected, last.name, last.prevReject);
         if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
       } else if (last.kind === 'add') {
-        ({ affinity, global } = reverse(last.features, L.manualAdd));
+        if (!last.quiet) ({ affinity, global } = reverse(last.features, L.manualAdd));
         const i = cards.findIndex((c) => c.name === last.name);
         if (i >= 0) cards = cards[i].qty > 1 ? cards.map((c, j) => (j === i ? { ...c, qty: c.qty - 1 } : c)) : cards.filter((_, j) => j !== i);
       } else if (last.kind === 'remove') {

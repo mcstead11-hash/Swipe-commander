@@ -86,7 +86,7 @@ export type DeckAction =
       basicCut?: DeckCard;
       /** Swiped while in the Maybe pile (brought back near the end, engine/maybeFeed.ts). `maybeBefore` = its pile entry, for undo. */
       fromMaybe?: boolean; maybeBefore?: DeckCard }
-  | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard }
+  | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard; quiet?: boolean } // quiet: added as just the card (Deck Vision "Just Add"), never steers or teaches
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'count'; name: string; before: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }
@@ -234,5 +234,6 @@ export interface DirectionDraft {
   perfect: string[];
   addPicks: string[];
   addOff?: string[]; // starred picks the user unticked from Add to Deck
+  deckOnly?: string[]; // picks set to Just Add: go in the deck, their themes don't count
   done: boolean;
 }
