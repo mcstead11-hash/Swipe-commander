@@ -60,7 +60,7 @@ describe('feedback context (app side)', () => {
 });
 
 describe('feedback worker', () => {
-  const origin = 'https://mcstead11-hash.github.io';
+  const origin = 'https://getswipeforge.com';
   const post = (body: unknown, headers: Record<string, string> = {}) => new Request('https://w.example/feedback', {
     method: 'POST', body: JSON.stringify(body), headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.2.3.4', ...headers },
   });
