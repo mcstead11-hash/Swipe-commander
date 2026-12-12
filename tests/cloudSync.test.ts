@@ -43,3 +43,12 @@ describe('account sync helpers', () => {
     expect(accounts.key.startsWith('sb_publishable_')).toBe(true);
   });
 });
+
+describe('SwipeForge email accounts', () => {
+  it('count as accounts being on, and need a real minimum password', () => {
+    const none = accounts.providers.map((p) => ({ ...p, ready: false }));
+    expect(accountsOn({ ...accounts, providers: none, email: { ...accounts.email, ready: true } })).toBe(true);
+    expect(accountsOn({ ...accounts, providers: none, email: { ...accounts.email, ready: false } })).toBe(false);
+    expect(accounts.email.minPassword).toBeGreaterThanOrEqual(8);
+  });
+});

@@ -1282,3 +1282,9 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .account-actions { gap: 8px; margin-top: 6px; }
 .account-signin { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .muted.warn { color: var(--warn, #e0a050); }
+.email-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.email-form .input { margin: 0; }
+.email-links { gap: 14px; }
+.email-links { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.email-links .link { width: auto; padding: 4px 0; font-size: 14px; }
+.account-card:has(.email-form) { align-items: flex-start; }

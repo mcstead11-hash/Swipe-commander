@@ -19,10 +19,13 @@ export const accounts = {
     { id: 'google', label: 'Google', ready: true },
     { id: 'discord', label: 'Discord', ready: true },
   ] as { id: ProviderId; label: string; ready: boolean }[],
+  /** SwipeForge's own accounts: email + password, with emailed codes for confirming, resetting and
+   * password-free sign-in. Needs real mail (custom SMTP in Supabase) and the code email templates. */
+  email: { ready: false, minPassword: 8 },
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
   /** Check for changes from other devices when the app comes back to the front, at most this often. */
   pullEveryMs: 30_000,
 };
 
-export const accountsOn = (cfg = accounts) => !!cfg.url && !!cfg.key && cfg.providers.some((p) => p.ready);
+export const accountsOn = (cfg = accounts) => !!cfg.url && !!cfg.key && (cfg.email.ready || cfg.providers.some((p) => p.ready));

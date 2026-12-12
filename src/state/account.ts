@@ -36,8 +36,14 @@ const writeBook = (uid: string, b: Book) => { try { localStorage.setItem(bookKey
 
 let clientP: Promise<SupabaseClient> | undefined;
 function client(): Promise<SupabaseClient> {
-  clientP ??= import('@supabase/supabase-js').then(({ createClient }) =>
-    createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }));
+  clientP ??= import('@supabase/supabase-js').then(({ createClient }) => {
+    const sb = createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) { if (useAccount.getState().status === 'signedIn') onSignedOut(); return; }
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void onSignedIn(session.user);
+    });
+    return sb;
+  });
   return clientP;
 }
 
@@ -57,10 +63,6 @@ export async function initAccount() {
   if (!returning && !hasSession) { set({ status: 'signedOut' }); return; }
   try {
     const sb = await client();
-    sb.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || !session) { onSignedOut(); return; }
-      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void onSignedIn(session.user);
-    });
     const { data, error } = await sb.auth.getSession();
     if (returning) cleanUrl();
     if (error) set({ error: 'Sign-in didn’t finish. Try again.' });
@@ -110,6 +112,49 @@ export async function signIn(provider: ProviderId) {
   const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } });
   if (error) set({ error: error.message });
 }
+
+/* SwipeForge accounts: email + password (Matt 2026-12-12). The confirm and reset emails carry a
+ * code typed into the app, so they work on any device and inside the iPhone home-screen app. */
+export type CodeKind = 'signup' | 'recovery';
+
+const friendly = (m: string) =>
+  /invalid login/i.test(m) ? 'Wrong email or password.'
+  : /not confirmed/i.test(m) ? 'Confirm your email first: we sent you a code.'
+  : /already registered|already exists/i.test(m) ? 'That email already has an account. Sign in instead.'
+  : /expired|invalid.*(otp|token)|token.*(expired|invalid)/i.test(m) ? 'That code didn’t work. Check it or send a new one.'
+  : /rate limit|too many|security purposes/i.test(m) ? 'Too many tries. Wait a minute and try again.'
+  : /password/i.test(m) ? m
+  : 'Something went wrong. Try again.';
+
+async function run<R extends { error: { message: string } | null }>(fn: (sb: SupabaseClient) => Promise<R>): Promise<R> {
+  const res = await fn(await client());
+  if (res.error) throw new Error(friendly(res.error.message));
+  return res;
+}
+
+export const passwordSignIn = (email: string, password: string) =>
+  run((sb) => sb.auth.signInWithPassword({ email: email.trim(), password }));
+
+/** Returns true when the account still needs its email code. */
+export async function signUp(email: string, password: string): Promise<boolean> {
+  const { data } = await run((sb) => sb.auth.signUp({ email: email.trim(), password }));
+  // Supabase hides whether an email is taken: a known address comes back with no identities.
+  if (data.user && !data.user.identities?.length) throw new Error(friendly('already registered'));
+  return !data.session;
+}
+
+/** Email a fresh confirm code ('signup') or a password reset code ('recovery'). */
+export async function sendCode(email: string, kind: CodeKind) {
+  const e = email.trim();
+  if (kind === 'recovery') await run((sb) => sb.auth.resetPasswordForEmail(e));
+  else await run((sb) => sb.auth.resend({ type: 'signup', email: e }));
+}
+
+/** Check a code; signs you in. */
+export const verifyCode = (email: string, code: string, kind: CodeKind) =>
+  run((sb) => sb.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: kind }));
+
+export const setPassword = (password: string) => run((sb) => sb.auth.updateUser({ password }));
 
 export async function signOut() {
   const sb = await client();
