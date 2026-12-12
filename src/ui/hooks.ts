@@ -201,7 +201,7 @@ function useFeedInner(filter: FeedFilter) {
   }, deps);
 
   return useMemo(() => {
-    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', side: undefined, fromMaybe: false };
+    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', combosFor: () => [] as Combo[], side: undefined, fromMaybe: false };
     const { ranked, ctxM, gapRole, land, lands: rankedLands, mdfcs, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
@@ -282,10 +282,11 @@ function useFeedInner(filter: FeedFilter) {
     const next = q.queue.map(scored).filter((s): s is Scored => !!s);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
     const comboFor = (c: Card) => comboBadge(c.name, ctxM.comboMap.get(c.name));
+    const combosFor = (c: Card) => ctxM.comboMap.get(c.name) ?? [];
     const cand = filter.kind === 'main' ? sideTheme(deck, m, tuning.steering.suggestAt, true) : undefined;
     const side = cand && promptAllowed(deck, cand.feature) ? cand : undefined;
     const fromMaybe = !!current && maybeSet.has(current.card.name);
-    return { ranked, current, next, status, flagsFor, comboFor, feedKey, side, fromMaybe };
+    return { ranked, current, next, status, flagsFor, comboFor, combosFor, feedKey, side, fromMaybe };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, ranking.current, upToDate, key, combos, identity]);
 }

@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { tuning } from '../src/config/tuning';
 import { search, seedCards } from '../src/data/cards';
 import { edhrecSource } from '../src/sources/edhrec';
-import { findCombos } from '../src/sources/spellbook';
+import { findCombos, comboUrl } from '../src/sources/spellbook';
 import { parseText } from '../src/engine/importExport';
 import { deckNotes, deckStats } from '../src/engine/stats';
 import { useStore } from '../src/state/store';
@@ -71,6 +71,21 @@ describe('Commander Spellbook', () => {
     globalThis.fetch = (async () => { throw new TypeError('Failed to fetch'); }) as typeof fetch;
     const down = await findCombos(['X'], ['A', 'C'], 'https://proxy.test/?url=');
     expect(down.available).toBe(false);
+  });
+  it('keeps what the combo readout shows: images, setup, steps, link', async () => {
+    globalThis.fetch = (async () => json({ results: { included: [], almostIncluded: [{
+      id: '513-5034', uses: [{ card: { name: 'Hullbreaker Horror', imageUriFrontNormal: 'https://img/h' } }, { card: { name: 'Sol Ring' } }],
+      produces: [{ feature: { name: 'Infinite colorless mana' } }], requires: [], legalities: { commander: true }, popularity: 5,
+      easyPrerequisites: 'All permanents on the battlefield.', notablePrerequisites: '', manaNeeded: '{1}',
+      description: 'Cast Sol Ring.\nReturn it to hand.\n\nRepeat.',
+    }] } })) as typeof fetch;
+    const r = await findCombos(['Y'], ['Sol Ring'], 'https://proxy.test/?url=');
+    const c = r.almost[0];
+    expect(c.images).toEqual(['https://img/h', undefined]);
+    expect(c.prereqs).toEqual(['All permanents on the battlefield.']);
+    expect(c.steps).toEqual(['Cast Sol Ring.', 'Return it to hand.', 'Repeat.']);
+    expect(c.mana).toBe('{1}');
+    expect(comboUrl(c)).toBe('https://commanderspellbook.com/combo/513-5034/');
   });
 });
 
