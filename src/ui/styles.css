@@ -1487,3 +1487,16 @@ button.combo-pill:active { transform: scale(.96); }
 .bwhy-foot { margin-top: 6px; }
 .bwhy-toggle { display: block; margin-top: 4px; padding: 0; }
 .bwhy-inline { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+/* Deck Vision summary: one row per pick with Steer / Steer + Add / Just Add */
+.vision-list { display: flex; flex-direction: column; margin: 4px 0 16px; }
+.vision-row { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
+.vision-row-thumb { width: 64px; flex: none; position: relative; }
+.vision-row-thumb .card-img { width: 100%; height: auto; }
+.vision-row-thumb .star-btn { transform: scale(.7); transform-origin: bottom right; }
+.vision-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vision-row-body b { font-size: 14px; }
+.vision-row-body .card-themes { text-align: left; height: auto; -webkit-line-clamp: 1; line-clamp: 1; margin: 0 0 4px; }
+.vision-row.just-add .card-themes { text-decoration: line-through; opacity: .55; }
+.vision-row .seg { display: flex; background: var(--panel-2); border-radius: 999px; max-width: 340px; }
+.vision-row .seg button { flex: 1; padding: 6px 4px; border-radius: 999px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.vision-row .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }

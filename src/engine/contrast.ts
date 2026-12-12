@@ -48,7 +48,7 @@ function recent(deck: Deck): { picks: Swiped[]; skips: Swiped[] } {
     const a = deck.history[i];
     let kind: 'pick' | 'skip' | undefined, mult = 1;
     if (a.kind === 'swipe') { if (a.dir === 'right') { kind = 'pick'; if (a.strong) mult = 1.5; } else if (a.dir === 'left') { kind = 'skip'; mult = a.strong ? 2 : a.learnScale ?? 1; } } // a no blamed on quality says little about which part you want
-    else if (a.kind === 'add' || a.kind === 'superLike') kind = 'pick';
+    else if ((a.kind === 'add' && !a.quiet) || a.kind === 'superLike') kind = 'pick';
     else continue;
     const card = kind ? cached(a.name) : undefined;
     // Picks fade slowly (you're still after what you picked a while ago); skips fade like steering.
@@ -197,6 +197,7 @@ export function splitProbe(deck: Deck): Probe | undefined {
   for (let i = h.length - 1, age = 0; i >= 0 && age < P.length && !res; i--) {
     const a = h[i];
     if (a.kind !== 'swipe' && a.kind !== 'add' && a.kind !== 'superLike') continue;
+    if (a.kind === 'add' && a.quiet) continue;
     age++;
     const isPick = a.kind === 'superLike' || a.kind === 'add' || a.dir === 'right';
     if (!isPick) continue;

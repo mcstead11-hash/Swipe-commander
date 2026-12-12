@@ -70,7 +70,7 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
     const a = deck.history[i];
     let sign = 0;
     if (a.kind === 'swipe') sign = (a.dir === 'right' ? (a.strong ? S.strongYes : S.accept) : a.dir === 'up' ? S.maybe : a.strong ? S.strongNo : S.skip) * (a.learnScale ?? 1); // a no blamed on quality barely steers
-    else if (a.kind === 'add') sign = S.add;
+    else if (a.kind === 'add') { if (a.quiet) continue; sign = S.add; }
     else if (a.kind === 'superLike') sign = S.superLike;
     else continue;
     const name = a.kind === 'swipe' || a.kind === 'add' || a.kind === 'superLike' ? a.name : '';

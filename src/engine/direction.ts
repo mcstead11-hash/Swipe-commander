@@ -442,3 +442,20 @@ export function visionAdds(picks: string[], perfect: Iterable<string>, addPicks:
   const stars = new Set(perfect), ticked = new Set(addPicks), off = new Set(addOff);
   return new Set(picks.filter((n) => ticked.has(n) || (stars.has(n) && !off.has(n))));
 }
+
+/** What a Deck Vision pick does: steers only, steers and goes in the deck, or goes in the deck as just the card (its themes don't count). */
+export type PickMode = 'steer' | 'both' | 'add';
+export function pickMode(name: string, adds: Set<string>, deckOnly: Set<string>): PickMode {
+  return deckOnly.has(name) ? 'add' : adds.has(name) ? 'both' : 'steer';
+}
+
+/** How many of your steering picks carry each theme chip (goal-only chips get 0). */
+export function chipPickCounts(options: { key: string; features: string[] }[], picks: Card[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const keysOf = picks.map((c) => new Set([...themeFeaturesOf(c, true), ...ownTribes(c)].map(chipKey)));
+  for (const o of options) {
+    const ks = new Set([o.key, ...o.features.map(chipKey)]);
+    out.set(o.key, keysOf.filter((s) => [...ks].some((k) => s.has(k))).length);
+  }
+  return out;
+}
