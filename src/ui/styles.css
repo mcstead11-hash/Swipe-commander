@@ -1288,3 +1288,65 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .email-links { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
 .email-links .link { width: auto; padding: 4px 0; font-size: 14px; }
 .account-card:has(.email-form) { align-items: flex-start; }
+
+/* Home (revamp, 2026-12-12): resume card, three quick actions, sign-in prompt, compact deck list. */
+.hm .home-head { margin: 0; padding-top: calc(env(safe-area-inset-top) + 14px); gap: 10px; }
+.hm .home-head .profile-btn { margin-left: 0; }
+.hm-signin { margin-left: auto; padding: 7px 14px; border-radius: 999px; font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--accent-hi); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.hm .home-head .hm-signin + .profile-btn { margin-left: 4px; }
+.hm .home-head .logo + .profile-btn { margin-left: auto; }
+.hm-hero { margin: 26px 0 4px; }
+.hm-hero .hero-title { max-width: none; margin: 0 0 8px; }
+.hm-hero .hero-sub { margin: 0; }
+.hm-resume { position: relative; margin-top: 18px; min-height: 220px; border-radius: 20px; overflow: hidden; cursor: pointer; background: var(--panel-2); box-shadow: var(--shadow-2), inset 0 0 0 1px var(--hairline); }
+.hm-resume-art { position: absolute; inset: 0; display: flex; }
+.hm-resume-art > span { flex: 1; background: center 25% / cover no-repeat; }
+.hm-resume-art > span + span { box-shadow: -1px 0 0 rgba(0,0,0,.6); }
+.hm-resume-body { position: relative; min-height: 220px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 16px;
+  background: linear-gradient(180deg, rgba(12,8,6,0) 15%, rgba(12,8,6,.6) 50%, rgba(12,8,6,.94) 100%); }
+.hm-eyebrow { font-size: 12.5px; font-weight: 600; color: var(--accent-hi); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.hm-resume-name { font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; text-shadow: 0 1px 10px rgba(0,0,0,.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-resume .deck-meta { font-size: 13px; }
+.hm-resume .deck-progress { flex: 1; width: auto; margin: 0 4px; height: 4px; }
+.hm-go { margin-top: 8px; height: 46px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 16px; font-weight: 800; border-radius: 13px; }
+.hm-actions { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.hm-act { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 68px; padding: 10px 12px; border-radius: 14px; text-align: left; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform .15s; }
+.hm-act .icon { color: var(--accent); }
+.hm-act b { font-family: var(--display); font-size: 14.5px; line-height: 1.15; letter-spacing: -.01em; }
+.hm-act.primary { background: var(--panel-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.hm-act:active { transform: scale(.97); }
+@media (hover: hover) { .hm-act:hover { background: color-mix(in srgb, var(--panel) 90%, #fff); } }
+.hm-sync { display: flex; align-items: center; margin-top: 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px dashed color-mix(in srgb, var(--accent) 38%, transparent); }
+.hm-sync-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 4px 11px 14px; text-align: left; font-size: 13.5px; }
+.hm-sync-main .icon { color: var(--accent); flex: none; }
+.hm-sync-main span { flex: 1; min-width: 0; }
+.hm-sync-main b { font-family: var(--display); color: var(--accent-hi); font-size: 14px; white-space: nowrap; }
+.hm-sync-x { padding: 0 12px; height: 40px; font-size: 18px; color: var(--muted); }
+.hm-decks { margin-top: 22px; }
+.hm-decks-head { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; flex-wrap: wrap; }
+.hm-decks-head h3 { margin: 0; font-family: var(--display); font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.hm-chips { display: flex; gap: 6px; margin-left: auto; }
+.hm-chip { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; color: var(--muted); background: var(--panel); font-variant-numeric: tabular-nums; }
+.hm-chip.on { color: var(--text); background: var(--panel-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.hm-rows { list-style: none; margin: 0; padding: 0; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+.hm-rows li { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; cursor: pointer; }
+.hm-rows li + li { border-top: 1px solid var(--hairline); }
+.hm-rows li:active { background: color-mix(in srgb, var(--panel) 85%, #fff); }
+@media (hover: hover) { .hm-rows li:hover { background: color-mix(in srgb, var(--panel) 93%, #fff); } }
+.hm-thumb { flex: none; width: 56px; height: 42px; border-radius: 9px; overflow: hidden; display: flex; background: var(--panel-2); }
+.hm-thumb > span { flex: 1; background: center 25% / cover no-repeat; }
+.hm-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.hm-row-body b { font-family: var(--display); font-size: 15.5px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-rows .deck-meta { color: var(--muted); flex-wrap: wrap; row-gap: 3px; }
+.hm-rows .deck-pill { background: var(--panel-2); backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--muted); }
+.hm-done { color: var(--yes); }
+.hm-progress { flex: none; width: 54px; margin: 0; }
+.hm-x { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 18px; color: var(--muted); opacity: .6; }
+.hm-x:hover { opacity: 1; }
+.hm-act.gold { background: var(--gold); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 22px color-mix(in srgb, var(--accent) 22%, transparent); }
+.hm-act.gold .icon { color: var(--accent-ink); }
+.hm-signin-sheet > p { margin: 0 0 10px; }
+.hm-signin-sheet .account-actions { flex-direction: column; align-items: stretch; gap: 8px; }
+.hm-signin-sheet .account-actions .btn { padding: 12px 16px; font-size: 15px; background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--hairline); }
+/* No floating Feedback pill over an open sheet. */
+body:has(.sheet-backdrop) .feedback-fab { display: none; }

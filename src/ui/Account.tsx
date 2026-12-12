@@ -17,8 +17,6 @@ export function AccountCard() {
   const on = accountsOn();
   const signedIn = acct.status === 'signedIn';
   const providerLabel = acct.user?.provider === 'email' ? 'Email' : accounts.providers.find((p) => p.id === acct.user?.provider)?.label;
-  const [emailOpen, setEmailOpen] = useState(false);
-
   return (
     <section className="account-card" aria-label="Account">
       <Avatar size={56} />
@@ -48,18 +46,29 @@ export function AccountCard() {
         {on && !signedIn && (
           <div className="account-signin" style={{ marginTop: 2 }}>
             <span className="muted small">Sign in to keep your decks on every device.</span>
-            <div className="row wrap account-actions">
-              {accounts.email.ready && <button className={'btn small' + (emailOpen ? ' ghost' : '')} disabled={acct.status === 'checking'} onClick={() => setEmailOpen(!emailOpen)}>Email</button>}
-              {accounts.providers.filter((p) => p.ready).map((p) => (
-                <button key={p.id} className="btn small" disabled={acct.status === 'checking'} onClick={() => void signIn(p.id)}>{p.label}</button>
-              ))}
-            </div>
-            {emailOpen && accounts.email.ready && <EmailForm />}
+            <SignInOptions />
           </div>
         )}
         {acct.error && <span className="muted small warn">{acct.error}</span>}
       </div>
     </section>
+  );
+}
+
+/** Sign-in buttons (email opens its form in place). Used in Profile and Home's sign-in sheet. */
+export function SignInOptions({ emailFirst = false }: { emailFirst?: boolean }) {
+  const acct = useAccount();
+  const [emailOpen, setEmailOpen] = useState(emailFirst);
+  return (
+    <>
+      <div className="row wrap account-actions">
+        {accounts.email.ready && <button className={'btn small' + (emailOpen ? ' ghost' : '')} disabled={acct.status === 'checking'} onClick={() => setEmailOpen(!emailOpen)}>Email</button>}
+        {accounts.providers.filter((p) => p.ready).map((p) => (
+          <button key={p.id} className="btn small" disabled={acct.status === 'checking'} onClick={() => void signIn(p.id)}>{p.label}</button>
+        ))}
+      </div>
+      {emailOpen && accounts.email.ready && <EmailForm />}
+    </>
   );
 }
 
