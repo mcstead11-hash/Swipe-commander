@@ -21,7 +21,7 @@ export const accounts = {
   ] as { id: ProviderId; label: string; ready: boolean }[],
   /** SwipeForge's own accounts: email + password, with emailed codes for confirming, resetting and
    * password-free sign-in. Needs real mail (custom SMTP in Supabase) and the code email templates. */
-  email: { ready: false, minPassword: 8 },
+  email: { ready: true, minPassword: 8 },
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
   /** Check for changes from other devices when the app comes back to the front, at most this often. */
