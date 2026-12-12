@@ -17,8 +17,11 @@ export type Tier = 'free' | 'supporter';
 
 export const enabled = (flag: keyof Cfg['flags'], cfg: Cfg = monetization) => cfg.flags[flag] === true;
 
-/** The user's tier. Stub: no accounts yet, so everyone is free. */
-export const entitlement = (): Tier => 'free';
+let tier: Tier = 'free';
+/** Set by state/account.ts from the signed-in profile (profiles.tier, only the server can change it). */
+export const setTier = (t: Tier) => { tier = t; };
+/** The user's tier: 'free' when signed out. */
+export const entitlement = (): Tier => tier;
 
 /** Whether a supporter extra is unlocked. Off flag or free tier = locked. */
 export function hasPerk(perk: PerkKey, cfg: Cfg = monetization, tier: Tier = entitlement()): boolean {

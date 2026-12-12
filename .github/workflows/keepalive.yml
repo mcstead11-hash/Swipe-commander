@@ -1,0 +1,24 @@
+# Free Supabase projects pause after 7 days without activity. This makes a tiny real
+# database query every 3 days (plus on demand) so sign-in and sync never go to sleep.
+# Uses only the public publishable key from src/config/accounts.ts.
+name: Keep accounts awake
+on:
+  schedule:
+    - cron: '17 9 */3 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping the database
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" src/config/accounts.ts | head -1)
+          KEY=$(grep -oE "sb_publishable_[A-Za-z0-9_-]+" src/config/accounts.ts | head -1)
+          for i in 1 2 3; do
+            out=$(curl -sS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}') && [ "$out" = "1" ] && echo "Awake: $out" && exit 0
+            echo "Try $i got: $out"; sleep 20
+          done
+          exit 1

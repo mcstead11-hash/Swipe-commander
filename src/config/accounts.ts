@@ -1,0 +1,28 @@
+/**
+ * Sign-in accounts (Supabase, project "swipeforge" in Matt's Supabase org).
+ * The url and publishable key are public by design: every table is locked to its owner
+ * by row-level security (see supabase/migrations). Never put a secret/service key here.
+ *
+ * A provider only shows its sign-in button once `ready` is true, which needs its login app
+ * set up in the Supabase dashboard (Authentication > Sign In / Providers). With none ready,
+ * Profile looks exactly like it did before accounts.
+ *
+ * Accounts are core (sync is free forever, Fan Content Policy). Supporter extras still go
+ * through monetization.perks / hasPerk(); the account only supplies the tier.
+ */
+export type ProviderId = 'google' | 'discord';
+
+export const accounts = {
+  url: 'https://dedbpjqrmpbtzoggmtdp.supabase.co',
+  key: 'sb_publishable_ZEpFxDrMFSnB5fLZTveoNw_4dhlI58f',
+  providers: [
+    { id: 'google', label: 'Google', ready: false },
+    { id: 'discord', label: 'Discord', ready: false },
+  ] as { id: ProviderId; label: string; ready: boolean }[],
+  /** Wait this long after the last edit before sending changes up. */
+  pushDebounceMs: 4000,
+  /** Check for changes from other devices when the app comes back to the front, at most this often. */
+  pullEveryMs: 30_000,
+};
+
+export const accountsOn = (cfg = accounts) => !!cfg.url && !!cfg.key && cfg.providers.some((p) => p.ready);

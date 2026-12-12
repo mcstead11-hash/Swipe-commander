@@ -156,6 +156,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
       const s = useStore.getState();
       setIntro(shouldShowIntro(s.settings, s.decks.length));
       setReady(true);
+      void import('../state/account').then((m) => m.initAccount());
     });
   }, [hydrate]);
   const closeIntro = () => { setIntro(false); updateSettingsFn({ introSeen: Date.now() }); };

@@ -1,0 +1,231 @@
+import { create } from 'zustand';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { accounts, accountsOn, type ProviderId } from '../config/accounts';
+import { setTier, type Tier } from '../engine/monetization';
+import { changedDeckRows, cloudSettings, latestStamp, rowsToSnapshot, type DeckRow, type StateBlob } from '../engine/cloudSync';
+import { useStore } from './store';
+import { mergeSnapshot, type Snap } from './sync';
+
+/**
+ * Sign-in accounts. The app works fully signed out; signing in keeps decks and settings
+ * in step across devices. The Supabase library only loads for people who sign in.
+ *
+ * Sync: pull rows changed since the last pull, merge (newer deck edit wins, deletes win
+ * over older copies), then push decks edited since the last push. The first sign-in on a
+ * device pulls everything and pushes every local deck, so nothing made signed out is lost.
+ */
+
+export interface AccountUser { id: string; name?: string; avatar?: string; email?: string; provider?: string }
+
+interface AccountState {
+  status: 'off' | 'checking' | 'signedOut' | 'signedIn';
+  user?: AccountUser;
+  tier: Tier;
+  syncing: boolean;
+  syncedAt?: number;
+  error?: string;
+}
+
+export const useAccount = create<AccountState>(() => ({ status: accountsOn() ? 'checking' : 'off', tier: 'free', syncing: false }));
+
+const AUTH_KEY = `sb-${new URL(accounts.url || 'https://x.invalid').hostname.split('.')[0]}-auth-token`;
+const bookKey = (uid: string) => `sf-cloud:${uid}`;
+interface Book { pulledAt?: string; pushedAt: number; statePushedAt: number; name?: string }
+const readBook = (uid: string): Book => { try { return { pushedAt: 0, statePushedAt: 0, ...JSON.parse(localStorage.getItem(bookKey(uid)) || '{}') }; } catch { return { pushedAt: 0, statePushedAt: 0 }; } };
+const writeBook = (uid: string, b: Book) => { try { localStorage.setItem(bookKey(uid), JSON.stringify(b)); } catch { /* storage full: next sync just sends more */ } };
+
+let clientP: Promise<SupabaseClient> | undefined;
+function client(): Promise<SupabaseClient> {
+  clientP ??= import('@supabase/supabase-js').then(({ createClient }) =>
+    createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }));
+  return clientP;
+}
+
+function toUser(u: User): AccountUser {
+  const m = u.user_metadata || {};
+  return { id: u.id, name: m.full_name || m.name || m.custom_claims?.global_name, avatar: m.avatar_url || m.picture, email: u.email, provider: u.app_metadata?.provider };
+}
+
+const set = (p: Partial<AccountState>) => useAccount.setState(p);
+
+/** Called once after the local store has loaded. Cheap when signed out: no library, no network. */
+export async function initAccount() {
+  if (!accountsOn()) return;
+  const returning = /[?&#](code|error_description)=/.test(location.search + location.hash);
+  let hasSession = false;
+  try { hasSession = !!localStorage.getItem(AUTH_KEY); } catch { /* private mode */ }
+  if (!returning && !hasSession) { set({ status: 'signedOut' }); return; }
+  try {
+    const sb = await client();
+    sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) { onSignedOut(); return; }
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void onSignedIn(session.user);
+    });
+    const { data, error } = await sb.auth.getSession();
+    if (returning) cleanUrl();
+    if (error) set({ error: 'Sign-in didn’t finish. Try again.' });
+    if (!data.session) set({ status: 'signedOut' });
+  } catch {
+    set({ status: 'signedOut', error: 'Couldn’t reach the account server.' });
+  }
+}
+
+function cleanUrl() {
+  const u = new URL(location.href);
+  for (const k of ['code', 'error', 'error_code', 'error_description', 'state']) u.searchParams.delete(k);
+  history.replaceState(history.state, '', u.pathname + u.search + (u.hash.includes('access_token') || u.hash.includes('error') ? '' : u.hash));
+}
+
+let started = '';
+async function onSignedIn(u: User) {
+  const user = toUser(u);
+  set({ status: 'signedIn', user, error: undefined });
+  if (started === u.id) return;
+  started = u.id;
+  void loadProfile(u.id);
+  await syncAccount();
+  watchChanges();
+}
+
+function onSignedOut() {
+  started = '';
+  setTier('free');
+  set({ status: 'signedOut', user: undefined, tier: 'free', syncedAt: undefined });
+}
+
+async function loadProfile(uid: string) {
+  const sb = await client();
+  const { data } = await sb.from('profiles').select('display_name, avatar_url, tier').eq('id', uid).maybeSingle();
+  if (!data) return;
+  const tier: Tier = data.tier === 'supporter' ? 'supporter' : 'free';
+  setTier(tier);
+  const cur = useAccount.getState().user;
+  set({ tier, user: cur && { ...cur, name: data.display_name || cur.name, avatar: data.avatar_url || cur.avatar } });
+}
+
+export async function signIn(provider: ProviderId) {
+  set({ error: undefined });
+  const sb = await client();
+  const redirectTo = location.origin + location.pathname;
+  const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo } });
+  if (error) set({ error: error.message });
+}
+
+export async function signOut() {
+  const sb = await client();
+  await syncAccount().catch(() => undefined); // last changes up first
+  await sb.auth.signOut();
+  onSignedOut();
+}
+
+/** Deletes the account and its cloud copy. Decks on this device stay. */
+export async function deleteAccount() {
+  const sb = await client();
+  const uid = useAccount.getState().user?.id;
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) throw new Error(error.message);
+  if (uid) try { localStorage.removeItem(bookKey(uid)); } catch { /* ignore */ }
+  await sb.auth.signOut({ scope: 'local' });
+  onSignedOut();
+}
+
+let applying = false;
+let running: Promise<void> | undefined;
+let again = false;
+
+/** Pull, merge, push. Overlapping calls fold into one follow-up run. */
+export function syncAccount(): Promise<void> {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    try {
+      do { again = false; await syncOnce(); } while (again);
+    } finally { running = undefined; }
+  })();
+  return running;
+}
+
+async function syncOnce() {
+  const uid = useAccount.getState().user?.id;
+  if (!uid) return;
+  set({ syncing: true });
+  try {
+    const sb = await client();
+    const book = readBook(uid);
+    const first = !book.pulledAt && book.pushedAt === 0; // this device's first sync with this account
+
+    // Pull what changed elsewhere.
+    let q = sb.from('decks').select('id, data, updated_at, deleted_at, synced_at');
+    if (book.pulledAt) q = q.gt('synced_at', book.pulledAt);
+    const [decksRes, stateRes] = await Promise.all([q, sb.from('user_state').select('data, saved_at, synced_at').maybeSingle()]);
+    if (decksRes.error) throw decksRes.error;
+    if (stateRes.error) throw stateRes.error;
+    const rows = (decksRes.data || []) as DeckRow[];
+    const state = stateRes.data as { data: StateBlob; saved_at: number; synced_at: string } | null;
+    const remoteStateNewer = !!state && state.saved_at > book.statePushedAt;
+    if (rows.length || remoteStateNewer) {
+      applying = true;
+      try { mergeSnapshot(rowsToSnapshot(rows, remoteStateNewer ? state : null) as unknown as Snap, { settingsNewer: remoteStateNewer, stamp: false }); } finally { applying = false; }
+    }
+    book.pulledAt = latestStamp(rows, book.pulledAt);
+    if (remoteStateNewer) book.statePushedAt = state!.saved_at;
+
+    // Push what changed here.
+    const s = useStore.getState();
+    const pushAt = Date.now();
+    const up = changedDeckRows(s.decks, s.settings.deletedDecks, book.pushedAt).map((r) => ({ ...r, user_id: uid }));
+    for (let i = 0; i < up.length; i += 25) {
+      const { error } = await sb.from('decks').upsert(up.slice(i, i + 25));
+      if (error) throw error;
+    }
+    book.pushedAt = pushAt;
+    if (stateDirty || first || !state) {
+      const blob: StateBlob = { favorites: s.favorites, packages: s.packages, baseline: s.baseline, settings: cloudSettings(s.settings) };
+      const { error } = await sb.from('user_state').upsert({ user_id: uid, data: blob, saved_at: pushAt });
+      if (error) throw error;
+      book.statePushedAt = pushAt;
+      stateDirty = false;
+    }
+    // Our own writes come back on the next pull; that's harmless (same data) and keeps the clock server-side.
+    const name = s.settings.profileName?.trim();
+    if (name && name !== book.name) {
+      await sb.from('profiles').update({ display_name: name.slice(0, 40) }).eq('id', uid);
+      book.name = name;
+    }
+    writeBook(uid, book);
+    set({ syncedAt: Date.now(), error: undefined });
+  } catch (e) {
+    set({ error: 'Sync didn’t go through. It’ll retry.' });
+    console.warn('account sync', e);
+  } finally {
+    set({ syncing: false });
+  }
+}
+
+let stateDirty = false;
+let watching = false;
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+let lastPull = 0;
+
+/** Push a few seconds after edits; pull when the app comes back to the front. */
+function watchChanges() {
+  if (watching) return;
+  watching = true;
+  useStore.subscribe((s, prev) => {
+    if (applying || useAccount.getState().status !== 'signedIn') return;
+    const decks = s.decks !== prev.decks;
+    const other = s.settings !== prev.settings || s.favorites !== prev.favorites || s.packages !== prev.packages || s.baseline !== prev.baseline;
+    if (!decks && !other) return;
+    if (other) stateDirty = true;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => void syncAccount(), accounts.pushDebounceMs);
+  });
+  const wake = () => {
+    if (document.visibilityState !== 'visible' || Date.now() - lastPull < accounts.pullEveryMs) return;
+    lastPull = Date.now();
+    void syncAccount();
+  };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', () => void syncAccount());
+  // Leaving the app: send pending edits now rather than in 4 seconds.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pushTimer) { clearTimeout(pushTimer); pushTimer = undefined; void syncAccount(); } });
+}

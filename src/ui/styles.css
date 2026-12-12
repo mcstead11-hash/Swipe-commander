@@ -1279,3 +1279,6 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .picker-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; animation: picker-pulse 1s ease-in-out infinite; }
 @keyframes picker-pulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .picker-dot { animation: none; opacity: .7; } }
+.account-actions { gap: 8px; margin-top: 6px; }
+.account-signin { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.muted.warn { color: var(--warn, #e0a050); }

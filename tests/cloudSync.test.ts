@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { changedDeckRows, cloudSettings, latestStamp, rowsToSnapshot } from '../src/engine/cloudSync';
+import { accounts, accountsOn } from '../src/config/accounts';
+import type { Deck, Settings } from '../src/data/types';
+
+const deck = (id: string, updatedAt: number) => ({ id, name: id, commanders: [], cards: [], updatedAt, createdAt: 0 } as unknown as Deck);
+
+describe('account sync helpers', () => {
+  it('first sync sends every local deck, later ones only edits and deletes', () => {
+    const decks = [deck('a', 100), deck('b', 300)];
+    expect(changedDeckRows(decks, {}, 0).map((r) => r.id)).toEqual(['a', 'b']);
+    const rows = changedDeckRows(decks, { gone: 400, old: 50 }, 200);
+    expect(rows.map((r) => r.id)).toEqual(['b', 'gone']);
+    expect(rows[1]).toMatchObject({ data: null, deleted_at: 400 });
+  });
+
+  it('pulled tombstones become deletes the merge already honors', () => {
+    const snap = rowsToSnapshot([
+      { id: 'a', data: deck('a', 5), updated_at: 5, deleted_at: null },
+      { id: 'x', data: null, updated_at: 9, deleted_at: 9 },
+    ], null);
+    expect(snap.decks.map((d) => d.id)).toEqual(['a']);
+    expect(snap.settings.deletedDecks).toEqual({ x: 9 });
+  });
+
+  it('never sends GitHub tokens or sync bookkeeping up', () => {
+    const s = { collectionOn: true, collection: [], globalAffinity: {}, pickCounts: {}, gistToken: 't', gistId: 'g', lastSync: 1, profileName: 'M' } as Settings;
+    const out = cloudSettings(s);
+    expect(out).not.toHaveProperty('gistToken');
+    expect(out).not.toHaveProperty('gistId');
+    expect(out).not.toHaveProperty('lastSync');
+    expect(out.profileName).toBe('M');
+  });
+
+  it('keeps the newest server stamp', () => {
+    expect(latestStamp([{ synced_at: '2026-12-12T10:00:00+00:00' }, { synced_at: '2026-12-12T11:00:00+00:00' }], '2026-12-12T09:00:00+00:00')).toBe('2026-12-12T11:00:00+00:00');
+    expect(latestStamp([], 'p')).toBe('p');
+  });
+
+  it('stays hidden until a provider is set up, and holds no secret key', () => {
+    expect(accountsOn({ ...accounts, providers: accounts.providers.map((p) => ({ ...p, ready: false })) })).toBe(false);
+    expect(accountsOn({ ...accounts, providers: [{ id: 'google', label: 'Google', ready: true }] })).toBe(true);
+    expect(accounts.key.startsWith('sb_publishable_')).toBe(true);
+  });
+});

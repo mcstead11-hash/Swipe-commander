@@ -1,9 +1,13 @@
 import { useStore } from '../state/store';
+import { useAccount } from '../state/account';
 import { Icon } from './Icons';
 
-/** First letter of the local profile name, or a person glyph when there isn't one. */
+/** The account picture when signed in, else the first letter of the name, else a person glyph. */
 export function Avatar({ size = 34 }: { size?: number }) {
-  const name = useStore((s) => s.settings.profileName?.trim());
+  const local = useStore((s) => s.settings.profileName?.trim());
+  const user = useAccount((s) => s.user);
+  const name = local || user?.name?.trim();
+  if (user?.avatar) return <img className="avatar" src={user.avatar} alt="" referrerPolicy="no-referrer" width={size} height={size} style={{ width: size, height: size, objectFit: 'cover' }} />;
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.44 }} aria-hidden>
       {name ? name[0].toUpperCase() : <Icon name="user" size={Math.round(size * 0.58)} />}
