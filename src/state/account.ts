@@ -5,6 +5,7 @@ import { setTier, type Tier } from '../engine/monetization';
 import { changedDeckRows, cloudSettings, latestStamp, rowsToSnapshot, type DeckRow, type StateBlob } from '../engine/cloudSync';
 import { useStore } from './store';
 import { mergeSnapshot, type Snap } from './sync';
+import { flushEvents, setEventSender, type AppEvent } from '../engine/events';
 
 /**
  * Sign-in accounts. The app works fully signed out; signing in keeps decks and settings
@@ -18,7 +19,8 @@ import { mergeSnapshot, type Snap } from './sync';
 export interface AccountUser { id: string; name?: string; avatar?: string; email?: string; provider?: string }
 
 interface AccountState {
-  status: 'off' | 'checking' | 'signedOut' | 'signedIn';
+  /** guest = the automatic background account every visitor gets (anonymous); the UI treats it as signed out. */
+  status: 'off' | 'checking' | 'signedOut' | 'guest' | 'signedIn';
   user?: AccountUser;
   tier: Tier;
   syncing: boolean;
@@ -39,7 +41,7 @@ function client(): Promise<SupabaseClient> {
   clientP ??= import('@supabase/supabase-js').then(({ createClient }) => {
     const sb = createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
     sb.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || !session) { if (useAccount.getState().status === 'signedIn') onSignedOut(); return; }
+      if (event === 'SIGNED_OUT' || !session) { if (synced()) onSignedOut(); return; }
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void onSignedIn(session.user);
     });
     return sb;
@@ -53,6 +55,18 @@ function toUser(u: User): AccountUser {
 }
 
 const set = (p: Partial<AccountState>) => useAccount.setState(p);
+/** Has a server account right now (real or guest), so sync runs. */
+const synced = () => { const st = useAccount.getState().status; return st === 'signedIn' || st === 'guest'; };
+
+/** Everyone gets their data saved (Matt 2026-12-12): no session yet = quietly start a guest account. */
+async function startGuest() {
+  if (!accounts.guests) { set({ status: 'signedOut' }); return; }
+  try {
+    const sb = await client();
+    const { error } = await sb.auth.signInAnonymously();
+    if (error) set({ status: 'signedOut' });
+  } catch { set({ status: 'signedOut' }); }
+}
 
 /** Called once after the local store has loaded. Cheap when signed out: no library, no network. */
 export async function initAccount() {
@@ -60,13 +74,18 @@ export async function initAccount() {
   const returning = /[?&#](code|error_description)=/.test(location.search + location.hash);
   let hasSession = false;
   try { hasSession = !!localStorage.getItem(AUTH_KEY); } catch { /* private mode */ }
-  if (!returning && !hasSession) { set({ status: 'signedOut' }); return; }
+  if (!returning && !hasSession) {
+    // Don't slow the first screen: start the guest account a moment later.
+    set({ status: 'signedOut' });
+    setTimeout(() => void startGuest(), 2500);
+    return;
+  }
   try {
     const sb = await client();
     const { data, error } = await sb.auth.getSession();
     if (returning) cleanUrl();
     if (error) set({ error: 'Sign-in didn’t finish. Try again.' });
-    if (!data.session) set({ status: 'signedOut' });
+    if (!data.session) await startGuest();
   } catch {
     set({ status: 'signedOut', error: 'Couldn’t reach the account server.' });
   }
@@ -81,16 +100,18 @@ function cleanUrl() {
 let started = '';
 async function onSignedIn(u: User) {
   const user = toUser(u);
-  set({ status: 'signedIn', user, error: undefined });
+  set({ status: u.is_anonymous ? 'guest' : 'signedIn', user, error: undefined });
   if (started === u.id) return;
   started = u.id;
-  void loadProfile(u.id);
+  if (!u.is_anonymous) void loadProfile(u.id);
+  setEventSender(sendEvents);
   await syncAccount();
   watchChanges();
 }
 
 function onSignedOut() {
   started = '';
+  setEventSender(undefined);
   setTier('free');
   set({ status: 'signedOut', user: undefined, tier: 'free', syncedAt: undefined });
 }
@@ -183,6 +204,7 @@ export async function signOut() {
   await syncAccount().catch(() => undefined); // last changes up first
   await sb.auth.signOut();
   onSignedOut();
+  void startGuest();
 }
 
 /** Deletes the account and its cloud copy. Decks on this device stay. */
@@ -194,6 +216,7 @@ export async function deleteAccount() {
   if (uid) try { localStorage.removeItem(bookKey(uid)); } catch { /* ignore */ }
   await sb.auth.signOut({ scope: 'local' });
   onSignedOut();
+  void startGuest();
 }
 
 let applying = false;
@@ -268,6 +291,13 @@ async function syncOnce() {
   }
 }
 
+/** Activity log rows (insert-only for users; only Matt reads them, via the insights schema). */
+async function sendEvents(batch: AppEvent[]) {
+  const sb = await client();
+  const { error } = await sb.from('events').insert(batch.map((e) => ({ kind: e.kind, at: e.at, deck_id: e.deck_id, commander: e.commander, card: e.card, data: e.data })), { defaultToNull: false });
+  if (error) throw error;
+}
+
 let stateDirty = false;
 let watching = false;
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -278,7 +308,7 @@ function watchChanges() {
   if (watching) return;
   watching = true;
   useStore.subscribe((s, prev) => {
-    if (applying || useAccount.getState().status !== 'signedIn') return;
+    if (applying || !synced()) return;
     const decks = s.decks !== prev.decks;
     const other = s.settings !== prev.settings || s.favorites !== prev.favorites || s.packages !== prev.packages || s.baseline !== prev.baseline;
     if (!decks && !other) return;
@@ -294,5 +324,9 @@ function watchChanges() {
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('online', () => void syncAccount());
   // Leaving the app: send pending edits now rather than in 4 seconds.
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pushTimer) { clearTimeout(pushTimer); pushTimer = undefined; void syncAccount(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    void flushEvents();
+    if (pushTimer) { clearTimeout(pushTimer); pushTimer = undefined; void syncAccount(); }
+  });
 }

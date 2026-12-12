@@ -22,6 +22,9 @@ export const accounts = {
   /** SwipeForge's own accounts: email + password, with emailed codes for confirming, resetting and
    * password-free sign-in. Needs real mail (custom SMTP in Supabase) and the code email templates. */
   email: { ready: true, minPassword: 8 },
+  /** Save every visitor's data (Matt 2026-12-12): a guest (anonymous) account starts quietly on the first visit
+   * and syncs like a real one; signing in later carries the decks over. Needs "Allow anonymous sign-ins" on in Supabase. */
+  guests: false,
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
   /** Check for changes from other devices when the app comes back to the front, at most this often. */
