@@ -1596,3 +1596,29 @@ button.combo-pill:active { transform: scale(.96); }
 .pt-focus { display: flex; gap: 12px; align-items: flex-start; }
 .pt-focus > :first-child { width: 42%; flex: none; }
 .pt-moves { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+/* Public decks, Browse, profiles (ui/Public.tsx) */
+.hm-browse { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); text-align: left; font-weight: 600; }
+.hm-browse span { flex: 1; }
+.hm-browse .icon:first-child { color: var(--accent); }
+.publish { margin-top: 12px; }
+.publish .toggle { margin: 6px 0; }
+.publish-counts { margin: 2px 0 8px; }
+.primer-input { resize: vertical; min-height: 96px; font: inherit; line-height: 1.4; }
+.pub-counts { display: inline-flex; gap: 10px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pub-counts span { display: inline-flex; align-items: center; gap: 3px; }
+.pub-byline { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; }
+.pub-by { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); margin-right: auto; }
+.pub-avatar { border-radius: 50%; object-fit: cover; flex: none; }
+.pub-avatar-letter { display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.pub-like { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--panel-2); font-weight: 600; font-size: 14px; }
+.pub-like.on { color: var(--accent); background: var(--accent-soft); }
+.pub-like.on svg path { fill: currentColor; }
+.pub-primer { margin: 4px 16px 8px; }
+.pub-primer p { margin: 0 0 10px; line-height: 1.5; white-space: pre-line; }
+.pub-sort { margin: 14px 0 6px; }
+.pub-top { margin-top: 10px; }
+.pub-tiles li { cursor: pointer; }
+.pub-tile-by { color: var(--accent); font-size: 13px; }
+.pub-user-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
+.pub-user-name { font-family: var(--display); font-size: 22px; }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
