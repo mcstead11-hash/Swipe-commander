@@ -155,6 +155,8 @@ export interface Deck {
   importedFrom?: string;
   /** Themes read from an imported list, shown once on the swipe screen ("Reading your deck: ..."); cleared when it closes. */
   importRead?: string[];
+  /** Short id of this deck's public share link (?d=<id>), once shared (engine/share.ts). */
+  shareId?: string;
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];

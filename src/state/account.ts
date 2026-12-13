@@ -226,6 +226,37 @@ export async function removeAvatar() {
   await sb.from('profiles').update({ avatar_url: null }).eq('id', uid);
 }
 
+/* ---------- shared deck links (engine/share.ts) ---------- */
+
+/** Publish (or refresh) a deck's share; returns its short id. Needs a server account, so a visitor without one gets a guest account first. */
+export async function publishShare(deckId: string, data: object): Promise<string> {
+  const sb = await client();
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess.session) {
+    if (!accounts.guests) throw new Error('signed out');
+    const { error } = await sb.auth.signInAnonymously();
+    if (error) throw new Error(error.message);
+  }
+  const { data: id, error } = await sb.rpc('share_deck', { p_deck_id: deckId, p_data: data });
+  if (error || typeof id !== 'string') throw new Error(error?.message || 'no id');
+  return id;
+}
+
+/** Read a share by id; anyone can, signed in or not. undefined = no such share; throws when the server can't be reached. */
+export async function fetchShare(id: string): Promise<unknown> {
+  const sb = await client();
+  const { data, error } = await sb.rpc('shared_deck', { p_id: id });
+  if (error) throw new Error(error.message);
+  return data ?? undefined;
+}
+
+/** Stop sharing a deck: its link stops working. */
+export async function unpublishShare(deckId: string) {
+  const sb = await client();
+  const { error } = await sb.rpc('unshare_deck', { p_deck_id: deckId });
+  if (error) throw new Error(error.message);
+}
+
 export async function signOut() {
   const sb = await client();
   await syncAccount().catch(() => undefined); // last changes up first

@@ -20,6 +20,7 @@ import { lazyNamed, Lazy } from './lazy';
 import { HistorySheet } from './History';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
+const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
 import { relevantCombos, comboMode } from '../engine/combos';
 import { BracketWhyBody } from './BracketWhy';
 import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
@@ -45,6 +46,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const [copied, setCopied] = useState('');
   const [finishing, setFinishing] = useState(false);
   const [why, setWhy] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [history, setHistory] = useState(false);
   if (!deck || !stats) return null;
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
@@ -119,12 +121,14 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         </>
       )}
 
-      <h5>Export</h5>
+      <h5>Share & Export</h5>
       <div className="row wrap">
+        <button className="btn" onClick={() => setSharing(true)}>🔗 Share Deck</button>
         <button className="btn ghost" onClick={() => doExport('site')}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
         <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
       </div>
-      <p className="muted small">Copies the list and opens {SITE_INFO[site].label}.</p>
+      <p className="muted small">Share makes a link and an image. Open copies the list and opens {SITE_INFO[site].label}.</p>
+      {sharing && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSharing(false)} /></Lazy>}
 
       <h5>History</h5>
       <button className="btn ghost wide" onClick={() => setHistory(true)}>Version History{deck.versions?.length ? ` (${deck.versions.length})` : ''}</button>
