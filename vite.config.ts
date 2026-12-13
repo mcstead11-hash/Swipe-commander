@@ -11,6 +11,9 @@ const version = (() => {
   catch { return Date.now().toString(36); }
 })();
 
+// Short label shown in Profile, like "Dec 13, 2026 · 36bcf68".
+const buildLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + version.split('-')[0];
+
 const versionFile = (): Plugin => ({
   name: 'version-file',
   apply: 'build',
@@ -40,6 +43,6 @@ const siteUrlFiles = (): Plugin => {
 // base './' so the build works from GitHub Pages or any subfolder.
 export default defineConfig({
   base: './',
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __BUILD_LABEL__: JSON.stringify(buildLabel) },
   plugins: [react(), versionFile(), siteUrlFiles()],
 });
