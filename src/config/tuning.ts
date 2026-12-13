@@ -964,6 +964,12 @@ export const tuning = {
     probeTries: 20,
   },
 
+  /* ---------- Version history (engine/versions.ts) ---------- */
+  versions: {
+    foldMs: 30 * 60_000, // card changes within 30 minutes of the last one fold into the same version (a swipe session = one entry)
+    keep: 80, // oldest versions drop off past this many
+  },
+
   /* ---------- Feed ---------- */
   feed: {
     howMany: { seconds: 5, picks: [1, 5, 10, 15, 20] }, // after adding a many-copies card (Relentless Rats) from a swipe feed: quick count strip; restarts on each tap, gone on the next swipe

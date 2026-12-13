@@ -17,6 +17,7 @@ import { VisionSummary } from './Direction';
 import { ComboChips } from './Setup';
 import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
+import { HistorySheet } from './History';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { relevantCombos, comboMode } from '../engine/combos';
@@ -44,6 +45,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const [copied, setCopied] = useState('');
   const [finishing, setFinishing] = useState(false);
   const [why, setWhy] = useState(false);
+  const [history, setHistory] = useState(false);
   if (!deck || !stats) return null;
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
@@ -123,6 +125,10 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
         <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
       </div>
       <p className="muted small">Copies the list and opens {SITE_INFO[site].label}.</p>
+
+      <h5>History</h5>
+      <button className="btn ghost wide" onClick={() => setHistory(true)}>Version History{deck.versions?.length ? ` (${deck.versions.length})` : ''}</button>
+      {history && <HistorySheet deck={deck} onClose={() => setHistory(false)} />}
 
       <h5>Deck settings</h5>
       <NicknameField key={deck.id} deck={deck} onSave={(name) => name !== deck.name && updateDeck({ name })} />
