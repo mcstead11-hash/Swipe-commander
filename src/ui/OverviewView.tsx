@@ -17,6 +17,7 @@ import { VisionSummary } from './Direction';
 import { ComboChips } from './Setup';
 import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
+import { HistorySheet } from './History';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -46,6 +47,7 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
   const [finishing, setFinishing] = useState(false);
   const [why, setWhy] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [history, setHistory] = useState(false);
   if (!deck || !stats) return null;
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
@@ -127,6 +129,10 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       </div>
       <p className="muted small">Share makes a link and an image. Open copies the list and opens {SITE_INFO[site].label}.</p>
       {sharing && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSharing(false)} /></Lazy>}
+
+      <h5>History</h5>
+      <button className="btn ghost wide" onClick={() => setHistory(true)}>Version History{deck.versions?.length ? ` (${deck.versions.length})` : ''}</button>
+      {history && <HistorySheet deck={deck} onClose={() => setHistory(false)} />}
 
       <h5>Deck settings</h5>
       <NicknameField key={deck.id} deck={deck} onSave={(name) => name !== deck.name && updateDeck({ name })} />

@@ -2,6 +2,7 @@ import { formatQuery, isPauper, legalInPauper } from '../engine/pauper';
 import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
+import { recordVersion, cardsAt } from '../engine/versions';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
@@ -60,6 +61,8 @@ interface Actions {
   deleteDeck(id: string): void;
   openDeck(id?: string): Promise<void>;
   updateDeck(patch: Partial<Deck>): void;
+  /** Put the deck's cards back to how they were right after version `index` (engine/versions.ts). */
+  restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
   swipe(name: string, dir: SwipeDir, strong?: boolean): void;
   addCard(name: string, by: AddSource, board?: 'main' | 'maybe', opts?: { quiet?: boolean }): Promise<void>;
@@ -129,7 +132,11 @@ export const useStore = create<Store>((set, get) => {
   const mutateDeck = (fn: (d: Deck) => Deck, touch = true) => {
     const cur = deck();
     if (!cur) return;
-    const changed = fn(cur);
+    let changed = fn(cur);
+    if (changed.cards !== cur.cards && changed.versions === cur.versions) { // fn didn't log it itself (restore does)
+      const versions = recordVersion(cur.versions, cur.cards, changed.cards);
+      if (versions !== cur.versions) changed = { ...changed, versions };
+    }
     const next = touch ? { ...changed, updatedAt: Date.now() } : changed;
     set({ decks: get().decks.map((d) => (d.id === cur.id ? next : d)) });
     persist();
@@ -241,13 +248,23 @@ export const useStore = create<Store>((set, get) => {
         companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
-        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom,
+        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom,
       };
+      if (d.cards.length) d.versions = recordVersion(undefined, [], d.cards);
       const settings = get().settings;
       set({ decks: [d, ...get().decks], currentDeckId: d.id, ...(settings.startedAt ? {} : { settings: { ...settings, startedAt: Date.now() } }) });
       persist();
       logEvent('deck_created', d, { data: { goal: d.vision?.goal?.slice(0, 200), themes: d.vision?.features.slice(0, 8).join(','), challenge: !!d.challenge, budget: !!d.budgetDeck, imported: (d.cards.length > 0) } });
       return d;
+    },
+
+    restoreVersion(index) {
+      const cur = deck();
+      const v = cur?.versions?.[index];
+      if (!cur || !v) return;
+      const cards = cardsAt(cur, index);
+      const versions = recordVersion(cur.versions, cur.cards, cards, Date.now(), v.at);
+      mutateDeck((d) => ({ ...d, cards, versions, cutKept: undefined }));
     },
 
     deleteDeck(id) {

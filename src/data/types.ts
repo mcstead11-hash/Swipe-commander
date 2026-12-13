@@ -61,7 +61,7 @@ export interface Printing {
 }
 
 export type Board = 'main' | 'maybe';
-export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package' | 'finish';
+export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package' | 'finish' | 'restore';
 
 export interface DeckCard {
   name: string;
@@ -171,8 +171,21 @@ export interface Deck {
   challenge?: { cheated?: boolean };
   /** Bracket 1 concept: the idea behind the deck (flavor, story, art) and self-imposed rules that limit the pool. */
   concept?: DeckConcept;
+  /** Card changes over time, newest last (engine/versions.ts). */
+  versions?: DeckVersion[];
+  /** Where this deck was forked from: a public deck's share id and its builder's @username. */
+  forkedFrom?: { id: string; by?: string };
   createdAt: number;
   updatedAt: number;
+}
+
+/** One card line that changed: name, board, and copies added (+) or removed (-). */
+export type VersionLine = [name: string, board: Board, qty: number];
+export interface DeckVersion {
+  at: number; // when this version started
+  end: number; // when its last edit landed
+  lines: VersionLine[];
+  restoredTo?: number; // made by Restore: the time of the version that was put back
 }
 
 export type ConceptRuleKey = 'noRares' | 'commonsOnly' | 'cheap' | 'oneSet' | 'oneType';

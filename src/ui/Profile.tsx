@@ -16,6 +16,9 @@ import { useAccount } from '../state/account';
 type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection';
 const MINE = 'My Cards & Decks';
 
+declare const __BUILD_LABEL__: string;
+const buildLabel = () => (typeof __BUILD_LABEL__ === 'string' ? __BUILD_LABEL__ : 'dev');
+
 export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => void; onFeedback: () => void; onIntro?: () => void }) {
   const { settings, updateSettings, favorites, packages } = useStore();
   const signedIn = useAccount((a) => a.status === 'signedIn');
@@ -119,6 +122,8 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
 
       <footer className="profile-foot">
         <a className="muted small" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>
+        <p className="muted small">Version {buildLabel()}</p>
+        <p className="muted tiny">SwipeForge is unofficial Fan Content permitted under the Fan Content Policy. Not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
       </footer>
     </div>
   );
