@@ -11,6 +11,8 @@ export const CHANGES: Release[] = [
     items: [
       'Share Deck makes a link and a picture to post (Deck > More, or Overview).',
       'Version History on Overview: see what changed and restore an older version.',
+      'Tag your cards, group the deck by tag and keep a Sideboard.',
+      'A full Playtest: mulligans, turns, tapping, life and commander tax.',
       'Help & FAQ and this What\'s New page, both under Profile.',
       'A calmer note when you\'re offline or a card site is down, with a Retry.',
       'About and Terms pages, and the Fan Content notice in Profile.',

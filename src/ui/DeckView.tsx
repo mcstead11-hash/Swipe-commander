@@ -354,7 +354,7 @@ export function DeckView() {
         <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
           <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
           <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={copy} />
-          <MenuItem icon="🃏" title="Playtest Hand" sub="Draw a sample opening seven" onClick={() => setSheet('playtest')} />
+          <MenuItem icon="🃏" title="Playtest" sub="Mulligan, play turns, track life" onClick={() => setSheet('playtest')} />
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>
       </div>
