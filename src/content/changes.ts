@@ -7,8 +7,10 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-13', date: 'December 13, 2026', title: 'Help, What\'s New and a Steadier Feed',
+    id: '2026-12-13', date: 'December 13, 2026', title: 'Share Your Decks',
     items: [
+      'Share Deck makes a link and a picture to post (Deck > More, or Overview).',
+      'Version History on Overview: see what changed and restore an older version.',
       'Help & FAQ and this What\'s New page, both under Profile.',
       'A calmer note when you\'re offline or a card site is down, with a Retry.',
       'About and Terms pages, and the Fan Content notice in Profile.',

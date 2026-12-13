@@ -33,6 +33,8 @@ export const HELP: HelpSection[] = [
       { q: 'Can I upgrade a deck I already have?', a: 'Yes. Paste a Moxfield or Archidekt link or a text list, pick what you want to change, and swipe through swaps.' },
       { q: 'How do I finish a deck quickly?', a: 'Finish My Deck fills the rest to 100, then lets you review, swap or undo. It shows up once a deck has 50 cards.' },
       { q: 'How do I get a deck out of SwipeForge?', a: 'Deck tab > More > Copy for Moxfield (or Archidekt). Paste it into the site\'s import box.' },
+      { q: 'How do I share a deck?', a: 'Deck > More > Share Deck (or Overview) makes a link anyone can open, plus a picture to post.' },
+      { q: 'Can I undo a big change to a deck?', a: 'Overview > Version History shows what changed and when. Restore any older version.' },
       { q: 'Can I set a budget?', a: 'Yes, per card or per deck, under Advanced options when you start. Prices are each card\'s cheapest paper printing.' },
       { q: 'Does it know which cards I own?', a: 'Import your collection in Profile > My Cards & Decks > Collection, then turn on Favor cards I own.' },
       { q: 'Does it support Pauper Commander?', a: 'Yes. Turn it on in Advanced options when you start a deck.' },
