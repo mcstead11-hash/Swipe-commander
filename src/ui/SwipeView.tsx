@@ -15,6 +15,8 @@ import { landsNeeded } from '../engine/landFeed';
 import { halfwayDue } from '../engine/halfway';
 import { HalfwayCheck } from './Halfway';
 import { ComboSheet } from './ComboSheet';
+import { asksHowMany, maxCopies, quickCounts } from '../engine/copies';
+import type { Card } from '../data/types';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
@@ -28,6 +30,8 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   };
   const [details, setDetails] = useState(false);
   const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
+  // Just added a card a deck can run many of (Relentless Rats): a quick "How Many?" strip until the next swipe.
+  const [many, setMany] = useState<Card>();
   // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).
   const [halfway, setHalfway] = useState(false);
   const halfwayNow = filter.kind === 'main' && !!deck && !!stats && !details && !comboOpen && !loading && halfwayDue(deck, stats);
@@ -81,7 +85,11 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         onTap={() => setDetails(true)}
         upStrong
         onUndo={undo}
-        onSwipe={(dir, strong) => cur && swipe(cur.card.name, dir, strong)}
+        onSwipe={(dir, strong) => {
+          if (!cur) return;
+          swipe(cur.card.name, dir, strong);
+          setMany(dir === 'right' && asksHowMany(cur.card) ? cur.card : undefined);
+        }}
         overlay={
           loading ? <Loader progress={loadProgress} /> : <div className="empty-note">
             {'Nothing left in this feed.'}
@@ -97,7 +105,8 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
             onAnimationEnd={() => updateDeck({ importRead: undefined })} />
         </div>
       ) : null}
-      {side && (
+      {many && <HowMany card={many} onDone={() => setMany(undefined)} />}
+      {side && !many && (
         <div className="side-theme">
           <span>You keep picking {chipLabel(side.feature)}.</span>
           <button className="link" onClick={() => addSide('yes')}>Add to Goal</button>
@@ -132,6 +141,37 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
           } />
         </Sheet>
       )}
+    </div>
+  );
+}
+
+/** Quick count for a many-copies card just added from the feed: tap a number or step it; goes away on the next swipe or after a few seconds, leaving the count as set (one if ignored). */
+function HowMany({ card, onDone }: { card: Card; onDone: () => void }) {
+  const changeCount = useStore((s) => s.changeCount);
+  const deck = useDeck();
+  const qty = deck?.cards.find((c) => c.name === card.name && c.board === 'main')?.qty || 0;
+  const [taps, setTaps] = useState(0); // each tap restarts the timer
+  useEffect(() => { if (!qty) onDone(); }, [qty]); // undone or removed
+  if (!qty) return null;
+  return <HowManyStrip card={card} qty={qty} taps={taps} onDone={onDone}
+    onSet={(n) => { setTaps(taps + 1); if (n !== qty) changeCount(card.name, n - qty); }} />;
+}
+
+export function HowManyStrip({ card, qty, taps, onSet, onDone }: { card: Card; qty: number; taps: number; onSet: (n: number) => void; onDone: () => void }) {
+  const max = maxCopies(card);
+  // A count between the quick picks (from − / +) sits in order among them, lit.
+  const quick = quickCounts(max, tuning.feed.howMany.picks);
+  const picks = quick.includes(qty) ? quick : [...quick, qty].sort((a, b) => a - b);
+  return (
+    <div className="side-theme how-many" role="group" aria-label={`Copies of ${card.name}`}>
+      <span>How Many?</span>
+      <button className="round small" aria-label="Remove one copy" disabled={qty <= 1} onClick={() => onSet(qty - 1)}>−</button>
+      {picks.map((n) => (
+        <button key={n} className={'how-many-pick' + (n === qty ? ' on' : '')} aria-pressed={n === qty} onClick={() => onSet(n)}>{n}</button>
+      ))}
+      <button className="round small" aria-label="Add one copy" disabled={qty >= max} onClick={() => onSet(qty + 1)}>+</button>
+      <div key={taps} className="side-timer" style={{ animationDuration: `${tuning.feed.howMany.seconds}s` }}
+        onAnimationEnd={(e) => { if (e.target === e.currentTarget) onDone(); }} />
     </div>
   );
 }

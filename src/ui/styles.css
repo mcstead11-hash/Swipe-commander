@@ -645,6 +645,12 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .lands-arrived { margin-bottom: 4px; animation: lands-in .35s ease-out; }
 @keyframes lands-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .side-theme .link { font-size: 13px; padding: 4px 6px; }
+.how-many { gap: 5px; padding-bottom: 6px; flex-wrap: nowrap; }
+.how-many > span { margin-right: 2px; white-space: nowrap; }
+.how-many .round.small { flex: none; width: 30px; height: 30px; font-size: 16px; }
+.how-many .round.small:disabled { opacity: .35; }
+.how-many-pick { flex: none; min-width: 32px; height: 30px; padding: 0 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); font-size: 13px; }
+.how-many-pick.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .side-timer { position: absolute; left: 25%; bottom: 0; width: 50%; height: 2px; border-radius: 2px; background: var(--accent); opacity: .6; transform-origin: left; animation: side-drain linear forwards; }
 @keyframes side-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 /* Signpost multi-select: picked cards get a ring and a small check */
