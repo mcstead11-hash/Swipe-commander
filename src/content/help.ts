@@ -1,0 +1,54 @@
+/**
+ * Help & FAQ: one list shown in the app (Profile > Help & FAQ) and on the public help.html page.
+ * Keep answers short and human (copy-style rules). Any change to a gesture or stamp also updates this.
+ */
+export type QA = { q: string; a: string };
+export type HelpSection = { title: string; items: QA[] };
+
+export const HELP: HelpSection[] = [
+  {
+    title: 'Swiping',
+    items: [
+      { q: 'How do I swipe?', a: 'Right adds the card, left skips it, down saves it to your Maybe pile. Swipe up (or hold Add) for Love It: it goes in and its themes get a boost. Hold Skip for Not For This Deck and it won\'t come back.' },
+      { q: 'Can I take a swipe back?', a: 'Yes. Undo takes back the last swipe, as many times as you like.' },
+      { q: 'How do I read a card?', a: 'Tap it. The details show its roles, themes, price and why it was suggested. Double-faced cards have a Flip button.' },
+      { q: 'Can I use a keyboard?', a: 'On desktop: arrow keys swipe, Up is Love It, Down or M is Maybe, Z undoes.' },
+      { q: 'Why do skipped cards come back?', a: 'A skip rests a card for about 100 swipes, then it gets one more chance. Skip it again and it\'s gone from that deck. You can still add it by searching.' },
+    ],
+  },
+  {
+    title: 'Suggestions',
+    items: [
+      { q: 'Where do the cards come from?', a: 'EDHREC play data, Scryfall card tags and Commander Spellbook combos, blended and re-ranked after every swipe.' },
+      { q: 'Why does the feed start with odd cards instead of staples?', a: 'It leads with cards that make your deck yours. Ramp, removal and draw phase in once the theme has a base.' },
+      { q: 'What is spice?', a: 'How adventurous the picks are, from Plain (tried-and-true) to Flaming (deep cuts and wildcards). Tap the pepper pill on the swipe screen to change it.' },
+      { q: 'What do the Brackets do?', a: 'Pick a Commander Bracket from 1 to 5. Cards that would push the deck past it, like Game Changers, are flagged. Higher brackets favor fast mana and tutors.' },
+      { q: 'What does the ∞ badge mean?', a: 'The card finishes an infinite combo with your deck. Tap it to see how. Combos can be off, flagged or sought out in Advanced options.' },
+      { q: 'Can I steer toward a theme?', a: 'Yes. Set a goal when you start, pick a direction, star Perfect Fit cards, or tap Add to Goal when the app notices a pattern.' },
+    ],
+  },
+  {
+    title: 'Decks',
+    items: [
+      { q: 'Can I upgrade a deck I already have?', a: 'Yes. Paste a Moxfield or Archidekt link or a text list, pick what you want to change, and swipe through swaps.' },
+      { q: 'How do I finish a deck quickly?', a: 'Finish My Deck fills the rest to 100, then lets you review, swap or undo. It shows up once a deck has 50 cards.' },
+      { q: 'How do I get a deck out of SwipeForge?', a: 'Deck tab > More > Copy for Moxfield (or Archidekt). Paste it into the site\'s import box.' },
+      { q: 'How do I share a deck?', a: 'Deck > More > Share Deck (or Overview) makes a link anyone can open, plus a picture to post.' },
+      { q: 'Can I undo a big change to a deck?', a: 'Overview > Version History shows what changed and when. Restore any older version.' },
+      { q: 'Can I set a budget?', a: 'Yes, per card or per deck, under Advanced options when you start. Prices are each card\'s cheapest paper printing.' },
+      { q: 'Does it know which cards I own?', a: 'Import your collection in Profile > My Cards & Decks > Collection, then turn on Favor cards I own.' },
+      { q: 'Does it support Pauper Commander?', a: 'Yes. Turn it on in Advanced options when you start a deck.' },
+    ],
+  },
+  {
+    title: 'Account and Data',
+    items: [
+      { q: 'Is SwipeForge free?', a: 'Yes. Building, stats, import, export and sync are free and will stay free.' },
+      { q: 'Do I need an account?', a: 'No. Your decks save automatically. A free account (Google, Discord or email) keeps them in step across devices.' },
+      { q: 'Will I lose my decks if I clear my browser?', a: 'Not if you\'re signed in. Sign in again and they come back.' },
+      { q: 'How do I delete my data?', a: 'Signed in: Profile > Advanced > Delete Account. As a guest, send a note through Feedback.' },
+      { q: 'Can I install it like an app?', a: 'Yes. On iPhone tap Share > Add to Home Screen. On Android or desktop use the install option in the browser menu.' },
+      { q: 'Something broke or I have an idea.', a: 'Use Feedback in Profile or the bug icon on deck screens. Screenshots welcome.' },
+    ],
+  },
+];

@@ -17,6 +17,7 @@ import { companionRule, companionBlock } from '../engine/companion';
 import { lazyNamed, Lazy } from './lazy';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
+const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
 import { isStarPick } from '../engine/swipe';
 import { maxCopies } from '../engine/copies';
 import { rolesOf } from '../engine/roles';
@@ -220,7 +221,7 @@ export function DeckView() {
   const [openBoard, setOpenBoard] = useState<DeckCard['board'] | null>(null);
   const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
   const [swap, setSwap] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish'>(null);
+  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share'>(null);
   const [menu, setMenu] = useState<null | 'add' | 'view' | 'more'>(null);
   const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
   const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode */ } };
@@ -351,6 +352,7 @@ export function DeckView() {
           <Choice label="Sort By" value={prefs.sort} options={[['mv', 'Mana Value'], ['name', 'Name']]} onChange={(sort) => setPrefs({ sort })} />
         </Menu>
         <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
+          <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
           <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={copy} />
           <MenuItem icon="🃏" title="Playtest Hand" sub="Draw a sample opening seven" onClick={() => setSheet('playtest')} />
           <BuyMissingItems onPick={() => setMenu(null)} />
@@ -407,6 +409,7 @@ export function DeckView() {
       {sheet === 'packages' && <ApplyPackageSheet onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <Lazy quiet><FinishSheet onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'playtest' && <PlaytestSheet onClose={() => setSheet(null)} />}
+      {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>
   );

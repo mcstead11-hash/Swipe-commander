@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
-import { useStats } from './hooks';
+import { useStats, useOnline } from './hooks';
+import { loadWarningText } from '../engine/outage';
 import { useSaveCardBracket } from './BracketWhy';
 import { Home } from './Home';
 import { NewDeck } from './Setup';
@@ -21,6 +22,8 @@ import { tuning } from '../config/tuning';
 import { cutMode } from '../engine/cut';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
+import { shareRefOf, withoutShare, type ShareRef } from '../engine/share';
+import type { NewDeckPreset } from './Setup';
 
 // Screens you don't need on first open load on demand (and warm up in the background once the app is idle).
 const loadStats = () => import('./StatsView');
@@ -36,23 +39,46 @@ const ChallengeScreen = lazyNamed(loadChallenge, 'ChallengeScreen');
 const ProfileScreen = lazyNamed(loadProfile, 'ProfileScreen');
 const CutView = lazyNamed(loadCut, 'CutView');
 const Intro = lazyNamed(loadIntro, 'Intro');
+const loadShare = () => import('./Share');
+const SharedDeckScreen = lazyNamed(loadShare, 'SharedDeckScreen');
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback';
+type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
 function LoadWarning({ on }: { on: boolean }) {
   const show = useStore((s) => s.loadWarning && !s.loading && !!s.currentDeckId);
+  const failed = useStore((s) => s.failedSources);
   const openDeck = useStore((s) => s.openDeck);
+  const online = useOnline();
   const [hidden, setHidden] = useState(false);
-  if (!on || !show || hidden) return null;
+  // Offline has its own banner up top; this one comes back with Retry once the connection does.
+  if (!on || !show || hidden || !online) return null;
   return (
     <div className="load-warning" role="status">
-      <span>Some suggestions didn't load.</span>
+      <span>{loadWarningText(failed, online)}</span>
       <button className="link" onClick={() => void openDeck()}>Retry</button>
       <button className="link" aria-label="Dismiss" onClick={() => setHidden(true)}>✕</button>
     </div>
   );
+}
+
+/**
+ * Offline: a slim note on every screen (decks keep saving on the device). Back online with a deck
+ * whose feed never loaded, it reloads on its own.
+ */
+function OfflineNote() {
+  const online = useOnline();
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (!online) { wasOffline.current = true; return; }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    const s = useStore.getState();
+    if (s.currentDeckId && s.loadWarning && !s.loading && !s.poolCards.length) void s.openDeck();
+  }, [online]);
+  if (online) return null;
+  return <div className="offline-note" role="status">You're offline. Your decks are saved.</div>;
 }
 
 /** Quiet note after a basic was auto-cut for a new nonbasic land (engine/basicCut.ts). Fades on its own. */
@@ -90,32 +116,39 @@ function keepPagePinned() {
 }
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>('home');
+  // A shared deck link (?d=<id> or #deck=...) opens on the shared deck page.
+  const [share] = useState<ShareRef | undefined>(() => shareRefOf(location));
+  const [screen, setScreenRaw] = useState<Screen>(share ? 'shared' : 'home');
+  const setScreen = (s: Screen) => {
+    if (s !== 'shared' && shareRefOf(location)) history.replaceState(history.state, '', withoutShare(location));
+    setScreenRaw(s);
+  };
   const updateDeck = useStore((s) => s.updateDeck);
   const goHome = () => setScreen('home');
   // A crash on one screen shows a way back instead of a blank page. On the signpost
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
-  useEffect(() => warmScreens([loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro]), []);
+  useEffect(() => warmScreens([loadShare, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro]), []);
   // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
   useEffect(() => keepPagePinned(), []);
   return (
     <>
+    <OfflineNote />
     <LoadWarning on={screen === 'deck'} />
     <LandNote on={screen === 'deck'} />
-    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving. Keep this tab open and download a backup from Profile.</div>}
+    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device. Keep this tab open, and sign in so your decks are backed up.</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
       resetLabel="Restart Deck Direction">
-      <Screens screen={screen} setScreen={setScreen} />
+      <Screens screen={screen} setScreen={setScreen} share={share} />
     </ErrorBoundary>
     </>
   );
 }
 
-function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) => void }) {
+function Screens({ screen, setScreen, share }: { screen: Screen; setScreen: (s: Screen) => void; share?: ShareRef }) {
   const { hydrate, openDeck, loading } = useStore();
   const deck = useDeck();
   const [ready, setReady] = useState(false);
@@ -123,6 +156,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
+  const [preset, setPreset] = useState<NewDeckPreset>();
   const openFeedback = () => { setFeedbackFrom(screen); setScreen('feedback'); };
   const { stats } = useStats();
   useSaveCardBracket(deck, stats);
@@ -156,7 +190,7 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   useEffect(() => {
     hydrate().then(() => {
       const s = useStore.getState();
-      setIntro(shouldShowIntro(s.settings, s.decks.length));
+      setIntro(screen !== 'shared' && shouldShowIntro(s.settings, s.decks.length));
       setReady(true);
       void import('../state/account').then((m) => m.initAccount());
     });
@@ -169,8 +203,14 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   if (!ready) return <div className="loading">Loading…</div>;
   const fab = intro ? <Lazy quiet><Intro onDone={closeIntro} /></Lazy> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
+  if (screen === 'shared' && share)
+    return <Lazy><SharedDeckScreen share={share} onHome={() => setScreen('home')}
+      onBuild={(commanders) => { setPreset({ commanders }); setScreen('new'); }}
+      onCopy={(imported) => { setPreset({ imported }); setScreen('upgrade'); }} /></Lazy>;
+
   if (screen === 'new' || screen === 'upgrade')
-    return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} onCancel={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
+    return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} preset={preset} onCancel={() => { setPreset(undefined); setScreen('home'); }}
+      onDone={() => { setPreset(undefined); setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
 
   if (screen === 'challenge')
     return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} /></Lazy>;

@@ -195,7 +195,10 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
 }
 
 /** New deck (build) or import an existing deck (upgrade). */
-export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void }) {
+/** Where New Deck starts when you come from a shared deck: its commanders, or its whole list. */
+export type NewDeckPreset = { commanders: string[] } | { imported: ParsedDeck };
+
+export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void; preset?: NewDeckPreset }) {
   const { createDeck, openDeck, updateDeck } = useStore();
   const [cmdr, setCmdr] = useState<Card>();
   const [second, setSecond] = useState<Card>();
@@ -230,6 +233,20 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
     Promise.all(names.map((c) => isPauperCommander(c.name))).then((ok) => { if (live) setPauperOk(ok.every(Boolean)); });
     return () => { live = false; };
   }, [pauper, cmdr?.name, second?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Coming from a shared deck: fill in its commanders, or read its whole list like an import.
+  useEffect(() => {
+    if (!preset) return;
+    if ('imported' in preset) { void onImported(preset.imported); return; }
+    let live = true;
+    void getCards(preset.commanders).then((db) => {
+      if (!live) return;
+      const [c1, c2] = preset.commanders.map((n) => db.get(norm(n)));
+      if (c1) setCmdr(c1);
+      if (c1 && c2) setSecond(c2);
+    });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onImported = async (d: ParsedDeck) => {
     const unfinished = isUnfinishedImport(d);

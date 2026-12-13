@@ -62,7 +62,7 @@ export interface Printing {
 
 /** main = the 100; maybe = the Maybe Deck (a deck site's Considering / Maybeboard); side = Sideboard (swap-ins, not in the 100). */
 export type Board = 'main' | 'maybe' | 'side';
-export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package' | 'finish';
+export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package' | 'finish' | 'restore';
 
 export interface DeckCard {
   name: string;
@@ -158,6 +158,8 @@ export interface Deck {
   importedFrom?: string;
   /** Themes read from an imported list, shown once on the swipe screen ("Reading your deck: ..."); cleared when it closes. */
   importRead?: string[];
+  /** Short id of this deck's public share link (?d=<id>), once shared (engine/share.ts). */
+  shareId?: string;
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
@@ -172,8 +174,21 @@ export interface Deck {
   challenge?: { cheated?: boolean };
   /** Bracket 1 concept: the idea behind the deck (flavor, story, art) and self-imposed rules that limit the pool. */
   concept?: DeckConcept;
+  /** Card changes over time, newest last (engine/versions.ts). */
+  versions?: DeckVersion[];
+  /** Where this deck was forked from: a public deck's share id and its builder's @username. */
+  forkedFrom?: { id: string; by?: string };
   createdAt: number;
   updatedAt: number;
+}
+
+/** One card line that changed: name, board, and copies added (+) or removed (-). */
+export type VersionLine = [name: string, board: Board, qty: number];
+export interface DeckVersion {
+  at: number; // when this version started
+  end: number; // when its last edit landed
+  lines: VersionLine[];
+  restoredTo?: number; // made by Restore: the time of the version that was put back
 }
 
 export type ConceptRuleKey = 'noRares' | 'commonsOnly' | 'cheap' | 'oneSet' | 'oneType';
@@ -227,6 +242,7 @@ export interface Settings {
   lastSync?: number;
   deletedDecks?: Record<string, number>; // deck id -> when it was deleted, so sync doesn't bring it back
   startedAt?: number; // first time any deck was made; once set, Home never shows Get Started again (engine/intro.ts)
+  newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
 }
 

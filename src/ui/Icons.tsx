@@ -2,6 +2,7 @@
 const paths: Record<string, string> = {
   home: 'M4 11l8-7 8 7M6 9.5V20h4.5v-5h3v5H18V9.5',
   plus: 'M12 5v14M5 12h14',
+  share: 'M12 15V4M8 8l4-4 4 4M6 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-1',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20',
   swipe: 'M7 5.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2zM9 10l2.5 2.5L9 15M19 8v9',
   stats: 'M5 20V11M10 20V5M15 20v-7M20 20V9',

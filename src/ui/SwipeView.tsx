@@ -10,7 +10,8 @@ import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
 import { BudgetPill } from './Budget';
-import { useStats } from './hooks';
+import { useStats, useOnline } from './hooks';
+import { emptyFeedText } from '../engine/outage';
 import { landsNeeded } from '../engine/landFeed';
 import { halfwayDue } from '../engine/halfway';
 import { HalfwayCheck } from './Halfway';
@@ -20,7 +21,9 @@ import type { Card } from '../data/types';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
-  const { swipe, undo, loading, loadProgress, loadMore, superLike, updateDeck } = useStore();
+  const { swipe, undo, loading, loadProgress, loadMore, superLike, updateDeck, openDeck, failedSources } = useStore();
+  const loadFailed = useStore((s) => s.loadWarning && !s.poolCards.length);
+  const online = useOnline();
   const { stats } = useStats();
   const deck = useDeck();
   const side = feed.side;
@@ -92,8 +95,10 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         }}
         overlay={
           loading ? <Loader progress={loadProgress} /> : <div className="empty-note">
-            {'Nothing left in this feed.'}
-            {!loading && filter.kind !== 'lands' && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
+            {loadFailed || !online ? emptyFeedText(failedSources, online) : 'Nothing left in this feed.'}
+            {loadFailed && online
+              ? <button className="btn ghost" onClick={() => void openDeck()}>Retry</button>
+              : !loading && filter.kind !== 'lands' && online && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
           </div>
         }
       />

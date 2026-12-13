@@ -8,7 +8,7 @@ import { comboMode } from './combos';
  * Read in Supabase: schema `insights` (see supabase/migrations).
  */
 
-export type EventKind = 'swipe' | 'love' | 'add' | 'remove' | 'cut' | 'undo' | 'finish' | 'deck_created' | 'deck_full' | 'deck_deleted';
+export type EventKind = 'swipe' | 'love' | 'add' | 'remove' | 'cut' | 'undo' | 'finish' | 'deck_created' | 'deck_full' | 'deck_deleted' | 'deck_shared' | 'share_opened' | 'share_copied';
 
 export interface AppEvent {
   kind: EventKind;
@@ -36,9 +36,9 @@ export function deckContext(d?: Deck) {
 
 export const deckCount = (d: Deck) => d.cards.filter((c) => c.board === 'main').reduce((s, c) => s + c.qty, 0) + d.commanders.length;
 
-export function logEvent(kind: EventKind, d?: Deck, extra: { card?: string; data?: AppEvent['data'] } = {}) {
+export function logEvent(kind: EventKind, d?: Deck, extra: { card?: string; commander?: string; data?: AppEvent['data'] } = {}) {
   const ctx = deckContext(d);
-  queue.push({ kind, at: new Date().toISOString(), deck_id: ctx.deck_id, commander: ctx.commander, card: extra.card, data: { ...ctx.data, ...extra.data } });
+  queue.push({ kind, at: new Date().toISOString(), deck_id: ctx.deck_id, commander: ctx.commander ?? extra.commander, card: extra.card, data: { ...ctx.data, ...extra.data } });
   if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE); // offline for ages: keep the newest
   schedule();
 }
