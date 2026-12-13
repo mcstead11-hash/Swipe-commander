@@ -1,10 +1,11 @@
 import { formatBlock, isPauper } from '../engine/pauper';
-import { priceLabel, priceOf, budgetWarning, currency } from '../engine/budget';
+import { priceLabel, priceOf, budgetWarning, currency, money } from '../engine/budget';
+import { priceHistory, priceMove } from '../data/priceHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
 import type { Board, Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
+import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, fold, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
 import { rolesOf } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
@@ -69,6 +70,22 @@ function useCheapestPrice(card: Card): string {
   return priceLabel(card);
 }
 
+/** "↑ from $1.20 on Nov 30": how the cheapest paper price moved since it was first looked up on this device. */
+function PriceTrend({ name }: { name: string }) {
+  const [move, setMove] = useState<ReturnType<typeof priceMove>>(null);
+  useEffect(() => { let live = true; priceHistory(name).then((rows) => live && setMove(priceMove(rows, currency()))); return () => { live = false; }; }, [name]);
+  if (!move) return null;
+  const up = move.now > move.was;
+  const day = new Date(move.day + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return <div className={'muted small price-trend ' + (up ? 'up' : 'down')}>{up ? '↑' : '↓'} from {money(move.was)} on {day}</div>;
+}
+
+/** "In your collection" when the card is in the imported collection. */
+function OwnedNote({ name }: { name: string }) {
+  const has = useStore((s) => s.settings.collection.length > 0 && s.settings.collection.some((n) => fold(n) === fold(name)));
+  return has ? <div className="muted small owned-note">✓ In your collection</div> : null;
+}
+
 /** The drill-down: why this card, role tags, price, stats. */
 export function CardDetails({ card: raw, scored, flags = [], actions }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode }) {
   const card = shown(raw);
@@ -88,6 +105,8 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
             <span>{price}</span>
             {card.edhrecRank && <span>EDHREC #{card.edhrecRank}</span>}
           </div>
+          <PriceTrend name={raw.name} />
+          <OwnedNote name={raw.name} />
         </div>
       </div>
       {flags.length > 0 && (

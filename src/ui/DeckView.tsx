@@ -1,6 +1,6 @@
 import { Pic } from './picture';
 import { isPauper, legalInPauper } from '../engine/pauper';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { tappedSplit } from '../engine/tapped';
 import { useStore } from '../state/store';
 import { cached, fold, shown } from '../data/cards';
@@ -29,6 +29,7 @@ import { ManaCost } from './Mana';
 import { Icon } from './Icons';
 import { BracketPill } from './BracketWhy';
 import { BoardPicker, TagEditor } from './Tags';
+import { ownedSet, owns } from '../engine/collection';
 
 /* ---------- grouping (like a deck site: by type, mana value or job) ---------- */
 
@@ -227,6 +228,9 @@ export function DeckView() {
   const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode */ } };
   const [filter, setFilter] = useState('');
   const [typeOnly, setTypeOnly] = useState<string | null>(null);
+  const [ownOnly, setOwnOnly] = useState<null | 'owned' | 'missing'>(null);
+  const collection = useStore((s) => s.settings.collection);
+  const owned = useMemo(() => ownedSet(collection), [collection]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const flip = (k: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
@@ -239,9 +243,12 @@ export function DeckView() {
   const tagQ = filter.trim().startsWith('#') ? fold(filter.trim().slice(1)) : null;
   const q = tagQ === null ? fold(filter) : '';
   const ofType = (name: string) => { if (!typeOnly) return true; const c = cached(name); return !!c && !c.isLand && hasType(c, typeOnly); };
-  const match = (dc: DeckCard) => (!q || fold(dc.name).includes(q)) && (tagQ === null || (dc.tags || []).some((t) => fold(t).startsWith(tagQ))) && ofType(dc.name);
+  const ofOwn = (name: string) => !ownOnly || (owns(owned, name) === (ownOnly === 'owned'));
+  const match = (dc: DeckCard) => ofOwn(dc.name) && (!q || fold(dc.name).includes(q)) && (tagQ === null || (dc.tags || []).some((t) => fold(t).startsWith(tagQ))) && ofType(dc.name);
   const types = deckTypeCounts(deck);
-  const narrowed = !!filter.trim() || !!typeOnly;
+  const narrowed = !!filter.trim() || !!typeOnly || !!ownOnly;
+  const ownCount = collection.length ? deck.cards.filter((c) => c.board === 'main' && !deck.commanders.includes(c.name)).reduce((n, c) => n + (owns(owned, c.name) ? c.qty : 0), 0) : 0;
+  const mainCount = deck.cards.filter((c) => c.board === 'main' && !deck.commanders.includes(c.name)).reduce((n, c) => n + c.qty, 0);
   const main = deck.cards.filter((c) => c.board === 'main' && match(c));
   const maybe = deck.cards.filter((c) => c.board === 'maybe' && match(c));
   const side = deck.cards.filter((c) => c.board === 'side' && match(c));
@@ -358,8 +365,12 @@ export function DeckView() {
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>
       </div>
-      {types.length > 0 && (
+      {(types.length > 0 || collection.length > 0) && (
         <div className="deck-types" role="group" aria-label="Card types">
+          {collection.length > 0 && mainCount > 0 && (['owned', 'missing'] as const).map((k) => (
+            <button key={k} className={'chip own-chip' + (ownOnly === k ? ' on' : '')} aria-pressed={ownOnly === k}
+              onClick={() => setOwnOnly(ownOnly === k ? null : k)}>{k === 'owned' ? 'Owned' : 'Missing'} <b>{k === 'owned' ? ownCount : mainCount - ownCount}</b></button>
+          ))}
           {types.map((x) => (
             <button key={x.label} className={'chip' + (typeOnly === x.label ? ' on' : '')} aria-pressed={typeOnly === x.label}
               onClick={() => setTypeOnly(typeOnly === x.label ? null : x.label)}>{x.label} <b>{x.count}</b></button>
@@ -374,7 +385,7 @@ export function DeckView() {
 
       <div className={'deck-groups layout-' + prefs.layout}>
         {groups.map((g) => renderGroup(g))}
-        {narrowed && !groups.length && !maybe.length && !side.length && <p className="muted small group-empty">{filter.trim() ? <>No cards match “{filter}”{typeOnly ? ` in ${typeOnly}` : ''}.</> : `No ${typeOnly} cards.`}</p>}
+        {narrowed && !groups.length && !maybe.length && !side.length && <p className="muted small group-empty">{filter.trim() ? <>No cards match “{filter}”{typeOnly ? ` in ${typeOnly}` : ''}.</> : `No ${[ownOnly, typeOnly].filter(Boolean).join(' ')} cards.`}</p>}
         {side.length > 0 && renderGroup(sideGroup, 'side-deck')}
         {(maybe.length > 0 || !narrowed) && renderGroup(maybeGroup, 'maybe-deck')}
       </div>

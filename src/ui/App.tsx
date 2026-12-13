@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { useStats, useOnline } from './hooks';
+import { notePoint } from '../engine/collection';
+import { currency } from '../engine/budget';
 import { loadWarningText } from '../engine/outage';
 import { useSaveCardBracket } from './BracketWhy';
 import { Home } from './Home';
@@ -181,6 +183,17 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const openFeedback = () => { setFeedbackFrom(screen); setScreen('feedback'); };
   const { stats } = useStats();
   useSaveCardBracket(deck, stats);
+  // Deck value over time (Stats > Value): today's value, once prices have had a moment to settle.
+  useEffect(() => {
+    if (!deck || !stats || screen !== 'deck') return;
+    const t = setTimeout(() => {
+      const d = useStore.getState().decks.find((x) => x.id === deck.id);
+      const next = d && notePoint(d.priceLog, stats.price, currency());
+      if (d && next !== d.priceLog) useStore.getState().updateDeck({ priceLog: next });
+    }, 4000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck?.id, stats?.price, screen]);
   useReshareOnLeave(screen === 'deck' ? deck : undefined);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
   useEffect(() => { if (screen !== 'feedback') notePlace(screen === 'deck' ? `deck/${tab}` : screen); }, [screen, tab]);

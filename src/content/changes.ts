@@ -14,6 +14,7 @@ export const CHANGES: Release[] = [
       'Tag your cards, group the deck by tag and keep a Sideboard.',
       'A full Playtest: mulligans, turns, tapping, life and commander tax.',
       'Search a Card understands Scryfall search, like t:creature mv<=2.',
+      'Owned and Missing cards per deck, and deck value over time in Stats.',
       'Help & FAQ and this What\'s New page, both under Profile.',
       'A calmer note when you\'re offline or a card site is down, with a Retry.',
       'About and Terms pages, and the Fan Content notice in Profile.',

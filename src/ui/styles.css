@@ -1630,3 +1630,16 @@ button.combo-pill:active { transform: scale(.96); }
 .chip.small { padding: 5px 10px; font-size: 13px; border: 0; color: inherit; cursor: pointer; }
 .search-results li { display: flex; align-items: center; gap: 8px; }
 .search-results .sr-name { flex: 1; min-width: 0; }
+
+/* ---------- Value & collection (Stats) ---------- */
+.value-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.value-now { font-size: 24px; font-variant-numeric: tabular-nums; }
+.value-diff, .price-trend { color: var(--muted); }
+.value-line { position: relative; margin: 4px 0 10px; }
+.value-line svg { display: block; width: 100%; height: 64px; touch-action: pan-y; cursor: crosshair; }
+.vl-path { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.vl-base { stroke: var(--hairline); stroke-width: 1px; }
+.vl-cross { stroke: var(--muted); stroke-width: 1px; stroke-dasharray: 2 3; }
+.vl-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg, #1a1512); pointer-events: none; }
+.vl-read { text-align: right; font-variant-numeric: tabular-nums; }
+.owned-note { margin-top: 2px; }

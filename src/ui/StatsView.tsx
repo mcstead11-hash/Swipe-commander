@@ -12,6 +12,7 @@ import { Sheet, CardDetails, themeSteerPatch } from './Sheets';
 import { themeBalance, type Side } from '../engine/themeBalance';
 import { deckChecks, guidedOn } from '../engine/checks';
 import { BudgetTracker } from './Budget';
+import { ValueSection } from './Value';
 
 export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
   const pct = want ? Math.min(100, (have / want) * 100) : 0;
@@ -93,6 +94,8 @@ export function StatsView() {
           <BudgetTracker deck={deck} stats={stats} detailed onOpenCard={setCard} />
         </>
       ) : null}
+
+      {stats && <ValueSection deck={deck} stats={stats} onOpenCard={setCard} />}
 
       <h5>Roles</h5>
       {a.roles.map((r) => (
