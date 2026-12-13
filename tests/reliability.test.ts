@@ -95,10 +95,11 @@ describe('Imports', () => {
     expect(p.commanders).toEqual(["Atraxa, Praetors' Voice"]);
     expect(p.maybe).toEqual([]);
   });
-  it('keeps a real sideboard as the maybe pile', () => {
+  it('keeps a real sideboard as the Sideboard', () => {
     const p = parseText('Commander\n1 Atraxa, Praetors\' Voice\nDeck\n1 Sol Ring\nSideboard\n1 Mind Stone\n1 Fellwar Stone\n1 Wayfarer\'s Bauble');
     expect(p.commanders).toEqual(["Atraxa, Praetors' Voice"]);
-    expect(p.maybe.map((c) => c.name)).toEqual(['Mind Stone', 'Fellwar Stone', "Wayfarer's Bauble"]);
+    expect(p.side?.map((c) => c.name)).toEqual(['Mind Stone', 'Fellwar Stone', "Wayfarer's Bauble"]);
+    expect(p.maybe).toEqual([]);
   });
 });
 

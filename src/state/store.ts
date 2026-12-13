@@ -62,13 +62,15 @@ interface Actions {
   updateDeck(patch: Partial<Deck>): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
   swipe(name: string, dir: SwipeDir, strong?: boolean): void;
-  addCard(name: string, by: AddSource, board?: 'main' | 'maybe', opts?: { quiet?: boolean }): Promise<void>;
+  addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
   /** Takes every copy off the given board (default: the deck, else the Maybe Deck). */
   removeCard(name: string, board?: Board): void;
   /** Adds or takes copies (basics, Relentless Rats, Seven Dwarves…), kept within the card's legal count; 0 removes it. */
   changeCount(name: string, delta: number, board?: Board): void;
   setQty(name: string, qty: number): void;
-  moveBoard(name: string, board: 'main' | 'maybe'): void;
+  moveBoard(name: string, board: Board, from?: Board): void;
+  /** Sets a card's own tags (first = its category). Not on the undo list: tags are just labels. */
+  setTags(name: string, board: Board, tags: string[]): void;
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
   cutCard(name: string): void;
   keepCard(name: string): void;
@@ -453,18 +455,31 @@ export const useStore = create<Store>((set, get) => {
       });
     },
 
-    moveBoard(name, board) {
+    moveBoard(name, board, from) {
       mutateDeck((d) => {
-        const dc = d.cards.find((c) => c.name === name);
+        const dc = d.cards.find((c) => c.name === name && (!from || c.board === from));
         if (!dc || dc.board === board) return d;
+        // Already on the target board (e.g. a basic in both): fold the copies together.
+        const there = d.cards.find((c) => c.name === name && c.board === board);
+        if (there) {
+          return { ...d, cards: d.cards.filter((c) => c !== dc).map((c) => (c === there ? { ...c, qty: c.qty + dc.qty, tags: c.tags ?? dc.tags } : c)) };
+        }
         // A maybe isn't a perfect fit: moving a star pick to Maybe takes its ★ off (undo puts it back).
         const vision = board === 'maybe' ? unstarVision(d.vision, name) : d.vision;
         return {
           ...d, vision,
           cards: d.cards.map((c) => (c === dc ? { ...c, board } : c)),
-          history: [...d.history, { kind: 'board', name, from: dc.board, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }],
+          history: [...d.history, { kind: 'board', name, from: dc.board, to: board, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }],
         };
       });
+    },
+
+    setTags(name, board, tags) {
+      const clean = [...new Map(tags.map((t) => t.trim().replace(/\s+/g, ' ').slice(0, 24)).filter(Boolean).map((t) => [t.toLowerCase(), t])).values()].slice(0, 6);
+      mutateDeck((d) => ({
+        ...d,
+        cards: d.cards.map((c) => (c.name === name && c.board === board ? (clean.length ? { ...c, tags: clean } : (({ tags: _t, ...rest }) => rest)(c)) : c)),
+      }));
     },
 
     cutCard(name) {
@@ -563,7 +578,8 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'finish') {
         cards = last.before;
       } else if (last.kind === 'board') {
-        cards = cards.map((c) => (c.name === last.name ? { ...c, board: last.from } : c));
+        const to = last.to ?? (last.from === 'main' ? 'maybe' : 'main');
+        cards = cards.map((c) => (c.name === last.name && c.board === to ? { ...c, board: last.from } : c));
         if (last.prevVision) vision = last.prevVision;
       } else if (last.kind === 'cut') {
         const i = cards.findIndex((c) => c.name === last.name && (c.board === 'main' || (last.toMaybe && c.board === 'maybe')));

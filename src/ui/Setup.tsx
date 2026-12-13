@@ -10,7 +10,7 @@ import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { importVision } from '../engine/importThemes';
 import { featureLabels } from '../engine/score';
-import { parseText, importUrl, isDeckLink, isUnfinishedImport, importedCount, SITE_INFO, type ParsedDeck } from '../engine/importExport';
+import { importedCards, parseText, importUrl, isDeckLink, isUnfinishedImport, importedCount, SITE_INFO, type ParsedDeck } from '../engine/importExport';
 import { CardImage } from './SwipeStack';
 import { isProfileLink } from '../engine/profileImport';
 import { ProfileImport } from './ProfileImport';
@@ -272,10 +272,7 @@ export function NewDeck({ mode, onDone, onCancel }: { mode: 'build' | 'upgrade';
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
       vision: deckMode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
-        ? [
-            ...imported.cards.filter((c) => !skip.has(norm(c.name))).map((c) => ({ name: c.name, qty: c.qty, board: 'main' as const, addedBy: 'import' as const })),
-            ...imported.maybe.map((c) => ({ name: c.name, qty: c.qty, board: 'maybe' as const, addedBy: 'import' as const })),
-          ]
+        ? importedCards(imported, (n) => skip.has(norm(n)))
         : [],
     });
     // A deck to finish: its own cards say what it's about, so they set the theme chips.

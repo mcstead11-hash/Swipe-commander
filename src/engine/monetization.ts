@@ -30,7 +30,7 @@ export function hasPerk(perk: PerkKey, cfg: Cfg = monetization, tier: Tier = ent
 
 export interface BuyLine { name: string; qty: number }
 
-/** Cards in the deck (commanders included, Maybe Deck and basics left out) that the collection lacks. */
+/** Cards in the deck (commanders included; Sideboard, Maybe Deck and basics left out) that the collection lacks. */
 export function missingCards(deck: Pick<Deck, 'commanders' | 'cards'>, collection: string[] = []): BuyLine[] {
   const owned = new Set(collection.map((n) => n.toLowerCase()));
   const out = new Map<string, number>();
@@ -39,7 +39,7 @@ export function missingCards(deck: Pick<Deck, 'commanders' | 'cards'>, collectio
     out.set(name, (out.get(name) ?? 0) + qty);
   };
   for (const c of deck.commanders) add(c, 1);
-  for (const dc of deck.cards) if (dc.board !== 'maybe' && !deck.commanders.includes(dc.name)) add(dc.name, dc.qty);
+  for (const dc of deck.cards) if (dc.board === 'main' && !deck.commanders.includes(dc.name)) add(dc.name, dc.qty);
   return [...out].map(([name, qty]) => ({ name, qty }));
 }
 

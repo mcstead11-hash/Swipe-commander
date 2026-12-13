@@ -60,7 +60,8 @@ export interface Printing {
   priceEur?: number | null;
 }
 
-export type Board = 'main' | 'maybe';
+/** main = the 100; maybe = the Maybe Deck (a deck site's Considering / Maybeboard); side = Sideboard (swap-ins, not in the 100). */
+export type Board = 'main' | 'maybe' | 'side';
 export type AddSource = 'swipe' | 'search' | 'import' | 'swap' | 'lands' | 'package' | 'finish';
 
 export interface DeckCard {
@@ -68,6 +69,8 @@ export interface DeckCard {
   qty: number;
   board: Board;
   addedBy: AddSource;
+  /** Your own tags / categories ("Ramp", "Win Con"); the first one is the card's category when grouping by tag. */
+  tags?: string[];
 }
 
 export type SwipeDir = 'right' | 'left' | 'up';
@@ -95,7 +98,7 @@ export type DeckAction =
   | { kind: 'finish'; before: DeckCard[]; added: number }
   | { kind: 'superLike'; name: string; prevVision?: DeckVision; added: boolean; features: string[] }
   /** Moved between the deck and the Maybe Deck (moving to Maybe also takes off a ★). */
-  | { kind: 'board'; name: string; from: 'main' | 'maybe'; prevVision?: DeckVision }
+  | { kind: 'board'; name: string; from: Board; to?: Board; prevVision?: DeckVision }
   /** Cut mode: a card cut (to the Maybe Deck, or one copy of a basic) or kept. `before` is the deck entry as it was. */
   | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; prevVision?: DeckVision }
   | { kind: 'keep'; name: string };

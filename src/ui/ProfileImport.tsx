@@ -5,7 +5,7 @@ import { getCards, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { inferBracket } from '../engine/power';
 import { importVision } from '../engine/importThemes';
-import { importUrl, isUnfinishedImport, SITE_INFO } from '../engine/importExport';
+import { importedCards, importUrl, isUnfinishedImport, SITE_INFO } from '../engine/importExport';
 import { archidektCollectionUrl, listProfileDecks, parseProfileInput, runSequential, type ProfileDeck, type ProfileSite } from '../engine/profileImport';
 import { importCollectionUrl } from '../engine/collectionImport';
 import { Icon } from './Icons';
@@ -196,10 +196,7 @@ async function importOne(pd: ProfileDeck, proxy: string): Promise<string | { fin
   const created = createDeck({
     name: res.name, commanders, companion: comp?.name, bracket, format: pd.pauper ? 'pauper' : undefined,
     mode: 'build', comboMode: tuning.combos.default, importedFrom: pd.key,
-    cards: [
-      ...res.cards.filter((c) => !skip.has(norm(c.name))).map((c) => ({ name: c.name, qty: c.qty, board: 'main' as const, addedBy: 'import' as const })),
-      ...res.maybe.map((c) => ({ name: c.name, qty: c.qty, board: 'maybe' as const, addedBy: 'import' as const })),
-    ],
+    cards: importedCards(res, (n) => skip.has(norm(n))),
   });
   // A deck to finish: its own cards say what it's about, so they set the theme chips.
   if (unfinished) {
