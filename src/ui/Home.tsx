@@ -49,7 +49,7 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean) => void }) {
+export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean) => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
@@ -130,6 +130,7 @@ export function Home({ onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onP
       </div>
         </>
       )}
+      {onBrowse && <button className="hm-browse" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
 
       {signedOut && syncHint && decks.length > 0 && (
         <div className="hm-sync">

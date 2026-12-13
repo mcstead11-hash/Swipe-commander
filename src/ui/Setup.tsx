@@ -19,13 +19,13 @@ import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
-const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
+export const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
 const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.split(' // ')[0]) || /Background/.test(c.typeLine);
 
 /** How many card images to show in a picker's results. Fewer, bigger results read better than a long name list. */
 const PICK_RESULTS = 6;
 
-function CardPicker({ label, value, onPick, query, keep }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string; keep?: (c: Card) => boolean }) {
+export function CardPicker({ label, value, onPick, query, keep }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string; keep?: (c: Card) => boolean }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<string[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
@@ -196,7 +196,7 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
 
 /** New deck (build) or import an existing deck (upgrade). */
 /** Where New Deck starts when you come from a shared deck: its commanders, or its whole list. */
-export type NewDeckPreset = { commanders: string[] } | { imported: ParsedDeck };
+export type NewDeckPreset = { commanders: string[] } | { imported: ParsedDeck; fork?: { id: string; by?: string } };
 
 export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void; preset?: NewDeckPreset }) {
   const { createDeck, openDeck, updateDeck } = useStore();
@@ -287,6 +287,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? goal : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
+      forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
       vision: deckMode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
         ? importedCards(imported, (n) => skip.has(norm(n)))

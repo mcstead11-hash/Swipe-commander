@@ -18,6 +18,8 @@ import { Icon } from './Icons';
 import { ManaCost } from './Mana';
 import { CardImage } from './SwipeStack';
 import { groupCards } from './DeckView';
+import { noteShared } from './reshare';
+import { PublishPanel, useDeckMeta, DeckByline, Primer } from './Public';
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
 const host = () => location.host.replace(/^www\./, '');
@@ -56,6 +58,7 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
         if (!live) return;
         setLink(shortLink(root, id));
         if (deck.shareId !== id) updateDeck({ shareId: id });
+        noteShared(deck.id);
         logEvent('deck_shared', deck, { data: { short: true } });
       } catch {
         try {
@@ -131,8 +134,9 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
               <button className="btn ghost" disabled={!img} onClick={save}>Save Image</button>
             </div>
             {note && <p className="muted small" role="status">{note}</p>}
-            <p className="muted small">Anyone with the link can see the list. It stays up to date when you share again.
+            <p className="muted small">Anyone with the link can see the list. It stays up to date as you edit.
               {link?.includes('?d=') && <> <button className="link small" onClick={stop}>Stop Sharing</button></>}</p>
+            {link?.includes('?d=') && <PublishPanel deck={deck} />}
           </>
         )}
       </div>
@@ -159,14 +163,20 @@ async function loadShare(ref: ShareRef): Promise<Load> {
 /** The share the page was opened with, read once at start-up. */
 export const initialShare = (): ShareRef | undefined => (typeof location === 'undefined' ? undefined : shareRefOf(location));
 
-export function SharedDeckScreen({ share, onHome, onBuild, onCopy }: {
+export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, backLabel = 'Home' }: {
   share: ShareRef;
   onHome: () => void;
+  /** Open a builder's @username profile. */
+  onProfile?: (username: string) => void;
+  /** Where the back button goes (Home, or Browse when opened from there). */
+  backLabel?: string;
   /** Start a new deck with these commanders. */
   onBuild: (commanders: string[]) => void;
-  /** Copy the whole list into your decks. */
-  onCopy: (d: ParsedDeck) => void;
+  /** Fork: copy the whole list into your decks (fork = the share it came from). */
+  onCopy: (d: ParsedDeck, fork?: { id: string; by?: string }) => void;
 }) {
+  const shareId = 'id' in share ? share.id : undefined;
+  const [meta, setMeta] = useDeckMeta(shareId);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [, setCardsReady] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -192,7 +202,7 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy }: {
   if (!deck) {
     return (
       <div className="pad shared-deck">
-        <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Shared Deck</span></div>
+        <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span></div>
         {load.state === 'loading' && <p className="muted">Loading the deck…</p>}
         {load.state === 'missing' && <><p>This link doesn’t point to a deck anymore.</p><button className="btn wide" onClick={onHome}>Build Your Own</button></>}
         {load.state === 'offline' && <><p>Couldn’t load the deck. Check your connection.</p><button className="btn wide" onClick={() => { setLoad({ state: 'loading' }); void loadShare(share).then(setLoad); }}>Try Again</button></>}
@@ -213,7 +223,7 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy }: {
 
   return (
     <div className="deck-page shared-deck">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Shared Deck</span></div>
+      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span></div>
       <header className="deck-hero" role="button" aria-label={`Open ${deck.commanders[0]}`} onClick={() => setOpen(deck.commanders[0])}>
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">
@@ -225,16 +235,22 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy }: {
           </div>
         </div>
       </header>
+      {shareId && meta?.listed && <DeckByline id={shareId} meta={meta} setMeta={setMeta} onProfile={(u) => onProfile?.(u)} />}
       {deck.themes.length > 0 && <div className="chips shared-themes">{deck.themes.map((t) => <span key={t} className="chip">{t}</span>)}</div>}
 
       <div className="shared-cta">
         <button className="btn wide" onClick={() => { note('build'); onBuild(deck.commanders); }}>Build Your Own</button>
         <div className="row">
-          <button className="btn ghost" onClick={() => { note('copy'); onCopy(sharedToParsed(deck)); }}>Copy to My Decks</button>
+          <button className="btn ghost btn-icon" onClick={() => {
+            note('copy');
+            if (shareId && meta?.listed && !meta.mine) void import('../state/account').then((m) => m.countDeck(shareId, 'fork')).catch(() => undefined);
+            onCopy(sharedToParsed(deck), shareId ? { id: shareId, by: meta?.by } : undefined);
+          }}><Icon name="fork" size={16} /> Fork Deck</button>
           <button className="btn ghost" onClick={copyList}>{copied ? 'Copied' : `Copy for ${SITE_INFO[site].label}`}</button>
         </div>
-        <p className="muted small">Swipe through cards for your commander and build a deck one pick at a time.</p>
+        <p className="muted small">Build Your Own starts fresh with this commander. Fork copies this list so you can keep swiping on it.</p>
       </div>
+      {meta?.listed && meta.primer && <Primer text={meta.primer} />}
 
       <div className="deck-groups layout-list">
         {groups.map((g) => (
