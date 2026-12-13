@@ -1,10 +1,10 @@
-import { formatBlock } from '../engine/pauper';
+import { formatBlock, isPauper } from '../engine/pauper';
 import { priceLabel, priceOf, budgetWarning, currency } from '../engine/budget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
-import type { Card } from '../data/types';
+import type { Board, Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints } from '../data/cards';
+import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
 import { rolesOf } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
@@ -161,29 +161,87 @@ export function themeSteerPatch(steer: Record<string, Side> | undefined, key: st
   return { themeSteer: next };
 }
 /** Search any card and add it. */
-export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; board?: 'main' | 'maybe' }) {
+/** Scryfall syntax examples for Add Card (tap one to try it). */
+export const SEARCH_TIPS: [string, string][] = [
+  ['otag:ramp mv<=2', 'Cheap ramp'],
+  ['t:creature o:"draw a card"', 'Creatures that draw'],
+  ['otag:removal usd<1', 'Removal under $1'],
+  ['o:sacrifice t:artifact', 'Artifacts that sacrifice'],
+  ['kw:flying pow>=4', 'Big flyers'],
+  ['is:gamechanger', 'Game Changers'],
+];
+
+export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; board?: Board }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<string[]>([]);
+  const [found, setFound] = useState<{ q: string; cards: Card[]; total: number; error?: string; warning?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [anyColor, setAnyColor] = useState(false);
+  const [tips, setTips] = useState(false);
   const [preview, setPreview] = useState<Card | null>(null);
   const addCard = useStore((s) => s.addCard);
+  const identity = useStore((s) => s.identity);
   const { deck, stats } = useStats();
   const warn = preview && deck && stats ? formatBlock(preview, deck) || (board === 'main' ? budgetWarning(preview, deck, stats.price) : null) : null;
+  const syntax = isSyntaxQuery(q);
+  const scope = ['f:commander', 'game:paper', anyColor ? '' : `id<=${identityQuery(identity)}`, deck && isPauper(deck) ? 'f:paupercommander' : ''].filter(Boolean).join(' ');
   useEffect(() => {
+    if (syntax) {
+      setHits([]);
+      if (!q.trim()) return;
+      setBusy(true);
+      let live = true;
+      const t = setTimeout(async () => { const r = await syntaxSearch(q, scope); if (live) { setFound({ q, ...r }); setBusy(false); } }, 500);
+      return () => { live = false; clearTimeout(t); };
+    }
+    setFound(null); setBusy(false);
     const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, syntax, scope]);
+  const inDeck = (name: string) => deck?.cards.find((c) => c.name === name);
+  const where = (name: string) => { const dc = inDeck(name); return dc ? (dc.board === 'main' ? 'In deck' : dc.board === 'side' ? 'Sideboard' : 'Maybe') : null; };
   return (
-    <Sheet onClose={onClose} title="Add a card">
-      <input autoFocus className="input" placeholder="Card name" value={q} onChange={(e) => setQ(e.target.value)} />
+    <Sheet onClose={onClose} title="Add a Card">
+      <input autoFocus className="input" placeholder="Card name, or t:creature mv<=2" value={q} onChange={(e) => { setQ(e.target.value); setPreview(null); }}
+        aria-label="Card name or Scryfall search" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      <div className="row wrap search-opts">
+        <button className="link small" onClick={() => setTips(!tips)} aria-expanded={tips}>{tips ? 'Hide Search Tips' : 'Search Tips'}</button>
+        {syntax && <button className={'chip small' + (anyColor ? '' : ' on')} aria-pressed={!anyColor} onClick={() => setAnyColor(!anyColor)}>Your Colors Only</button>}
+      </div>
+      {tips && !preview && (
+        <div className="search-tips">
+          <p className="muted small">Type Scryfall search words. <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">All of them</a></p>
+          <div className="row wrap">{SEARCH_TIPS.map(([t, l]) => <button key={t} className="chip small" title={t} onClick={() => { setQ(t); setTips(false); }}>{l}</button>)}</div>
+        </div>
+      )}
       {preview ? (
         <CardDetails card={preview} actions={
           <>
             {warn && <div className="muted small">{warn}. You can still add it.</div>}
             <button className="btn" onClick={async () => { await addCard(preview.name, 'search', board); onClose(); }}>Add to Deck</button>
             <button className="btn ghost" onClick={async () => { await addCard(preview.name, 'search', 'maybe'); onClose(); }}>Maybe</button>
+            <button className="btn ghost" onClick={async () => { await addCard(preview.name, 'search', 'side'); onClose(); }}>Sideboard</button>
             <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>
           </>
         } />
+      ) : syntax ? (
+        <>
+          {busy && <p className="muted small">Searching…</p>}
+          {!busy && found?.error && <div className="flag-box">{found.error}</div>}
+          {!busy && found && !found.error && (
+            <p className="muted small">{found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}${found.total > found.cards.length ? `, top ${found.cards.length} shown` : ''}` : 'No cards match.'}{found.warning ? ` ${found.warning}` : ''}</p>
+          )}
+          {!busy && found && (
+            <ul className="list search-results">
+              {found.cards.map((c) => (
+                <li key={c.name} onClick={() => setPreview(c)}>
+                  <span className="sr-name">{c.name}{where(c.name) && <span className="muted small"> · {where(c.name)}</span>}</span>
+                  <ManaCost cost={c.manaCost} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       ) : (
         <ul className="list">
           {hits.slice(0, 12).map((h) => (

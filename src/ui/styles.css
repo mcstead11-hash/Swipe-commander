@@ -1622,3 +1622,11 @@ button.combo-pill:active { transform: scale(.96); }
 .pub-user-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
 .pub-user-name { font-family: var(--display); font-size: 22px; }
 .btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* ---------- Add Card advanced search ---------- */
+.search-opts { gap: 8px; align-items: center; margin: 6px 0; }
+.search-tips { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.search-tips .row { gap: 6px; }
+.chip.small { padding: 5px 10px; font-size: 13px; border: 0; color: inherit; cursor: pointer; }
+.search-results li { display: flex; align-items: center; gap: 8px; }
+.search-results .sr-name { flex: 1; min-width: 0; }
