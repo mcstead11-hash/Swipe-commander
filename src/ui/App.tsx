@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
-import { useStats } from './hooks';
+import { useStats, useOnline } from './hooks';
+import { loadWarningText } from '../engine/outage';
 import { useSaveCardBracket } from './BracketWhy';
 import { Home } from './Home';
 import { NewDeck } from './Setup';
@@ -47,16 +48,37 @@ type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
 function LoadWarning({ on }: { on: boolean }) {
   const show = useStore((s) => s.loadWarning && !s.loading && !!s.currentDeckId);
+  const failed = useStore((s) => s.failedSources);
   const openDeck = useStore((s) => s.openDeck);
+  const online = useOnline();
   const [hidden, setHidden] = useState(false);
-  if (!on || !show || hidden) return null;
+  // Offline has its own banner up top; this one comes back with Retry once the connection does.
+  if (!on || !show || hidden || !online) return null;
   return (
     <div className="load-warning" role="status">
-      <span>Some suggestions didn't load.</span>
+      <span>{loadWarningText(failed, online)}</span>
       <button className="link" onClick={() => void openDeck()}>Retry</button>
       <button className="link" aria-label="Dismiss" onClick={() => setHidden(true)}>✕</button>
     </div>
   );
+}
+
+/**
+ * Offline: a slim note on every screen (decks keep saving on the device). Back online with a deck
+ * whose feed never loaded, it reloads on its own.
+ */
+function OfflineNote() {
+  const online = useOnline();
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (!online) { wasOffline.current = true; return; }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    const s = useStore.getState();
+    if (s.currentDeckId && s.loadWarning && !s.loading && !s.poolCards.length) void s.openDeck();
+  }, [online]);
+  if (online) return null;
+  return <div className="offline-note" role="status">You're offline. Your decks are saved.</div>;
 }
 
 /** Quiet note after a basic was auto-cut for a new nonbasic land (engine/basicCut.ts). Fades on its own. */
@@ -113,9 +135,10 @@ export function App() {
   useEffect(() => keepPagePinned(), []);
   return (
     <>
+    <OfflineNote />
     <LoadWarning on={screen === 'deck'} />
     <LandNote on={screen === 'deck'} />
-    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving. Keep this tab open and download a backup from Profile.</div>}
+    {!saveOk && <div className="save-warning" role="alert">Changes aren't saving on this device. Keep this tab open, and sign in so your decks are backed up.</div>}
     <ErrorBoundary resetKey={screen} onHome={goHome}
       onReset={screen === 'direction' ? () => updateDeck({ directionDraft: undefined }) : undefined}
       resetLabel="Restart Deck Direction">

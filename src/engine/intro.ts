@@ -1,6 +1,6 @@
 /**
  * First-run intro tiles: a few skippable cards that explain the swipes before someone builds a deck.
- * Shown once (settings.introSeen); Profile > How It Works replays them.
+ * Shown once (settings.introSeen); Profile > Help > Replay the Intro shows them again.
  */
 import type { Settings } from '../data/types';
 

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { STATIC_PAGES } from './src/content/pages';
 
 // A unique id per build. The running app compares it with dist/version.json
 // (fetched uncached) and reloads itself when a newer build is live.
@@ -36,6 +37,8 @@ const siteUrlFiles = (): Plugin => {
         const p = resolve(outDir, f);
         if (existsSync(p)) writeFileSync(p, readFileSync(p, 'utf8').replaceAll('%SITE_URL%', siteUrl));
       }
+      // Public Help, What's New, Terms and About pages, from the same content the app shows (src/content).
+      if (existsSync(outDir)) for (const [f, render] of Object.entries(STATIC_PAGES)) writeFileSync(resolve(outDir, f), render(siteUrl));
     },
   };
 };

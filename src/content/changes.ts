@@ -1,0 +1,73 @@
+/**
+ * What's New: newest first. Shown in the app (Profile > What's New, with a dot on the Profile button
+ * until opened) and on the public whats-new.html page. Plain words, a short line each.
+ * Add an entry with a new `id` (the date) when a release is worth telling people about.
+ */
+export type Release = { id: string; date: string; title: string; items: string[] };
+
+export const CHANGES: Release[] = [
+  {
+    id: '2026-12-13', date: 'December 13, 2026', title: 'Help, What\'s New and a Steadier Feed',
+    items: [
+      'Help & FAQ and this What\'s New page, both under Profile.',
+      'A calmer note when you\'re offline or a card site is down, with a Retry.',
+      'About and Terms pages, and the Fan Content notice in Profile.',
+    ],
+  },
+  {
+    id: '2026-12-12', date: 'December 12, 2026', title: 'Accounts and a New Home',
+    items: [
+      'Free accounts with Google, Discord or email keep your decks in step across devices.',
+      'Pick a username and a profile photo.',
+      'New Home: pick up where you left off, quick actions and a tidy deck list.',
+      'Import a whole Moxfield or Archidekt profile at once.',
+      'Tap the ∞ badge to see how a combo works; the bracket pill explains itself.',
+      'Deck nicknames, and a How Many? strip for Relentless Rats style cards.',
+      'SwipeForge moved to getswipeforge.com.',
+    ],
+  },
+  {
+    id: '2026-12-09', date: 'December 9, 2026', title: 'Faster and Fewer Words',
+    items: [
+      'Snappier swipes and faster screens.',
+      'Shorter hints across the app.',
+    ],
+  },
+  {
+    id: '2026-12-08', date: 'December 8, 2026', title: 'Maybe, Love It and Pauper',
+    items: [
+      'Swipe down for Maybe; stamps say what each swipe did.',
+      'Pauper Commander mode.',
+      'Every card priced at its cheapest paper printing.',
+      'Keyboard swiping on desktop.',
+      'In-app Feedback for bugs and ideas.',
+      'A short intro for first-time visitors.',
+    ],
+  },
+  {
+    id: '2026-12-06', date: 'December 6, 2026', title: 'Deck Page and Cut Mode',
+    items: [
+      'A deck page like the deck sites: art header, filter, list, grid and stacks.',
+      'Over 100 cards? The Swipe tab helps you cut, easiest cuts first.',
+      'Halfway There check-in shows what your deck is becoming.',
+    ],
+  },
+  {
+    id: '2026-11-30', date: 'November 30, 2026', title: 'Budgets and Smarter Learning',
+    items: [
+      'Budget tracker with spend, target and pace.',
+      'Cards you skip in many decks drift lower everywhere.',
+      'Dozens of new themes to steer toward.',
+    ],
+  },
+  {
+    id: '2026-11-27', date: 'November 27, 2026', title: 'Spice, Brackets and Finish',
+    items: [
+      'Spice from Plain to Flaming.',
+      'Commander Brackets steer picks, with Game Changer flags.',
+      'Finish My Deck fills to 100 with staples that fit.',
+    ],
+  },
+];
+
+export const LATEST_CHANGE = CHANGES[0].id;
