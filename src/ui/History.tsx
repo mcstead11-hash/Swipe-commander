@@ -39,6 +39,7 @@ export function HistorySheet({ deck, onClose }: { deck: Deck; onClose: () => voi
                 <div className="history-body">
                   {s.added.length > 0 && <p><b className="history-add">Added</b> {s.added.join(', ')}</p>}
                   {s.cut.length > 0 && <p><b className="history-cut">Cut</b> {s.cut.join(', ')}</p>}
+                  {s.side > 0 && <p className="muted small">{s.side} Sideboard {s.side === 1 ? 'change' : 'changes'}</p>}
                   {s.maybe > 0 && <p className="muted small">{s.maybe} Maybe pile {s.maybe === 1 ? 'change' : 'changes'}</p>}
                   {!latest && (
                     <button className="btn ghost wide" onClick={() => {

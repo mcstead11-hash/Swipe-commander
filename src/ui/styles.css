@@ -1526,6 +1526,18 @@ button.combo-pill:active { transform: scale(.96); }
 .vision-row .seg button { flex: 1; padding: 6px 4px; border-radius: 999px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .vision-row .seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 
+/* ---------- Tags, Sideboard (Deck tab card sheet) ---------- */
+.board-pick { display: flex; width: 100%; }
+.board-pick button { flex: 1; }
+.tag-edit { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.utag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); font-size: 13px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.utag.main { box-shadow: inset 0 0 0 1px var(--accent); }
+.utag button { border: 0; background: none; color: var(--muted); font-size: 15px; line-height: 1; padding: 0 0 0 2px; cursor: pointer; }
+.utag.idea { color: var(--muted); border: 0; cursor: pointer; }
+.tag-new input { width: 110px; padding: 5px 10px; border-radius: 999px; border: 1px dashed var(--line); background: none; color: var(--text); font-size: 13px; }
+.deck-row .row-tags { display: flex; gap: 4px; flex: 0 1 auto; min-width: 0; overflow: hidden; align-items: center; }
+.utag.rt { padding: 1px 7px; font-size: 11px; color: var(--muted); white-space: nowrap; flex: none; }
 /* ---------- Share deck (Share.tsx) ---------- */
 .share-sheet { display: flex; flex-direction: column; gap: 12px; }
 .share-preview { display: flex; justify-content: center; }

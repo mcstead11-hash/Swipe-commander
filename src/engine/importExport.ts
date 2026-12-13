@@ -1,4 +1,5 @@
 import { getJson, withProxy } from '../data/http';
+import type { DeckCard } from '../data/types';
 
 /** Deck list import (text, Moxfield, Archidekt) and export. */
 
@@ -6,10 +7,38 @@ export interface ParsedDeck {
   name: string;
   commanders: string[];
   companion?: string;
-  cards: { name: string; qty: number }[];
-  maybe: { name: string; qty: number }[];
+  cards: ParsedCard[];
+  maybe: ParsedCard[];
+  /** Sideboard cards (left out = none). */
+  side?: ParsedCard[];
   /** `moxfield:<publicId>` / `archidekt:<id>` for a link import (saved as the deck's importedFrom). */
   source?: string;
+}
+
+export interface ParsedCard { name: string; qty: number; tags?: string[] }
+
+/** An import's cards as deck entries: the 99 (commanders and companion left out), Sideboard and Maybe Deck, with their tags. */
+export function importedCards(d: ParsedDeck, skip: (name: string) => boolean): DeckCard[] {
+  const as = (board: DeckCard['board']) => (c: ParsedCard): DeckCard =>
+    ({ name: c.name, qty: c.qty, board, addedBy: 'import', ...(c.tags?.length ? { tags: c.tags } : {}) });
+  return [
+    ...d.cards.filter((c) => !skip(c.name)).map(as('main')),
+    ...(d.side || []).filter((c) => !skip(c.name)).map(as('side')),
+    ...d.maybe.map(as('maybe')),
+  ];
+}
+
+/** Category names deck sites use for boards, never kept as your own tags. */
+const BOARD_CATS = /^(commanders?|maybe(board)?|considering|sideboard|companions?|premium|tokens?|attractions?|stickers?)$/i;
+
+/** Tags written on a list line: Archidekt's "[Ramp,Draw]" categories and Moxfield's "#Ramp" tags. */
+export function lineTags(line: string): string[] {
+  const out: string[] = [];
+  const cat = line.match(/\[([^\]]*)\]\s*(\^[^^]*\^)?\s*$/);
+  if (cat) for (const t of cat[1].split(',')) { const n = t.replace(/\{[^}]*\}/g, '').trim(); if (n && !BOARD_CATS.test(n)) out.push(n); }
+  const hash = line.match(/\s#(.*)$/);
+  if (hash) for (const t of hash[1].split(/\s+#/)) { const n = t.replace(/^!/, '').trim(); if (n) out.push(n); }
+  return [...new Set(out)].slice(0, 6);
 }
 
 /** Cards in an import's main deck, commanders counted once. */
@@ -35,7 +64,7 @@ function cleanName(raw: string) {
 export function parseText(text: string): ParsedDeck {
   const out: ParsedDeck = { name: 'Imported deck', commanders: [], cards: [], maybe: [] };
   let section: 'main' | 'commander' | 'maybe' | 'side' | 'companion' | 'skip' = 'main';
-  const side: { name: string; qty: number }[] = [];
+  const side: ParsedCard[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
@@ -54,18 +83,22 @@ export function parseText(text: string): ParsedDeck {
     if (!name) continue;
     name = name.replace(/\s*\*CMDR\*\s*/i, '').trim();
     if (section === 'skip') continue;
+    const tags = lineTags(line);
+    const entry: ParsedCard = tags.length ? { name, qty, tags } : { name, qty };
+    const isSideTag = /\[sideboard\b/i.test(line);
+    const isMaybeTag = /\[(maybe(board)?|considering)\b/i.test(line);
     if (section === 'commander' || isCmdrTag) out.commanders.push(name);
     else if (section === 'companion') out.companion = name;
-    else if (section === 'maybe') out.maybe.push({ name, qty });
-    else if (section === 'side') side.push({ name, qty });
+    else if (section === 'maybe' || isMaybeTag) out.maybe.push(entry);
+    else if (section === 'side' || isSideTag) side.push(entry);
     else {
       const prev = out.cards.find((c) => c.name === name);
-      if (prev) prev.qty += qty; else out.cards.push({ name, qty });
+      if (prev) prev.qty += qty; else out.cards.push(entry);
     }
   }
   // MTGO-style exports (Moxfield's "Copy for MTGO") put the commander(s) alone in the sideboard.
   if (!out.commanders.length && side.length >= 1 && side.length <= 2) out.commanders.push(...side.map((c) => c.name));
-  else out.maybe.push(...side);
+  else if (side.length) out.side = side;
   return out;
 }
 
@@ -92,7 +125,11 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
     if (!json) return { error: proxy.trim()
       ? `Moxfield didn't answer through your link proxy. ${MOXFIELD_HELP}`
       : `Moxfield links need a link proxy (Profile > Advanced). ${MOXFIELD_HELP}` };
-    const board = (b: any) => Object.values(b?.cards || {}).map((e: any) => ({ name: e.card.name, qty: e.quantity }));
+    const tagsOf: Record<string, string[]> = json.authorTags || {};
+    const board = (b: any): ParsedCard[] => Object.values(b?.cards || {}).map((e: any) => {
+      const tags = (tagsOf[e.card.name] || []).filter((t) => typeof t === 'string' && t.trim()).slice(0, 6);
+      return tags.length ? { name: e.card.name, qty: e.quantity, tags } : { name: e.card.name, qty: e.quantity };
+    });
     const boards = json.boards || {};
     return {
       name: json.name || 'Moxfield deck',
@@ -100,6 +137,7 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
       companion: board(boards.companions)[0]?.name,
       cards: board(boards.mainboard),
       maybe: board(boards.maybeboard),
+      ...(Object.keys(boards.sideboard?.cards || {}).length ? { side: board(boards.sideboard) } : {}),
       source: `moxfield:${json.publicId || mox[1]}`,
     };
   }
@@ -113,9 +151,12 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
       const name = e.card?.oracleCard?.name || e.card?.name;
       const cats: string[] = e.categories || [];
       if (!name) continue;
+      const tags = cats.filter((c) => !BOARD_CATS.test(c) && !excludedCats.has(c)).slice(0, 6);
+      const entry: ParsedCard = tags.length ? { name, qty: e.quantity, tags } : { name, qty: e.quantity };
       if (cats.includes('Commander')) out.commanders.push(name);
-      else if (cats.some((c) => /maybe/i.test(c)) || cats.some((c) => excludedCats.has(c))) out.maybe.push({ name, qty: e.quantity });
-      else out.cards.push({ name, qty: e.quantity });
+      else if (cats.some((c) => /^sideboard$/i.test(c))) (out.side ??= []).push(entry);
+      else if (cats.some((c) => /maybe/i.test(c)) || cats.some((c) => excludedCats.has(c))) out.maybe.push(entry);
+      else out.cards.push(entry);
     }
     return out;
   }
@@ -131,10 +172,11 @@ export const SITE_INFO = {
  * `printing`: a set and collector number per card, for Pauper Commander decks (the common printing,
  * uncommon for commanders), written the way Moxfield and Archidekt read them: "1 Opt (DMU) 60".
  */
-export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string,
+export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string; tags?: string[] }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string,
   printing?: (name: string, asCommander: boolean) => { set: string; number?: string } | null | undefined): string {
   const main = cards.filter((c) => (c.board ?? 'main') === 'main');
   const maybe = cards.filter((c) => c.board === 'maybe');
+  const side = cards.filter((c) => c.board === 'side');
   const at = (name: string, cmdr = false) => {
     const p = style !== 'plain' ? printing?.(name, cmdr) : null;
     return p?.set ? `${name} (${p.set.toUpperCase()})${p.number ? ' ' + p.number : ''}` : name;
@@ -144,7 +186,9 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
     return [
       ...commanders.map((n) => `1 ${at(n, true)} [Commander{top}]`),
       ...(companion ? [`1 ${companion} [Companion]`] : []),
-      ...main.map(line),
+      // Archidekt reads "[Ramp,Draw]" as categories, the first being the card's main one.
+      ...main.map((c) => (c.tags?.length ? `${line(c)} [${c.tags.map((t) => t.replace(/[[\],{}]/g, '')).join(',')}]` : line(c))),
+      ...side.map((c) => `${line(c)} [Sideboard{noDeck}{noPrice}]`),
       ...maybe.map((c) => `${line(c)} [Maybeboard{noDeck}{noPrice}]`),
     ].join('\n');
   }
@@ -156,6 +200,7 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
       'COMMANDER:',
       ...commanders.map((n) => `1 ${at(n, true)}`),
       ...(companion ? ['', 'COMPANION:', `1 ${companion}`] : []),
+      ...(side.length ? ['', 'SIDEBOARD:', ...side.map(line)] : []),
       ...(maybe.length ? ['', 'MAYBEBOARD:', ...maybe.map(line)] : []),
     ].join('\n');
   }
@@ -163,6 +208,7 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
     'Commander', ...commanders.map((n) => `1 ${n}`),
     ...(companion ? ['', 'Companion', `1 ${companion}`] : []),
     '', 'Deck', ...main.map(line),
+    ...(side.length ? ['', 'Sideboard', ...side.map(line)] : []),
     ...(maybe.length ? ['', 'Maybeboard', ...maybe.map(line)] : []),
   ].join('\n');
 }

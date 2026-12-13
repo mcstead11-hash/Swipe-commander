@@ -28,10 +28,11 @@ import { tuning } from '../config/tuning';
 import { ManaCost } from './Mana';
 import { Icon } from './Icons';
 import { BracketPill } from './BracketWhy';
+import { BoardPicker, TagEditor } from './Tags';
 
 /* ---------- grouping (like a deck site: by type, mana value or job) ---------- */
 
-export type GroupBy = 'type' | 'mv' | 'role';
+export type GroupBy = 'type' | 'mv' | 'role' | 'tag';
 export type SortBy = 'mv' | 'name';
 export type DeckLayout = 'list' | 'grid' | 'stacks';
 
@@ -43,7 +44,14 @@ const frontType = (c: Card) => c.typeLine.split(' // ')[0];
 const isLandCard = (c: Card) => /\bLand\b/.test(frontType(c));
 
 /** The group a card sits in, and that group's sort position. */
-export function groupOf(c: Card | undefined, by: GroupBy): { key: string; order: number } {
+export function groupOf(c: Card | undefined, by: GroupBy, dc?: Pick<DeckCard, 'tags'>): { key: string; order: number } {
+  // By tag: a card's first tag is its category; untagged cards fall back to their type group, after the tags.
+  if (by === 'tag') {
+    const t = dc?.tags?.[0];
+    if (t) return { key: t, order: 0 };
+    const g = groupOf(c, 'type');
+    return { key: g.key, order: 100 + g.order };
+  }
   if (!c) return { key: 'Other', order: 99 };
   if (by === 'type') {
     // Any card whose front face is a land (artifact lands, Dryad Arbor, enchantment lands) sits under Lands.
@@ -75,13 +83,13 @@ export function heroPick(commanders: string[], x: number, rect: { left: number; 
 export function groupCards(cards: DeckCard[], by: GroupBy, sort: SortBy): { key: string; cards: DeckCard[]; count: number }[] {
   const groups = new Map<string, { key: string; order: number; cards: DeckCard[] }>();
   for (const dc of cards) {
-    const g = groupOf(cached(dc.name), by);
+    const g = groupOf(cached(dc.name), by, dc);
     if (!groups.has(g.key)) groups.set(g.key, { ...g, cards: [] });
     groups.get(g.key)!.cards.push(dc);
   }
   const byName = (a: DeckCard, b: DeckCard) => a.name.localeCompare(b.name);
   const cmp = sort === 'name' ? byName : (a: DeckCard, b: DeckCard) => (cached(a.name)?.mv || 0) - (cached(b.name)?.mv || 0) || byName(a, b);
-  return [...groups.values()].sort((a, b) => a.order - b.order)
+  return [...groups.values()].sort((a, b) => a.order - b.order || a.key.localeCompare(b.key))
     .map((g) => ({ key: g.key, cards: g.cards.sort(cmp), count: g.cards.reduce((s, c) => s + c.qty, 0) }));
 }
 
@@ -96,7 +104,7 @@ function loadPrefs(): ViewPrefs {
     const old = localStorage.getItem('sf.deckLayout'); // earlier List / Stacks toggle
     return {
       layout: ['list', 'grid', 'stacks'].includes(p.layout) ? p.layout : old === 'stacks' ? 'stacks' : d.layout,
-      group: ['type', 'mv', 'role'].includes(p.group) ? p.group : d.group,
+      group: ['type', 'mv', 'role', 'tag'].includes(p.group) ? p.group : d.group,
       sort: ['mv', 'name'].includes(p.sort) ? p.sort : d.sort,
     };
   } catch { return d; }
@@ -111,7 +119,7 @@ const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/ar
 const StarMark = () => <span className="star-pick" title="Star pick: a perfect fit that steers your suggestions" aria-label="Star pick">★</span>;
 
 /** One-tap move between the deck and the Maybe Deck. Stops the row's tap / long-press from firing. */
-function MoveBtn({ to, onMove }: { to: 'main' | 'maybe'; onMove: () => void }) {
+function MoveBtn({ to, onMove }: { to: 'main' | 'maybe'; onMove: () => void }) { // side cards move up into the deck too
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <button className={'move-btn ' + to} onPointerDown={stop} onPointerUp={stop} onPointerMove={stop}
@@ -130,9 +138,11 @@ function Row({ dc, star, onTap, onLong, onHover, onMove }: CardHandlers & { dc: 
   return (
     <li className="deck-row" {...press} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
       <span className="qty">{dc.qty}</span>
-      <span className="name">{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}</span>
+      <span className="name">{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}
+</span>
+      {!!dc.tags?.length && <span className="row-tags">{dc.tags.slice(0, 2).map((t) => <span key={t} className="utag rt">{t}</span>)}</span>}
       {card && <ManaCost cost={card.manaCost} />}
-      {onMove && <MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} />}
+      {onMove && <MoveBtn to={dc.board === 'main' ? 'maybe' : 'main'} onMove={onMove} />}
     </li>
   );
 }
@@ -147,7 +157,7 @@ function Tile({ dc, star, onTap, onLong, onMove, className }: CardHandlers & { d
       <Pic src={card?.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} fallback={<span className="sc-fallback">{dc.name}</span>} />
       {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
       {star && <span className="sc-star"><StarMark /></span>}
-      {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'maybe' ? 'main' : 'maybe'} onMove={onMove} /></span>}
+      {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'main' ? 'maybe' : 'main'} onMove={onMove} /></span>}
     </li>
   );
 }
@@ -206,7 +216,7 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 export function DeckView() {
   const { deck, stats } = useStats();
   const { removeCard, changeCount, moveBoard, undo, unstar } = useStore();
-  const toggle = (dc: DeckCard) => moveBoard(dc.name, dc.board === 'maybe' ? 'main' : 'maybe');
+  const toggle = (dc: DeckCard) => moveBoard(dc.name, dc.board === 'main' ? 'maybe' : 'main', dc.board);
   const [open, setOpenName] = useState<string | null>(null);
   const [openBoard, setOpenBoard] = useState<DeckCard['board'] | null>(null);
   const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
@@ -225,15 +235,19 @@ export function DeckView() {
   const { copy, copied, label: siteLabel } = useCopyDeck();
   if (!deck || !stats) return null;
 
-  const q = fold(filter);
+  // "#ramp" filters by your tags; anything else by card name.
+  const tagQ = filter.trim().startsWith('#') ? fold(filter.trim().slice(1)) : null;
+  const q = tagQ === null ? fold(filter) : '';
   const ofType = (name: string) => { if (!typeOnly) return true; const c = cached(name); return !!c && !c.isLand && hasType(c, typeOnly); };
-  const match = (name: string) => (!q || fold(name).includes(q)) && ofType(name);
+  const match = (dc: DeckCard) => (!q || fold(dc.name).includes(q)) && (tagQ === null || (dc.tags || []).some((t) => fold(t).startsWith(tagQ))) && ofType(dc.name);
   const types = deckTypeCounts(deck);
-  const narrowed = !!q || !!typeOnly;
-  const main = deck.cards.filter((c) => c.board === 'main' && match(c.name));
-  const maybe = deck.cards.filter((c) => c.board === 'maybe' && match(c.name));
+  const narrowed = !!filter.trim() || !!typeOnly;
+  const main = deck.cards.filter((c) => c.board === 'main' && match(c));
+  const maybe = deck.cards.filter((c) => c.board === 'maybe' && match(c));
+  const side = deck.cards.filter((c) => c.board === 'side' && match(c));
   // Commanders live in the art header (tap it to open them), not in the card groups.
   const groups = deckGroups(main, deck.commanders, prefs.group, prefs.sort);
+  const sideGroup = { key: 'Sideboard', cards: groupCards(side, 'type', prefs.sort).flatMap((g) => g.cards), count: side.reduce((s, c) => s + c.qty, 0) };
   const maybeGroup = { key: 'Maybe Deck', cards: groupCards(maybe, 'type', prefs.sort).flatMap((g) => g.cards), count: maybe.reduce((s, c) => s + c.qty, 0) };
   const star = (name: string) => isStarPick(deck, name);
   const openCard = open ? cached(open) : undefined;
@@ -242,7 +256,7 @@ export function DeckView() {
   const arts = deck.commanders.map((n) => artOf(cached(n))).filter(Boolean) as string[];
   const last = deck.history[deck.history.length - 1];
   const handlers = (dc: DeckCard): CardHandlers =>
-    ({ onTap: () => setOpen(dc.name, dc.board), onLong: () => setSwap(dc.name), onMove: dc.board === 'maybe' || canHover ? () => toggle(dc) : undefined });
+    ({ onTap: () => setOpen(dc.name, dc.board), onLong: () => setSwap(dc.name), onMove: dc.board !== 'main' || canHover ? () => toggle(dc) : undefined });
   const partnerOf = open && deck.commanders.length > 1 && deck.commanders.includes(open) ? deck.commanders.find((n) => n !== open) : undefined;
 
   const companionWarning = (() => {
@@ -288,7 +302,7 @@ export function DeckView() {
           <Icon name="down" size={16} className="group-chev" />
         </button>
         {!shut && (prefs.layout === 'list'
-          ? <ul className={'deck-list' + (extra === 'maybe-deck' ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
+          ? <ul className={'deck-list' + (extra ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
           : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
         {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{narrowed ? 'No matches.' : 'Maybe cards land here.'}</p>}
       </section>
@@ -334,7 +348,7 @@ export function DeckView() {
         </Menu>
         <Menu label="View Options" icon="view" open={menu === 'view'} setOpen={(v) => setMenu(v ? 'view' : null)}>
           <Choice label="View" value={prefs.layout} options={[['list', 'List'], ['grid', 'Grid'], ['stacks', 'Stacks']]} onChange={(layout) => setPrefs({ layout })} />
-          <Choice label="Group By" value={prefs.group} options={[['type', 'Type'], ['mv', 'Mana Value'], ['role', 'Role']]} onChange={(group) => setPrefs({ group })} />
+          <Choice label="Group By" value={prefs.group} options={[['type', 'Type'], ['mv', 'Mana Value'], ['role', 'Role'], ['tag', 'Tags']]} onChange={(group) => setPrefs({ group })} />
           <Choice label="Sort By" value={prefs.sort} options={[['mv', 'Mana Value'], ['name', 'Name']]} onChange={(sort) => setPrefs({ sort })} />
         </Menu>
         <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
@@ -356,14 +370,15 @@ export function DeckView() {
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
       {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
       {last?.kind === 'remove' && last.card.qty > 1 && <button className="link small deck-note" onClick={undo}>Undo: put back {last.card.qty} {last.name}</button>}
-      {last?.kind === 'board' && <button className="link small deck-note" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : 'the Maybe Deck'}</button>}
+      {last?.kind === 'board' && <button className="link small deck-note" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : last.from === 'side' ? 'the Sideboard' : 'the Maybe Deck'}</button>}
 
       <div className={'deck-groups layout-' + prefs.layout}>
         {groups.map((g) => renderGroup(g))}
-        {narrowed && !groups.length && !maybe.length && <p className="muted small group-empty">{q ? <>No cards match “{filter}”{typeOnly ? ` in ${typeOnly}` : ''}.</> : `No ${typeOnly} cards.`}</p>}
+        {narrowed && !groups.length && !maybe.length && !side.length && <p className="muted small group-empty">{filter.trim() ? <>No cards match “{filter}”{typeOnly ? ` in ${typeOnly}` : ''}.</> : `No ${typeOnly} cards.`}</p>}
+        {side.length > 0 && renderGroup(sideGroup, 'side-deck')}
         {(maybe.length > 0 || !narrowed) && renderGroup(maybeGroup, 'maybe-deck')}
       </div>
-      <p className="muted small deck-hint">Hold a card to find a replacement.{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
+      <p className="muted small deck-hint">Hold a card to find a replacement.{deck.cards.some((c) => c.tags?.length) ? ' Type #tag to filter by tag.' : ''}{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
 
       {hover && !open && prefs.layout === 'list' && <HoverPreview {...hover} />}
       {openCard && (
@@ -380,9 +395,8 @@ export function DeckView() {
                   {Number.isFinite(openMax) && <span className="muted small">of {openMax}</span>}
                 </div>
               )}
-              {openDc.board === 'maybe'
-                ? <button className="btn" onClick={() => { moveBoard(openDc.name, 'main'); setOpen(null); }}>Move to Deck</button>
-                : <button className="btn ghost" onClick={() => { moveBoard(openDc.name, 'maybe'); setOpen(null); }}>To Maybe</button>}
+              <BoardPicker dc={openDc} onMoved={(to) => setOpenBoard(to)} />
+              <TagEditor dc={openDc} deck={deck} />
               {star(openDc.name) && <button className="btn ghost" onClick={() => { unstar(openDc.name); setOpen(null); }}>Unstar</button>}
               <button className="btn ghost" onClick={() => { setSwap(openDc.name); setOpen(null); }}>Find Replacement</button>
               <button className="btn danger" onClick={() => { removeCard(openDc.name, openDc.board); setOpen(null); }}>{openDc.qty > 1 ? 'Remove All' : 'Remove'}</button>

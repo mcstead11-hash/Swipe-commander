@@ -97,6 +97,7 @@ export function versionSummary(v: DeckVersion) {
   return {
     added: main.filter((l) => l[2] > 0).map(([n, , q]) => (q > 1 ? `${q} ${n}` : n)),
     cut: main.filter((l) => l[2] < 0).map(([n, , q]) => (q < -1 ? `${-q} ${n}` : n)),
-    maybe: v.lines.length - main.length,
+    maybe: v.lines.filter((l) => l[1] === 'maybe').length,
+    side: v.lines.filter((l) => l[1] === 'side').length,
   };
 }
