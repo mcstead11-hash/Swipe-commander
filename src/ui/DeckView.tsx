@@ -342,7 +342,7 @@ export function DeckView() {
         </label>
         <Menu label="Add" icon="plus" primary open={menu === 'add'} setOpen={(v) => setMenu(v ? 'add' : null)}>
           <MenuItem icon="🎯" title="Find What I'm Looking For" sub="Search a card, get more like it" onClick={() => setSheet('find')} />
-          <MenuItem icon="＋" title="Search a Card" sub="Add one card by name" onClick={() => setSheet('search')} />
+          <MenuItem icon="＋" title="Search a Card" sub="By name or Scryfall search" onClick={() => setSheet('search')} />
           <MenuItem icon="📦" title="Add a Package" sub="One of your saved card bundles" onClick={() => setSheet('packages')} />
           <MenuItem icon="✨" title="Finish My Deck" sub="Fill the open slots to 100" onClick={() => setSheet('finish')} />
         </Menu>

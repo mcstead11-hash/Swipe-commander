@@ -438,6 +438,29 @@ async function fetchSearch(key: string, query: string, pages: number, order: str
   return { cards: out, ok: complete };
 }
 
+/** Search words that mean Scryfall syntax ("t:creature", "mv<=2", "o:\"draw a card\"", "-is:reprint"). */
+const SYNTAX = /(^|\s)-?[a-z]+(:|<=|>=|!=|<|>|=)\S|(^|\s)!"|(^|\s)\(|\bor\b/i;
+export const isSyntaxQuery = (q: string) => SYNTAX.test(q.trim());
+
+/**
+ * Add Card's advanced search: a Scryfall query as typed, plus `scope` (commander legal, the deck's
+ * colors). Up to one page (175 cards), most played first. Bad syntax comes back as Scryfall's own words.
+ */
+export async function syntaxSearch(q: string, scope: string): Promise<{ cards: Card[]; total: number; error?: string; warning?: string }> {
+  const query = `(${q.trim()}) ${scope}`.trim();
+  try {
+    const res = await scryfallFetch(`${API}/cards/search?order=edhrec&q=${encodeURIComponent(query)}`);
+    if (res.status === 404) return { cards: [], total: 0 };
+    const json: any = await res.json().catch(() => ({}));
+    if (!res.ok) return { cards: [], total: 0, error: json?.details || 'Scryfall couldn\'t read that search.' };
+    const cards = trimReal(json.data || []);
+    remember(cards);
+    return { cards, total: json.total_cards ?? cards.length, warning: json.warnings?.[0] };
+  } catch {
+    return { cards: [], total: 0, error: 'Couldn\'t reach Scryfall. Try again in a moment.' };
+  }
+}
+
 /**
  * Card picker search (commander, partner): cards matching a Scryfall filter whose names match what
  * was typed, word by word ("omnath locus" finds all four Omnath, Locus of ...). Names starting with

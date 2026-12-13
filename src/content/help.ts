@@ -36,6 +36,7 @@ export const HELP: HelpSection[] = [
       { q: 'How do I share a deck?', a: 'Deck > More > Share Deck (or Overview) makes a link anyone can open, plus a picture to post.' },
       { q: 'Can I undo a big change to a deck?', a: 'Overview > Version History shows what changed and when. Restore any older version.' },
       { q: 'Can I tag cards or keep a sideboard?', a: 'Tap a card on the Deck tab to add your own tags (the first is its category) or move it to the Sideboard or Maybe. View Options > Group By Tags sorts by them, and #tag in the filter finds them.' },
+      { q: 'Can I search with Scryfall words?', a: 'Yes. Add > Search a Card takes Scryfall search, like t:creature mv<=2 or otag:ramp usd<1. Results stay in your colors unless you turn that off. Search Tips has examples.' },
       { q: 'Can I playtest a deck?', a: 'Deck > More > Playtest. Mulligan, play turns, tap cards, track life and cast your commander. Hold a card to move it anywhere.' },
       { q: 'Can I set a budget?', a: 'Yes, per card or per deck, under Advanced options when you start. Prices are each card\'s cheapest paper printing.' },
       { q: 'Does it know which cards I own?', a: 'Import your collection in Profile > My Cards & Decks > Collection, then turn on Favor cards I own.' },
