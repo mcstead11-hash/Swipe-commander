@@ -161,6 +161,8 @@ export interface Deck {
   /** Short id of this deck's public share link (?d=<id>), once shared (engine/share.ts). */
   shareId?: string;
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
+  /** Deck value by day (engine/collection.ts notePoint), saved while the deck is open. */
+  priceLog?: { d: string; v: number; c: Currency }[];
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;

@@ -382,6 +382,7 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
     if (answered) for (const c of batch) if (!updated.some((u) => u.name === c.name)) updated.push({ ...newest(c), lowPriceAt: now, lowPriceCur: cur });
     remember(updated);
     if (updated.length) await kvSetMany('cards', updated.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
+    if (updated.length) void import('./priceHistory').then((m) => m.recordPrices(updated.filter((c) => c.lowPriceAt === now), now)).catch(() => undefined);
   }
   return cheaper;
 }
