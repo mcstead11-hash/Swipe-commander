@@ -239,6 +239,7 @@ export interface Settings {
   lastSync?: number;
   deletedDecks?: Record<string, number>; // deck id -> when it was deleted, so sync doesn't bring it back
   startedAt?: number; // first time any deck was made; once set, Home never shows Get Started again (engine/intro.ts)
+  newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
 }
 

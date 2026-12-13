@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { SITE_INFO } from '../engine/importExport';
@@ -8,22 +8,28 @@ import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
 import { AccountCard, DeleteAccount } from './Account';
 import { useAccount } from '../state/account';
+import { HELP } from '../content/help';
+import { CHANGES } from '../content/changes';
+import { FAN_CONTENT } from '../content/pages';
+import { hasNews } from '../engine/news';
 
 /**
  * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
  * then the app-wide settings grouped by what they're for.
  */
-type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection';
+type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection' | 'help' | 'news';
 const MINE = 'My Cards & Decks';
 
 declare const __BUILD_LABEL__: string;
 const buildLabel = () => (typeof __BUILD_LABEL__ === 'string' ? __BUILD_LABEL__ : 'dev');
 
 export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => void; onFeedback: () => void; onIntro?: () => void }) {
-  const { settings, updateSettings, favorites, packages } = useStore();
+  const { settings, updateSettings, favorites, packages, decks } = useStore();
+  const news = hasNews(settings.newsSeen, decks.length);
   const signedIn = useAccount((a) => a.status === 'signedIn');
   // Favorite Decks, Packages and Collection live together in one folder, each on its own page (Matt 2026-12-12).
   const [page, setPage] = useState<Page>('profile');
+  useEffect(() => { window.scrollTo(0, 0); }, [page]);
 
   const head = (title: string, back: Page | null) => (
     <div className="subhead" style={{ justifyContent: 'space-between' }}>
@@ -54,6 +60,35 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   if (page === 'favorites') return <div className="pad profile">{head('Favorite Decks', 'mine')}<FavoriteDecksPanel /></div>;
   if (page === 'packages') return <div className="pad profile">{head('My Packages', 'mine')}<PackagesPanel /></div>;
   if (page === 'collection') return <div className="pad profile">{head('Collection', 'mine')}<CollectionPanel /></div>;
+  if (page === 'help') return (
+    <div className="pad profile">
+      {head('Help & FAQ', 'profile')}
+      {HELP.map((s) => (
+        <section key={s.title}>
+          <h5>{s.title}</h5>
+          <div className="panel faq">
+            {s.items.map((i) => <details key={i.q}><summary>{i.q}</summary><p>{i.a}</p></details>)}
+          </div>
+        </section>
+      ))}
+      <div className="panel faq-more">
+        <span className="muted small">Didn't find it?</span>
+        <button className="btn ghost" onClick={onFeedback}>Send Feedback</button>
+      </div>
+    </div>
+  );
+  if (page === 'news') return (
+    <div className="pad profile">
+      {head("What's New", 'profile')}
+      {CHANGES.map((r) => (
+        <section key={r.id} className="panel release">
+          <b>{r.title}</b>
+          <div className="muted small">{r.date}</div>
+          <ul>{r.items.map((i) => <li key={i}>{i}</li>)}</ul>
+        </section>
+      ))}
+    </div>
+  );
 
   return (
     <div className="pad profile">
@@ -91,10 +126,15 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
         </div>
       </div>
 
-      <h5>How It Works</h5>
+      <h5>Help</h5>
       <div className="panel">
-        <b>Intro Tour</b>
-                <button className="btn ghost" onClick={onIntro}>Replay the Intro</button>
+        {row('help', 'Help & FAQ', 'Swiping, suggestions, decks, your data')}
+        <button className="fav folder-row" onClick={() => { setPage('news'); if (news) updateSettings({ newsSeen: CHANGES[0].id }); }}>
+          <span><b>What's New</b>{news && <span className="news-pill">New</span>}<br /><span className="muted small">{CHANGES[0].title}</span></span><span className="muted">›</span>
+        </button>
+        <button className="fav folder-row" onClick={onIntro}>
+          <span><b>Replay the Intro</b><br /><span className="muted small">A quick look at the swipe moves</span></span><span className="muted">›</span>
+        </button>
       </div>
 
       <h5>Feedback</h5>
@@ -121,9 +161,13 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
       )}
 
       <footer className="profile-foot">
-        <a className="muted small" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>
+        <nav className="foot-links">
+          {[['about.html', 'About'], ['privacy.html', 'Privacy'], ['terms.html', 'Terms']].map(([f, l]) => (
+            <a key={f} className="muted small" href={`./${f}`} target="_blank" rel="noopener">{l}</a>
+          ))}
+        </nav>
         <p className="muted small">Version {buildLabel()}</p>
-        <p className="muted tiny">SwipeForge is unofficial Fan Content permitted under the Fan Content Policy. Not approved or endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>
+        <p className="muted tiny">{FAN_CONTENT}</p>
       </footer>
     </div>
   );

@@ -48,6 +48,7 @@ interface Session {
   loading: string; // status text while loading, '' when idle
   loadProgress: number; // 0..1, how far the current load has really got (drives the loader's progress bar)
   loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
+  failedSources: string[]; // ids of the sources (or 'scryfall') that failed, for naming the site in the note (engine/outage.ts)
   /** Quiet note after a basic was auto-cut for a new nonbasic land ("Swapped out a Swamp…"); at = when. */
   landNote?: { text: string; at: number };
   combos: ComboResult;
@@ -225,7 +226,7 @@ export const useStore = create<Store>((set, get) => {
 
   return {
     decks: [], favorites: [], packages: STARTER_PACKAGES, baseline: emptyBaseline, settings: defaultSettings,
-    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, loadWarning: false,
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
@@ -287,13 +288,14 @@ export const useStore = create<Store>((set, get) => {
       pulledTags.clear();
       const failedBefore = scryfallFailures;
       let sourceFailed = false;
-      set({ loadWarning: false, pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      const failed = new Set<string>();
+      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
       needPauperLegality(isPauper(d), d.commanders);
       clearTimeout(loadWatchdog);
-      loadWatchdog = setTimeout(() => { if (current() && get().loading) set({ loading: '', loadWarning: true }); }, tuning.network.loadTimeoutMs);
+      loadWatchdog = setTimeout(() => { if (current() && get().loading) set({ loading: '', loadWarning: true, failedSources: [...failed] }); }, tuning.network.loadTimeoutMs);
       try {
         const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
         const db = await getCards(names);
@@ -312,7 +314,7 @@ export const useStore = create<Store>((set, get) => {
         step(gen, 'Gathering suggestions…');
         const results = await tracked(gen,
           sources.map(async (s) => {
-            try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; return []; }
+            try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; failed.add(s.id); return []; }
           }),
           0.15, 0.65,
         );
@@ -333,7 +335,8 @@ export const useStore = create<Store>((set, get) => {
         if (gen === loadGen) clearTimeout(loadWatchdog);
       }
       if (!current()) return abandon();
-      set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore });
+      if (scryfallFailures > failedBefore) failed.add('scryfall');
+      set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore, failedSources: [...failed] });
       get().refreshCombos();
       // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
       // Those printings carry their own prices, so the general cheapest-printing pass is skipped (it would only
@@ -347,7 +350,7 @@ export const useStore = create<Store>((set, get) => {
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
-        if (scryfallFailures > failedBefore && current()) set({ loadWarning: true });
+        if (scryfallFailures > failedBefore && current()) set({ loadWarning: true, failedSources: [...new Set([...get().failedSources, 'scryfall'])] });
       }).catch(() => undefined);
     },
 

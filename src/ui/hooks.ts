@@ -330,3 +330,14 @@ export function longPress(onLong: () => void, onTap?: () => void, ms = 450) {
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   };
 }
+
+/** Whether the browser thinks it's online; updates on the online/offline events. */
+export function useOnline(): boolean {
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    window.addEventListener('online', bump);
+    window.addEventListener('offline', bump);
+    return () => { window.removeEventListener('online', bump); window.removeEventListener('offline', bump); };
+  }, []);
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
