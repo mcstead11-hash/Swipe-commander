@@ -257,6 +257,32 @@ export async function unpublishShare(deckId: string) {
   if (error) throw new Error(error.message);
 }
 
+/* ---------- public decks, Browse and profiles (engine/publicDecks.ts) ---------- */
+
+async function rpc(fn: string, args?: Record<string, unknown>): Promise<unknown> {
+  const sb = await client();
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Publish (listed) or unpublish one of my shared decks, and set its primer. */
+export const publishDeck = (deckId: string, listed: boolean, primer?: string) => rpc('publish_deck', { p_deck_id: deckId, p_listed: listed, p_primer: primer ?? null });
+export const myShare = (deckId: string) => rpc('my_share', { p_deck_id: deckId });
+export const deckPage = (id: string) => rpc('deck_page', { p_id: id });
+export const likeDeck = (id: string, on: boolean) => rpc('like_deck', { p_id: id, p_on: on });
+/** Views and forks need some server account; every visitor has a guest one, so this quietly skips when there's none. */
+export async function countDeck(id: string, what: 'view' | 'fork') {
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return;
+  await sb.rpc(what === 'view' ? 'view_deck' : 'fork_deck', { p_id: id });
+}
+export const browseDecks = (commander: string, sort: 'top' | 'new', offset = 0) => rpc('browse_decks', { p_commander: commander || null, p_sort: sort, p_limit: 24, p_offset: offset });
+export const browseCommanders = () => rpc('browse_commanders', { p_limit: 24 });
+export const publicProfile = (username: string) => rpc('public_profile', { p_username: username });
+export const myLikedDecks = () => rpc('my_liked_decks');
+
 export async function signOut() {
   const sb = await client();
   await syncAccount().catch(() => undefined); // last changes up first

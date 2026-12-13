@@ -275,7 +275,8 @@ function UsernameEditor() {
   const open = () => { setValue(current || ''); setMsg(''); setEditing(true); };
   if (!editing) {
     return current
-      ? <button className="link username-show" onClick={open} aria-label="Change username">@{current}</button>
+      ? <><button className="link username-show" onClick={open} aria-label="Change username">@{current}</button>
+          {accounts.publicDecks && <a className="link small public-profile-link" href={`./?u=${current}`}>Public Profile</a>}</>
       : <button className="link username-show" onClick={open}>Pick a Username</button>;
   }
   const changed = cleanUsername(value) !== current;
