@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { noteError } from '../engine/feedback';
+import { reportError } from '../engine/errorLog';
 import { FeedbackForm } from './Feedback';
 
 /**
@@ -9,7 +10,7 @@ import { FeedbackForm } from './Feedback';
 export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string; onHome: () => void; onReset?: () => void; resetLabel?: string }, { error: Error | null; reporting: boolean }> {
   state = { error: null as Error | null, reporting: false };
   static getDerivedStateFromError(error: Error) { return { error, reporting: false }; }
-  componentDidCatch(error: Error) { console.error('Screen crashed', error); noteError(error); }
+  componentDidCatch(error: Error) { console.error('Screen crashed', error); noteError(error); reportError('crash', error); }
   componentDidUpdate(prev: { resetKey?: string }) {
     // Moving to another screen clears the error, without remounting (and reloading) the app.
     if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null });

@@ -7,7 +7,7 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks and a Faster Start',
+    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks, a Faster Start and Steadier Loading',
     items: [
       'New decks start much faster: the first cards show while the rest load.',
       'New Deck shows this week\'s popular commanders, so you can tap one instead of searching.',
@@ -16,6 +16,9 @@ export const CHANGES: Release[] = [
       'Like decks you love and find them again under Liked.',
       'Fork Deck copies someone\'s list into your decks so you can keep swiping on it.',
       'Fixed: opening a deck no longer sometimes shows "Nothing left in this feed" before its cards appear.',
+      'If EDHREC or Scryfall is slow or down, your feed now falls back to SwipeForge\'s own saved copy instead of coming up empty.',
+      'Anything that takes too long to load now offers Retry instead of spinning.',
+      'When something breaks, SwipeForge quietly sends an error report so it can be fixed before you have to report it.',
     ],
   },
   {

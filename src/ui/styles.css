@@ -1659,3 +1659,6 @@ button.combo-pill:active { transform: scale(.96); }
 .vl-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg, #1a1512); pointer-events: none; }
 .vl-read { text-align: right; font-variant-numeric: tabular-nums; }
 .owned-note { margin-top: 2px; }
+/* A loader that has been up too long offers Retry (ui/Loader.tsx). */
+.loader-stuck { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.boot-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }

@@ -206,6 +206,7 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
   const [picked, setPicked] = useState<Card>();
   const [sort, setSort] = useState<BrowseSort>('top');
   const [load, setLoad] = useState<BrowseLoad>({ state: 'loading' });
+  const [tries, setTries] = useState(0);
   const [top, setTop] = useState<{ name: string; decks: number }[]>([]);
   const [signIn, setSignIn] = useState(false);
   const closeSignIn = useCallback(() => setSignIn(false), []);
@@ -230,7 +231,7 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
     fetchPage(0).then((tiles) => { if (live) setLoad({ state: 'ok', tiles, more: sort !== 'liked' && tiles.length >= 24 }); })
       .catch(() => { if (live) setLoad({ state: 'offline' }); });
     return () => { live = false; };
-  }, [fetchPage, sort, member]);
+  }, [fetchPage, sort, member, tries]);
 
   const more = async () => {
     if (load.state !== 'ok') return;
@@ -257,7 +258,7 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
         ))}
       </div>
       {load.state === 'loading' && <p className="muted">Loading decks…</p>}
-      {load.state === 'offline' && <p className="muted">Couldn’t load decks. Check your connection.</p>}
+      {load.state === 'offline' && <><p className="muted">Couldn’t load decks. Check your connection.</p><button className="btn small" onClick={() => setTries((n) => n + 1)}>Try Again</button></>}
       {load.state === 'ok' && !tiles.length && (
         sort === 'liked' && !member
           ? <p className="muted">Sign in to like decks and find them here. <button className="link" onClick={() => setSignIn(true)}>Sign In</button></p>
@@ -276,6 +277,7 @@ type ProfileLoad = { state: 'loading' } | { state: 'missing' } | { state: 'offli
 
 export function UserScreen({ username, onHome, onOpen }: { username: string; onHome: () => void; onOpen: (id: string) => void }) {
   const [load, setLoad] = useState<ProfileLoad>({ state: 'loading' });
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     setLoad({ state: 'loading' });
@@ -285,14 +287,14 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
       setLoad(p ? { state: 'ok', p } : { state: 'missing' });
     }).catch(() => { if (live) setLoad({ state: 'offline' }); });
     return () => { live = false; };
-  }, [username]);
+  }, [username, tries]);
   const p = load.state === 'ok' ? load.p : undefined;
   return (
     <div className="pad pub-user">
       <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Builder</span></div>
       {load.state === 'loading' && <p className="muted">Loading…</p>}
       {load.state === 'missing' && <p className="muted">No builder called @{username}.</p>}
-      {load.state === 'offline' && <p className="muted">Couldn’t load this profile. Check your connection.</p>}
+      {load.state === 'offline' && <><p className="muted">Couldn’t load this profile. Check your connection.</p><button className="btn small" onClick={() => setTries((n) => n + 1)}>Try Again</button></>}
       {p && (
         <>
           <header className="pub-user-head">

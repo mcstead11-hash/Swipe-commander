@@ -157,7 +157,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }, [selected, extra, perfect, imgsReady, optKey, round, ready, goalDone]);
 
   if (!deck) return null;
-  if (!restored) return <div className="direction-screen"><Loader full text="Picking up where you left off" /></div>;
+  if (!restored) return <div className="direction-screen"><Loader full what="direction restore" text="Picking up where you left off" /></div>;
 
   /** Tap toggles a card in this round's selection; ★ selects it as a perfect fit. */
   const toggle = (c: Card, isPerfect = false) => {
@@ -335,7 +335,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     const poolPart = ready ? 1 : loading ? loadProgress : 0;
     const imgPart = ready && options.length ? imgsLoaded / options.length : 0;
     const progress = round === 0 ? 0.85 * poolPart + 0.15 * imgPart : imgPart;
-    return <div className="direction-screen"><Loader full progress={progress} text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} /></div>;
+    return <div className="direction-screen"><Loader full progress={progress} what={round === 0 ? 'signposts' : `signpost round ${round + 1}`} text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} onRetry={ready ? undefined : () => void useStore.getState().openDeck()} /></div>;
   }
 
   return (

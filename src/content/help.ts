@@ -55,6 +55,7 @@ export const HELP: HelpSection[] = [
       { q: 'Will I lose my decks if I clear my browser?', a: 'Not if you\'re signed in. Sign in again and they come back.' },
       { q: 'How do I delete my data?', a: 'Signed in: Profile > Advanced > Delete Account. As a guest, send a note through Feedback.' },
       { q: 'Can I install it like an app?', a: 'Yes. On iPhone tap Share > Add to Home Screen. On Android or desktop use the install option in the browser menu.' },
+      { q: 'Cards won\'t load. What now?', a: 'Tap Retry. If EDHREC or Scryfall is down, SwipeForge uses its own saved copy where it has one, and errors are reported automatically.' },
       { q: 'Something broke or I have an idea.', a: 'Use Feedback in Profile or the bug icon on deck screens. Screenshots welcome.' },
     ],
   },

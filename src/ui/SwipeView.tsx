@@ -94,7 +94,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
           setMany(dir === 'right' && asksHowMany(cur.card) ? cur.card : undefined);
         }}
         overlay={
-          loading ? <Loader progress={loadProgress} /> : <div className="empty-note">
+          loading ? <Loader progress={loadProgress} what="deck feed" onRetry={() => void openDeck()} /> : <div className="empty-note">
             {loadFailed || !online ? emptyFeedText(failedSources, online) : 'Nothing left in this feed.'}
             {loadFailed && online
               ? <button className="btn ghost" onClick={() => void openDeck()}>Retry</button>

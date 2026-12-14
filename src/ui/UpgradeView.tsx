@@ -66,7 +66,7 @@ export function UpgradeView() {
         onUndo={undo}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
-        overlay={loading ? <Loader progress={loadProgress} /> : <div className="empty-note">No more swaps for this goal.</div>}
+        overlay={loading ? <Loader progress={loadProgress} what="upgrade feed" onRetry={() => void useStore.getState().openDeck()} /> : <div className="empty-note">No more swaps for this goal.</div>}
       />
       <div className="swipe-buttons">
         <Cap label="Keep"><button className="round" onClick={() => swipeVia('left')} disabled={!pair} title="Keep your card, skip this swap">✕</button></Cap>

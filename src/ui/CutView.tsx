@@ -53,7 +53,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         onTap={() => setDetails(true)}
         onSwipe={(dir) => decide(dir)}
         onUndo={undo}
-        overlay={loading ? <Loader progress={loadProgress} /> :
+        overlay={loading ? <Loader progress={loadProgress} what="cut feed" onRetry={() => void useStore.getState().openDeck()} /> :
           <div className="empty-note">
             {`You kept everything that was left. Still ${over} over.`}
             <button className="btn ghost" onClick={() => updateDeck({ cutKept: undefined })}>Go Through Again</button>
