@@ -27,24 +27,33 @@ export type FetchOpts = {
 };
 
 /**
- * Lanes into one polite Scryfall queue (urgent, foreground, background). Requests run one at a time with
- * the delay Scryfall asks for, and a waiting foreground request always goes
- * before any background one, so opening a deck never sits behind a hundred
- * queued pool-tagging searches from the last deck.
+ * Lanes into one polite Scryfall queue (urgent, foreground, background). A request starts only when
+ * Scryfall's pacing allows (below), and a waiting urgent or foreground request always goes before any
+ * background one, so opening a deck never sits behind a hundred queued pool-tagging searches from the
+ * last deck. Up to tuning.network.scryfallConcurrency requests are in flight at once: Scryfall limits how
+ * often requests start, not how many are open, and its replies take 1-2s, so overlapping them is most of
+ * the speed (Matt 2026-12-14: first Deck Direction cards took ~20s, mostly one slow reply after another).
  */
-const lanes: { now: (() => Promise<void>)[]; fg: (() => Promise<void>)[]; bg: (() => Promise<void>)[] } = { now: [], fg: [], bg: [] };
-let pumping = false;
-async function pump() {
-  if (pumping) return;
-  pumping = true;
-  try {
-    for (;;) {
-      const job = lanes.now.shift() || lanes.fg.shift() || lanes.bg.shift();
-      if (!job) break;
-      await job();
+type Job = { url: string; run: () => Promise<void> };
+const lanes: { now: Job[]; fg: Job[]; bg: Job[] } = { now: [], fg: [], bg: [] };
+let inFlight = 0;
+let pumpTimer: ReturnType<typeof setTimeout> | undefined;
+function pump() {
+  for (;;) {
+    if (inFlight >= Math.max(1, tuning.network.scryfallConcurrency)) return;
+    const lane = lanes.now.length ? lanes.now : lanes.fg.length ? lanes.fg : lanes.bg;
+    const job = lane[0];
+    if (!job) return;
+    const wait = paceWait(job.url);
+    if (wait > 0) {
+      // Check again when it may start (an urgent request arriving meanwhile goes first).
+      if (!pumpTimer) pumpTimer = setTimeout(() => { pumpTimer = undefined; pump(); }, wait);
+      return;
     }
-  } finally {
-    pumping = false;
+    lane.shift();
+    markStart(job.url);
+    inFlight++;
+    void job.run().finally(() => { inFlight--; pump(); });
   }
 }
 /** Requests waiting in each lane (tests and debugging). */
@@ -60,17 +69,19 @@ const LIMITED = /\/cards\/(search|collection|named|random)\b/;
 const lastStart = { limited: -Infinity, other: -Infinity };
 /** After a 429, nothing is sent until then (hammering a blocked API only keeps it blocked). */
 let coolUntil = 0;
-async function paced(url: string) {
+const kindOf = (url: string) => (LIMITED.test(url) ? 'limited' : 'other');
+/** How long until a request to `url` may start (0 = now). */
+function paceWait(url: string) {
   const N = tuning.network;
-  const kind = LIMITED.test(url) ? 'limited' : 'other';
+  const kind = kindOf(url);
   const gap = kind === 'limited' ? N.scryfallLimitedGapMs : N.scryfallDelayMs;
-  for (;;) {
-    const now = Date.now();
-    const wait = Math.max(lastStart[kind] + gap, lastStart.limited + N.scryfallDelayMs, lastStart.other + N.scryfallDelayMs, coolUntil) - now;
-    if (wait <= 0) break;
-    await sleep(wait);
-  }
-  lastStart[kind] = Date.now();
+  return Math.max(lastStart[kind] + gap, lastStart.limited + N.scryfallDelayMs, lastStart.other + N.scryfallDelayMs, coolUntil) - Date.now();
+}
+const markStart = (url: string) => { lastStart[kindOf(url)] = Date.now(); };
+/** For a retry: wait until the pacing allows another start, then take the slot. */
+async function paced(url: string) {
+  for (let w = paceWait(url); w > 0; w = paceWait(url)) await sleep(w);
+  markStart(url);
 }
 
 /**
@@ -87,7 +98,7 @@ export function scryfallFetch(url: string, init?: RequestInit, opts: FetchOpts =
       let err: unknown;
       for (let attempt = 0; attempt <= N.retries; attempt++) {
         try {
-          await paced(url);
+          if (attempt > 0) await paced(url); // the queue already paced the first try
           res = await fetchWithTimeout(url, { ...init, headers: { Accept: 'application/json', ...(init?.headers || {}) } });
           err = undefined;
           if (res.status !== 429 && res.status < 500) break;
@@ -105,8 +116,8 @@ export function scryfallFetch(url: string, init?: RequestInit, opts: FetchOpts =
       if (err) reject(err);
       else resolve(res!);
     };
-    (opts.urgent ? lanes.now : opts.background ? lanes.bg : lanes.fg).push(job);
-    void pump();
+    (opts.urgent ? lanes.now : opts.background ? lanes.bg : lanes.fg).push({ url, run: job });
+    pump();
   });
 }
 

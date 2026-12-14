@@ -23,7 +23,7 @@ import type { DeckConcept } from '../data/types';
 export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
   const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)"><Icon name="home" size={18} /> Home</button>;
   const deck = useDeck();
-  const { poolCards, pool, loading, loadProgress, updateDeck, addCard, loadGoalCards, loadConceptCards } = useStore();
+  const { poolCards, pool, loading, loadProgress, signpostsReady, signpostProgress, updateDeck, addCard, loadGoalCards, loadConceptCards } = useStore();
   const [concept, setConcept] = useState<DeckConcept>(deck?.concept || { text: '', rules: [] });
   const [goalLoading, setGoalLoading] = useState(false);
   const [picks, setPicks] = useState<Card[]>([]);
@@ -47,7 +47,9 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [done, setDone] = useState(false);
   const finished = done || round >= D.rounds;
   const [selected, setSelected] = useState<Set<string>>(new Set()); // this round's picks so far
-  const ready = !loading && poolCards.length > 0;
+  // Round 1 starts once the commander's EDHREC cards are in; the rest of the pool keeps loading behind it
+  // and later rounds (worked out after your picks) see whatever has arrived by then.
+  const ready = (signpostsReady || !loading) && poolCards.length > 0;
 
   // Resume a half-finished set of rounds saved on the deck.
   const [restored, setRestored] = useState(!deck?.directionDraft);
@@ -331,8 +333,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }
 
   if (!restored || !ready || imgsReady !== optKey) {
-    // Real progress: the deck's card pool is most of the wait, then this round's three card images.
-    const poolPart = ready ? 1 : loading ? loadProgress : 0;
+    // Real progress: the commander's EDHREC cards are most of the wait, then this round's three card images.
+    const poolPart = ready ? 1 : Math.max(signpostProgress, loading ? loadProgress : 0);
     const imgPart = ready && options.length ? imgsLoaded / options.length : 0;
     const progress = round === 0 ? 0.85 * poolPart + 0.15 * imgPart : imgPart;
     return <div className="direction-screen"><Loader full progress={progress} what={round === 0 ? 'signposts' : `signpost round ${round + 1}`} text={round === 0 ? 'Finding cards that could define this deck' : `Round ${round + 1}`} onRetry={ready ? undefined : () => void useStore.getState().openDeck()} /></div>;

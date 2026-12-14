@@ -3,6 +3,7 @@ import { companionQuery } from '../engine/companion';
 import { tuning } from '../config/tuning';
 import type { CardSource, Candidate, SourceContext } from './types';
 import { search, identityQuery } from '../data/cards';
+import type { FetchOpts } from '../data/http';
 import { mechanicQuery } from './spice';
 import { addCardOtags } from '../engine/roles';
 
@@ -21,13 +22,13 @@ export function goalQueries(features: string[]): string[] {
 }
 
 /** `onStep(done, total)` reports each finished search (drives the goal step's progress bar). */
-export async function gather(ctx: SourceContext, onStep?: (done: number, total: number) => void): Promise<Candidate[]> {
+export async function gather(ctx: SourceContext, onStep?: (done: number, total: number) => void, opts: FetchOpts = {}): Promise<Candidate[]> {
   const qs = goalQueries(ctx.deck.vision?.goalFeatures || []);
   const out = new Map<string, Candidate>();
   let done = 0;
   // Asked all at once (saved answers come back together); read in the goal's order.
   const found = await Promise.all(qs.map(async (q) => {
-    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages);
+    const cards = await search(`${q} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`, tuning.goal.feed.searchPages, 'edhrec', opts);
     onStep?.(++done, qs.length);
     return cards;
   }));

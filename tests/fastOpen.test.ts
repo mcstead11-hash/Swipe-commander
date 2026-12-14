@@ -36,12 +36,30 @@ describe('Scryfall rate limits', () => {
     let n = 0;
     const at: number[] = [];
     globalThis.fetch = (async () => { at.push(Date.now()); return ++n === 1 ? new Response('', { status: 429, headers: { 'Retry-After': '0.08' } }) : new Response('{}', { status: 200 }); }) as typeof fetch;
-    const was = tuning.network.scryfallLimitedGapMs;
-    tuning.network.scryfallLimitedGapMs = 0;
+    const was = { gap: tuning.network.scryfallLimitedGapMs, d: tuning.network.scryfallDelayMs };
+    // Starts 15ms apart: the 429 is back before the next request may start, so that one waits it out.
+    Object.assign(tuning.network, { scryfallLimitedGapMs: 15, scryfallDelayMs: 15 });
     await Promise.all([scryfallFetch('https://api.scryfall.com/cards/search?q=x'), scryfallFetch('https://api.scryfall.com/cards/autocomplete?q=yy')]);
-    tuning.network.scryfallLimitedGapMs = was;
+    Object.assign(tuning.network, { scryfallLimitedGapMs: was.gap, scryfallDelayMs: was.d });
     expect(at.length).toBe(3);
     expect(at[1] - at[0]).toBeGreaterThanOrEqual(70);
+  });
+});
+
+describe('Scryfall replies overlap', () => {
+  it('slow replies overlap (up to scryfallConcurrency open), while starts stay paced', async () => {
+    const was = { gap: tuning.network.scryfallLimitedGapMs, d: tuning.network.scryfallDelayMs };
+    Object.assign(tuning.network, { scryfallLimitedGapMs: 20, scryfallDelayMs: 0 });
+    let open = 0, most = 0;
+    const starts: number[] = [];
+    globalThis.fetch = (async () => { starts.push(Date.now()); most = Math.max(most, ++open); await sleep(100); open--; return new Response('{}', { status: 200 }); }) as typeof fetch;
+    const t0 = Date.now();
+    await Promise.all([1, 2, 3, 4, 5, 6].map((i) => scryfallFetch(`https://api.scryfall.com/cards/search?q=o${i}`)));
+    const took = Date.now() - t0;
+    Object.assign(tuning.network, { scryfallLimitedGapMs: was.gap, scryfallDelayMs: was.d });
+    expect(most).toBe(tuning.network.scryfallConcurrency);
+    for (let i = 1; i < starts.length; i++) expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(18);
+    expect(took).toBeLessThan(6 * 100); // one after another would take 600ms+
   });
 });
 

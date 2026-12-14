@@ -43,7 +43,8 @@ describe('a deck never hangs on its loader', () => {
     await sleep(1); // the first background request is already running
     const fg = scryfallFetch('fg');
     await Promise.all([...bg, fg]);
-    expect(order.indexOf('fg')).toBeLessThanOrEqual(1);
+    // Up to scryfallConcurrency background requests were already on their way; fg is next.
+    expect(order.indexOf('fg')).toBeLessThanOrEqual(tuning.network.scryfallConcurrency);
   });
 
   it('reopening a deck while the last open is still loading ends with the loader off', async () => {
