@@ -5,11 +5,13 @@ import { ForgeEmbers } from './ui/ForgeEmbers';
 import './ui/styles.css';
 import { startUpdateChecks } from './update';
 import { noteError } from './engine/feedback';
+import { reportError } from './engine/errorLog';
 
 startUpdateChecks();
 // Remember the last few errors so a bug report can include them (engine/feedback.ts).
-window.addEventListener('error', (e) => noteError(e.error ?? e.message));
-window.addEventListener('unhandledrejection', (e) => noteError(e.reason));
+// They also go to the error log (engine/errorLog.ts), sent once there's an account (guest or real).
+window.addEventListener('error', (e) => { noteError(e.error ?? e.message); reportError('error', e.error ?? e.message); });
+window.addEventListener('unhandledrejection', (e) => { noteError(e.reason); reportError('error', e.reason); });
 
 // Offline support (public/sw.js). Skipped on localhost so dev hot reload isn't cached.
 if ('serviceWorker' in navigator && location.hostname !== 'localhost') {

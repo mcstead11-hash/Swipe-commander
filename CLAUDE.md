@@ -21,3 +21,9 @@
 ## Help, What's New and public pages
 - Help & FAQ (`src/content/help.ts`), What's New (`src/content/changes.ts`), Terms and About live in `src/content/` and feed both the app (Profile > Help) and the public help/whats-new/terms/about.html pages built by vite.config.ts. Privacy stays hand-written in public/privacy.html.
 - A user-visible feature or gesture change updates the matching Help answer in the same PR (tests/maturity.test.ts pins the swipe answer). Add a What's New entry (new date id, newest first) when a release is worth telling people about; it lights a dot on the Profile button for returning users.
+
+## Reliability (2026-12-14)
+- Errors: `src/engine/errorLog.ts` sends crashes, uncaught errors, hung loads (`stuck`) and failed card sources to Supabase `public.app_errors` (insert-only). Matt reads `insights.errors`, `insights.errors_daily`, `insights.errors_recent`. Same privacy rule as feedback: app details only.
+- Every `<Loader>` offers Retry after `tuning.network.stuckAfterMs`; pass `onRetry` (else it reloads the page) and a `what` label. New loading states use Loader or `useStuck`, never a bare spinner.
+- Card-site fallbacks: EDHREC pages and Scryfall searches fall back to the last saved copy, then the `card-cache` Supabase edge function (`supabase/functions/card-cache`, table `public.source_cache`). A source that truly can't answer throws, so the Retry note names it; a missing page (404) is just empty.
+- `.github/workflows/smoke.yml` runs `tools/smoke/smoke.cjs` on the live site after each deploy and daily; failures open a `smoke-test` issue. If you change the new-deck flow's buttons, update the script in the same PR.

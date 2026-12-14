@@ -30,6 +30,7 @@ export const accounts = {
   publicDecks: true,
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
+  requestTimeoutMs: 20_000, // any account-server request (sync, Browse, profiles, uploads) gives up after this long
   /** Check for changes from other devices when the app comes back to the front, at most this often. */
   pullEveryMs: 30_000,
 };
