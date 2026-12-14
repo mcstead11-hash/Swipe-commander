@@ -43,31 +43,49 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
     }
   };
 
+  /** The first-run intro can open a moment after Home shows: close it whenever it's up. */
+  const closeIntro = async () => {
+    const skip = page.locator('.intro button.link, button.link').filter({ hasText: /^Skip$/ }).first();
+    if (await skip.isVisible().catch(() => false)) await skip.click({ timeout: 3000 }).catch(() => undefined);
+  };
+  /** Tap something, retrying through overlays and a reload onto a newer build (update.ts), up to 30s. */
+  const tap = async (what, locate) => {
+    const start = Date.now();
+    for (;;) {
+      await closeIntro();
+      const el = locate().first();
+      try { await el.click({ timeout: 3000 }); return; } catch (e) {
+        if (Date.now() - start > 30_000) throw new Error(`Couldn't tap ${what}: ${e.message.split('\n')[0]}. Screen says: ${(await body()).slice(0, 300)}`);
+      }
+    }
+  };
+
   try {
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await until('home screen', async () => /New Deck|Build My First Deck/.test(await body()) || (await page.getByText('Skip', { exact: true }).count()) > 0, 30_000);
-    const skipIntro = page.getByText('Skip', { exact: true }).first();
-    if (await skipIntro.count()) await skipIntro.click();
+    await page.waitForTimeout(2500); // let the intro and any update reload happen first
+    await closeIntro();
     mark('home');
+    await shot('0-home');
 
-    await page.getByText(/^(New Deck|Build My First Deck)$/).first().click();
+    await tap('New Deck', () => page.getByRole('button', { name: /^(New Deck|Build My First Deck)$/ }).or(page.getByText(/^(New Deck|Build My First Deck)$/)).filter({ visible: true }));
     await page.locator('input').first().fill(COMMANDER);
     await until('commander search results', async () => (await page.locator('.pick-card').count()) > 0, 30_000);
-    await page.locator('.pick-card').first().click();
-    await page.getByRole('button', { name: 'Start Swiping' }).click();
+    await tap('the commander', () => page.locator('.pick-card'));
+    await tap('Start Swiping (setup)', () => page.getByRole('button', { name: 'Start Swiping' }));
     mark('commander picked');
 
     await until('goal step', async () => (await page.getByRole('button', { name: /^Next$/ }).count()) > 0, 30_000);
-    await page.getByRole('button', { name: /^Next$/ }).click();
+    await tap('Next (goal)', () => page.getByRole('button', { name: /^Next$/ }));
     await until('signpost cards', async () => (await page.locator('.direction-hit').count()) > 0);
     mark('signposts shown');
     await shot('1-signposts');
 
-    await page.locator('.direction-hit').first().click();
+    await tap('a signpost card', () => page.locator('.direction-hit'));
     const skipRounds = page.getByRole('button', { name: /Skip Other Rounds/ });
     if (await skipRounds.count()) await skipRounds.click();
     await until('deck vision', async () => (await page.getByRole('button', { name: /Start Swiping/ }).count()) > 0, 30_000);
-    await page.getByRole('button', { name: /Start Swiping/ }).click();
+    await tap('Start Swiping (vision)', () => page.getByRole('button', { name: /Start Swiping/ }));
 
     const add = page.locator('button.round.yes');
     await until('swipe feed', async () => (await add.count()) > 0 && !(await add.isDisabled()));
