@@ -301,15 +301,17 @@ function refreshLater(names: string[]) {
 
 /** Fetch cards by (normalized) name from Scryfall's collection endpoint, 75 at a time, and remember them. */
 async function fetchCollection(missing: string[], opts: FetchOpts) {
-  for (let i = 0; i < missing.length; i += 75) {
-    const batch = missing.slice(i, i + 75);
+  // All batches are queued at once: the Scryfall queue paces their starts, and their slow replies overlap.
+  const batches: string[][] = [];
+  for (let i = 0; i < missing.length; i += 75) batches.push(missing.slice(i, i + 75));
+  await Promise.all(batches.map(async (batch) => {
     try {
       const res = await scryfallFetch(API + '/cards/collection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifiers: batch.map((name) => ({ name })) }),
       }, opts);
-      if (!res.ok) continue;
+      if (!res.ok) return;
       const json = await res.json();
       const cards = trimReal(json.data || []);
       remember(cards);
@@ -317,7 +319,7 @@ async function fetchCollection(missing: string[], opts: FetchOpts) {
     } catch {
       /* offline: skip */
     }
-  }
+  }));
 }
 
 export async function getCard(name: string): Promise<Card | undefined> {
