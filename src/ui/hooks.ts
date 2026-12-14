@@ -17,6 +17,7 @@ import { landShare, pickLandSlot, onThemeLand, varietyLand } from '../engine/lan
 import { maybeShare, maybeCandidates } from '../engine/maybeFeed';
 import { resurfaceAllowed } from '../engine/resurface';
 import type { Color } from '../data/types';
+import { Reranker } from './rerank';
 
 export function useStats(): { deck: Deck | undefined; stats: DeckStats | null } {
   const deck = useDeck();
@@ -181,22 +182,29 @@ function useFeedInner(filter: FeedFilter) {
   // Ranking the pool takes a noticeable moment on a phone. Opening a deck or feed ranks right away; after that,
   // a swipe shows the buffered card at once and the re-rank runs just after, in the background.
   const ranking = useRef<{ key: string; deps: unknown[]; r: Ranking } | null>(null);
-  if (inputs && ranking.current?.key !== key) ranking.current = { key, deps, r: finish(computeRank(inputs)) };
+  // Rank right away when the feed opens, and when it has nothing ranked yet but cards have come in: there's no
+  // card on screen to keep smooth, and waiting would show "Nothing left in this feed" on a deck that has cards.
+  const haveCards = (filter.kind === 'lands' ? landCards : poolCards).length > 0;
+  if (inputs && (ranking.current?.key !== key || (!ranking.current.r.ranked.length && haveCards && !sameDeps(ranking.current.deps, deps)))) {
+    ranking.current = { key, deps, r: finish(computeRank(inputs)) };
+  }
   const upToDate = !!ranking.current && sameDeps(ranking.current.deps, deps);
   const [, rerendered] = useReducer((n: number) => n + 1, 0);
+  const latestKey = useRef(key);
+  latestKey.current = key;
+  const reranker = useRef<Reranker<Ranking, { key: string; deps: unknown[] }>>();
+  reranker.current ??= new Reranker({ delayMs: tuning.feed.rerankDelayMs, patienceMs: tuning.feed.rerankPatienceMs }, (r, tag) => {
+    if (tag.key !== latestKey.current) return; // ranked for another deck or feed
+    ranking.current = { key: tag.key, deps: tag.deps, r };
+    rerendered();
+  });
+  useEffect(() => () => reranker.current?.cancel(), []);
   useEffect(() => {
     if (!inputs) return;
-    if (upToDate) { ranking.current!.deps = deps; return; }
-    // A few milliseconds at a time, so a drag that starts meanwhile stays smooth. A newer change cancels this run.
-    const job = computeRank(inputs, tuning.feed.rerankSliceMs);
-    let t: ReturnType<typeof setTimeout>;
-    const step = () => {
-      const r = job.next();
-      if (r.done) { ranking.current = { key, deps, r: r.value }; rerendered(); }
-      else t = setTimeout(step, 0);
-    };
-    t = setTimeout(step, tuning.feed.rerankDelayMs);
-    return () => clearTimeout(t);
+    if (upToDate) { ranking.current!.deps = deps; reranker.current!.cancel(); return; }
+    // A few milliseconds at a time, so a drag that starts meanwhile stays smooth. A newer change restarts the run,
+    // unless the ranking has been out of date too long (then this run finishes first: ui/rerank.ts).
+    reranker.current!.request(() => computeRank(inputs, tuning.feed.rerankSliceMs), { key, deps });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 

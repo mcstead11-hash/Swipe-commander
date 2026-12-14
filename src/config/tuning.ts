@@ -980,6 +980,7 @@ export const tuning = {
     buffer: 1, // cards locked in behind the one on screen, picked and image-decoded ahead so the next card shows instantly (1-2; more = steering is felt later)
     rerankDelayMs: 60, // after a swipe, wait this long (so the next card paints first) before re-ranking the pool in the background
     rerankSliceMs: 6, // ...in slices this long, handing the screen back in between so a drag never stutters
+    rerankPatienceMs: 1500, // out of date this long (prices and tags still arriving after a deck opens), a newer change no longer restarts the re-rank: it finishes first (ui/rerank.ts)
     reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
