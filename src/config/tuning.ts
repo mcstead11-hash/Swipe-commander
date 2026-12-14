@@ -110,6 +110,7 @@ export const tuning = {
     superLikeFeatures: 4, // most mechanics a super-like adds to the vision
     perfectMultiplier: 2.5, // a perfect-fit pick counts this many times a normal pick (chips, overlap, later rounds)
     poolSize: 300, // how many top candidates the rounds draw from
+    earlyMinPool: 40, // round 1 starts once the commander's EDHREC cards are in (not the whole pool) if at least this many spells came back
     // Keyword abilities that are deck directions. Any other keyword (Compleated, Ward, Flash...) is never a theme chip or signpost label.
     keywordThemes: ['landfall', 'proliferate', 'infect', 'toxic', 'poisonous', 'storm', 'cascade', 'mill', 'convoke', 'delirium', 'flashback',
       'madness', 'cycling', 'ninjutsu', 'populate', 'amass', 'morph', 'foretell', 'mutate', 'exploit', 'dredge', 'affinity', 'improvise',

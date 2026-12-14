@@ -49,6 +49,9 @@ interface Session {
   page: number;
   loading: string; // status text while loading, '' when idle
   loadProgress: number; // 0..1, how far the current load has really got (drives the loader's progress bar)
+  /** The commander page's cards are in the pool: signpost round 1 can start while the rest still loads (Matt 2026-12-14). */
+  signpostsReady: boolean;
+  signpostProgress: number; // 0..1, real progress toward signpostsReady (drives the Deck Direction loader)
   loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
   failedSources: string[]; // ids of the sources (or 'scryfall') that failed, for naming the site in the note (engine/outage.ts)
   /** Quiet note after a basic was auto-cut for a new nonbasic land ("Swapped out a Swamp…"); at = when. */
@@ -232,7 +235,7 @@ export const useStore = create<Store>((set, get) => {
 
   return {
     decks: [], favorites: [], packages: STARTER_PACKAGES, baseline: emptyBaseline, settings: defaultSettings,
-    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, loadWarning: false, failedSources: [],
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
@@ -289,13 +292,14 @@ export const useStore = create<Store>((set, get) => {
       // Each open gets a number; an older open (or loadMore) still finishing never writes over this one.
       const gen = ++loadGen;
       const current = () => gen === loadGen && get().currentDeckId === d.id;
+      const signpostStep = (p: number) => { if (current() && !get().signpostsReady && p > get().signpostProgress) set({ signpostProgress: p }); };
       // Another deck took over without reopening (new deck, deleted deck): don't leave its loader spinning.
       const abandon = () => { if (gen === loadGen) { clearTimeout(loadWatchdog); set({ loading: '' }); } };
       pulledTags.clear();
       const failedBefore = scryfallFailures;
       let sourceFailed = false;
       const failed = new Set<string>();
-      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, signpostsReady: false, signpostProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
@@ -311,6 +315,7 @@ export const useStore = create<Store>((set, get) => {
         const db = await getCards(names);
         if (!current()) return abandon();
         progress(gen, 0.15);
+        signpostStep(0.15);
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
         const ctx = sourceCtx()!;
@@ -328,7 +333,20 @@ export const useStore = create<Store>((set, get) => {
               const found = await s.gather(ctx);
               // Fast start: the commander page's best cards go in the pool right away (ahead of the other
               // searches), so the feed can show its first card while the rest of the pool keeps loading.
-              if (s.id === 'edhrec' && found.length) void mergeCandidates(earlyCards(found), gen, { urgent: true });
+              // Then the rest of that page, also ahead of the role searches: once it's in, Deck Direction's first
+              // round can start (it draws on synergy and themes, which is what this page has), not after the whole pool.
+              if (s.id === 'edhrec') {
+                signpostStep(0.35);
+                if (found.length) {
+                  void mergeCandidates(earlyCards(found), gen, { urgent: true })
+                    .then(() => { signpostStep(0.6); return mergeCandidates(found, gen, { urgent: true }); })
+                    .then(() => {
+                      if (!current()) return;
+                      if (get().poolCards.length >= tuning.direction.earlyMinPool) set({ signpostsReady: true, signpostProgress: 1 });
+                    })
+                    .catch(() => undefined);
+                }
+              }
               return found;
             } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; failed.add(s.id); reportError('source', `${s.id}: ${cleanMessage(e)}`, { place: 'openDeck' }); return []; }
           }),
@@ -356,7 +374,7 @@ export const useStore = create<Store>((set, get) => {
       // Nothing at all came back: something failed even if no site said so. Offer Retry, never a silent empty feed.
       const empty = !get().poolCards.length && !get().landCards.length;
       if (empty) reportError('stuck', 'Deck opened with no cards to suggest', { place: 'openDeck', data: { failed: [...failed].join(','), commander: d.commanders.join(' + ').slice(0, 200) } });
-      set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
+      set({ loading: '', loadProgress: 1, signpostsReady: true, signpostProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
       get().refreshCombos();
       // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
       // Those printings carry their own prices, so the general cheapest-printing pass is skipped (it would only
@@ -382,8 +400,9 @@ export const useStore = create<Store>((set, get) => {
       const share = tuning.goal.feed.searchShare;
       onProgress?.(0.04);
       const cands = await gatherGoal({ ...ctx, deck: { ...ctx.deck, vision: { picks: [], features: [], ...ctx.deck.vision, goalFeatures: features } } },
-        (done, total) => onProgress?.(0.04 + (share - 0.04) * (done / total)));
-      await mergeCandidates(cands, gen);
+        (done, total) => onProgress?.(0.04 + (share - 0.04) * (done / total)), { urgent: true });
+      // Ahead of the deck's background searches: the goal step's Next button waits on these.
+      await mergeCandidates(cands, gen, { urgent: true });
       onProgress?.(1);
       bumpOtagVersion();
     },
