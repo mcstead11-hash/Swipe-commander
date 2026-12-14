@@ -95,10 +95,10 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         }}
         overlay={
           loading ? <Loader progress={loadProgress} /> : <div className="empty-note">
-            {loadFailed || !online ? emptyFeedText(failedSources, online) : 'Nothing left in this feed.'}
+            {loadFailed || !online ? emptyFeedText(failedSources, online) : filter.kind === 'fresh' ? "That's every new card for this deck." : 'Nothing left in this feed.'}
             {loadFailed && online
               ? <button className="btn ghost" onClick={() => void openDeck()}>Retry</button>
-              : !loading && filter.kind !== 'lands' && online && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
+              : !loading && filter.kind !== 'lands' && filter.kind !== 'fresh' && online && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
           </div>
         }
       />

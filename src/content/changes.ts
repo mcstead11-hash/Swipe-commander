@@ -7,8 +7,10 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks',
+    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks and New Cards',
     items: [
+      'New set cards that fit a deck show up on its Home row and in Overview. Tap Swipe Them to go through them.',
+      'Cheaper Now: cards in your Maybe pile or Sideboard that dropped in price, with a quick Add.',
       'Browse Decks on Home: see what others forged for any commander, sorted by Top or New.',
       'Publish a shared deck with a primer from Share Deck. It shows in Browse and on your @username profile.',
       'Like decks you love and find them again under Liked.',
