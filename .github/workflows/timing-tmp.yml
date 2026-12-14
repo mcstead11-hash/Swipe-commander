@@ -19,7 +19,9 @@ jobs:
           (cd /tmp/before && python3 -m http.server 5001 >/dev/null 2>&1 &)
           (cd /tmp/after && python3 -m http.server 5002 >/dev/null 2>&1 &)
           sleep 2
-          for i in 1 2 3; do
+          BASE_URL=http://127.0.0.1:5002/ SHOTS=shots-trace TRACE=1 node tools/smoke/smoke.cjs || true
+          sleep 20
+          for i in 1 2; do
             for v in before:5001 after:5002; do
               name=${v%%:*}; port=${v##*:}
               echo "=== $name run $i"

@@ -5,6 +5,7 @@
 //   BASE_URL=https://getswipeforge.com/ node tools/smoke/smoke.cjs
 //   MOCK=/path/to/mock.cjs   use fake card sites (offline check of the script itself)
 //   SHOTS=dir                where screenshots go (default smoke-shots)
+//   TRACE=1                  log every card-site request with its start and end time (finding slow steps)
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -25,6 +26,12 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push('Page error: ' + e.message));
+  if (process.env.TRACE) {
+    const at = () => ((Date.now() - t0) / 1000).toFixed(2).padStart(6);
+    const short = (u) => decodeURIComponent(u).replace(/^https?:\/\/[^/]+/, (h) => h.replace(/^https?:\/\//, '') ).slice(0, 140);
+    page.on('request', (r) => { if (/scryfall|edhrec|spellbook|supabase/.test(r.url())) console.log(`${at()} >  ${r.method()} ${short(r.url())}`); });
+    page.on('requestfinished', (r) => { if (/scryfall|edhrec|spellbook|supabase/.test(r.url())) console.log(`${at()} <  ${short(r.url())}`); });
+  }
   const timings = {};
   let step = 'start';
   const t0 = Date.now();
