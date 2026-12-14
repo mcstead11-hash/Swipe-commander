@@ -181,6 +181,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const deck = useDeck();
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>('swipe');
+  const [swipeNew, setSwipeNew] = useState<string[]>(); // Home's "✨ N new" sheet > Swipe Them: Overview opens straight into them
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
@@ -287,7 +288,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished, to) => { setTab(to ?? (finished ? 'deck' : 'swipe')); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
+    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished, to, swipeNew) => { setTab(to ?? (finished ? 'deck' : 'swipe')); setSwipeNew(swipeNew); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : cutting ? 'Cut' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
@@ -307,7 +308,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
-        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} />}
+        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} swipeNew={swipeNew} onSwipeNewTaken={() => setSwipeNew(undefined)} />}
         </Lazy>
       </main>
       <nav className="tabbar">

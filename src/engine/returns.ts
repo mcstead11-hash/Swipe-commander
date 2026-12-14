@@ -12,7 +12,8 @@ import { isMechanic } from './score';
  * Pure parts here; the searches and saved results are in state/returns.ts.
  */
 
-export interface FreshCard { name: string; setName?: string; points: number }
+/** why: the deck's themes the card matches, strongest first (feature keys; older saved results have none). */
+export interface FreshCard { name: string; setName?: string; points: number; why?: string[] }
 export interface PriceDrop { name: string; board: Board; was: number; now: number; day: string }
 export interface ReturnsResult { at: number; cur: Currency; fresh: FreshCard[]; drops: PriceDrop[] }
 
@@ -74,18 +75,17 @@ export function freshFits(deck: Deck, cards: Card[], weights: Map<string, number
     // Over the deck's own per-card cap: not a reason to come back.
     const p = price?.(c);
     if (deck.budgetCard && p != null && p > deck.budgetCard) continue;
-    let points = 0;
-    let otag = false;
-    for (const f of new Set(featuresOf(c))) {
-      const n = weights.get(f);
-      if (!n) continue;
-      points += n;
-      if (f.startsWith('otag:')) otag = true;
-    }
-    if (!otag && otagHits.has(norm(c.name))) points += 2;
-    if (points >= tuning.returns.fitMin) out.push({ name: c.name, setName: c.setName, points, rank: c.edhrecRank ?? Infinity });
+    const why = fitWhy(c, weights);
+    let points = why.reduce((t, f) => t + (weights.get(f) ?? 0), 0);
+    if (!why.some((f) => f.startsWith('otag:')) && otagHits.has(norm(c.name))) points += 2;
+    if (points >= tuning.returns.fitMin) out.push({ name: c.name, setName: c.setName, points, why, rank: c.edhrecRank ?? Infinity });
   }
   return out.sort((a, b) => b.points - a.points || a.rank - b.rank).slice(0, tuning.returns.freshMax).map(({ rank: _r, ...f }) => f);
+}
+
+/** The deck's themes a card matches, strongest first (what "why it fits" shows). */
+export function fitWhy(c: Card, weights: Map<string, number>): string[] {
+  return [...new Set(featuresOf(c))].filter((f) => weights.get(f)).sort((a, b) => weights.get(b)! - weights.get(a)!);
 }
 
 /**

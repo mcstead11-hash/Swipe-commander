@@ -4,7 +4,7 @@ import { MoneyInput } from './MoneyInput';
 import { BudgetTracker } from './Budget';
 import { money } from '../engine/budget';
 import { guidedOn } from '../engine/checks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { spiceLevel } from '../engine/score';
@@ -40,7 +40,7 @@ function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) =>
   );
 }
 
-export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void }) {
+export function OverviewView({ onEditVision, onOpenStats, onReveal, swipeNew, onSwipeNewTaken }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void; swipeNew?: string[]; onSwipeNewTaken?: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, updateDeck, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
@@ -52,6 +52,14 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVi
   const [history, setHistory] = useState(false);
   const [fresh, setFresh] = useState<string[]>(); // swiping the new cards that fit (Overview > New for This Deck)
   const poolAdd = useStore((s) => s.poolAdd);
+  const loading = useStore((s) => s.loading);
+  // Home's "✨ N new" sheet > Swipe Them: once the deck has loaded, go straight to swiping those cards.
+  useEffect(() => {
+    if (!swipeNew?.length || !deck || loading) return;
+    onSwipeNewTaken?.();
+    void poolAdd(swipeNew);
+    setFresh(swipeNew);
+  }, [swipeNew, deck?.id, loading]);
   if (!deck || !stats) return null;
   if (fresh) {
     return (
