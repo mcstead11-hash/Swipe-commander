@@ -7,6 +7,15 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks',
+    items: [
+      'Browse Decks on Home: see what others forged for any commander, sorted by Top or New.',
+      'Publish a shared deck with a primer from Share Deck. It shows in Browse and on your @username profile.',
+      'Like decks you love and find them again under Liked.',
+      'Fork Deck copies someone\'s list into your decks so you can keep swiping on it.',
+    ],
+  },
+  {
     id: '2026-12-13', date: 'December 13, 2026', title: 'Share Your Decks',
     items: [
       'Share Deck makes a link and a picture to post (Deck > More, or Overview).',
