@@ -215,13 +215,14 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
               {cheat.partner && <div key={stamp} className="cheater-stamp">Cheater</div>}
             </div>
           )}
-          <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')}>
-            {cmdr && <>Build <b>{cmdr.name}</b>{duo && <> + <b>{partner!.name}</b></>} around <b className="accent">{theme}</b></>}
-          </div>
-          <button className="wheel-btn both" disabled={busy} onClick={() => rerollCommander(true)} aria-label="Spin both wheels" title="Reroll the commander and the theme">
-            <Icon name="dice" size={18} />Both
-          </button>
         </div>
+        <button className="wheel-btn both" disabled={busy} onClick={() => rerollCommander(true)} aria-label="Spin both wheels" title="Reroll the commander and the theme">
+          <Icon name="dice" size={18} />Both
+        </button>
+      </div>
+      {/* Full width under the wheels, so long names wrap here instead of squeezing between the wheels. */}
+      <div className={'challenge-prompt' + (!spinning && cmdr ? ' shown' : '')} aria-live="polite">
+        {cmdr && <>Build <b>{cmdr.name}</b>{duo && <> + <b>{partner!.name}</b></>} around <b className="accent">{theme}</b></>}
       </div>
       {zoom && <CardZoom card={zoom} onClose={() => setZoom(undefined)} />}
       {err && <div className="error">{err}</div>}

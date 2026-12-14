@@ -5,6 +5,18 @@ const N = 12; // segments on the wheel
 const SEG = 360 / N;
 
 const shorten = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+/**
+ * A slice label as one or two lines of at most n characters: long names (e.g. "Hakoda, Selfless Commander")
+ * break at a space onto a second line instead of being cut short; only a label too long for two lines is shortened.
+ */
+export function labelLines(s: string, n: number): string[] {
+  if (s.length <= n) return [s];
+  const words = s.split(' ');
+  let first = '';
+  while (words.length && (first ? first.length + 1 : 0) + words[0].length <= n) first += (first ? ' ' : '') + words.shift();
+  if (!first) return [shorten(s, n)]; // one very long word: no good break
+  return [first, shorten(words.join(' '), n)];
+}
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
 /** Every spin travels about this far (degrees) in tuning.challenge.wheel.spinMs. */
 const travel = () => 360 * tuning.challenge.wheel.turns;
@@ -177,7 +189,11 @@ export function Wheel({ side, label, value, decoys, spinId, waiting, onSpin, onL
               <g key={i}>
                 <path d={path} className={'wheel-seg' + (i % 2 ? ' alt' : '') + (i === win ? ' win' : '')} />
                 <text transform={`rotate(${mid}) translate(${R * 0.93} 0)${side === 'right' ? ' rotate(180)' : ''}`}
-                  textAnchor={side === 'right' ? 'start' : 'end'} dominantBaseline="middle" className="wheel-text">{shorten(t, maxChars)}</text>
+                  textAnchor={side === 'right' ? 'start' : 'end'} dominantBaseline="middle" className="wheel-text">
+                  {labelLines(t, maxChars).map((line, j, all) => (
+                    <tspan key={j} x={0} y={`${(j - (all.length - 1) / 2) * 1.15}em`}>{line}</tspan>
+                  ))}
+                </text>
               </g>
             );
           })}
