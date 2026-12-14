@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm i --no-save --no-package-lock playwright@1.49.1
+      - run: npm i --no-save --no-package-lock playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - name: Give the new build a minute to reach the CDN
         if: github.event_name == 'workflow_run'
