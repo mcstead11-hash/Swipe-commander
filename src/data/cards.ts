@@ -2,6 +2,7 @@ import type { Card, Color, Currency, Printing } from './types';
 import { tuning } from '../config/tuning';
 import { scryfallFetch, type FetchOpts } from './http';
 import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
+import { fromServerCache } from './serverCache';
 import { noteLowPrice } from '../engine/budget';
 
 /** Card database backed by Scryfall with an IndexedDB cache. */
@@ -404,7 +405,7 @@ export async function searchChecked(query: string, pages = 1, order = 'edhrec', 
     const m = await getCards(hit.names, opts);
     return { cards: hit.names.map((n) => m.get(norm(n))).filter(Boolean) as Card[], ok: true };
   }
-  return fetchSearch(key, query, pages, order, opts);
+  return fetchSearch(key, query, pages, order, opts, hit?.names);
 }
 
 /** Background refreshes already asked for this session (each runs once). */
@@ -415,7 +416,7 @@ function revalidate(key: string, run: () => Promise<unknown>) {
   run().catch(() => undefined).finally(() => { /* stays in the set: once per session is enough */ });
 }
 
-async function fetchSearch(key: string, query: string, pages: number, order: string, opts: FetchOpts): Promise<{ cards: Card[]; ok: boolean }> {
+async function fetchSearch(key: string, query: string, pages: number, order: string, opts: FetchOpts, stale?: string[]): Promise<{ cards: Card[]; ok: boolean }> {
   const out: Card[] = [];
   let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
   let complete = true; // false when a page failed: don't cache a partial answer for a day
@@ -431,12 +432,38 @@ async function fetchSearch(key: string, query: string, pages: number, order: str
       break;
     }
   }
+  // Scryfall didn't answer at all: an older saved answer beats nothing, then our server's copy (data/serverCache.ts).
+  // Background refreshes skip this: they only exist to replace an answer the screen already has.
+  if (!complete && !out.length && !opts.background) {
+    const fallback = await searchFallback(query, pages, order, stale, opts);
+    if (fallback.length) return { cards: fallback, ok: false };
+  }
   remember(out);
   if (out.length) await kvSetMany('cards', out.map((c) => [norm(c.name), c] as [string, Card]));
   if (complete) {
     await kvSet('meta', key, { at: Date.now(), names: out.map((c) => c.name) });
   }
   return { cards: out, ok: complete };
+}
+
+/** A failed search's stand-in: the saved answer however old, else the server copy of each page. */
+async function searchFallback(query: string, pages: number, order: string, stale: string[] | undefined, opts: FetchOpts): Promise<Card[]> {
+  if (stale?.length) {
+    const m = await getCards(stale, opts);
+    const cards = stale.map((n) => m.get(norm(n))).filter(Boolean) as Card[];
+    if (cards.length) return cards;
+  }
+  const out: Card[] = [];
+  let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
+  for (let p = 0; p < pages && url; p++) {
+    const json: any = await fromServerCache(url);
+    if (!json?.data) break;
+    out.push(...trimReal(json.data));
+    url = json.has_more && typeof json.next_page === 'string' ? json.next_page : null;
+  }
+  remember(out);
+  if (out.length) await kvSetMany('cards', out.map((c) => [norm(c.name), c] as [string, Card]));
+  return out;
 }
 
 /** Search words that mean Scryfall syntax ("t:creature", "mv<=2", "o:\"draw a card\"", "-is:reprint"). */

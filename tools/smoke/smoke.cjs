@@ -1,0 +1,99 @@
+// Post-deploy smoke test (Matt 2026-12-14): opens the live site like a new visitor on a phone,
+// starts a deck, goes through the deck direction, swipes a few cards, and fails if anything breaks
+// or hangs. Run by .github/workflows/smoke.yml after every deploy and once a day.
+//
+//   BASE_URL=https://getswipeforge.com/ node tools/smoke/smoke.cjs
+//   MOCK=/path/to/mock.cjs   use fake card sites (offline check of the script itself)
+//   SHOTS=dir                where screenshots go (default smoke-shots)
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const BASE = process.env.BASE_URL || 'https://getswipeforge.com/';
+const SHOTS = process.env.SHOTS || 'smoke-shots';
+const COMMANDER = process.env.COMMANDER || 'Meren';
+const SWIPES = 5;
+const WAIT_MS = 90_000; // longest any step may take before the run counts as hung
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
+  if (process.env.MOCK) await require(path.resolve(process.env.MOCK)).install(ctx);
+  // No guest account or activity log for the robot: it would show up in the insights as a real visitor.
+  await ctx.route(/supabase\.co\/(auth|rest)\/v1\//, (r) => r.abort());
+  const page = await ctx.newPage();
+  const problems = [];
+  page.on('pageerror', (e) => problems.push('Page error: ' + e.message));
+  const timings = {};
+  let step = 'start';
+  const t0 = Date.now();
+  const mark = (name) => { timings[name] = ((Date.now() - t0) / 1000).toFixed(1) + 's'; step = name; console.log(`ok  ${name.padEnd(22)} ${timings[name]}`); };
+  const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) }).catch(() => undefined);
+  const body = async () => (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  /** Wait until fn() is true, failing on a crash screen or after WAIT_MS. */
+  const until = async (what, fn, ms = WAIT_MS) => {
+    const start = Date.now();
+    for (;;) {
+      if (await fn()) return;
+      const text = await body();
+      if (/Something went wrong on this screen/.test(text)) throw new Error(`Crash screen while waiting for ${what}`);
+      if (Date.now() - start > ms) throw new Error(`Hung: ${what} not ready after ${ms / 1000}s. Screen says: ${text.slice(0, 300)}`);
+      await page.waitForTimeout(700);
+    }
+  };
+
+  try {
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await until('home screen', async () => /New Deck|Build My First Deck/.test(await body()) || (await page.getByText('Skip', { exact: true }).count()) > 0, 30_000);
+    const skipIntro = page.getByText('Skip', { exact: true }).first();
+    if (await skipIntro.count()) await skipIntro.click();
+    mark('home');
+
+    await page.getByText(/^(New Deck|Build My First Deck)$/).first().click();
+    await page.locator('input').first().fill(COMMANDER);
+    await until('commander search results', async () => (await page.locator('.pick-card').count()) > 0, 30_000);
+    await page.locator('.pick-card').first().click();
+    await page.getByRole('button', { name: 'Start Swiping' }).click();
+    mark('commander picked');
+
+    await until('goal step', async () => (await page.getByRole('button', { name: /^Next$/ }).count()) > 0, 30_000);
+    await page.getByRole('button', { name: /^Next$/ }).click();
+    await until('signpost cards', async () => (await page.locator('.direction-hit').count()) > 0);
+    mark('signposts shown');
+    await shot('1-signposts');
+
+    await page.locator('.direction-hit').first().click();
+    const skipRounds = page.getByRole('button', { name: /Skip Other Rounds/ });
+    if (await skipRounds.count()) await skipRounds.click();
+    await until('deck vision', async () => (await page.getByRole('button', { name: /Start Swiping/ }).count()) > 0, 30_000);
+    await page.getByRole('button', { name: /Start Swiping/ }).click();
+
+    const add = page.locator('button.round.yes');
+    await until('swipe feed', async () => (await add.count()) > 0 && !(await add.isDisabled()));
+    mark('feed loaded');
+    await shot('2-feed');
+
+    for (let i = 0; i < SWIPES; i++) {
+      const looksRight = page.getByRole('button', { name: 'Looks Right' });
+      if (await looksRight.count()) await looksRight.click();
+      await until(`card ${i + 1}`, async () => !(await add.isDisabled()), 30_000);
+      await add.click();
+      await page.waitForTimeout(500);
+    }
+    mark(`${SWIPES} cards added`);
+    if (/Something went wrong on this screen/.test(await body())) throw new Error('Crash screen after swiping');
+    await shot('3-after-swipes');
+    if (problems.length) throw new Error(problems.join(' | '));
+    console.log(`\nPASS ${BASE} in ${timings[step]}`);
+    fs.writeFileSync(path.join(SHOTS, 'result.json'), JSON.stringify({ ok: true, base: BASE, timings }, null, 2));
+    await browser.close();
+  } catch (e) {
+    await shot('zz-failure');
+    const msg = `FAIL at step after "${step}": ${e.message}${problems.length ? ' | ' + problems.join(' | ') : ''}`;
+    console.log('\n' + msg);
+    fs.writeFileSync(path.join(SHOTS, 'result.json'), JSON.stringify({ ok: false, base: BASE, step, error: msg, timings }, null, 2));
+    await browser.close();
+    process.exit(1);
+  }
+})();

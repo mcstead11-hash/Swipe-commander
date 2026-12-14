@@ -16,11 +16,13 @@ import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { FeedbackButton, FeedbackScreen } from './Feedback';
 import { notePlace } from '../engine/feedback';
+import { setErrorPlace } from '../engine/errorLog';
 import { Icon } from './Icons';
 import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
+import { useStuck } from './Loader';
 import { cutMode } from '../engine/cut';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
@@ -196,7 +198,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [deck?.id, stats?.price, screen]);
   useReshareOnLeave(screen === 'deck' ? deck : undefined);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
-  useEffect(() => { if (screen !== 'feedback') notePlace(screen === 'deck' ? `deck/${tab}` : screen); }, [screen, tab]);
+  useEffect(() => { const place = screen === 'deck' ? `deck/${tab}` : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab]);
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
   // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
   const full = !!deck && !!stats && deck.mode !== 'upgrade' && spellsFull(stats);
@@ -235,7 +237,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const quiet = screen === 'deck' && !!deck && tab === 'swipe';
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
-  if (!ready) return <div className="loading">Loading…</div>;
+  if (!ready) return <BootLoading />;
   const fab = intro ? <Lazy quiet><Intro onDone={closeIntro} /></Lazy> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
   if (screen === 'shared' && share)
@@ -299,5 +301,19 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       {search && <SearchSheet onClose={() => setSearch(false)} />}
       {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} />}
     </div>
+  );
+}
+
+/**
+ * The first "Loading…" while saved decks are read from the device. iPhone storage can stall until the
+ * page reloads, so after tuning.network.bootStuckMs it offers Reload (it never starts without your decks).
+ */
+function BootLoading() {
+  const [stuck] = useStuck('app start', undefined, tuning.network.bootStuckMs);
+  return (
+    <div className="loading"><div className="boot-loading">
+      <span>Loading…</span>
+      {stuck && <><span className="muted small">This is taking longer than usual.</span><button className="btn small" onClick={() => location.reload()}>Reload</button></>}
+    </div></div>
   );
 }

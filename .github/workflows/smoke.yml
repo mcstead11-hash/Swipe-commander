@@ -1,0 +1,80 @@
+name: Smoke test live site
+
+# After every deploy (and once a day), a phone-sized browser opens the live site, starts a deck,
+# goes through the deck direction and swipes a few cards (tools/smoke/smoke.cjs). A failure opens
+# a GitHub issue labeled smoke-test with the step that broke; the next pass closes it.
+
+on:
+  workflow_run:
+    workflows: ['Deploy to GitHub Pages']
+    types: [completed]
+  schedule:
+    - cron: '23 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_URL: ${{ vars.SITE_URL || 'https://getswipeforge.com/' }}
+      CARD_CACHE: https://dedbpjqrmpbtzoggmtdp.supabase.co/functions/v1/card-cache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save --no-package-lock playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - name: Give the new build a minute to reach the CDN
+        if: github.event_name == 'workflow_run'
+        run: sleep 75
+      - name: Keep the card cache warm (most-built commanders' EDHREC pages, at most once a day)
+        continue-on-error: true
+        run: curl -fsS -m 140 "$CARD_CACHE?warm=1" || true
+      - name: Card cache answers
+        continue-on-error: true
+        run: curl -fsS -m 30 -o /dev/null -w "card cache %{http_code} in %{time_total}s\n" "$CARD_CACHE?url=https%3A%2F%2Fjson.edhrec.com%2Fpages%2Fcommanders%2Fmeren-of-clan-nel-toth.json"
+      - name: Build a deck and swipe on the live site
+        id: smoke
+        run: node tools/smoke/smoke.cjs
+        env:
+          SHOTS: smoke-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-shots
+          path: smoke-shots
+          retention-days: 14
+      - name: Open or update the smoke-test issue
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let result = {};
+            try { result = JSON.parse(fs.readFileSync('smoke-shots/result.json', 'utf8')); } catch {}
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `The live smoke test failed.\n\n**${result.error || 'The run failed before the test finished.'}**\n\nSite: ${process.env.BASE_URL}\nTimings: \`${JSON.stringify(result.timings || {})}\`\nRun and screenshots: ${run}\n`;
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, labels: 'smoke-test', state: 'open' });
+            if (open.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });
+            else await github.rest.issues.create({ ...context.repo, title: 'Live smoke test failing', labels: ['smoke-test'], body });
+      - name: Close the smoke-test issue once it passes again
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, labels: 'smoke-test', state: 'open' });
+            for (const i of open) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body: `Passing again: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` });
+              await github.rest.issues.update({ ...context.repo, issue_number: i.number, state: 'closed' });
+            }
