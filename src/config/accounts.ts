@@ -27,7 +27,7 @@ export const accounts = {
   guests: true,
   /** Publish, Browse Decks, likes and @username profiles (supabase/migrations/20261213b_public_decks.sql).
    * Stays off until that migration is applied, so nothing points at server functions that aren't there yet. */
-  publicDecks: false,
+  publicDecks: true,
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
   /** Check for changes from other devices when the app comes back to the front, at most this often. */
