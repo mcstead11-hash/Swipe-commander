@@ -13,6 +13,7 @@ export const CHANGES: Release[] = [
       'Publish a shared deck with a primer from Share Deck. It shows in Browse and on your @username profile.',
       'Like decks you love and find them again under Liked.',
       'Fork Deck copies someone\'s list into your decks so you can keep swiping on it.',
+      'Fixed: opening a deck no longer sometimes shows "Nothing left in this feed" before its cards appear.',
     ],
   },
   {
