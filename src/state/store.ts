@@ -26,6 +26,7 @@ import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
+import { reportError, cleanMessage } from '../engine/errorLog';
 
 import { canHaveMany, maxCopies } from '../engine/copies';
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -297,7 +298,11 @@ export const useStore = create<Store>((set, get) => {
       // Whatever arrives later still lands in the feed.
       needPauperLegality(isPauper(d), d.commanders);
       clearTimeout(loadWatchdog);
-      loadWatchdog = setTimeout(() => { if (current() && get().loading) set({ loading: '', loadWarning: true, failedSources: [...failed] }); }, tuning.network.loadTimeoutMs);
+      loadWatchdog = setTimeout(() => {
+        if (!current() || !get().loading) return;
+        reportError('stuck', `Deck open still loading after ${Math.round(tuning.network.loadTimeoutMs / 1000)}s`, { place: 'openDeck', data: { step: get().loading, progress: Math.round(get().loadProgress * 100), failed: [...failed].join(','), commander: d.commanders.join(' + ').slice(0, 200) } });
+        set({ loading: '', loadWarning: true, failedSources: [...failed] });
+      }, tuning.network.loadTimeoutMs);
       try {
         const names = [...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name), ...(d.vision?.picks || [])];
         const db = await getCards(names);
@@ -316,7 +321,7 @@ export const useStore = create<Store>((set, get) => {
         step(gen, 'Gathering suggestions…');
         const results = await tracked(gen,
           sources.map(async (s) => {
-            try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; failed.add(s.id); return []; }
+            try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; failed.add(s.id); reportError('source', `${s.id}: ${cleanMessage(e)}`, { place: 'openDeck' }); return []; }
           }),
           0.15, 0.65,
         );
@@ -332,13 +337,17 @@ export const useStore = create<Store>((set, get) => {
         await getCards(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes']);
       } catch (e) {
         console.warn('deck load failed', e);
+        reportError('error', e, { place: 'openDeck' });
         sourceFailed = true;
       } finally {
         if (gen === loadGen) clearTimeout(loadWatchdog);
       }
       if (!current()) return abandon();
       if (scryfallFailures > failedBefore) failed.add('scryfall');
-      set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore, failedSources: [...failed] });
+      // Nothing at all came back: something failed even if no site said so. Offer Retry, never a silent empty feed.
+      const empty = !get().poolCards.length && !get().landCards.length;
+      if (empty) reportError('stuck', 'Deck opened with no cards to suggest', { place: 'openDeck', data: { failed: [...failed].join(','), commander: d.commanders.join(' + ').slice(0, 200) } });
+      set({ loading: '', loadProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
       get().refreshCombos();
       // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
       // Those printings carry their own prices, so the general cheapest-printing pass is skipped (it would only

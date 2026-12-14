@@ -1119,6 +1119,12 @@ export const tuning = {
     timeoutMs: 15_000, // a request that hasn't answered by then is dropped and retried (stalled phone connections otherwise hang for minutes)
     cacheTimeoutMs: 4_000, // the on-device card cache (IndexedDB) counts as a miss if it hasn't answered by then
     loadTimeoutMs: 45_000, // opening a deck stops showing the loader after this long and offers Retry (the load keeps going)
+    stuckAfterMs: 20_000, // any other loader (screens, signposts, profiles) offers Retry after this long (ui/Loader.tsx)
+    bootStuckMs: 10_000, // the app's first "Loading…" offers Reload after this long (saved decks are never touched)
+    // Our own copy of EDHREC pages and Scryfall searches (supabase/functions/card-cache): used only when the
+    // site itself fails, so a slow or down source never leaves the feed empty. '' turns it off.
+    serverCache: 'https://dedbpjqrmpbtzoggmtdp.supabase.co/functions/v1/card-cache',
+    serverCacheTimeoutMs: 12_000,
     // Moxfield blocks browser requests. Put a CORS proxy prefix here to
     // enable Moxfield link import (see proxy/worker.js), e.g.
     // 'https://your-worker.workers.dev/?url='. Pasting text always works.
@@ -1134,6 +1140,12 @@ export const tuning = {
     pictureMaxBytes: 1_100_000, // after shrinking; the worker allows up to 1.5 MB each
     trail: 4, // recent screens sent along ("deck/swipe > home > profile")
     errors: 3, // recent error messages sent along
+  },
+  /** Error reporting to Supabase (engine/errorLog.ts): admin-only insights.errors views. */
+  errorLog: {
+    perSession: 25, // most problems sent from one page load (each distinct one once)
+    maxMessage: 300, // characters (the table checks the same)
+    batchMs: 5_000, // wait to send a few together
   },
   /** Collection links (Profile > Collection). engine/collectionImport.ts */
   collectionImport: {
