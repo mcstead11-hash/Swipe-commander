@@ -1,6 +1,7 @@
 import type { CardSource, Candidate, SourceContext } from './types';
-import { getJson, fetchWithTimeout, withProxy } from '../data/http';
+import { fetchWithTimeout, withProxy } from '../data/http';
 import { kvGet, kvSet } from '../data/cache';
+import { fromServerCache } from '../data/serverCache';
 import { tuning } from '../config/tuning';
 import { isPauper } from '../engine/pauper';
 
@@ -31,16 +32,38 @@ export function readAverage(json: any): CommanderAverage | undefined {
   return { decks: Number(json.container?.json_dict?.card?.num_decks) || 0, lands: json.land, types, curve };
 }
 
+/**
+ * One EDHREC JSON page. 'missing' = EDHREC answered that there's no such page (a commander nobody
+ * has built yet). Throws when EDHREC couldn't be reached and our server copy hasn't got it either.
+ */
+async function edhrecJson(url: string): Promise<any | 'missing'> {
+  try {
+    const res = await fetchWithTimeout(url);
+    if (res.status === 404 || res.status === 403) return 'missing';
+    if (res.ok) return await res.json();
+  } catch { /* fall back below */ }
+  const copy = await fromServerCache<any>(url);
+  if (copy) return copy;
+  throw new Error('EDHREC unreachable');
+}
+
 async function loadPage(path: string): Promise<Page | null> {
   const key = 'edhrec:' + path;
   const hit = await kvGet<{ at: number; page: Page }>('meta', key);
   // An empty page (old wrong partner order) is fetched again; so is a commander page saved before the average was kept.
   if (hit && hit.page.cards.length && Date.now() - hit.at < 3 * 86400e3 && (hit.page.avg !== undefined || path.includes('/'))) return hit.page;
-  let json = await getJson<any>(BASE + path + '.json');
-  // Partner and background pages live under one name order; the other order answers with an empty page and a redirect.
-  const redirect = typeof json?.redirect === 'string' ? json.redirect.replace(/^\/?commanders\//, '').replace(/^\//, '') : '';
-  if (redirect && redirect !== path) json = await getJson<any>(BASE + redirect + '.json');
-  if (!json) return null;
+  let json: any;
+  try {
+    json = await edhrecJson(BASE + path + '.json');
+    // Partner and background pages live under one name order; the other order answers with an empty page and a redirect.
+    const redirect = typeof json?.redirect === 'string' ? json.redirect.replace(/^\/?commanders\//, '').replace(/^\//, '') : '';
+    if (redirect && redirect !== path) json = await edhrecJson(BASE + redirect + '.json');
+  } catch (e) {
+    // EDHREC is down and so is our copy: last time's page, however old, beats an empty feed.
+    if (hit?.page.cards.length) return hit.page;
+    throw e;
+  }
+  if (json === 'missing' || !json) return null;
   const lists: any[] = json.container?.json_dict?.cardlists || [];
   const seen = new Set<string>();
   const cards: Page['cards'] = [];
@@ -132,7 +155,7 @@ export const edhrecSource: CardSource = {
     const themeText = [ctx.deck.theme, ctx.deck.vision?.goal].filter(Boolean).join(' ');
     if (themeText) {
       for (const t of themeMatches(themeText, main.themes)) {
-        const page = await loadPage(`${slug}/${t.slug}`);
+        const page = await loadPage(`${slug}/${t.slug}`).catch(() => null);
         for (const c of page?.cards || []) {
           const cand = out.get(c.name) || { name: c.name, signals: {}, reasons: [] };
           cand.signals['edhrec.theme'] = Math.max(cand.signals['edhrec.theme'] || 0, c.inclusion);
@@ -143,7 +166,7 @@ export const edhrecSource: CardSource = {
       }
     }
     if (ctx.deck.budgetCard || ctx.deck.budgetDeck) {
-      const page = await loadPage(`${slug}/budget`);
+      const page = await loadPage(`${slug}/budget`).catch(() => null);
       for (const c of page?.cards || []) {
         const cand = out.get(c.name) || { name: c.name, signals: { 'edhrec.inclusion': c.inclusion }, reasons: [] };
         cand.signals['edhrec.budget'] = 1;

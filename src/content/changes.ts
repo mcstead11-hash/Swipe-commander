@@ -7,14 +7,19 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-14', date: 'December 14, 2026', title: 'Deck Reveals and Browse Decks',
+    id: '2026-12-14', date: 'December 14, 2026', title: 'Deck Reveals, Browse Decks and a Faster Start',
     items: [
       'Hit 100 cards and your deck gets a reveal: its game plan in plain words, its strongest cards and combos, and how it stacks up against a typical list for your commander. Share, Playtest or Publish from there, or see it again from Overview.',
+      'New decks start much faster: the first cards show while the rest load.',
+      'New Deck shows this week\'s popular commanders, so you can tap one instead of searching.',
       'Browse Decks on Home: see what others forged for any commander, sorted by Top or New.',
       'Publish a shared deck with a primer from Share Deck. It shows in Browse and on your @username profile.',
       'Like decks you love and find them again under Liked.',
       'Fork Deck copies someone\'s list into your decks so you can keep swiping on it.',
       'Fixed: opening a deck no longer sometimes shows "Nothing left in this feed" before its cards appear.',
+      'If EDHREC or Scryfall is slow or down, your feed now falls back to SwipeForge\'s own saved copy instead of coming up empty.',
+      'Anything that takes too long to load now offers Retry instead of spinning.',
+      'When something breaks, SwipeForge quietly sends an error report so it can be fixed before you have to report it.',
     ],
   },
   {

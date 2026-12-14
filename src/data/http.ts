@@ -19,22 +19,27 @@ export async function fetchWithTimeout(url: string, init?: RequestInit, ms = tun
   }
 }
 
-export type FetchOpts = { /** Background work (tagging the pool, budget prices) waits behind anything the screen is waiting on. */ background?: boolean };
+export type FetchOpts = {
+  /** Background work (tagging the pool, budget prices) waits behind anything the screen is waiting on. */
+  background?: boolean;
+  /** The first cards a new deck can show: goes ahead of everything else queued, so swiping starts while the rest loads. */
+  urgent?: boolean;
+};
 
 /**
- * Two lanes into one polite Scryfall queue. Requests run one at a time with
+ * Lanes into one polite Scryfall queue (urgent, foreground, background). Requests run one at a time with
  * the delay Scryfall asks for, and a waiting foreground request always goes
  * before any background one, so opening a deck never sits behind a hundred
  * queued pool-tagging searches from the last deck.
  */
-const lanes: { fg: (() => Promise<void>)[]; bg: (() => Promise<void>)[] } = { fg: [], bg: [] };
+const lanes: { now: (() => Promise<void>)[]; fg: (() => Promise<void>)[]; bg: (() => Promise<void>)[] } = { now: [], fg: [], bg: [] };
 let pumping = false;
 async function pump() {
   if (pumping) return;
   pumping = true;
   try {
     for (;;) {
-      const job = lanes.fg.shift() || lanes.bg.shift();
+      const job = lanes.now.shift() || lanes.fg.shift() || lanes.bg.shift();
       if (!job) break;
       await job();
     }
@@ -43,7 +48,7 @@ async function pump() {
   }
 }
 /** Requests waiting in each lane (tests and debugging). */
-export const scryfallQueued = () => ({ fg: lanes.fg.length, bg: lanes.bg.length });
+export const scryfallQueued = () => ({ now: lanes.now.length, fg: lanes.fg.length, bg: lanes.bg.length });
 
 /**
  * Scryfall's hard limits (scryfall.com/docs/api/rate-limits): card searches, collection, named and
@@ -100,7 +105,7 @@ export function scryfallFetch(url: string, init?: RequestInit, opts: FetchOpts =
       if (err) reject(err);
       else resolve(res!);
     };
-    (opts.background ? lanes.bg : lanes.fg).push(job);
+    (opts.urgent ? lanes.now : opts.background ? lanes.bg : lanes.fg).push(job);
     void pump();
   });
 }

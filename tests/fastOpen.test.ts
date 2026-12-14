@@ -10,7 +10,7 @@ afterEach(() => { globalThis.fetch = orig; vi.restoreAllMocks(); });
 tuning.network.retryBaseMs = 1;
 tuning.network.scryfallDelayMs = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const idle = async () => { for (let i = 0; i < 50 && (scryfallQueued().fg + scryfallQueued().bg); i++) await sleep(5); await sleep(120); for (let i = 0; i < 50 && (scryfallQueued().fg + scryfallQueued().bg); i++) await sleep(5); await sleep(80); };
+const idle = async () => { for (let i = 0; i < 50 && (scryfallQueued().now + scryfallQueued().fg + scryfallQueued().bg); i++) await sleep(5); await sleep(120); for (let i = 0; i < 50 && (scryfallQueued().now + scryfallQueued().fg + scryfallQueued().bg); i++) await sleep(5); await sleep(80); };
 const raw = (name: string) => ({ name, id: name, oracle_id: name, type_line: 'Creature — Elf', color_identity: ['G'], legalities: { commander: 'legal' }, rarity: 'common', prices: { usd: '1' } });
 
 describe('Scryfall rate limits', () => {

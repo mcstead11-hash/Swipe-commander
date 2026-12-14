@@ -6,7 +6,9 @@ import { changedDeckRows, cloudSettings, latestStamp, rowsToSnapshot, type DeckR
 import { useStore } from './store';
 import { mergeSnapshot, type Snap } from './sync';
 import { flushEvents, setEventSender, type AppEvent } from '../engine/events';
+import { flushErrors, setErrorSender, type ErrorReport } from '../engine/errorLog';
 import { cleanUsername, usernameProblem } from '../engine/username';
+import { fetchWithTimeout } from '../data/http';
 
 /**
  * Sign-in accounts. The app works fully signed out; signing in keeps decks and settings
@@ -40,7 +42,9 @@ const writeBook = (uid: string, b: Book) => { try { localStorage.setItem(bookKey
 let clientP: Promise<SupabaseClient> | undefined;
 function client(): Promise<SupabaseClient> {
   clientP ??= import('@supabase/supabase-js').then(({ createClient }) => {
-    const sb = createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    // Every request gives up after accounts.requestTimeoutMs, so Browse, profiles and sync can't hang on a stalled connection.
+    const timed: typeof fetch = (input, init) => (typeof input === 'string' || input instanceof URL ? fetchWithTimeout(String(input), init, accounts.requestTimeoutMs) : fetch(input, init));
+    const sb = createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: timed } });
     sb.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session) { if (synced()) onSignedOut(); return; }
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void onSignedIn(session.user);
@@ -106,6 +110,7 @@ async function onSignedIn(u: User) {
   started = u.id;
   if (!u.is_anonymous) void loadProfile(u.id);
   setEventSender(sendEvents);
+  setErrorSender(sendErrors);
   await syncAccount();
   watchChanges();
 }
@@ -113,6 +118,7 @@ async function onSignedIn(u: User) {
 function onSignedOut() {
   started = '';
   setEventSender(undefined);
+  setErrorSender(undefined);
   setTier('free');
   set({ status: 'signedOut', user: undefined, tier: 'free', syncedAt: undefined });
 }
@@ -382,6 +388,12 @@ async function sendEvents(batch: AppEvent[]) {
   if (error) throw error;
 }
 
+async function sendErrors(batch: ErrorReport[]) {
+  const sb = await client();
+  const { error } = await sb.from('app_errors').insert(batch.map((e) => ({ kind: e.kind, at: e.at, message: e.message, place: e.place, version: e.version, device: e.device, browser: e.browser, online: e.online, data: e.data })), { defaultToNull: false });
+  if (error) throw error;
+}
+
 let stateDirty = false;
 let watching = false;
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -411,6 +423,7 @@ function watchChanges() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
     void flushEvents();
+    void flushErrors();
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = undefined; void syncAccount(); }
   });
 }

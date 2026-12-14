@@ -1,17 +1,21 @@
+import { useEffect } from 'react';
 import { Icon } from './Icons';
+import { popularCommanders } from '../data/popular';
 
 /**
  * Get Started (Matt 2026-12-12): what Home shows someone who has never made a deck, in place of the usual hero and
  * quick actions. Says how a build goes, with the same three ways in.
  */
 export const STEPS: { title: string; body: string }[] = [
-  { title: 'Pick a commander', body: 'Any legendary creature, or spin a Challenge.' },
+  { title: 'Pick a commander', body: 'Tap a popular one or search any legendary creature.' },
   { title: 'Say what it should do', body: 'Optional. A few words or a theme.' },
   { title: 'Swipe', body: 'Right to add, left to skip. The feed learns as you go.' },
   { title: 'Finish and export', body: 'Fill the rest in one tap, then copy it to Moxfield or Archidekt.' },
 ];
 
 export function GetStarted({ onNew, onChallenge, onUpgrade }: { onNew: () => void; onChallenge: () => void; onUpgrade: () => void }) {
+  // Warm New Deck's popular commanders, so they're already there when Build My First Deck opens it.
+  useEffect(() => { void popularCommanders(); }, []);
   return (
     <section className="gs" aria-label="Get started">
       <div className="hm-hero gs-hero">
