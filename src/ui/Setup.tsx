@@ -17,6 +17,7 @@ import { ProfileImport } from './ProfileImport';
 import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
+import { popularCommanders } from '../data/popular';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
 export const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
@@ -25,8 +26,16 @@ const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.s
 /** How many card images to show in a picker's results. Fewer, bigger results read better than a long name list. */
 const PICK_RESULTS = 6;
 
-export function CardPicker({ label, value, onPick, query, keep }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string; keep?: (c: Card) => boolean }) {
+export function CardPicker({ label, value, onPick, query, keep, popular }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string; keep?: (c: Card) => boolean; popular?: boolean }) {
   const [q, setQ] = useState('');
+  // Before you type: a row of popular commanders to tap, for anyone who doesn't have a name in mind.
+  const [pop, setPop] = useState<Card[]>([]);
+  useEffect(() => {
+    if (!popular) return setPop([]);
+    let live = true;
+    void popularCommanders().then((cs) => { if (live) setPop(cs); });
+    return () => { live = false; };
+  }, [popular]);
   const [hits, setHits] = useState<string[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   // What the results below belong to, so "No Commanders Found" never shows for text still being looked up.
@@ -87,6 +96,18 @@ export function CardPicker({ label, value, onPick, query, keep }: { label: strin
             </button>
           ))}
         </div>
+      )}
+      {popular && typed.length < 2 && pop.length > 0 && (
+        <>
+          <div className="muted small picker-popular">Popular this week</div>
+          <div className="pick-grid popular">
+            {pop.map((c) => (
+              <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
+                <Pic src={c.images[0]} alt={c.name} loading="lazy" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />
+              </button>
+            ))}
+          </div>
+        </>
       )}
       {!query && hits.length > 0 && (
         <ul className="list">
@@ -309,7 +330,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
           {pk?.name && !second && (
             <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
