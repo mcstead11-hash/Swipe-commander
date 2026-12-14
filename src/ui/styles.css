@@ -1717,3 +1717,12 @@ button.combo-pill:active { transform: scale(.96); }
 .reveal-next .row .btn { flex: 1; }
 .reveal-keep { margin: 14px auto 0; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .reveal, .reveal *, .reveal-art img { animation: none !important; } }
+/* New cards that fit (Home "✨ N new" sheet + Overview): picture, set, why it fits. */
+.returns-fresh { flex-direction: column; align-items: stretch; }
+.returns-new { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.returns-card { display: flex; align-items: center; gap: 10px; width: 100%; background: none; color: var(--text); padding: 6px 0; text-align: left; border-bottom: 1px solid var(--hairline); }
+.returns-card .thumb { width: 48px !important; }
+.returns-noimg { display: block; width: 48px; aspect-ratio: 63 / 88; background: var(--panel); border-radius: 4px; }
+.returns-why { color: var(--accent-hi); }
+.returns-sheet { margin: 0; }
+.returns-sheet .row { margin: 6px 0 8px; }

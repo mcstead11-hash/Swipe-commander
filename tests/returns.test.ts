@@ -48,6 +48,8 @@ describe('New cards that fit', () => {
     const fits = freshFits(d, [justElf, off, justTokens, both], w, new Set());
     expect(fits.map((f) => f.name)).toEqual(['Elf Token Maker', 'Plain Elf']);
     expect(fits[0].points).toBe(3);
+    // Why it fits (shown on Home's "✨ N new" sheet and Overview): the deck's themes it matches, strongest first.
+    expect(fits[0].why).toEqual(['sub:elf', 'theme:tokens']);
   });
 
   it('an otag hit from the Scryfall search counts as a chosen theme', () => {

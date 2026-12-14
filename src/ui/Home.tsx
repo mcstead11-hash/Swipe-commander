@@ -51,7 +51,7 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void }) {
+export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview', swipeNew?: string[]) => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
@@ -81,7 +81,7 @@ export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpe
         <span className="deck-meta">
           {size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
-          <ReturnPills deck={d} onOpen={() => onOpen(d.id, size >= 100, 'overview')} />
+          <ReturnPills deck={d} onOpen={(names) => onOpen(d.id, size >= 100, 'overview', names)} />
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
@@ -115,7 +115,7 @@ export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpe
               <span className="deck-count">{resume.size}/100</span>
               <span className="deck-progress"><span style={{ width: `${resume.size}%` }} /></span>
               <Pills d={resume.d} />
-              <ReturnPills deck={resume.d} onOpen={() => onOpen(resume.d.id, false, 'overview')} />
+              <ReturnPills deck={resume.d} onOpen={(names) => onOpen(resume.d.id, false, 'overview', names)} />
             </span>
             <button className="btn hm-go" onClick={(e) => { e.stopPropagation(); onOpen(resume.d.id, false); }}>
               {resume.d.mode === 'upgrade' ? 'Keep Upgrading' : 'Keep Swiping'}<Icon name="chevron" size={18} />
