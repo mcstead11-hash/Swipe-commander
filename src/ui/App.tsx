@@ -22,6 +22,7 @@ import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
 import { cutMode } from '../engine/cut';
+import { revealDue } from '../engine/reveal';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
 import { shareRefOf, withoutShare, siteRoot, shortLink, type ShareRef } from '../engine/share';
@@ -44,6 +45,8 @@ const ChallengeScreen = lazyNamed(loadChallenge, 'ChallengeScreen');
 const ProfileScreen = lazyNamed(loadProfile, 'ProfileScreen');
 const CutView = lazyNamed(loadCut, 'CutView');
 const Intro = lazyNamed(loadIntro, 'Intro');
+const loadReveal = () => import('./Reveal');
+const RevealScreen = lazyNamed(loadReveal, 'RevealScreen');
 const loadShare = () => import('./Share');
 const SharedDeckScreen = lazyNamed(loadShare, 'SharedDeckScreen');
 const loadPublic = () => import('./Public');
@@ -141,7 +144,7 @@ export function App() {
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
-  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro]), []);
+  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal]), []);
   // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
   useEffect(() => keepPagePinned(), []);
@@ -220,6 +223,20 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const updateSettingsFn = useStore((s) => s.updateSettings);
   useEffect(() => { if (deck && stats && !cutting && deck.cutKept) updateDeck({ cutKept: undefined }); }, [cutting, deck?.id]);
 
+  // Finished-deck reveal: the swipe (or Finish, or last cut) that brings a build deck to exactly 100 shows it, once per
+  // deck. Opening a deck that's already done never does; Overview replays it.
+  const [reveal, setReveal] = useState(false);
+  const lastSize = useRef<{ id: string; size: number }>();
+  useEffect(() => {
+    if (!deck || !stats) return;
+    const prev = lastSize.current;
+    lastSize.current = { id: deck.id, size: stats.size };
+    if (!prev || prev.id !== deck.id) { setReveal(false); return; }
+    if (screen === 'deck' && revealDue(deck, stats, prev.size)) { setReveal(true); updateDeck({ revealSeen: Date.now() }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck?.id, stats?.size]);
+  useEffect(() => { if (screen !== 'deck') setReveal(false); }, [screen]);
+
   // First-run intro tiles: once for brand-new users (no decks yet), replayable from Profile.
   const [intro, setIntro] = useState(false);
   useEffect(() => {
@@ -288,7 +305,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
-        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} />}
+        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} />}
         </Lazy>
       </main>
       <nav className="tabbar">
@@ -297,6 +314,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}
+      {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} /></Lazy>}
       {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} />}
     </div>
   );

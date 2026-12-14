@@ -16,12 +16,26 @@ export function edhrecSlug(names: string[]): string {
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-interface Page { cards: { name: string; synergy: number; inclusion: number }[]; themes: { label: string; slug: string }[] }
+interface Page { cards: { name: string; synergy: number; inclusion: number }[]; themes: { label: string; slug: string }[]; avg?: CommanderAverage | null }
+
+/** The average deck for a commander on EDHREC: lands, card types and nonland curve (index 7 = 7+), over `decks` lists. */
+export interface CommanderAverage { decks: number; lands: number; types: Record<string, number>; curve: number[] }
+
+/** Read the average-deck numbers off a commander page's JSON (top-level type counts + panels.mana_curve). */
+export function readAverage(json: any): CommanderAverage | undefined {
+  if (!json || typeof json.land !== 'number') return undefined;
+  const types: Record<string, number> = {};
+  for (const k of ['creature', 'instant', 'sorcery', 'artifact', 'enchantment', 'planeswalker', 'battle']) if (typeof json[k] === 'number') types[k] = json[k];
+  const mc = json.panels?.mana_curve || {};
+  const curve = Array.from({ length: 8 }, (_, i) => Number(mc[i] ?? mc[String(i)] ?? 0) || 0);
+  return { decks: Number(json.container?.json_dict?.card?.num_decks) || 0, lands: json.land, types, curve };
+}
 
 async function loadPage(path: string): Promise<Page | null> {
   const key = 'edhrec:' + path;
   const hit = await kvGet<{ at: number; page: Page }>('meta', key);
-  if (hit && hit.page.cards.length && Date.now() - hit.at < 3 * 86400e3) return hit.page; // an empty page (old wrong partner order) is fetched again
+  // An empty page (old wrong partner order) is fetched again; so is a commander page saved before the average was kept.
+  if (hit && hit.page.cards.length && Date.now() - hit.at < 3 * 86400e3 && (hit.page.avg !== undefined || path.includes('/'))) return hit.page;
   let json = await getJson<any>(BASE + path + '.json');
   // Partner and background pages live under one name order; the other order answers with an empty page and a redirect.
   const redirect = typeof json?.redirect === 'string' ? json.redirect.replace(/^\/?commanders\//, '').replace(/^\//, '') : '';
@@ -39,7 +53,7 @@ async function loadPage(path: string): Promise<Page | null> {
     }
   }
   const themes = (json.panels?.taglinks || []).map((t: any) => ({ label: t.value, slug: t.slug }));
-  const page = { cards, themes };
+  const page: Page = { cards, themes, avg: path.includes('/') ? undefined : readAverage(json) ?? null };
   await kvSet('meta', key, { at: Date.now(), page });
   return page;
 }
@@ -82,6 +96,11 @@ async function loadPdhrec(slug: string, proxy: string): Promise<Page | null> {
   } catch {
     return null;
   }
+}
+
+/** EDHREC's average deck for these commanders (cached with the commander page), or null when it can't be read. */
+export async function commanderAverage(commanders: string[]): Promise<CommanderAverage | null> {
+  try { return (await loadPage(edhrecSlug(commanders)))?.avg ?? null; } catch { return null; }
 }
 
 const STOP = new Set(['want', 'deck', 'cards', 'card', 'that', 'this', 'with', 'into', 'more', 'less', 'lots', 'play', 'make', 'have', 'like', 'some', 'them', 'they', 'their', 'from', 'lean', 'just', 'game', 'games', 'good', 'really', 'should', 'would', 'every', 'turn', 'turns']);

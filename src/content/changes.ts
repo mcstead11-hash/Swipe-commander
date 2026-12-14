@@ -7,8 +7,9 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks',
+    id: '2026-12-14', date: 'December 14, 2026', title: 'Deck Reveals and Browse Decks',
     items: [
+      'Hit 100 cards and your deck gets a reveal: its game plan in plain words, its strongest cards and combos, and how it stacks up against a typical list for your commander. Share, Playtest or Publish from there, or see it again from Overview.',
       'Browse Decks on Home: see what others forged for any commander, sorted by Top or New.',
       'Publish a shared deck with a primer from Share Deck. It shows in Browse and on your @username profile.',
       'Like decks you love and find them again under Liked.',
