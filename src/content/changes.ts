@@ -7,8 +7,9 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-14', date: 'December 14, 2026', title: 'Browse Decks, New Cards and a Faster Start',
+    id: '2026-12-14', date: 'December 14, 2026', title: 'Deck Reveals, New Cards and a Faster Start',
     items: [
+      'Hit 100 cards and your deck gets a reveal: its game plan in plain words, its strongest cards and combos, and how it stacks up against a typical list for your commander. Share, Playtest or Publish from there, or see it again from Overview.',
       'New set cards that fit a deck show up on its Home row and in Overview. Tap Swipe Them to go through them.',
       'Cheaper Now: cards in your Maybe pile or Sideboard that dropped in price, with a quick Add.',
       'New decks start much faster: the first cards show while the rest load.',

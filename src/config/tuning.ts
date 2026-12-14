@@ -514,6 +514,24 @@ export const tuning = {
     thinBelow: 3, // a theme you chose with fewer cards than this is called out as still light
   },
 
+  // Finished-deck reveal (Matt 2026-12-14, engine/reveal.ts): once, when a build deck reaches 100 cards.
+  reveal: {
+    on: true,
+    themes: 4, // theme chips shown
+    stars: 5, // strongest cards shown
+    combos: 3, // infinite combos listed
+    planSteps: 3, // goal steps listed
+    // Strongest cards: Quality + Fit (both must be good), plus EDHREC synergy, combo pieces and top-theme cards.
+    synergyWeight: 3, comboBonus: 2, themeBonus: 1,
+    signatureSynergy: 0.35, // EDHREC synergy at which a card reads "Signature card for X"
+    pace: { fastBelow: 2.6, bigAbove: 3.5 }, // avg MV words
+    interaction: { plentyAt: 1.1, lightBelow: 0.7 }, // interaction vs its typical count
+    regularAt: 0.3, // in this share of the commander's EDHREC decks = a regular
+    ownBelow: 0.05, // under this share (or not listed) = your own pick
+    compareRoles: ['ramp', 'draw', 'removal', 'wipe'],
+    compare: { nearCount: 1, nearShare: 0.15, nearLands: 1, nearMv: 0.25 }, // within these = On Par
+  },
+
   steering: {
     halfLife: 3, // a swipe this many swipes ago counts half as much as the newest one
     window: 20, // swipes looked back at

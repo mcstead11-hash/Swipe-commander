@@ -34,6 +34,7 @@ export const HELP: HelpSection[] = [
       { q: 'Can I upgrade a deck I already have?', a: 'Yes. Paste a Moxfield or Archidekt link or a text list, pick what you want to change, and swipe through swaps.' },
       { q: 'How do I finish a deck quickly?', a: 'Finish My Deck fills the rest to 100, then lets you review, swap or undo. It shows up once a deck has 50 cards.' },
       { q: 'How do I get a deck out of SwipeForge?', a: 'Deck tab > More > Copy for Moxfield (or Archidekt). Paste it into the site\'s import box.' },
+      { q: 'What happens when my deck hits 100?', a: 'You get a reveal: the game plan, strongest cards and combos, and how it compares to a typical deck for your commander on EDHREC. Close it to keep tweaking. Overview > See Your Deck Reveal brings it back.' },
       { q: 'How do I share a deck?', a: 'Deck > More > Share Deck (or Overview) makes a link anyone can open, plus a picture to post. It stays up to date as you edit.' },
       { q: 'How do I publish a deck?', a: 'Signed in with a username, open Share Deck and turn on Show in Browse. Add a primer if you like. Decks stay private until you do.' },
       { q: 'Where can I see other people\'s decks?', a: 'Browse Decks on Home. Pick a commander, sort by Top or New, like decks, and Fork one to copy it into your decks and keep swiping.' },

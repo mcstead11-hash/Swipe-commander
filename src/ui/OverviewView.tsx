@@ -40,7 +40,7 @@ function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) =>
   );
 }
 
-export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () => void; onOpenStats: () => void }) {
+export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, updateDeck, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
@@ -84,6 +84,9 @@ export function OverviewView({ onEditVision, onOpenStats }: { onEditVision: () =
       </div>
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
         <button className="finish-banner" onClick={() => setFinishing(true)}>✨ Finish My Deck</button>
+      )}
+      {onReveal && stats.size === 100 && (
+        <button className="finish-banner" onClick={onReveal}>✨ See Your Deck Reveal</button>
       )}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
 

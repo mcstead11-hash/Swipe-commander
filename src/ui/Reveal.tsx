@@ -1,0 +1,146 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Card, Deck } from '../data/types';
+import type { DeckStats } from '../engine/stats';
+import { cached, shown } from '../data/cards';
+import { useStore } from '../state/store';
+import { buildReveal, diffWord, shortName } from '../engine/reveal';
+import { gradeCard, peerIndex } from '../engine/quality';
+import { commanderAverage, type CommanderAverage } from '../sources/edhrec';
+import { isPauper } from '../engine/pauper';
+import { tuning } from '../config/tuning';
+import { accounts } from '../config/accounts';
+import { ManaSymbol } from './Mana';
+import { CardImage } from './SwipeStack';
+import { Icon } from './Icons';
+import { ComboSheet } from './ComboSheet';
+import { lazyNamed, Lazy } from './lazy';
+
+const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
+const PlaytestSheet = lazyNamed(() => import('./Playtest'), 'PlaytestSheet');
+
+const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
+
+/**
+ * The finished-deck reveal (engine/reveal.ts): the payoff when a deck reaches 100. Full screen, one tap
+ * (✕, Keep Tweaking or Escape) closes it. Next steps: Share Deck, Playtest, Publish.
+ */
+export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: DeckStats; onClose: () => void }) {
+  const { baseline, identity, combos, pool, poolCards } = useStore();
+  const [avg, setAvg] = useState<CommanderAverage | null>();
+  const [sheet, setSheet] = useState<null | 'share' | 'playtest'>(null);
+  const [comboAt, setComboAt] = useState<number>();
+
+  useEffect(() => {
+    let live = true;
+    if (isPauper(deck)) { setAvg(null); return; }
+    commanderAverage(deck.commanders).then((a) => live && setAvg(a));
+    return () => { live = false; };
+  }, [deck.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !sheet && comboAt === undefined) onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose, sheet, comboAt]);
+
+  const r = useMemo(() => {
+    const peers = peerIndex(poolCards, pool);
+    return buildReveal({
+      deck, stats, baseline, identity, combos: combos.included, pool, avg,
+      grade: (c) => { try { return gradeCard(c, pool.get(c.name), deck, undefined, peers); } catch { return undefined; } },
+    });
+  }, [deck, stats, baseline, identity, combos.included, pool, poolCards, avg]);
+
+  const art = deck.commanders.map((n) => artOf(cached(n))).filter((u): u is string => !!u).slice(0, 2);
+  const who = shortName(deck.commanders);
+  const have = new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)]);
+  const from = [
+    r.compareFrom.edhrecDecks ? `Lands, curve and creatures: EDHREC's average of ${r.compareFrom.edhrecDecks.toLocaleString('en-US')} ${who} decks.` : '',
+    r.compareFrom.favorites ? 'Roles: your favorite decks.' : 'Roles: typical Commander counts.',
+  ].filter(Boolean).join(' ');
+
+  return (
+    <div className="reveal" role="dialog" aria-modal="true" aria-label="Your deck is done">
+      <div className="reveal-scroll">
+        <header className="reveal-hero">
+          <div className={'reveal-art' + (art.length > 1 ? ' two' : '')}>
+            {art.map((u) => <img key={u} src={u} alt="" />)}
+          </div>
+          <button className="reveal-x" onClick={onClose} aria-label="Close">✕</button>
+          <div className="reveal-title">
+            <div className="reveal-eyebrow">Deck Forged · 100 Cards</div>
+            <h2>{deck.name}</h2>
+            <div className="reveal-meta">
+              {identity.map((c) => <ManaSymbol key={c} s={c} />)}
+              <span>{isPauper(deck) ? 'Pauper Commander' : `Bracket ${deck.bracket} · ${tuning.brackets[deck.bracket]?.label ?? ''}`}</span>
+            </div>
+          </div>
+        </header>
+
+        <section className="reveal-sec reveal-plan">
+          <h5>The Plan</h5>
+          <p className="reveal-headline">{r.headline}</p>
+          {r.plan.length > 0 && (
+            <ul className="reveal-steps">
+              {r.plan.map((p) => (
+                <li key={p.text}><b>{p.role === 'finisher' ? 'Finish' : 'Engine'}</b> {p.text.charAt(0).toUpperCase() + p.text.slice(1)} <span className="muted">· {p.count ? `${p.count} card${p.count > 1 ? 's' : ''}` : 'no cards yet'}</span></li>
+              ))}
+            </ul>
+          )}
+          <ul className="reveal-lines">{r.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          {r.themes.length > 0 && (
+            <div className="reveal-themes">{r.themes.map((t) => <span key={t.key} className="reveal-chip">{t.label} <span className="n">{t.count}</span></span>)}</div>
+          )}
+        </section>
+
+        {r.stars.length > 0 && (
+          <section className="reveal-sec">
+            <h5>Strongest Cards</h5>
+            <div className="reveal-stars">
+              {r.stars.map((s, i) => (
+                <div key={s.card.name} className="reveal-star" style={{ animationDelay: `${0.12 + i * 0.07}s` }}>
+                  <CardImage card={s.card} zoom />
+                  <span className="small">{s.why}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {r.combos.length > 0 && (
+          <section className="reveal-sec">
+            <h5>Combos</h5>
+            <ul className="notes">{r.combos.map((c, i) => (
+              <li key={c.cards.join('+')}><button className="link combo-row" onClick={() => setComboAt(i)}>{c.cards.join(' + ')}{c.produces[0] ? `: ${c.produces[0]}` : ''} ›</button></li>
+            ))}</ul>
+          </section>
+        )}
+
+        <section className="reveal-sec">
+          <h5>Vs a Typical {who} Deck</h5>
+          <table className="reveal-compare">
+            <thead><tr><th /><th>Yours</th><th>Typical</th><th /></tr></thead>
+            <tbody>{r.compare.map((c) => (
+              <tr key={c.label}><td>{c.label}</td><td><b>{c.yours}</b></td><td className="muted">{c.typical}</td><td className={'diff ' + c.diff}>{diffWord(c.diff)}</td></tr>
+            ))}</tbody>
+          </table>
+          {r.edhrec && r.edhrec.total > 0 && (
+            <p className="reveal-edhrec"><b>{r.edhrec.regulars}</b> cards most {who} decks run.{r.edhrec.own > 0 && <> <b>{r.edhrec.own}</b> pick{r.edhrec.own > 1 ? 's' : ''} that {r.edhrec.own > 1 ? 'are' : 'is'} all yours.</>}</p>
+          )}
+          <p className="muted small">{avg === undefined ? 'Checking EDHREC…' : from}</p>
+        </section>
+
+        <section className="reveal-sec reveal-next">
+          <button className="btn wide reveal-share" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share Deck</button>
+          <div className="row">
+            <button className="btn ghost" onClick={() => setSheet('playtest')}>Playtest</button>
+            {accounts.publicDecks && <button className="btn ghost" onClick={() => setSheet('share')}>Publish</button>}
+          </div>
+          <button className="link reveal-keep" onClick={onClose}>Keep Tweaking</button>
+        </section>
+      </div>
+      {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
+      {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onClose={() => setSheet(null)} /></Lazy>}
+      {comboAt !== undefined && <ComboSheet combos={r.combos.slice(comboAt, comboAt + 1)} have={have} onClose={() => setComboAt(undefined)} />}
+    </div>
+  );
+}
