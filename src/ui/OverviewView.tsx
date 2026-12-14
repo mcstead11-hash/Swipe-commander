@@ -18,6 +18,8 @@ import { ComboChips } from './Setup';
 import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
 import { HistorySheet } from './History';
+import { ForThisDeck } from './Returns';
+import { SwipeView } from './SwipeView';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -48,7 +50,17 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVi
   const [why, setWhy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [history, setHistory] = useState(false);
+  const [fresh, setFresh] = useState<string[]>(); // swiping the new cards that fit (Overview > New for This Deck)
+  const poolAdd = useStore((s) => s.poolAdd);
   if (!deck || !stats) return null;
+  if (fresh) {
+    return (
+      <SwipeView
+        filter={{ kind: 'fresh', names: fresh }}
+        header={<div className="subhead"><button className="link" onClick={() => setFresh(undefined)}>‹ Overview</button><span>New Cards</span></div>}
+      />
+    );
+  }
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
@@ -77,6 +89,8 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVi
         <button className="finish-banner" onClick={onReveal}>✨ See Your Deck Reveal</button>
       )}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
+
+      <ForThisDeck deck={deck} stats={stats} onSwipeFresh={(names) => { void poolAdd(names); setFresh(names); }} />
 
       {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 

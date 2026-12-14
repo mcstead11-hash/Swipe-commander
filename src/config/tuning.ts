@@ -485,6 +485,27 @@ export const tuning = {
     landKeep: 1.7, // added to every land when the deck isn't over its land target, so spells come up first
   },
 
+  /**
+   * Reasons to come back (Matt 2026-12-14): new cards that fit a deck, and cards you want that got cheaper.
+   * Quiet pills on Home's deck rows and a "For This Deck" section on Overview (engine/returns.ts, state/returns.ts).
+   */
+  returns: {
+    newDays: 75, // a card counts as new for this many days after its first printing
+    freshPages: 2, // Scryfall pages of new cards per deck (175 each)
+    fitMin: 2, // theme points a new card needs: a chosen theme is 2 (starred 3), a theme the deck's cards lean on is 1
+    deckThemeShare: 0.08, // a theme the deck's own cards lean on: at least this share of its main cards...
+    deckThemeMin: 3, // ...and at least this many cards
+    deckOtags: 6, // most otag themes asked about per deck (one Scryfall search)
+    freshMax: 12, // new cards listed per deck at most
+    dropShare: 0.15, // a price drop is at least this share of the highest price seen...
+    dropMin: 0.5, // ...and at least this much money (in your currency)
+    dropWindowDays: 60, // the highest price is looked for this far back
+    dropsMax: 8, // price drops listed per deck at most
+    checkHours: 12, // a deck is checked again after this long (searches are cached for a day anyway)
+    homeDecks: 6, // Home checks this many most recently changed decks, one after another, in the background
+    minCards: 10, // decks with fewer main cards than this aren't checked (nothing to fit yet)
+  },
+
   halfway: {
     on: true,
     at: 0.5, // share of the spell slots (100 - commanders - land target) filled when it shows

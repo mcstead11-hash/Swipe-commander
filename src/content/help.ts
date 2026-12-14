@@ -45,6 +45,8 @@ export const HELP: HelpSection[] = [
       { q: 'Can I set a budget?', a: 'Yes, per card or per deck, under Advanced options when you start. Prices are each card\'s cheapest paper printing.' },
       { q: 'Does it know which cards I own?', a: 'Import your collection in Profile > My Cards & Decks > Collection. Stats > Value then shows what you own and what you\'re missing (with a list to copy), and the Deck tab gets Owned and Missing filters. Turn on Favor cards I own to see more of them in the feed.' },
       { q: 'Can I see price history?', a: 'Stats > Value shows what the deck is worth over time, and a card\'s details show how its price moved. Both start from when you first opened them here.' },
+      { q: 'Will it tell me about new cards for my decks?', a: 'Yes. When a new set has cards that fit a deck, its row on Home gets a ✨ pill and Overview shows them. Tap Swipe Them to go through them, best fit first.' },
+      { q: 'Does it tell me when cards get cheaper?', a: 'Yes. When a card in your Maybe pile or Sideboard (or one you don\'t own, with a collection) drops in price, Overview lists it under Cheaper Now, and the deck\'s Home row shows a ↓ pill.' },
       { q: 'Does it support Pauper Commander?', a: 'Yes. Turn it on in Advanced options when you start a deck.' },
     ],
   },

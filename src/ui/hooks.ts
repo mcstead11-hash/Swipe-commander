@@ -41,7 +41,8 @@ function recentFeatures(deck: Deck): string[][] {
   return out;
 }
 
-export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' };
+/** fresh = new cards that fit the deck (state/returns.ts), best first: Overview > New for This Deck > Swipe Them. */
+export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' } | { kind: 'fresh'; names: string[] };
 
 /**
  * Keeps the card on screen fixed until it's acted on, with a small buffer of
@@ -134,6 +135,7 @@ function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baselin
   const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
   let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
   if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
+  if (filter.kind === 'fresh') { const want = new Set(filter.names); cards = [...poolCards, ...landCards].filter((c) => want.has(c.name)); }
   // Main feed: past the spice share of off-theme staples, they drop in priority (same cap as Finish).
   const capped = filter.kind === 'main' && feedStaplesCapped(ctx, pool);
   const ctxM = { ...ctx, stapleCapped: capped, momentum: momentum(deck, cards) ?? null };
@@ -173,7 +175,7 @@ function useFeedInner(filter: FeedFilter) {
   const pin = useRef<Pin>(newPin());
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
-  const role = (filter as { role?: string }).role;
+  const role = (filter as { role?: string }).role ?? (filter.kind === 'fresh' ? filter.names.join('|') : undefined);
   const feedKey = feedKeyOf(filter);
   const key = deck ? deck.id + ':' + feedKey : '';
   const deps: unknown[] = [deck, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, role];
@@ -245,6 +247,8 @@ function useFeedInner(filter: FeedFilter) {
     };
     const pickAt = (taken: Set<string>, offset: number) => {
       const avail = ranked.filter((r) => !taken.has(r.card.name));
+      // New cards: a short list, best fit first, no exploring.
+      if (filter.kind === 'fresh') return avail.find((r) => valid(r.card.name))?.card.name;
       if (lands) {
         // Now and then a spell // land card (its own roll per swipe position, so undo lands on the same answer).
         if (mdfcs.length && seeded((n0 + offset + 1) * 31337 + 7)() < tuning.lands.mdfcTabShare) {

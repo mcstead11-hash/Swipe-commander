@@ -68,6 +68,8 @@ interface Actions {
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
   swipe(name: string, dir: SwipeDir, strong?: boolean): void;
+  /** Brings named cards into the open deck's pool (new cards that fit, from state/returns.ts) so a feed can rank them. */
+  poolAdd(names: string[]): Promise<void>;
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
   /** Takes every copy off the given board (default: the deck, else the Maybe Deck). */
   removeCard(name: string, board?: Board): void;
@@ -397,6 +399,12 @@ export const useStore = create<Store>((set, get) => {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
       const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'priceLog');
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
+    },
+
+    async poolAdd(names) {
+      const have = new Set([...get().poolCards, ...get().landCards].map((c) => c.name));
+      const todo = names.filter((n) => !have.has(n));
+      if (todo.length) await mergeCandidates(todo.map((name) => ({ name, signals: {}, reasons: ['New card'] })));
     },
 
     swipe(name, dir, strong = false) {
