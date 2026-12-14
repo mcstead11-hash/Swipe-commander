@@ -338,8 +338,13 @@ export const useStore = create<Store>((set, get) => {
               if (s.id === 'edhrec') {
                 signpostStep(0.35);
                 if (found.length) {
-                  void mergeCandidates(earlyCards(found), gen, { urgent: true })
-                    .then(() => { signpostStep(0.6); return mergeCandidates(found, gen, { urgent: true }); })
+                  // Both asked at once (the best 75 first in the queue), so their slow replies overlap.
+                  const early = earlyCards(found);
+                  const first = new Set(early.map((c) => c.name));
+                  void Promise.all([
+                    mergeCandidates(early, gen, { urgent: true }).then(() => signpostStep(0.6)),
+                    mergeCandidates(found.filter((c) => !first.has(c.name)), gen, { urgent: true }),
+                  ])
                     .then(() => {
                       if (!current()) return;
                       if (get().poolCards.length >= tuning.direction.earlyMinPool) set({ signpostsReady: true, signpostProgress: 1 });
