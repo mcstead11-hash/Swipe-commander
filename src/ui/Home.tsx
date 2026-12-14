@@ -14,6 +14,8 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { GetStarted } from './GetStarted';
 import { showGetStarted } from '../engine/intro';
+import { ReturnPills } from './Returns';
+import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
 const deckArts = (d: Deck) => d.commanders.map((n) => { const c = cached(n); return (c && isPauper(d) ? withPrint(c, c.pdhCmdrPrint) : c)?.images[0]?.replace('/normal/', '/art_crop/'); }).filter(Boolean) as string[];
@@ -49,7 +51,7 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean) => void }) {
+export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
@@ -61,6 +63,8 @@ export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpe
   const pickFilter = (f: Filter) => { setFilter(f); try { localStorage.setItem(FILTER_KEY, f); } catch { /* private mode */ } };
 
   const { resume, building, finished } = homeLists(decks);
+  // New cards that fit and price drops, checked quietly in the background (state/returns.ts).
+  useEffect(() => { if (decks.length) void checkHome(decks, settings); }, [decks.length]);
   // Every deck can be deleted, the one in the resume card too (it never appears in the list below).
   const deleteX = (d: Deck, className = '') => (
     <button className={'hm-x ' + className} onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label={`Delete ${d.name}`}>×</button>
@@ -77,6 +81,7 @@ export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpe
         <span className="deck-meta">
           {size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
+          <ReturnPills deck={d} onOpen={() => onOpen(d.id, size >= 100, 'overview')} />
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
@@ -110,6 +115,7 @@ export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpe
               <span className="deck-count">{resume.size}/100</span>
               <span className="deck-progress"><span style={{ width: `${resume.size}%` }} /></span>
               <Pills d={resume.d} />
+              <ReturnPills deck={resume.d} onOpen={() => onOpen(resume.d.id, false, 'overview')} />
             </span>
             <button className="btn hm-go" onClick={(e) => { e.stopPropagation(); onOpen(resume.d.id, false); }}>
               {resume.d.mode === 'upgrade' ? 'Keep Upgrading' : 'Keep Swiping'}<Icon name="chevron" size={18} />

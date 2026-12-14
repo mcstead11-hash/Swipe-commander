@@ -1662,3 +1662,15 @@ button.combo-pill:active { transform: scale(.96); }
 /* A loader that has been up too long offers Retry (ui/Loader.tsx). */
 .loader-stuck { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .boot-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+
+/* Reasons to come back (ui/Returns.tsx): new cards that fit, cards you want that got cheaper. Quiet on purpose. */
+.returns { margin: 14px 0 4px; }
+.returns-fresh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 12px; }
+.returns-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 200px; }
+.returns-drops { list-style: none; margin: 0; padding: 0; }
+.returns-drops li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--hairline); }
+.returns-name { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; text-align: left; background: none; color: var(--text); padding: 0; }
+.returns-name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: 600; }
+.returns-price { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 14px; }
+.returns-price s { margin-right: 4px; }
+.deck-pill.returns-pill { display: inline-flex; gap: 6px; color: var(--accent-hi); border-color: color-mix(in srgb, var(--accent) 40%, transparent); cursor: pointer; }
