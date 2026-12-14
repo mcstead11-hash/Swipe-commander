@@ -136,7 +136,7 @@ async function session(label: string, days: number, deckId?: string): Promise<st
   for (let quiet = 0; quiet < 6 && realNow() - t0 < sim(240_000);) {
     await sleep(sim(500));
     const q = http.scryfallQueued();
-    quiet = q.fg + q.bg === 0 && inflight === 0 && realNow() - lastReqAt > sim(2000) ? quiet + 1 : 0;
+    quiet = q.now + q.fg + q.bg === 0 && inflight === 0 && realNow() - lastReqAt > sim(2000) ? quiet + 1 : 0;
   }
   const bgDone = realNow();
   const secs = (ms: number) => (ms / SCALE / 1000).toFixed(1) + 's';

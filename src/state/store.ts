@@ -8,7 +8,8 @@ import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
-import { scryfallFailures } from '../data/http';
+import { scryfallFailures, type FetchOpts } from '../data/http';
+import { earlyCards } from '../engine/fastStart';
 import { sources } from '../sources';
 import type { Candidate, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
@@ -202,10 +203,10 @@ export const useStore = create<Store>((set, get) => {
     return Promise.all(tasks.map((t) => t.finally(() => progress(gen, from + ((to - from) * ++done) / tasks.length))));
   };
 
-  const mergeCandidates = async (cands: Candidate[], gen = loadGen) => {
+  const mergeCandidates = async (cands: Candidate[], gen = loadGen, fetchOpts: FetchOpts = {}) => {
     if (gen !== loadGen) return;
     const names = cands.map((c) => c.name);
-    const db = await getCards(names);
+    const db = await getCards(names, fetchOpts);
     // The deck was reopened (or another opened) while these cards were fetched: they belong to the old pool.
     if (gen !== loadGen) return;
     const pool = new Map(get().pool);
@@ -316,7 +317,13 @@ export const useStore = create<Store>((set, get) => {
         step(gen, 'Gathering suggestions…');
         const results = await tracked(gen,
           sources.map(async (s) => {
-            try { return await s.gather(ctx); } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; failed.add(s.id); return []; }
+            try {
+              const found = await s.gather(ctx);
+              // Fast start: the commander page's best cards go in the pool right away (ahead of the other
+              // searches), so the feed can show its first card while the rest of the pool keeps loading.
+              if (s.id === 'edhrec' && found.length) void mergeCandidates(earlyCards(found), gen, { urgent: true });
+              return found;
+            } catch (e) { console.warn('source failed', s.id, e); sourceFailed = true; failed.add(s.id); return []; }
           }),
           0.15, 0.65,
         );
