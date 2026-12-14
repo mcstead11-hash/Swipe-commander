@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fill, place } from '../src/ui/Wheel';
+import { fill, place, labelLines } from '../src/ui/Wheel';
 import { tuning } from '../src/config/tuning';
 
 const lower = (xs: string[]) => xs.map((x) => x.trim().toLowerCase());
@@ -31,5 +31,23 @@ describe('challenge wheel slices', () => {
   });
   it('a tiny pool (Partner with) still fills every slice', () => {
     expect(fill([], 'Pir')).toEqual(Array(12).fill('Pir'));
+  });
+});
+
+describe('wheel labels', () => {
+  it('keeps short labels on one line', () => {
+    expect(labelLines('Dragons', 16)).toEqual(['Dragons']);
+  });
+  it('breaks a long name at a space instead of cutting it short', () => {
+    expect(labelLines('Hakoda, Selfless Commander', 18)).toEqual(['Hakoda, Selfless', 'Commander']);
+  });
+  it('only shortens what does not fit on two lines', () => {
+    const lines = labelLines('Ishai, Ojutai Dragonspeaker of the Long Silent Mountain', 16);
+    expect(lines).toHaveLength(2);
+    expect(lines.every((l) => l.length <= 16)).toBe(true);
+    expect(lines[1].endsWith('…')).toBe(true);
+  });
+  it('shortens one very long word', () => {
+    expect(labelLines('Supercalifragilistic', 8)).toEqual(['Superca…']);
   });
 });
