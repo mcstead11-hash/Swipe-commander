@@ -504,7 +504,7 @@ export const tuning = {
     dropsMax: 8, // price drops listed per deck at most
     checkHours: 12, // a deck is checked again after this long (searches are cached for a day anyway)
     homeDecks: 6, // Home checks this many most recently changed decks, one after another, in the background
-    minCards: 10, // decks with fewer main cards than this aren't checked (nothing to fit yet)
+    minCards: 50, // decks with fewer main cards than this aren't checked or shown: their swipe feed is where new cards come up (Matt 2026-12-15: a 11-card deck said 12 new)
   },
 
   halfway: {
