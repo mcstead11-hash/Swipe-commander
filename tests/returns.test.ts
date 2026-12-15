@@ -136,7 +136,13 @@ describe('What still shows', () => {
     fresh: [{ name: 'New A', points: 2 }, { name: 'New B', points: 2 }, { name: 'New C', points: 2 }],
     drops: [{ name: 'Maybe X', board: 'maybe', was: 10, now: 6, day: '2026-12-01' }, { name: 'Gone', board: 'maybe', was: 10, now: 6, day: '2026-12-01' }],
   };
-  const d = deck({ cards: [entry('New A'), entry('Maybe X', 'maybe')], skipped: ['New B'] });
+  const filler = Array.from({ length: tuning.returns.minCards }, (_, i) => entry('Filler ' + i));
+  const d = deck({ cards: [entry('New A'), entry('Maybe X', 'maybe'), ...filler], skipped: ['New B'] });
+
+  it('a deck still near empty shows nothing (its swipe feed brings new cards)', () => {
+    const small = deck({ cards: [entry('New A'), entry('Maybe X', 'maybe')] });
+    expect(pending(small, r, new Set(), null, 'usd')).toEqual({ fresh: [], drops: [] });
+  });
 
   it('drops cards decided on since, dismissed ones, and drops on cards no longer wanted', () => {
     expect(pending(d, r, new Set(), null, 'usd')).toEqual({ fresh: [{ name: 'New C', points: 2 }], drops: [r.drops[0]] });
@@ -154,7 +160,7 @@ describe('What still shows', () => {
   });
 
   it('Home pills say how many, quietly', () => {
-    expect(pillText(pending(d, r, new Set(), null, 'usd'))).toEqual({ fresh: '1 new', drops: '1 cheaper' });
+    expect(pillText(pending(d, r, new Set(), null, 'usd'))).toEqual({ fresh: '1 new card', drops: '1 cheaper' });
     expect(pillText({ fresh: [], drops: [] })).toEqual({});
   });
 

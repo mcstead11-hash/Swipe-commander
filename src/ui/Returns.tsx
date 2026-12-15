@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Deck } from '../data/types';
 import type { DeckStats } from '../engine/stats';
 import { cached, getCards } from '../data/cards';
@@ -150,8 +151,9 @@ export function ReturnPills({ deck, onOpen }: { deck: Deck; onOpen: (swipeNew?: 
         </button>
       )}
       {sheet && (
-        // Taps inside the sheet must not reach the deck row behind it (which opens the deck).
-        <div onClick={(e) => e.stopPropagation()}>
+        // On document.body: inside the deck row, the row's styles and clipping broke the sheet on phones.
+        // Taps inside it must still not reach the deck row behind it (React bubbles through portals).
+        createPortal(<div onClick={(e) => e.stopPropagation()}>
           <Sheet onClose={close} title={openCard ? undefined : deck.name}>
             {openCard ? (
               <>
@@ -190,7 +192,7 @@ export function ReturnPills({ deck, onOpen }: { deck: Deck; onOpen: (swipeNew?: 
               </section>
             )}
           </Sheet>
-        </div>
+        </div>, document.body)
       )}
     </>
   );

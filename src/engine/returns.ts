@@ -135,7 +135,8 @@ export const freshKey = (name: string) => `fresh:${name}`;
 
 /** What's still worth showing: new cards not decided on since, drops on cards still wanted; nothing dismissed. */
 export function pending(deck: Deck, r: ReturnsResult | undefined, dismissed: Set<string>, collection: string[] | null, cur: Currency): { fresh: FreshCard[]; drops: PriceDrop[] } {
-  if (!r) return { fresh: [], drops: [] };
+  // A deck still near empty: its own feed is where new cards show up (and saved results from before this rule are hidden too).
+  if (!r || deck.cards.filter((c) => c.board === 'main').length < tuning.returns.minCards) return { fresh: [], drops: [] };
   const skip = decided(deck);
   const fresh = (r.v ?? 1) < FIT_VERSION ? [] : r.fresh.filter((f) => !skip.has(f.name) && !dismissed.has(freshKey(f.name)));
   const wanted = new Map(wantedCards(deck, collection).map((w) => [w.name, w.board]));
@@ -146,10 +147,10 @@ export function pending(deck: Deck, r: ReturnsResult | undefined, dismissed: Set
   return { fresh, drops };
 }
 
-/** Short pill text for Home: "3 new", "2 cheaper". */
+/** Short pill text for Home: "3 new cards", "2 cheaper". */
 export function pillText(p: { fresh: unknown[]; drops: unknown[] }): { fresh?: string; drops?: string } {
   return {
-    fresh: p.fresh.length ? `${p.fresh.length} new` : undefined,
+    fresh: p.fresh.length ? `${p.fresh.length} new ${p.fresh.length === 1 ? 'card' : 'cards'}` : undefined,
     drops: p.drops.length ? `${p.drops.length} cheaper` : undefined,
   };
 }
