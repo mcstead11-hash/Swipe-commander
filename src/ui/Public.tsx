@@ -9,7 +9,8 @@ import {
   type BrowseSort, type DeckMeta, type DeckTile, type MyShare, type PublicProfile,
 } from '../engine/publicDecks';
 import { Icon } from './Icons';
-import { SignInSheet } from './Account';
+import { SignInSheet, UsernameEditor } from './Account';
+import { useStore } from '../state/store';
 import { CardPicker, regularCommander } from './Setup';
 
 /**
@@ -50,6 +51,7 @@ export function PublishPanel({ deck }: { deck: Deck }) {
   const [note, setNote] = useState('');
   const [signIn, setSignIn] = useState(false);
   const closeSignIn = useCallback(() => setSignIn(false), []);
+  const updateDeck = useStore((s) => s.updateDeck);
 
   useEffect(() => {
     if (!accounts.publicDecks) return;
@@ -59,6 +61,7 @@ export function PublishPanel({ deck }: { deck: Deck }) {
       const s = readMyShare(raw) ?? null;
       setMine(s);
       setPrimer(s?.primer ?? '');
+      if (s && !!deck.published !== s.listed) updateDeck({ published: s.listed });
     }).catch(() => { if (live) setMine(null); });
     return () => { live = false; };
   }, [deck.id, deck.shareId]);
@@ -69,7 +72,7 @@ export function PublishPanel({ deck }: { deck: Deck }) {
     setBusy(true);
     try {
       const s = readMyShare(await (await acct()).publishDeck(deck.id, listed, text));
-      if (s) { setMine(s); setPrimer(s.primer ?? ''); }
+      if (s) { setMine(s); setPrimer(s.primer ?? ''); updateDeck({ published: s.listed }); }
       flash(listed !== mine.listed ? (listed ? 'Published' : 'Unpublished') : 'Saved');
     } catch (e) {
       flash(/username/.test(String(e)) ? 'Pick a username in Profile first.' : 'Couldn’t reach the server. Try again.');
@@ -84,7 +87,10 @@ export function PublishPanel({ deck }: { deck: Deck }) {
       {!member ? (
         <p className="muted small">Sign in to publish this deck in Browse. <button className="link small" onClick={() => setSignIn(true)}>Sign In</button></p>
       ) : !username ? (
-        <p className="muted small">Pick a username in Profile to publish this deck.</p>
+        <>
+          <p className="muted small">Pick a username to publish this deck. It shows as the builder in Browse.</p>
+          <UsernameEditor startOpen />
+        </>
       ) : (
         <>
           <label className="toggle">

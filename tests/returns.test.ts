@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards, cached } from '../src/data/cards';
 import { tuning } from '../src/config/tuning';
-import { dropKey, freshFits, freshKey, isFresh, newCardsQuery, otagThemes, pending, pillText, priceDrop, themeWeights, wantedCards, type ReturnsResult } from '../src/engine/returns';
+import { FIT_VERSION, dropKey, freshFits, freshKey, isFresh, newCardsQuery, otagThemes, pending, pillText, priceDrop, themeWeights, wantedCards, type ReturnsResult } from '../src/engine/returns';
 import type { PriceRow } from '../src/data/priceHistory';
 import type { DeckCard } from '../src/data/types';
 import { HELP } from '../src/content/help';
 import { CHANGES } from '../src/content/changes';
 import { card, deck } from './fixtures';
+import { addCardOtags } from '../src/engine/roles';
 
 const tokens = (name: string, p = {}) => card(name, { typeLine: 'Sorcery', oracle: 'Create a 1/1 green Saproling creature token.', identity: ['G'], ...p });
 const elf = (name: string, p = {}) => card(name, { typeLine: 'Creature — Elf', oracle: 'Vigilance', identity: ['G'], ...p });
@@ -28,6 +29,24 @@ describe('What a deck is about (theme points)', () => {
     expect(w.get('theme:artifacts')).toBeUndefined();
     expect(w.get('theme:tokens')).toBe(1); // 12 of 32 cards make tokens
     expect(otagThemes(w)).toEqual(['sacrifice-outlet']);
+  });
+
+  it('role tags every deck has (removal, mana rocks, cantrips) are not themes it leans on; real mechanics are', () => {
+    // Matt 2026-12-15: two decks showed "12 new" because any new removal or ramp spell "fit".
+    const removal = Array.from({ length: 6 }, (_, i) => card('Zap ' + i, { typeLine: 'Instant', oracle: 'Destroy target creature.', identity: ['G'] }));
+    const outlets = Array.from({ length: 6 }, (_, i) => card('Altar ' + i, { typeLine: 'Artifact', oracle: 'Sacrifice a creature: Scry 1.', identity: [] }));
+    seedCards([...removal, ...outlets]);
+    for (const c of removal) addCardOtags(c.name, ['spot-removal']);
+    for (const c of outlets) addCardOtags(c.name, ['sacrifice-outlet']);
+    const d = deck({ cards: [...removal, ...outlets, ...deckPlain].map((c) => entry(c.name)) });
+    const w = themeWeights(d, cached);
+    expect(w.get('otag:spot-removal')).toBeUndefined();
+    expect(w.get('otag:sacrifice-outlet')).toBe(1);
+    // A lean (1 point) isn't asked about in the otag search, where a hit is worth 2.
+    expect(otagThemes(w)).toEqual([]);
+    const newZap = card('New Zap', { typeLine: 'Instant', oracle: 'Destroy target creature.', identity: ['G'] });
+    addCardOtags('New Zap', ['spot-removal']);
+    expect(freshFits(d, [newZap], w, new Set()).length).toBe(0);
   });
 
   it('a theme only a couple of cards have is not what the deck is about', () => {
@@ -113,7 +132,7 @@ describe('Price drops', () => {
 
 describe('What still shows', () => {
   const r: ReturnsResult = {
-    at: 0, cur: 'usd',
+    at: 0, cur: 'usd', v: FIT_VERSION,
     fresh: [{ name: 'New A', points: 2 }, { name: 'New B', points: 2 }, { name: 'New C', points: 2 }],
     drops: [{ name: 'Maybe X', board: 'maybe', was: 10, now: 6, day: '2026-12-01' }, { name: 'Gone', board: 'maybe', was: 10, now: 6, day: '2026-12-01' }],
   };
@@ -145,6 +164,13 @@ describe('What still shows', () => {
     expect(isFresh({ ...r, at: now - 1000 }, 'eur', now)).toBe(false);
     expect(isFresh({ ...r, at: now - (tuning.returns.checkHours + 1) * 3600e3 }, 'usd', now)).toBe(false);
     expect(isFresh(undefined, 'usd', now)).toBe(false);
+  });
+
+  it('results judged by an older fit rule show no new cards and are checked again', () => {
+    const old = { ...r, v: undefined };
+    expect(pending(d, old, new Set(), null, 'usd').fresh).toEqual([]);
+    expect(pending(d, old, new Set(), null, 'usd').drops.length).toBe(1);
+    expect(isFresh({ ...old, at: 1 }, 'usd', 2)).toBe(false);
   });
 });
 

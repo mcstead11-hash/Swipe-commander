@@ -160,6 +160,8 @@ export interface Deck {
   importRead?: string[];
   /** Short id of this deck's public share link (?d=<id>), once shared (engine/share.ts). */
   shareId?: string;
+  /** Published in Browse and on the owner's @username (the server is the truth; this mirrors it for Home's Public pill). */
+  published?: boolean;
   revealSeen?: number; // when the finished-deck reveal was shown (engine/reveal.ts), so it shows once per deck
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   /** Deck value by day (engine/collection.ts notePoint), saved while the deck is open. */
