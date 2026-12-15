@@ -5,7 +5,7 @@ import { cached, getCards, norm, refreshLowPrices, searchChecked } from '../data
 import { kvGetMany, kvSet } from '../data/cache';
 import { priceHistory } from '../data/priceHistory';
 import { priceOf } from '../engine/budget';
-import { freshFits, isFresh, newCardsQuery, otagThemes, pending, priceDrop, themeWeights, wantedCards, type PriceDrop, type ReturnsResult } from '../engine/returns';
+import { FIT_VERSION, freshFits, isFresh, newCardsQuery, otagThemes, pending, priceDrop, themeWeights, wantedCards, type PriceDrop, type ReturnsResult } from '../engine/returns';
 
 /**
  * New cards that fit a deck, and cards you want that got cheaper (engine/returns.ts). Each deck's last
@@ -93,7 +93,7 @@ async function run(deck: Deck, settings: Settings, force: boolean): Promise<void
   const freshOk = base.ok && hits.ok;
   const fresh = freshOk
     ? freshFits(deck, [...base.cards, ...hits.cards], weights, new Set(hits.cards.map((c) => norm(c.name))), (c) => priceOf(c, cur))
-    : old?.fresh ?? [];
+    : (old?.v ?? 1) >= FIT_VERSION ? old!.fresh : [];
 
   // Price drops on cards you want: price them (at most weekly) so the history has today's price, then compare.
   const wanted = wantedCards(deck, collectionOf(settings));
@@ -106,7 +106,7 @@ async function run(deck: Deck, settings: Settings, force: boolean): Promise<void
     drops.sort((a, b) => (b.was - b.now) - (a.was - a.now));
   }
 
-  const result: ReturnsResult = { at: freshOk ? Date.now() : old?.at ?? 0, cur, fresh, drops };
+  const result: ReturnsResult = { at: freshOk ? Date.now() : old?.at ?? 0, cur, fresh, drops, v: freshOk ? FIT_VERSION : old?.v };
   useReturns.setState({ byDeck: { ...useReturns.getState().byDeck, [deck.id]: result } });
   try { await kvSet('meta', KEY(deck.id), result); } catch { /* storage full: shown this visit only */ }
 }

@@ -36,7 +36,7 @@ export const HELP: HelpSection[] = [
       { q: 'How do I get a deck out of SwipeForge?', a: 'Deck tab > More > Copy for Moxfield (or Archidekt). Paste it into the site\'s import box.' },
       { q: 'What happens when my deck hits 100?', a: 'You get a reveal: the game plan, strongest cards and combos, and how it compares to a typical deck for your commander on EDHREC. Close it to keep tweaking. Overview > See Your Deck Reveal brings it back.' },
       { q: 'How do I share a deck?', a: 'Deck > More > Share Deck (or Overview) makes a link anyone can open, plus a picture to post. It stays up to date as you edit.' },
-      { q: 'How do I publish a deck?', a: 'Signed in with a username, open Share Deck and turn on Show in Browse. Add a primer if you like. Decks stay private until you do.' },
+      { q: 'How do I publish a deck?', a: 'Sign in, open Share Deck, pick a username there if you have none yet, then turn on Show in Browse. Add a primer if you like. Decks stay private until you do, and published ones get a Public pill on Home.' },
       { q: 'Where can I see other people\'s decks?', a: 'Browse Decks on Home. Pick a commander, sort by Top or New, like decks, and Fork one to copy it into your decks and keep swiping.' },
       { q: 'Can I undo a big change to a deck?', a: 'Overview > Version History shows what changed and when. Restore any older version.' },
       { q: 'Can I tag cards or keep a sideboard?', a: 'Tap a card on the Deck tab to add your own tags (the first is its category) or move it to the Sideboard or Maybe. View Options > Group By Tags sorts by them, and #tag in the filter finds them.' },

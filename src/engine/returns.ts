@@ -6,6 +6,7 @@ import { formatQuery } from './pauper';
 import { companionQuery } from './companion';
 import { featuresOf } from './roles';
 import { isMechanic } from './score';
+import { isVisionTheme } from './direction';
 
 /**
  * Reasons to come back (Matt 2026-12-14): new cards that fit a deck, and cards you want that got cheaper.
@@ -15,7 +16,10 @@ import { isMechanic } from './score';
 /** why: the deck's themes the card matches, strongest first (feature keys; older saved results have none). */
 export interface FreshCard { name: string; setName?: string; points: number; why?: string[] }
 export interface PriceDrop { name: string; board: Board; was: number; now: number; day: string }
-export interface ReturnsResult { at: number; cur: Currency; fresh: FreshCard[]; drops: PriceDrop[] }
+/** v: how new cards were judged (FIT_VERSION); results from an older rule are checked again and their new cards not shown. */
+export interface ReturnsResult { at: number; cur: Currency; fresh: FreshCard[]; drops: PriceDrop[]; v?: number }
+/** 2 (2026-12-15): role tags (removal, ramp, cantrips) stopped counting as themes a deck leans on. */
+export const FIT_VERSION = 2;
 
 const DAY = 86400e3;
 export const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -28,7 +32,9 @@ export function newCardsQuery(identity: Color[], deck: Pick<Deck, 'format' | 'co
 
 /**
  * What the deck is about, as theme points: chosen vision themes and goal mechanics are 2 (starred 3),
- * a theme its own cards lean on is 1. Off themes count for nothing.
+ * a theme its own cards lean on is 1. Off themes count for nothing. A lean only counts when it's a real
+ * deck direction (isVisionTheme): every deck has a few removal spells, mana rocks and cantrips, and those
+ * tags made any new removal or ramp spell "fit" (Matt 2026-12-15: two decks showed the 12-card cap).
  */
 export function themeWeights(deck: Deck, lookup: (n: string) => Card | undefined): Map<string, number> {
   const w = new Map<string, number>();
@@ -47,13 +53,16 @@ export function themeWeights(deck: Deck, lookup: (n: string) => Card | undefined
     for (const f of new Set(featuresOf(c))) if (f.startsWith('theme:') || f.startsWith('otag:')) counts.set(f, (counts.get(f) ?? 0) + 1);
   }
   const need = Math.max(tuning.returns.deckThemeMin, main.length * tuning.returns.deckThemeShare);
-  for (const [f, n] of counts) if (n >= need) put(f, 1);
+  for (const [f, n] of counts) if (n >= need && isVisionTheme(f)) put(f, 1);
   return w;
 }
 
-/** The deck's otag themes, strongest first, for one Scryfall otag search (cards whose otags aren't known on this device yet). */
+/**
+ * The deck's chosen otag themes (2+ points), strongest first, for one Scryfall otag search (cards whose otags
+ * aren't known on this device yet). A hit there is worth 2, so a theme the deck only leans on (1) isn't asked.
+ */
 export function otagThemes(weights: Map<string, number>, max = tuning.returns.deckOtags): string[] {
-  return [...weights].filter(([f]) => f.startsWith('otag:')).sort((a, b) => b[1] - a[1]).slice(0, max).map(([f]) => f.slice(5));
+  return [...weights].filter(([f, n]) => f.startsWith('otag:') && n >= 2).sort((a, b) => b[1] - a[1]).slice(0, max).map(([f]) => f.slice(5));
 }
 
 /** Cards already decided on in this deck (in any board, skipped) or its commanders: never offered as new. */
@@ -128,7 +137,7 @@ export const freshKey = (name: string) => `fresh:${name}`;
 export function pending(deck: Deck, r: ReturnsResult | undefined, dismissed: Set<string>, collection: string[] | null, cur: Currency): { fresh: FreshCard[]; drops: PriceDrop[] } {
   if (!r) return { fresh: [], drops: [] };
   const skip = decided(deck);
-  const fresh = r.fresh.filter((f) => !skip.has(f.name) && !dismissed.has(freshKey(f.name)));
+  const fresh = (r.v ?? 1) < FIT_VERSION ? [] : r.fresh.filter((f) => !skip.has(f.name) && !dismissed.has(freshKey(f.name)));
   const wanted = new Map(wantedCards(deck, collection).map((w) => [w.name, w.board]));
   const drops = r.cur !== cur ? [] : r.drops
     .filter((d) => wanted.has(d.name) && !dismissed.has(dropKey(d)))
@@ -146,4 +155,4 @@ export function pillText(p: { fresh: unknown[]; drops: unknown[] }): { fresh?: s
 }
 
 /** Saved results are checked again after tuning.returns.checkHours, or right away if the currency changed. */
-export const isFresh = (r: ReturnsResult | undefined, cur: Currency, now = Date.now()) => !!r && r.cur === cur && now - r.at < tuning.returns.checkHours * 3600e3;
+export const isFresh = (r: ReturnsResult | undefined, cur: Currency, now = Date.now()) => !!r && r.cur === cur && (r.v ?? 1) >= FIT_VERSION && now - r.at < tuning.returns.checkHours * 3600e3;

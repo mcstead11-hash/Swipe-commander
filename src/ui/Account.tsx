@@ -264,10 +264,13 @@ function UsernameNote({ check }: { check: Check }) {
   return <span className="small warn">{check.msg}</span>;
 }
 
-/** Signed-in Profile: your @username, tap to change it. Google and Discord users pick one here. */
-function UsernameEditor() {
+/**
+ * Signed-in Profile: your @username, tap to change it. Google and Discord users pick one here.
+ * The Share sheet's Publish uses it too (startOpen), so a missing username isn't a dead end there.
+ */
+export function UsernameEditor({ startOpen = false }: { startOpen?: boolean }) {
   const current = useAccount((s) => s.user?.username);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startOpen && !current);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -292,7 +295,7 @@ function UsernameEditor() {
       {msg ? <span className="small warn">{msg}</span> : changed ? <UsernameNote check={check} /> : null}
       <div className="row wrap account-actions">
         <button className="btn small" type="submit" disabled={busy || !changed || check.state !== 'free'}>{busy ? 'One Sec…' : 'Save'}</button>
-        <button className="btn ghost small" type="button" onClick={() => setEditing(false)}>Cancel</button>
+        {!startOpen && <button className="btn ghost small" type="button" onClick={() => setEditing(false)}>Cancel</button>}
       </div>
     </form>
   );
