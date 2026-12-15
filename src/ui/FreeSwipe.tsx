@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../state/store';
+import { syntaxSearch, cached, getCards, isSyntaxQuery } from '../data/cards';
+import { plainToScryfall, colorScope, saveCard } from '../engine/freeSwipe';
+import type { Board, Card, Color, Deck } from '../data/types';
+import { SwipeStack, KeyHint, swipeVia, useLongPress } from './SwipeStack';
+import { Sheet, CardDetails } from './Sheets';
+import { Cap } from './SwipeView';
+import { ManaCost, ManaSymbol } from './Mana';
+import { Icon } from './Icons';
+import { deckSize } from './Home';
+
+/** Plain-word searches to try (tap one). */
+export const FREE_EXAMPLES = ['Blue mana rocks', 'Cheap green removal', 'Black sacrifice outlets', 'Elves', 'Red token makers under $2', 'Instant card draw'];
+const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
+const COLOR_NAME: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+/** Fetch the next page when this many cards are left. */
+const REFILL_AT = 8;
+
+type Step = { name: string; dir: 'right' | 'left' };
+
+/**
+ * Free Swipe: swipe through any search without a deck. Right saves a card, left skips it. Saved cards
+ * wait in Saved until you send them to a deck or its Maybe pile.
+ */
+export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
+  const settings = useStore((s) => s.settings);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const saved = settings.freeSaved || [];
+  const [text, setText] = useState(settings.freeLast?.q || '');
+  const [colors, setColors] = useState<Color[]>(settings.freeLast?.colors || []);
+  const [run, setRun] = useState<{ q: string; colors: Color[] } | undefined>(settings.freeLast);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [i, setI] = useState(0);
+  const [found, setFound] = useState<{ total: number; more: boolean; page: number; error?: string; warning?: string }>();
+  const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [details, setDetails] = useState(false);
+  const [savedOpen, setSavedOpen] = useState(false);
+  const gen = useRef(0);
+
+  const query = run ? plainToScryfall(run.q) : '';
+  const scope = ['f:commander', 'game:paper', colorScope(run?.colors || [])].filter(Boolean).join(' ');
+
+  const fetchPage = async (page: number) => {
+    if (!query) return;
+    const g = gen.current;
+    setBusy(true);
+    const r = await syntaxSearch(query, scope, page);
+    if (g !== gen.current) return;
+    setBusy(false);
+    setFound({ total: r.total, more: !!r.more, page, error: r.error, warning: r.warning });
+    const have = new Set(useStore.getState().settings.freeSaved || []);
+    setCards((prev) => {
+      const seen = new Set(prev.map((c) => c.name));
+      return [...prev, ...r.cards.filter((c) => !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
+    });
+  };
+
+  // A new search starts a fresh feed.
+  useEffect(() => {
+    gen.current++;
+    setCards([]); setI(0); setSteps([]); setFound(undefined);
+    if (query) void fetchPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, scope]);
+  // Near the end of a page: load the next one.
+  useEffect(() => {
+    if (!busy && found?.more && cards.length - i <= REFILL_AT) void fetchPage(found.page + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i, cards.length, found?.more, busy]);
+
+  const go = (q = text, c = colors) => {
+    const next = { q: q.trim(), colors: c };
+    setText(next.q);
+    setRun(next.q ? next : undefined);
+    updateSettings({ freeLast: next.q ? next : undefined });
+  };
+  const toggleColor = (c: Color) => {
+    const next = colors.includes(c) ? colors.filter((x) => x !== c) : COLORS.filter((x) => x === c || colors.includes(x));
+    setColors(next);
+    if (run) go(text, next);
+  };
+
+  const cur = cards[i];
+  const swipe = (dir: 'right' | 'left') => {
+    if (!cur) return;
+    if (dir === 'right') updateSettings({ freeSaved: saveCard(useStore.getState().settings.freeSaved || [], cur.name) });
+    setSteps((s) => [...s, { name: cur.name, dir }]);
+    setI((x) => x + 1);
+  };
+  const undo = () => {
+    const last = steps[steps.length - 1];
+    if (!last) return;
+    if (last.dir === 'right') updateSettings({ freeSaved: (useStore.getState().settings.freeSaved || []).filter((n) => n !== last.name) });
+    setSteps((s) => s.slice(0, -1));
+    setI((x) => Math.max(0, x - 1));
+  };
+  const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left'));
+  const savePress = useLongPress(() => swipeVia('right'), () => swipeVia('right'));
+  const plain = !!run && !isSyntaxQuery(run.q);
+
+  return (
+    <div className="app free-swipe">
+      <header className="topbar">
+        <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home"><Icon name="home" /></button>
+        <div className="title"><span className="deck-name">Free Swipe</span></div>
+        <button className="free-saved-btn" onClick={() => setSavedOpen(true)} aria-label={`Saved cards: ${saved.length}`}>
+          Saved <b>{saved.length}</b>
+        </button>
+      </header>
+      <main className="content">
+        <div className="swipe-view">
+          <form className="free-search" onSubmit={(e) => { e.preventDefault(); go(); }}>
+            <input className="input" placeholder="Blue mana rocks, or t:artifact otag:ramp" value={text} onChange={(e) => setText(e.target.value)}
+              aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
+            <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
+          </form>
+          <div className="free-colors" role="group" aria-label="Color identity">
+            {COLORS.map((c) => (
+              <button key={c} className={'free-color' + (colors.includes(c) ? ' on' : '')} aria-pressed={colors.includes(c)} onClick={() => toggleColor(c)} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]}>
+                <ManaSymbol s={c} />
+              </button>
+            ))}
+            <span className="muted small">{colors.length ? 'Fits these colors' : 'Any colors'}</span>
+          </div>
+          {run && (
+            <p className="muted small free-read">
+              {plain && query ? <>Searching <code>{query}</code>. </> : null}
+              {found && !found.error && (found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}` : 'No cards match.')}
+              {found?.warning ? ` ${found.warning}` : ''}
+            </p>
+          )}
+          {run && found?.error && <div className="flag-box free-error">{found.error}</div>}
+          {!run ? (
+            <div className="free-start">
+              <p className="muted">Swipe through any search, no deck needed. Save the cards you like and send them to a deck later.</p>
+              <div className="row wrap">{FREE_EXAMPLES.map((x) => <button key={x} className="chip small" onClick={() => go(x)}>{x}</button>)}</div>
+            </div>
+          ) : (
+            <>
+              <SwipeStack
+                card={cur}
+                upcoming={cards.slice(i + 1, i + 4)}
+                allowUp={false}
+                labels={{ right: 'Save', left: 'Skip' }}
+                onTap={() => setDetails(true)}
+                onUndo={undo}
+                onSwipe={(dir) => swipe(dir === 'right' ? 'right' : 'left')}
+                overlay={
+                  <div className="empty-note">
+                    {busy ? 'Searching…' : found?.error ? 'Try another search.' : found && !found.total ? 'Try fewer words, or other colors.' : "That's every card for this search."}
+                    {!busy && saved.length > 0 && <button className="btn ghost" onClick={() => setSavedOpen(true)}>See Saved ({saved.length})</button>}
+                  </div>
+                }
+              />
+              <div className="swipe-buttons">
+                <Cap label="Skip"><button className="round" {...skipPress} aria-label="Skip" disabled={!cur}>✕</button></Cap>
+                <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo last swipe" disabled={!steps.length}>↺</button></Cap>
+                <Cap label="Save"><button className="round yes" {...savePress} aria-label="Save" disabled={!cur}>✓</button></Cap>
+              </div>
+              <KeyHint maybe={false} right="Save" />
+            </>
+          )}
+        </div>
+      </main>
+      {details && cur && (
+        <Sheet onClose={() => setDetails(false)}>
+          <CardDetails card={cur} actions={
+            <>
+              <button className="btn" onClick={() => { setDetails(false); swipeVia('right'); }}>Save</button>
+              <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('left'); }}>Skip</button>
+              <button className="btn ghost" onClick={() => setDetails(false)}>Back to Swiping</button>
+            </>
+          } />
+        </Sheet>
+      )}
+      {savedOpen && <SavedSheet onClose={() => setSavedOpen(false)} />}
+    </div>
+  );
+}
+
+/** Saved cards: remove any, or send them all to a deck or its Maybe pile. */
+export function SavedSheet({ onClose }: { onClose: () => void }) {
+  const saved = useStore((s) => s.settings.freeSaved || []);
+  const decks = useStore((s) => s.decks);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const sendCards = useStore((s) => s.sendCards);
+  const [picking, setPicking] = useState(false);
+  const [board, setBoard] = useState<Board>('main');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [zoom, setZoom] = useState<Card>();
+  const list = useMemo(() => [...decks].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)), [decks]);
+  const setSaved = (names: string[]) => updateSettings({ freeSaved: names });
+  // Saved cards from an earlier visit: look them up so their mana costs show and a tap opens them.
+  const [, loaded] = useState(0);
+  useEffect(() => { if (saved.some((n) => !cached(n))) void getCards(saved).then(() => loaded((x) => x + 1)); }, [saved.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const send = async (d: Deck) => {
+    setBusy(true);
+    const r = await sendCards(d.id, saved, board);
+    setBusy(false);
+    setPicking(false);
+    const gone = new Set([...r.added, ...r.had]);
+    setSaved((useStore.getState().settings.freeSaved || []).filter((n) => !gone.has(n)));
+    setNote(sentNote(d.name, board, r.added.length, r.offColor.length, r.had.length));
+  };
+
+  return (
+    <Sheet onClose={onClose} title={picking ? 'Send to a Deck' : `Saved (${saved.length})`}>
+      {note && <div className="free-note" role="status">{note}</div>}
+      {picking ? (
+        <>
+          <div className="row free-board" role="radiogroup" aria-label="Where they go">
+            <button className={'chip' + (board === 'main' ? ' on' : '')} role="radio" aria-checked={board === 'main'} onClick={() => setBoard('main')}>Deck</button>
+            <button className={'chip' + (board === 'maybe' ? ' on' : '')} role="radio" aria-checked={board === 'maybe'} onClick={() => setBoard('maybe')}>Maybe Pile</button>
+          </div>
+          {list.length ? (
+            <ul className="list free-decks">
+              {list.map((d) => (
+                <li key={d.id} onClick={() => !busy && void send(d)}>
+                  <span className="sr-name">{d.name}</span>
+                  <span className="muted small">{deckSize(d)}/100</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted">No decks yet. Start one from Home, then send these to it.</p>}
+          <button className="btn ghost" onClick={() => setPicking(false)}>Back</button>
+        </>
+      ) : saved.length ? (
+        <>
+          <ul className="list free-saved">
+            {saved.map((n) => {
+              const c = cached(n);
+              return (
+                <li key={n} onClick={() => c && setZoom(c)}>
+                  <span className="sr-name">{n}</span>
+                  {c && <ManaCost cost={c.manaCost} />}
+                  <button className="link muted" aria-label={`Remove ${n}`} onClick={(e) => { e.stopPropagation(); setSaved(saved.filter((x) => x !== n)); }}>✕</button>
+                </li>
+              );
+            })}
+          </ul>
+          <button className="btn" onClick={() => { setNote(''); setPicking(true); }}>Send to a Deck</button>
+          <button className="btn ghost" onClick={() => { if (confirm('Clear all saved cards?')) setSaved([]); }}>Clear All</button>
+        </>
+      ) : (
+        <p className="muted">Nothing saved yet. Swipe right on a card to save it.</p>
+      )}
+      {zoom && <Sheet onClose={() => setZoom(undefined)}><CardDetails card={zoom} /></Sheet>}
+    </Sheet>
+  );
+}
+
+/** What Send to a Deck did, in one line. */
+export function sentNote(deck: string, board: Board, added: number, offColor: number, had: number): string {
+  const where = board === 'maybe' ? `${deck}'s Maybe pile` : deck;
+  const bits = [added ? `Added ${added} to ${where}.` : `Nothing new for ${where}.`];
+  if (offColor) bits.push(`${offColor} ${offColor === 1 ? "isn't" : "aren't"} in its colors, so ${offColor === 1 ? 'it stays' : 'they stay'} saved.`);
+  if (had) bits.push(`${had} ${had === 1 ? 'was' : 'were'} already there.`);
+  return bits.join(' ');
+}

@@ -30,6 +30,7 @@ import { logEvent, deckCount } from '../engine/events';
 import { reportError, cleanMessage } from '../engine/errorLog';
 
 import { canHaveMany, maxCopies } from '../engine/copies';
+import { placeCards, type Placed } from '../engine/freeSwipe';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 interface Persisted {
@@ -74,6 +75,8 @@ interface Actions {
   /** Brings named cards into the open deck's pool (new cards that fit, from state/returns.ts) so a feed can rank them. */
   poolAdd(names: string[]): Promise<void>;
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
+  /** Free Swipe's Send to Deck: put cards in any deck (open or not), main board or Maybe pile (engine/freeSwipe.ts placeCards). */
+  sendCards(deckId: string, names: string[], board: Board): Promise<Placed>;
   /** Takes every copy off the given board (default: the deck, else the Maybe Deck). */
   removeCard(name: string, board?: Board): void;
   /** Adds or takes copies (basics, Relentless Rats, Seven Dwarves…), kept within the card's legal count; 0 removes it. */
@@ -139,8 +142,8 @@ export const useStore = create<Store>((set, get) => {
   flushSave = () => (saveTimer !== undefined ? saveNow() : Promise.resolve());
 
   /** touch=false keeps updatedAt (Home sorts by it), for bookkeeping that isn't a real edit. */
-  const mutateDeck = (fn: (d: Deck) => Deck, touch = true) => {
-    const cur = deck();
+  const mutateDeck = (fn: (d: Deck) => Deck, touch = true, id?: string) => {
+    const cur = id ? get().decks.find((d) => d.id === id) : deck();
     if (!cur) return;
     let changed = fn(cur);
     if (changed.cards !== cur.cards && changed.versions === cur.versions) { // fn didn't log it itself (restore does)
@@ -150,6 +153,7 @@ export const useStore = create<Store>((set, get) => {
     const next = touch ? { ...changed, updatedAt: Date.now() } : changed;
     set({ decks: get().decks.map((d) => (d.id === cur.id ? next : d)) });
     persist();
+    if (cur.id !== get().currentDeckId) return;
     clearTimeout(comboTimer);
     comboTimer = setTimeout(() => get().refreshCombos(), 1500);
   };
@@ -453,6 +457,18 @@ export const useStore = create<Store>((set, get) => {
       }
       const unseen = get().poolCards.length - (deck()?.cards.length || 0) - (deck()?.skipped.length || 0);
       if (unseen < tuning.feed.refillBelow) get().loadMore();
+    },
+
+    async sendCards(deckId, names, board) {
+      const d = get().decks.find((x) => x.id === deckId);
+      if (!d) return { cards: [], added: [], offColor: [], had: [] };
+      const m = await getCards([...d.commanders, ...names]);
+      const identity = [...new Set(d.commanders.flatMap((n) => m.get(norm(n))?.identity || []))] as Color[];
+      const cards = names.map((n) => m.get(norm(n))).filter((c): c is Card => !!c);
+      const fresh = get().decks.find((x) => x.id === deckId) || d;
+      const placed = placeCards(fresh, cards, identity, board);
+      if (placed.added.length) mutateDeck((x) => ({ ...x, cards: placeCards(x, cards, identity, board).cards }), true, deckId);
+      return placed;
     },
 
     async addCard(name, by, board = 'main', opts = {}) {
