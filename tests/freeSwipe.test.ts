@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'vitest';
+import { plainToScryfall, colorScope, saveCard, placeCards } from '../src/engine/freeSwipe';
+import { sentNote } from '../src/ui/FreeSwipe';
+import { HELP } from '../src/content/help';
+import { CHANGES } from '../src/content/changes';
+import { card, deck } from './fixtures';
+
+describe('Free Swipe plain words', () => {
+  test('blue mana artifacts become mana rocks in blue', () => {
+    expect(plainToScryfall('blue mana artifacts')).toBe('otag:mana-rock id<=u');
+    expect(plainToScryfall('mana rocks that fit a blue color identity')).toBe('otag:mana-rock id<=u');
+  });
+  test('roles, types, colors, prices and mana values', () => {
+    expect(plainToScryfall('Cheap green removal')).toBe('otag:removal mv<=2 id<=g');
+    expect(plainToScryfall('Instant card draw')).toBe('otag:draw t:instant');
+    expect(plainToScryfall('red token makers under $2')).toBe('usd<2 o:create o:token id<=r');
+    expect(plainToScryfall('3 mana board wipes')).toBe('mv=3 otag:board-wipe');
+    expect(plainToScryfall('spot removal')).toBe('otag:spot-removal');
+    expect(plainToScryfall('Dimir counterspells')).toBe('otag:counterspell id<=ub');
+  });
+  test('other words look in types and rules text', () => {
+    expect(plainToScryfall('Elves')).toBe('(t:elf or o:elf)');
+    expect(plainToScryfall('golgari zombies')).toBe('id<=bg (t:zombie or o:zombie)');
+  });
+  test('Scryfall syntax is used as typed', () => {
+    expect(plainToScryfall('t:artifact otag:ramp id<=u')).toBe('t:artifact otag:ramp id<=u');
+  });
+  test('only filler words: no search', () => {
+    expect(plainToScryfall('some good cards')).toBe('');
+  });
+  test('color row', () => {
+    expect(colorScope([])).toBe('');
+    expect(colorScope(['U', 'B'])).toBe('id<=ub');
+  });
+});
+
+describe('Free Swipe saved list and Send to Deck', () => {
+  test('saving puts the card first, once', () => {
+    expect(saveCard(['A', 'B'], 'B')).toEqual(['B', 'A']);
+  });
+  test('cards go in, off-color and repeats stay out, deck takes them off Maybe', () => {
+    const d = deck({ commanders: ['Cmdr'], cards: [{ name: 'Had', qty: 1, board: 'main', addedBy: 'swipe' }, { name: 'Maybe', qty: 1, board: 'maybe', addedBy: 'swipe' }] });
+    const cards = [card('Rock'), card('Red', { identity: ['R'] }), card('Had'), card('Maybe', { identity: ['U'] })];
+    const r = placeCards(d, cards, ['U'], 'main');
+    expect(r.added).toEqual(['Rock', 'Maybe']);
+    expect(r.offColor).toEqual(['Red']);
+    expect(r.had).toEqual(['Had']);
+    expect(r.cards.filter((c) => c.board === 'maybe')).toEqual([]);
+    expect(r.cards.find((c) => c.name === 'Rock')).toMatchObject({ board: 'main', addedBy: 'search', qty: 1 });
+  });
+  test('Maybe pile skips cards already in the deck', () => {
+    const d = deck({ cards: [{ name: 'Had', qty: 1, board: 'main', addedBy: 'swipe' }] });
+    const r = placeCards(d, [card('Had'), card('New')], [], 'maybe');
+    expect(r.added).toEqual(['New']);
+    expect(r.had).toEqual(['Had']);
+  });
+  test('one plain line after sending', () => {
+    expect(sentNote('Urza', 'main', 3, 1, 0)).toBe("Added 3 to Urza. 1 isn't in its colors, so it stays saved.");
+    expect(sentNote('Urza', 'maybe', 0, 0, 2)).toBe("Nothing new for Urza's Maybe pile. 2 were already there.");
+  });
+});
+
+describe('Free Swipe is explained', () => {
+  test('Help and What\'s New mention it', () => {
+    expect(JSON.stringify(HELP)).toMatch(/Free Swipe/);
+    expect(CHANGES.slice(0, 1).flatMap((r) => r.items).join(' ')).toMatch(/Free Swipe/);
+  });
+});

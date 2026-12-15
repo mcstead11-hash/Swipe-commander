@@ -40,6 +40,7 @@ export const HELP: HelpSection[] = [
       { q: 'Where can I see other people\'s decks?', a: 'Browse Decks on Home. Pick a commander, sort by Top or New, like decks, and Fork one to copy it into your decks and keep swiping.' },
       { q: 'Can I undo a big change to a deck?', a: 'Overview > Version History shows what changed and when. Restore any older version.' },
       { q: 'Can I tag cards or keep a sideboard?', a: 'Tap a card on the Deck tab to add your own tags (the first is its category) or move it to the Sideboard or Maybe. View Options > Group By Tags sorts by them, and #tag in the filter finds them.' },
+      { q: 'Can I swipe without a deck?', a: 'Yes. Free Swipe on Home: type what you\'re after, like blue mana rocks or cheap green removal (Scryfall search works too), pick colors if you like, and swipe. Right saves a card, left skips it. Saved > Send to a Deck puts them in any deck or its Maybe pile.' },
       { q: 'Can I search with Scryfall words?', a: 'Yes. Add > Search a Card takes Scryfall search, like t:creature mv<=2 or otag:ramp usd<1. Results stay in your colors unless you turn that off. Search Tips has examples.' },
       { q: 'Can I playtest a deck?', a: 'Deck > More > Playtest. Mulligan, play turns, tap cards, track life and cast your commander. Hold a card to move it anywhere.' },
       { q: 'Can I set a budget?', a: 'Yes, per card or per deck, under Advanced options when you start. Prices are each card\'s cheapest paper printing.' },

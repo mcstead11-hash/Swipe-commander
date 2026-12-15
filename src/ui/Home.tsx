@@ -52,8 +52,9 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview', swipeNew?: string[]) => void }) {
+export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview', swipeNew?: string[]) => void }) {
   const { decks, deleteDeck, settings } = useStore();
+  const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
@@ -136,6 +137,9 @@ export function Home({ onBrowse, onProfile, onNew, onUpgrade, onChallenge, onOpe
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Challenge</b></button>
       </div>
         </>
+      )}
+      {onFree && (
+        <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>
       )}
       {onBrowse && <button className="hm-browse" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
 

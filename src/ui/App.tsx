@@ -54,8 +54,10 @@ const SharedDeckScreen = lazyNamed(loadShare, 'SharedDeckScreen');
 const loadPublic = () => import('./Public');
 const BrowseScreen = lazyNamed(loadPublic, 'BrowseScreen');
 const UserScreen = lazyNamed(loadPublic, 'UserScreen');
+const loadFree = () => import('./FreeSwipe');
+const FreeSwipeScreen = lazyNamed(loadFree, 'FreeSwipeScreen');
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared' | 'browse' | 'user';
+type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared' | 'browse' | 'user' | 'free';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
@@ -146,7 +148,7 @@ export function App() {
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
-  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal]), []);
+  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal, loadFree]), []);
   // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
   useEffect(() => keepPagePinned(), []);
@@ -252,7 +254,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [hydrate]);
   const closeIntro = () => { setIntro(false); updateSettingsFn({ introSeen: Date.now() }); };
   // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
-  const quiet = screen === 'deck' && !!deck && tab === 'swipe';
+  const quiet = (screen === 'deck' && !!deck && tab === 'swipe') || screen === 'free';
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
   if (!ready) return <BootLoading />;
@@ -275,6 +277,10 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} preset={preset} onCancel={() => { setPreset(undefined); setScreen('home'); }}
       onDone={() => { setPreset(undefined); setTab('swipe'); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
 
+  // Free Swipe: a swipe screen, so no Feedback button (menu screens only).
+  if (screen === 'free')
+    return <Lazy><FreeSwipeScreen onHome={() => setScreen('home')} /></Lazy>;
+
   if (screen === 'challenge')
     return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} /></Lazy>;
 
@@ -288,7 +294,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished, to, swipeNew) => { setTab(to ?? (finished ? 'deck' : 'swipe')); setSwipeNew(swipeNew); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
+    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onFree={() => setScreen('free')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished, to, swipeNew) => { setTab(to ?? (finished ? 'deck' : 'swipe')); setSwipeNew(swipeNew); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
 
   const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : cutting ? 'Cut' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (

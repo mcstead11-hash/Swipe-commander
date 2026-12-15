@@ -1727,3 +1727,25 @@ button.combo-pill:active { transform: scale(.96); }
 .returns-why { color: var(--accent-hi); }
 .returns-sheet { margin: 0; }
 .returns-sheet .row { margin: 6px 0 8px; }
+
+/* Free Swipe: swipe any search without a deck (ui/FreeSwipe.tsx) */
+.free-saved-btn { padding: 6px 12px; border-radius: 999px; background: var(--panel-2); font-size: 14px; white-space: nowrap; }
+.free-saved-btn b { color: var(--accent); margin-left: 2px; }
+.free-swipe .content { overflow-x: hidden; }
+.free-search { display: flex; gap: 8px; margin: 10px 16px 0; }
+.free-search .input { flex: 1; min-width: 0; }
+.free-search .btn { padding: 0 14px; display: inline-flex; align-items: center; }
+.free-colors { display: flex; align-items: center; gap: 6px; margin: 8px 16px 0; }
+.free-color { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--panel-2); opacity: .45; }
+.free-color.on { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+.free-colors .muted { margin-left: 4px; }
+.free-read { margin: 6px 16px 0; overflow-wrap: anywhere; }
+.free-read code { font-size: 12px; background: var(--panel-2); padding: 1px 5px; border-radius: 6px; }
+.free-error { margin: 8px 16px 0; }
+.free-start { margin: 16px; display: flex; flex-direction: column; gap: 12px; }
+.free-start .row { gap: 8px; }
+.free-saved li, .free-decks li { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.free-saved .sr-name, .free-decks .sr-name { flex: 1; min-width: 0; }
+.free-board { gap: 8px; margin-bottom: 8px; }
+.free-note { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.hm-free-count { flex: none !important; font-size: 13px; color: var(--accent); font-weight: 600; }
