@@ -15,11 +15,11 @@ const DIRS: [SortDir, string][] = [['auto', 'Auto'], ['asc', 'Ascending'], ['des
 /** A row of the form: label on the left (stacked on phones), the field, then a short hint. */
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="adv-row">
-      <div className="adv-label">{label}</div>
-      <div className="adv-field">
+    <div className="sform-row">
+      <div className="sform-label">{label}</div>
+      <div className="sform-field">
         {children}
-        {hint && <div className="adv-hint">{hint}</div>}
+        {hint && <div className="sform-hint">{hint}</div>}
       </div>
     </div>
   );
@@ -29,9 +29,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 function Chips({ list, label, onChange }: { list: Chip[]; label: (v: string) => string; onChange: (l: Chip[]) => void }) {
   if (!list.length) return null;
   return (
-    <div className="adv-chips">
+    <div className="sform-chips">
       {list.map((c, i) => (
-        <span key={c.value} className={'chip small' + (c.not ? ' adv-not' : ' on')}>
+        <span key={c.value} className={'chip small' + (c.not ? ' sform-not' : ' on')}>
           <button type="button" onClick={() => onChange(list.map((x, j) => (j === i ? { ...x, not: !x.not } : x)))} aria-label={`${c.not ? 'Not' : 'Is'} ${label(c.value)}, tap to flip`}>
             {c.not ? 'Not' : 'Is'} {label(c.value)}
           </button>
@@ -44,9 +44,9 @@ function Chips({ list, label, onChange }: { list: Chip[]; label: (v: string) => 
 
 function Boxes({ list, on, onChange, symbols }: { list: [string, string][]; on: string[]; onChange: (v: string[]) => void; symbols?: boolean }) {
   return (
-    <div className="adv-boxes">
+    <div className="sform-boxes">
       {list.map(([v, name]) => (
-        <label key={v} className="adv-box">
+        <label key={v} className="sform-box">
           <input type="checkbox" checked={on.includes(v)} onChange={() => onChange(on.includes(v) ? on.filter((x) => x !== v) : [...on, v])} />
           {symbols && <ManaSymbol s={v} />}
           <span>{name}</span>
@@ -65,7 +65,8 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
   form: AdvancedForm;
   setForm: (f: AdvancedForm) => void;
   onSearch: (r: ReturnType<typeof advancedSearch>) => void;
-  onClose: () => void;
+  /** Back to the cards; left out when there's no search to go back to. */
+  onClose?: () => void;
 }) {
   const [type, setType] = useState('');
   const f = form;
@@ -83,10 +84,10 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
   const critName = (v: string) => CRITERIA.find(([k]) => k === v)?.[1] || v;
 
   return (
-    <form className="adv" onSubmit={(e) => { e.preventDefault(); addType(); onSearch(advancedSearch(run)); }}>
-      <div className="adv-top">
+    <form className="sform" onSubmit={(e) => { e.preventDefault(); addType(); onSearch(advancedSearch(run)); }}>
+      <div className="sform-top">
         <h2>Advanced Search</h2>
-        <button type="button" className="link muted" onClick={onClose}>Close</button>
+        {onClose && <button type="button" className="link muted" onClick={onClose}>Back to Swiping</button>}
       </div>
       <p className="muted small">Always Commander-legal paper cards.</p>
 
@@ -97,17 +98,17 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
         <input className="input" value={f.text} onChange={(e) => set('text', e.target.value)} placeholder="Any rules text" aria-label="Rules text" />
       </Field>
       <Field label="Type Line" hint="Add types, supertypes or subtypes. Tap one to switch between Is and Not.">
-        <div className="adv-inline">
-          <input className="input" list="adv-types" value={type} onChange={(e) => setType(e.target.value)} placeholder="Enter a type, e.g. Goblin"
+        <div className="sform-inline">
+          <input className="input" list="sform-types" value={type} onChange={(e) => setType(e.target.value)} placeholder="Enter a type, e.g. Goblin"
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addType(); } }} aria-label="Type line" />
-          <datalist id="adv-types">{TYPE_WORDS.map((t) => <option key={t} value={t} />)}</datalist>
+          <datalist id="sform-types">{TYPE_WORDS.map((t) => <option key={t} value={t} />)}</datalist>
           <button type="button" className="btn ghost" onClick={addType} disabled={!type.trim()}>Add</button>
         </div>
         <Chips list={f.types} label={(v) => v} onChange={(l) => set('types', l)} />
       </Field>
       <Field label="Colors">
         <Boxes list={COLOR_BOXES} on={f.colors} onChange={(v) => set('colors', v)} symbols />
-        <select className="input adv-select" value={f.colorMatch} onChange={(e) => set('colorMatch', e.target.value as ColorMatch)} aria-label="How colors match">
+        <select className="input sform-select" value={f.colorMatch} onChange={(e) => set('colorMatch', e.target.value as ColorMatch)} aria-label="How colors match">
           <option value="=">Exactly these colors</option>
           <option value=">=">Including these colors</option>
           <option value="<=">At most these colors</option>
@@ -121,18 +122,18 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
       </Field>
       <Field label="Stats">
         {f.stats.map((s, i) => (
-          <div key={i} className="adv-inline adv-stat">
+          <div key={i} className="sform-inline sform-stat">
             <select className="input" value={s.key} onChange={(e) => set('stats', f.stats.map((x, j) => (j === i ? { ...x, key: e.target.value as StatKey } : x)))} aria-label="Stat">
               {STATS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
             <select className="input" value={s.cmp} onChange={(e) => set('stats', f.stats.map((x, j) => (j === i ? { ...x, cmp: e.target.value as Compare } : x)))} aria-label="Compare">
               {COMPARES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
-            <input className="input adv-num" inputMode="numeric" value={s.value} placeholder="Any value, e.g. 2" onChange={(e) => set('stats', f.stats.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Value" />
+            <input className="input sform-num" inputMode="numeric" value={s.value} placeholder="Any value, e.g. 2" onChange={(e) => set('stats', f.stats.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Value" />
             {f.stats.length > 1 && <button type="button" className="link muted" aria-label="Remove stat" onClick={() => set('stats', f.stats.filter((_, j) => j !== i))}>✕</button>}
           </div>
         ))}
-        <button type="button" className="link adv-more" onClick={() => set('stats', [...f.stats, { key: 'mv', cmp: '=', value: '' }])}>+ Add Another Stat</button>
+        <button type="button" className="link sform-more" onClick={() => set('stats', [...f.stats, { key: 'mv', cmp: '=', value: '' }])}>+ Add Another Stat</button>
       </Field>
       <Field label="Sets" hint="Set codes, e.g. MH3, CMM">
         <input className="input" value={f.sets} onChange={(e) => set('sets', e.target.value)} placeholder="Set codes" aria-label="Sets" autoCapitalize="characters" />
@@ -155,7 +156,7 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
       </Field>
       <Field label="Prices">
         {f.prices.map((p, i) => (
-          <div key={i} className="adv-inline adv-stat">
+          <div key={i} className="sform-inline sform-stat">
             <select className="input" value={p.key} onChange={(e) => set('prices', f.prices.map((x, j) => (j === i ? { ...x, key: e.target.value as PriceKey } : x)))} aria-label="Currency">
               <option value="usd">USD</option>
               <option value="eur">EUR</option>
@@ -163,11 +164,11 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
             <select className="input" value={p.cmp} onChange={(e) => set('prices', f.prices.map((x, j) => (j === i ? { ...x, cmp: e.target.value as Compare } : x)))} aria-label="Compare">
               {COMPARES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
-            <input className="input adv-num" inputMode="decimal" value={p.value} placeholder="Any value, e.g. 15.00" onChange={(e) => set('prices', f.prices.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Price" />
+            <input className="input sform-num" inputMode="decimal" value={p.value} placeholder="Any value, e.g. 15.00" onChange={(e) => set('prices', f.prices.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} aria-label="Price" />
             {f.prices.length > 1 && <button type="button" className="link muted" aria-label="Remove price" onClick={() => set('prices', f.prices.filter((_, j) => j !== i))}>✕</button>}
           </div>
         ))}
-        <button type="button" className="link adv-more" onClick={() => set('prices', [...f.prices, { key: 'usd', cmp: '<', value: '' }])}>+ Add Another Price</button>
+        <button type="button" className="link sform-more" onClick={() => set('prices', [...f.prices, { key: 'usd', cmp: '<', value: '' }])}>+ Add Another Price</button>
       </Field>
       <Field label="Artist" hint='Any artist name, e.g. "Magali"'>
         <input className="input" value={f.artist} onChange={(e) => set('artist', e.target.value)} placeholder="Any artist name" aria-label="Artist" />
@@ -179,7 +180,7 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
         <input className="input" value={f.lore} onChange={(e) => set('lore', e.target.value)} placeholder="Any lore word" aria-label="Lore finder" />
       </Field>
       <Field label="Sort By">
-        <div className="adv-inline">
+        <div className="sform-inline">
           <select className="input" value={f.order} onChange={(e) => set('order', e.target.value as SortKey)} aria-label="Sort by">
             {SORTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
@@ -189,8 +190,8 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
         </div>
       </Field>
 
-      <div className="adv-foot">
-        {built.q || built.colors.length ? <code className="adv-q">{[built.q, built.colors.length ? `id<=${built.colors.join('').toLowerCase()}` : ''].filter(Boolean).join(' ')}</code> : <span className="muted small">Fill in anything above.</span>}
+      <div className="sform-foot">
+        {built.q || built.colors.length ? <code className="sform-q">{[built.q, built.colors.length ? `id<=${built.colors.join('').toLowerCase()}` : ''].filter(Boolean).join(' ')}</code> : <span className="muted small">Fill in anything above.</span>}
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => { setType(''); setForm(emptyAdvanced()); }}>Clear</button>
           <button type="submit" className="btn" disabled={!built.q}>Search With These Options</button>

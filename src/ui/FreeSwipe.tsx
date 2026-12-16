@@ -33,8 +33,9 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const [text, setText] = useState(settings.freeLast?.q || '');
   const [colors, setColors] = useState<Color[]>(settings.freeLast?.colors || []);
   const [run, setRun] = useState<Run | undefined>(settings.freeLast);
-  const [adv, setAdv] = useState(false);
-  const [advForm, setAdvForm] = useState<AdvancedForm>(emptyAdvanced);
+  // Opens on Advanced Search, like Scryfall's page (Matt 2026-12-16); a search swaps it for the cards.
+  const [adv, setAdv] = useState(true);
+  const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: (settings.freeLast?.colors || []).map((c) => c.toLowerCase()) }));
   const [cards, setCards] = useState<Card[]>([]);
   const [i, setI] = useState(0);
   const [found, setFound] = useState<{ total: number; more: boolean; page: number; error?: string; warning?: string }>();
@@ -84,7 +85,8 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const toggleColor = (c: Color) => {
     const next = colors.includes(c) ? colors.filter((x) => x !== c) : COLORS.filter((x) => x === c || colors.includes(x));
     setColors(next);
-    if (run) go(text, next, { order: run.order, dir: run.dir });
+    setAdvForm((f) => ({ ...f, identity: [...next.map((x) => x.toLowerCase()), ...(f.identity.includes('c') && !next.length ? ['c'] : [])] }));
+    if (run && !adv) go(text, next, { order: run.order, dir: run.dir });
   };
 
   const cur = cards[i];
@@ -122,7 +124,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
       </header>
       <main className="content">
         <div className="swipe-view">
-          <form className="free-search" onSubmit={(e) => { e.preventDefault(); go(); }}>
+          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (text.trim()) setAdv(false); go(); }}>
             <input className="input" placeholder="Blue mana rocks, or t:artifact otag:ramp" value={text} onChange={(e) => setText(e.target.value)}
               aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
             <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
@@ -134,10 +136,12 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
               </button>
             ))}
             <span className="muted small">{colors.length ? 'Fits these colors' : 'Any colors'}</span>
-            <button className="link free-adv-btn" onClick={() => (adv ? setAdv(false) : openAdv())} aria-expanded={adv}>Advanced</button>
+            {!adv && <button className="link free-more-btn" onClick={openAdv} aria-expanded={false}>Advanced</button>}
           </div>
           {adv ? (
-            <AdvancedSearch form={advForm} setForm={setAdvForm} onSearch={advGo} onClose={() => setAdv(false)} />
+            <>
+              <AdvancedSearch form={advForm} setForm={setAdvForm} onSearch={advGo} onClose={run ? () => setAdv(false) : undefined} />
+            </>
           ) : <>
           {run && (
             <p className="muted small free-read">
