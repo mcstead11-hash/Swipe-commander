@@ -7,6 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-16', date: 'December 16, 2026', title: 'Advanced Search in Free Swipe',
+    items: [
+      'Free Swipe has Advanced Search, laid out like Scryfall\'s: card name, text, type line, colors, commander, mana cost, stats, sets, rarity, criteria, prices, artist, flavor text, lore and sort order.',
+    ],
+  },
+  {
     id: '2026-12-15', date: 'December 15, 2026', title: 'Free Swipe',
     items: [
       'Free Swipe on Home: swipe through any search without a deck. Type plain words like blue mana rocks or cheap green removal, or Scryfall search.',

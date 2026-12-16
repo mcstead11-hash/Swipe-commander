@@ -150,3 +150,107 @@ export function placeCards(deck: Deck, cards: Card[], identity: Color[], board: 
   }
   return { cards: out, added, offColor, had };
 }
+
+/* ---------------- Advanced search (laid out like Scryfall's advanced search page) ---------------- */
+
+export type StatKey = 'mv' | 'pow' | 'tou' | 'loy';
+export type Compare = '=' | '<' | '>' | '<=' | '>=' | '!=';
+export type ColorMatch = '=' | '>=' | '<=';
+export type Rarity = 'c' | 'u' | 'r' | 'm';
+export type PriceKey = 'usd' | 'eur';
+export type SortKey = 'edhrec' | 'name' | 'cmc' | 'usd' | 'released' | 'rarity' | 'color' | 'power' | 'toughness' | 'artist';
+export type SortDir = 'auto' | 'asc' | 'desc';
+/** A type or criterion chip: `not` turns it into an exclusion, like Scryfall's is / not toggle. */
+export type Chip = { value: string; not?: boolean };
+
+export interface AdvancedForm {
+  name: string;
+  text: string;
+  types: Chip[];
+  colors: string[]; // w u b r g c
+  colorMatch: ColorMatch;
+  identity: string[]; // w u b r g c
+  mana: string;
+  stats: { key: StatKey; cmp: Compare; value: string }[];
+  sets: string;
+  block: string;
+  rarity: Rarity[];
+  criteria: Chip[];
+  prices: { key: PriceKey; cmp: Compare; value: string }[];
+  artist: string;
+  flavor: string;
+  lore: string;
+  order: SortKey;
+  dir: SortDir;
+}
+
+export const emptyAdvanced = (): AdvancedForm => ({
+  name: '', text: '', types: [], colors: [], colorMatch: '>=', identity: [], mana: '',
+  stats: [{ key: 'mv', cmp: '=', value: '' }], sets: '', block: '', rarity: [], criteria: [],
+  prices: [{ key: 'usd', cmp: '<', value: '' }], artist: '', flavor: '', lore: '', order: 'edhrec', dir: 'auto',
+});
+
+/** Scryfall's `is:` criteria that matter for Commander decks, in the words its form uses. */
+export const CRITERIA: [string, string][] = [
+  ['is:commander', 'Can be your commander'], ['is:partner', 'Partner'], ['is:companion', 'Companion'],
+  ['is:gamechanger', 'Game Changer'], ['is:reserved', 'Reserved List'], ['is:spell', 'Is a spell'], ['is:permanent', 'Is a permanent'],
+  ['is:historic', 'Historic'], ['is:modal', 'Modal (choose one)'], ['is:vanilla', 'Vanilla creature'], ['is:frenchvanilla', 'French vanilla'],
+  ['is:bear', 'Bear (2 mana 2/2)'], ['is:dfc', 'Double-faced'], ['is:mdfc', 'Modal double-faced'], ['is:split', 'Split card'],
+  ['is:adventure', 'Adventure'], ['is:flip', 'Flip card'], ['is:meld', 'Meld'], ['is:transform', 'Transforms'],
+  ['is:hybrid', 'Hybrid mana'], ['is:phyrexian', 'Phyrexian mana'], ['is:funny', 'Un-set / funny'],
+  ['is:fetchland', 'Fetch land'], ['is:shockland', 'Shock land'], ['is:dual', 'Original dual land'], ['is:checkland', 'Check land'],
+  ['is:fastland', 'Fast land'], ['is:painland', 'Pain land'], ['is:bounceland', 'Bounce land'], ['is:gainland', 'Gain land'],
+  ['is:triland', 'Tri land'], ['is:manland', 'Creature land'], ['is:scryland', 'Scry land'], ['is:shadowland', 'Shadow land'],
+  ['is:bikeland', 'Cycling land'], ['is:filterland', 'Filter land'], ['is:canopyland', 'Canopy land'], ['is:slowland', 'Slow land'],
+  ['is:pathway', 'Pathway'], ['is:surveilland', 'Surveil land'], ['is:battleland', 'Battle land'],
+];
+
+/** Common type line words for the Type Line picker (Scryfall suggests these as you type). */
+export const TYPE_WORDS = ['Legendary', 'Creature', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Planeswalker', 'Land', 'Battle',
+  'Basic', 'Snow', 'Tribal', 'Kindred', 'Equipment', 'Aura', 'Vehicle', 'Saga', 'Background', 'Food', 'Treasure', 'Class', 'Shrine', 'Room', 'Case'];
+
+/** Wrap a value in quotes when Scryfall needs them (spaces or symbols). */
+const quote = (s: string) => (/^[\w{}/+-]+$/.test(s) ? s : `"${s.replace(/"/g, '')}"`);
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
+const anyOf = (xs: string[]) => (xs.length > 1 ? `(${xs.join(' or ')})` : xs[0] || '');
+const colorCode = (cs: string[]) => sortColors(cs.filter((c) => c !== 'c').join('')) || (cs.includes('c') ? 'c' : '');
+const num = (v: string) => /^-?\d+(\.\d+)?$|^\*$|^X$/i.test(v.trim());
+
+/**
+ * The advanced search form as one Scryfall search, the same way Scryfall's own advanced search page
+ * builds it. Empty fields add nothing. Sorting is not part of the search (see `advancedOrder`).
+ */
+export function advancedQuery(f: AdvancedForm): string {
+  const parts: string[] = [];
+  for (const w of words(f.name)) parts.push(`name:${quote(w)}`);
+  if (f.text.trim()) parts.push(`o:${quote(f.text.trim())}`);
+  for (const t of f.types) if (t.value.trim()) parts.push(`${t.not ? '-' : ''}t:${quote(t.value.trim().toLowerCase())}`);
+  const cc = colorCode(f.colors);
+  if (cc) parts.push(`c${f.colorMatch}${cc}`);
+  const id = colorCode(f.identity);
+  if (id) parts.push(id === 'c' ? 'id=c' : `id<=${id}`);
+  if (f.mana.trim()) parts.push(`m:${f.mana.replace(/\s+/g, '')}`);
+  for (const s of f.stats) if (num(s.value)) parts.push(`${s.key}${s.cmp}${s.value.trim()}`);
+  const sets = f.sets.split(/[\s,]+/).filter(Boolean).map((s) => `s:${s.toLowerCase()}`);
+  if (sets.length) parts.push(anyOf(sets));
+  if (f.block.trim()) parts.push(`b:${quote(f.block.trim().toLowerCase())}`);
+  if (f.rarity.length) parts.push(anyOf(f.rarity.map((r) => `r:${r}`)));
+  for (const c of f.criteria) parts.push(`${c.not ? '-' : ''}${c.value}`);
+  for (const p of f.prices) if (/^\d+(\.\d+)?$/.test(p.value.trim())) parts.push(`${p.key}${p.cmp}${p.value.trim()}`);
+  if (f.artist.trim()) parts.push(`a:${quote(f.artist.trim())}`);
+  if (f.flavor.trim()) parts.push(`ft:${quote(f.flavor.trim())}`);
+  if (f.lore.trim()) parts.push(`lore:${quote(f.lore.trim())}`);
+  return parts.join(' ');
+}
+
+/**
+ * What Free Swipe runs for the form: the search, the commander colors for the color row (Commander
+ * colors cap identity there, so the row and the form never disagree), and the sort.
+ * Colorless alone stays in the search (id=c), since the row has no colorless button.
+ */
+export function advancedSearch(f: AdvancedForm): { q: string; colors: Color[]; order?: SortKey; dir?: SortDir } {
+  const onlyC = f.identity.length === 1 && f.identity[0] === 'c';
+  const q = advancedQuery({ ...f, identity: onlyC ? ['c'] : [] });
+  const colors = (['W', 'U', 'B', 'R', 'G'] as Color[]).filter((c) => f.identity.includes(c.toLowerCase()));
+  return { q, colors, ...(f.order !== 'edhrec' ? { order: f.order } : {}), ...(f.dir !== 'auto' ? { dir: f.dir } : {}) };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { plainToScryfall, colorScope, saveCard, placeCards } from '../src/engine/freeSwipe';
+import { plainToScryfall, colorScope, saveCard, placeCards, advancedQuery, advancedSearch, emptyAdvanced } from '../src/engine/freeSwipe';
 import { sentNote } from '../src/ui/FreeSwipe';
 import { HELP } from '../src/content/help';
 import { CHANGES } from '../src/content/changes';
@@ -64,5 +64,33 @@ describe('Free Swipe is explained', () => {
   test('Help and What\'s New mention it', () => {
     expect(JSON.stringify(HELP)).toMatch(/Free Swipe/);
     expect(CHANGES.slice(0, 1).flatMap((r) => r.items).join(' ')).toMatch(/Free Swipe/);
+  });
+});
+
+describe('Free Swipe advanced search', () => {
+  test('empty form: no search', () => {
+    expect(advancedQuery(emptyAdvanced())).toBe('');
+  });
+  test('each field becomes Scryfall syntax', () => {
+    const f = {
+      ...emptyAdvanced(),
+      name: 'fire', text: 'draw a card', types: [{ value: 'Creature' }, { value: 'Goblin', not: true }],
+      colors: ['r', 'u'], colorMatch: '<=' as const, mana: '{R} {R}',
+      stats: [{ key: 'mv' as const, cmp: '<=' as const, value: '3' }, { key: 'pow' as const, cmp: '>' as const, value: '' }],
+      sets: 'mh3, CMM', block: '', rarity: ['r' as const, 'm' as const], criteria: [{ value: 'is:mdfc' }, { value: 'is:funny', not: true }],
+      prices: [{ key: 'usd' as const, cmp: '<' as const, value: '5' }], artist: 'Rebecca Guay', flavor: '', lore: 'Jhoira',
+    };
+    expect(advancedQuery(f)).toBe('name:fire o:"draw a card" t:creature -t:goblin c<=ur m:{R}{R} mv<=3 (s:mh3 or s:cmm) (r:r or r:m) is:mdfc -is:funny usd<5 a:"Rebecca Guay" lore:Jhoira');
+  });
+  test('commander colors go to the color row; colorless alone stays in the search', () => {
+    expect(advancedSearch({ ...emptyAdvanced(), text: 'flying', identity: ['u', 'w'] })).toEqual({ q: 'o:flying', colors: ['W', 'U'] });
+    expect(advancedSearch({ ...emptyAdvanced(), types: [{ value: 'Artifact' }], identity: ['c'] })).toEqual({ q: 't:artifact id=c', colors: [] });
+  });
+  test('sort only when picked', () => {
+    expect(advancedSearch({ ...emptyAdvanced(), name: 'bolt', order: 'usd', dir: 'desc' })).toEqual({ q: 'name:bolt', colors: [], order: 'usd', dir: 'desc' });
+  });
+  test('built search counts as Scryfall syntax, so it runs as typed', () => {
+    const q = advancedQuery({ ...emptyAdvanced(), name: 'elf', types: [{ value: 'Creature' }] });
+    expect(plainToScryfall(q)).toBe(q);
   });
 });

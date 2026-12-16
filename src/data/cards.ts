@@ -476,10 +476,10 @@ export const isSyntaxQuery = (q: string) => SYNTAX.test(q.trim());
  * Add Card's advanced search: a Scryfall query as typed, plus `scope` (commander legal, the deck's
  * colors). Up to one page (175 cards), most played first. Bad syntax comes back as Scryfall's own words.
  */
-export async function syntaxSearch(q: string, scope: string, page = 1): Promise<{ cards: Card[]; total: number; more?: boolean; error?: string; warning?: string }> {
+export async function syntaxSearch(q: string, scope: string, page = 1, sort: { order?: string; dir?: string } = {}): Promise<{ cards: Card[]; total: number; more?: boolean; error?: string; warning?: string }> {
   const query = `(${q.trim()}) ${scope}`.trim();
   try {
-    const res = await scryfallFetch(`${API}/cards/search?order=edhrec&q=${encodeURIComponent(query)}${page > 1 ? `&page=${page}` : ''}`);
+    const res = await scryfallFetch(`${API}/cards/search?order=${sort.order || 'edhrec'}${sort.dir && sort.dir !== 'auto' ? `&dir=${sort.dir}` : ''}&q=${encodeURIComponent(query)}${page > 1 ? `&page=${page}` : ''}`);
     if (res.status === 404) return { cards: [], total: 0 };
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok) return { cards: [], total: 0, error: json?.details || 'Scryfall couldn\'t read that search.' };

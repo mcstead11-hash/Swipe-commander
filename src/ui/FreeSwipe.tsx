@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { syntaxSearch, cached, getCards, isSyntaxQuery } from '../data/cards';
-import { plainToScryfall, colorScope, saveCard } from '../engine/freeSwipe';
+import { plainToScryfall, colorScope, saveCard, emptyAdvanced, type AdvancedForm, advancedSearch } from '../engine/freeSwipe';
+import { AdvancedSearch } from './AdvancedSearch';
 import type { Board, Card, Color, Deck } from '../data/types';
 import { SwipeStack, KeyHint, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
@@ -18,6 +19,8 @@ const COLOR_NAME: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R
 const REFILL_AT = 8;
 
 type Step = { name: string; dir: 'right' | 'left' };
+type Run = { q: string; colors: Color[]; order?: string; dir?: string };
+const SORT_NAME: Record<string, string> = { name: 'name', cmc: 'mana value', usd: 'price', released: 'release date', rarity: 'rarity', color: 'color', power: 'power', toughness: 'toughness', artist: 'artist' };
 
 /**
  * Free Swipe: swipe through any search without a deck. Right saves a card, left skips it. Saved cards
@@ -29,7 +32,9 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const saved = settings.freeSaved || [];
   const [text, setText] = useState(settings.freeLast?.q || '');
   const [colors, setColors] = useState<Color[]>(settings.freeLast?.colors || []);
-  const [run, setRun] = useState<{ q: string; colors: Color[] } | undefined>(settings.freeLast);
+  const [run, setRun] = useState<Run | undefined>(settings.freeLast);
+  const [adv, setAdv] = useState(false);
+  const [advForm, setAdvForm] = useState<AdvancedForm>(emptyAdvanced);
   const [cards, setCards] = useState<Card[]>([]);
   const [i, setI] = useState(0);
   const [found, setFound] = useState<{ total: number; more: boolean; page: number; error?: string; warning?: string }>();
@@ -46,7 +51,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     if (!query) return;
     const g = gen.current;
     setBusy(true);
-    const r = await syntaxSearch(query, scope, page);
+    const r = await syntaxSearch(query, scope, page, { order: run?.order, dir: run?.dir });
     if (g !== gen.current) return;
     setBusy(false);
     setFound({ total: r.total, more: !!r.more, page, error: r.error, warning: r.warning });
@@ -63,15 +68,15 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     setCards([]); setI(0); setSteps([]); setFound(undefined);
     if (query) void fetchPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, scope]);
+  }, [query, scope, run?.order, run?.dir]);
   // Near the end of a page: load the next one.
   useEffect(() => {
     if (!busy && found?.more && cards.length - i <= REFILL_AT) void fetchPage(found.page + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i, cards.length, found?.more, busy]);
 
-  const go = (q = text, c = colors) => {
-    const next = { q: q.trim(), colors: c };
+  const go = (q = text, c = colors, sort: Pick<Run, 'order' | 'dir'> = {}) => {
+    const next: Run = { q: q.trim(), colors: c, ...sort };
     setText(next.q);
     setRun(next.q ? next : undefined);
     updateSettings({ freeLast: next.q ? next : undefined });
@@ -79,7 +84,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const toggleColor = (c: Color) => {
     const next = colors.includes(c) ? colors.filter((x) => x !== c) : COLORS.filter((x) => x === c || colors.includes(x));
     setColors(next);
-    if (run) go(text, next);
+    if (run) go(text, next, { order: run.order, dir: run.dir });
   };
 
   const cur = cards[i];
@@ -99,6 +104,12 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left'));
   const savePress = useLongPress(() => swipeVia('right'), () => swipeVia('right'));
   const plain = !!run && !isSyntaxQuery(run.q);
+  const openAdv = () => { setAdvForm((f) => ({ ...f, identity: colors.map((c) => c.toLowerCase()) })); setAdv(true); };
+  const advGo = (r: ReturnType<typeof advancedSearch>) => {
+    setAdv(false);
+    setColors(r.colors);
+    go(r.q, r.colors, { order: r.order, dir: r.dir });
+  };
 
   return (
     <div className="app free-swipe">
@@ -123,11 +134,16 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
               </button>
             ))}
             <span className="muted small">{colors.length ? 'Fits these colors' : 'Any colors'}</span>
+            <button className="link free-adv-btn" onClick={() => (adv ? setAdv(false) : openAdv())} aria-expanded={adv}>Advanced</button>
           </div>
+          {adv ? (
+            <AdvancedSearch form={advForm} setForm={setAdvForm} onSearch={advGo} onClose={() => setAdv(false)} />
+          ) : <>
           {run && (
             <p className="muted small free-read">
               {plain && query ? <>Searching <code>{query}</code>. </> : null}
               {found && !found.error && (found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}` : 'No cards match.')}
+              {run.order && SORT_NAME[run.order] ? ` By ${SORT_NAME[run.order]}${run.dir === 'desc' ? ', high to low' : run.dir === 'asc' ? ', low to high' : ''}.` : ''}
               {found?.warning ? ` ${found.warning}` : ''}
             </p>
           )}
@@ -162,6 +178,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
               <KeyHint maybe={false} right="Save" />
             </>
           )}
+          </>}
         </div>
       </main>
       {details && cur && (
