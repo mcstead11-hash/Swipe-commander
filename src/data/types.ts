@@ -250,7 +250,7 @@ export interface Settings {
   newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
   freeSaved?: string[]; // Free Swipe's saved cards, newest first (ui/FreeSwipe.tsx), waiting to be sent to a deck
-  freeLast?: { q: string; colors: Color[] }; // Free Swipe's last search, to pick up where you left off
+  freeLast?: { q: string; colors: Color[]; order?: string; dir?: string }; // Free Swipe's last search, to pick up where you left off
 }
 
 export interface DirectionDraft {
