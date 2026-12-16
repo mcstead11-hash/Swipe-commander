@@ -129,6 +129,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
               aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
             <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
           </form>
+          {(adv || !run) && <p className="muted small free-hint">Plain words or Scryfall syntax both work.</p>}
           <div className="free-colors" role="group" aria-label="Color identity">
             {COLORS.map((c) => (
               <button key={c} className={'free-color' + (colors.includes(c) ? ' on' : '')} aria-pressed={colors.includes(c)} onClick={() => toggleColor(c)} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]}>

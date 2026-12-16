@@ -1781,3 +1781,4 @@ button.combo-pill:active { transform: scale(.96); }
   .sform-label { padding-top: 0; }
   .sform-foot .row .btn { flex: 1; }
 }
+.free-hint { margin: 6px 16px 0; }
