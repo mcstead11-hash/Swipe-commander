@@ -57,3 +57,13 @@ export function exportPrinting(deck?: Pick<Deck, 'format'> | null) {
 
 /** Short label for pills and headers. */
 export const PAUPER_LABEL = 'Pauper';
+
+/**
+ * Does an imported list read as a Pauper Commander deck? Every nonland-basic card we could look up
+ * is PDH-legal, and we found nearly all of them (a few unknown names don't decide it either way).
+ */
+export function looksPauper(cards: Card[], listed: number): boolean {
+  const known = cards.filter((c) => !isBasic(c.name));
+  if (!known.length || cards.length < listed * 0.9) return false;
+  return known.every(legalInPauper);
+}

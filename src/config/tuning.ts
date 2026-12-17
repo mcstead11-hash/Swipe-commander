@@ -1140,14 +1140,21 @@ export const tuning = {
     minGain: 1, // Power up: the add must score at least this much higher than the cut
     budgetMaxShare: 0.8, // Cut cost: the add must cost at most this share of the cut (and have a known price)
   },
+  /**
+   * Upgrade Focus (Matt 2026-12-17): an imported deck starts on Best Swaps, no goal asked up front.
+   * The Focus pill on the Upgrade tab switches it; `blurb` is its line in the popover.
+   */
   upgradeGoals: {
-    powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
-    powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
-    budget: { label: 'Cut cost', weights: { nearBudget: -4 }, cutBias: 'priciest' },
-    theme: { label: 'Theme shift', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
+    // Default: first fix roles Stats calls light (an add for that role, cutting from a heavy role or the weakest card),
+    // then clear upgrades that fit the deck's own themes (read from the list on import).
+    best: { label: 'Best Swaps', blurb: 'Fixes what Stats flags, then better cards for your themes', weights: { 'edhrec.inclusion': 3, 'edhrec.synergy': 2.5, vision: 3, visionPerfect: 6, theme: 3, affinity: 1 }, cutBias: 'weakest' },
+    powerUp: { label: 'Stronger', blurb: 'More played, stronger cards', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
+    powerDown: { label: 'Lower Power', blurb: 'Swaps the strongest cards for gentler ones', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
+    budget: { label: 'Cheaper', blurb: 'Same jobs for less money', weights: { nearBudget: -4 }, cutBias: 'priciest' },
+    theme: { label: 'More On Theme', blurb: 'Swaps off-theme cards for on-theme ones', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
     // Free text ("more removal", "lean into sacrifice"...): parsed like the deck goal, steers via vision features.
-    custom: { label: 'Something else', weights: { vision: 5, visionPerfect: 6, theme: 3, mechanicOverlap: 1.5, 'edhrec.synergy': 1.5 }, cutBias: 'offGoal' },
-  } as Record<string, { label: string; weights: Record<string, number>; cutBias: string }>,
+    custom: { label: 'Something Else', blurb: 'Type what should change', weights: { vision: 5, visionPerfect: 6, theme: 3, mechanicOverlap: 1.5, 'edhrec.synergy': 1.5 }, cutBias: 'offGoal' },
+  } as Record<string, { label: string; weights: Record<string, number>; cutBias: string; blurb?: string }>,
 
   /* ---------- Network ---------- */
   /** New Deck's commander picker (src/data/popular.ts). */
