@@ -77,6 +77,8 @@ interface Actions {
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
   /** Free Swipe's Send to Deck: put cards in any deck (open or not), main board or Maybe pile (engine/freeSwipe.ts placeCards). */
   sendCards(deckId: string, names: string[], board: Board): Promise<Placed>;
+  /** Free Swipe undo: takes a card that sendCards just put in a deck back out (any deck, not just the open one). */
+  takeBack(deckId: string, name: string, board: Board): void;
   /** Takes every copy off the given board (default: the deck, else the Maybe Deck). */
   removeCard(name: string, board?: Board): void;
   /** Adds or takes copies (basics, Relentless Rats, Seven Dwarves…), kept within the card's legal count; 0 removes it. */
@@ -469,6 +471,10 @@ export const useStore = create<Store>((set, get) => {
       const placed = placeCards(fresh, cards, identity, board);
       if (placed.added.length) mutateDeck((x) => ({ ...x, cards: placeCards(x, cards, identity, board).cards }), true, deckId);
       return placed;
+    },
+
+    takeBack(deckId, name, board) {
+      mutateDeck((x) => ({ ...x, cards: x.cards.filter((c) => !(c.name === name && c.board === board && c.addedBy === 'search')) }), true, deckId);
     },
 
     async addCard(name, by, board = 'main', opts = {}) {

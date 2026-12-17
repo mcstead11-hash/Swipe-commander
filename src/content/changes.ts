@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-16', date: 'December 16, 2026', title: 'Advanced Search in Free Swipe',
     items: [
       'Free Swipe has Advanced Search, laid out like Scryfall\'s: card name, text, type line, colors, commander, mana cost, stats, sets, rarity, criteria, prices, artist, flavor text, lore and sort order.',
+      'Free Swipe can add straight to a deck: pick it under Swipe Right To and right swipes go into that deck or its Maybe pile.',
     ],
   },
   {

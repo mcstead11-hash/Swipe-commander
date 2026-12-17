@@ -18,7 +18,7 @@ const COLOR_NAME: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R
 /** Fetch the next page when this many cards are left. */
 const REFILL_AT = 8;
 
-type Step = { name: string; dir: 'right' | 'left' };
+type Step = { name: string; dir: 'right' | 'left'; into?: { deckId: string; board: Board } };
 type Run = { q: string; colors: Color[]; order?: string; dir?: string };
 const SORT_NAME: Record<string, string> = { name: 'name', cmc: 'mana value', usd: 'price', released: 'release date', rarity: 'rarity', color: 'color', power: 'power', toughness: 'toughness', artist: 'artist' };
 
@@ -44,6 +44,26 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const [details, setDetails] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const gen = useRef(0);
+  const decks = useStore((s) => s.decks);
+  const sendCards = useStore((s) => s.sendCards);
+  const takeBack = useStore((s) => s.takeBack);
+  const [toast, setToast] = useState('');
+  const target = settings.freeTarget;
+  const targetDeck = target ? decks.find((d) => d.id === target.deckId) : undefined;
+  const deckList = useMemo(() => [...decks].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)), [decks]);
+  const addWord = targetDeck ? 'Add' : 'Save';
+  /** Pick where right swipes go. A deck also sets the color row to its colors, so only cards that fit show up. */
+  const pickTarget = (deckId: string, board: Board = target?.board || 'main') => {
+    if (!deckId) return updateSettings({ freeTarget: undefined });
+    updateSettings({ freeTarget: { deckId, board } });
+    const d = decks.find((x) => x.id === deckId);
+    if (!d || deckId === target?.deckId) return;
+    void getCards(d.commanders).then((m) => {
+      const id = [...new Set(d.commanders.flatMap((n) => [...m.values()].find((c) => c.name === n)?.identity || []))];
+      const next = COLORS.filter((c) => id.includes(c));
+      if (next.length) { setColors(next); setAdvForm((f) => ({ ...f, identity: next.map((x) => x.toLowerCase()) })); if (run && !adv) go(text, next, { order: run.order, dir: run.dir }); }
+    });
+  };
 
   const query = run ? plainToScryfall(run.q) : '';
   const scope = ['f:commander', 'game:paper', colorScope(run?.colors || [])].filter(Boolean).join(' ');
@@ -90,16 +110,29 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   };
 
   const cur = cards[i];
+  const save = (name: string) => updateSettings({ freeSaved: saveCard(useStore.getState().settings.freeSaved || [], name) });
   const swipe = (dir: 'right' | 'left') => {
     if (!cur) return;
-    if (dir === 'right') updateSettings({ freeSaved: saveCard(useStore.getState().settings.freeSaved || [], cur.name) });
-    setSteps((s) => [...s, { name: cur.name, dir }]);
+    const name = cur.name;
     setI((x) => x + 1);
+    if (dir === 'left') { setSteps((s) => [...s, { name, dir }]); return; }
+    if (!targetDeck || !target) { save(name); setSteps((s) => [...s, { name, dir }]); return; }
+    // Straight into the picked deck. A card that can't go in (off-color, not Pauper-legal) is saved instead.
+    const into = { deckId: target.deckId, board: target.board };
+    setSteps((s) => [...s, { name, dir, into }]);
+    void sendCards(into.deckId, [name], into.board).then((r) => {
+      if (r.added.length) return setToast('');
+      if (r.offColor.length) { save(name); setToast(`${name} isn't in ${targetDeck.name}'s colors, so it went to Saved.`); }
+      else setToast(`${name} is already in ${targetDeck.name}.`);
+      setSteps((s) => s.map((x) => (x.name === name && x.into ? { name, dir } : x)));
+    });
   };
   const undo = () => {
     const last = steps[steps.length - 1];
     if (!last) return;
-    if (last.dir === 'right') updateSettings({ freeSaved: (useStore.getState().settings.freeSaved || []).filter((n) => n !== last.name) });
+    if (last.dir === 'right' && last.into) takeBack(last.into.deckId, last.name, last.into.board);
+    else if (last.dir === 'right') updateSettings({ freeSaved: (useStore.getState().settings.freeSaved || []).filter((n) => n !== last.name) });
+    setToast('');
     setSteps((s) => s.slice(0, -1));
     setI((x) => Math.max(0, x - 1));
   };
@@ -139,6 +172,20 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
             <span className="muted small">{colors.length ? 'Fits these colors' : 'Any colors'}</span>
             {!adv && <button className="link free-more-btn" onClick={openAdv} aria-expanded={false}>Advanced</button>}
           </div>
+          <div className="free-target">
+            <label className="muted small" htmlFor="free-target">Swipe Right To</label>
+            <select id="free-target" className="input" value={targetDeck ? targetDeck.id : ''} onChange={(e) => pickTarget(e.target.value)}>
+              <option value="">Saved</option>
+              {deckList.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            {targetDeck && (
+              <select className="input" value={target!.board} onChange={(e) => pickTarget(targetDeck.id, e.target.value as Board)} aria-label="Deck or Maybe pile">
+                <option value="main">Deck</option>
+                <option value="maybe">Maybe Pile</option>
+              </select>
+            )}
+          </div>
+          {toast && <p className="muted small free-toast" role="status">{toast}</p>}
           {adv ? (
             <>
               <AdvancedSearch form={advForm} setForm={setAdvForm} onSearch={advGo} onClose={run ? () => setAdv(false) : undefined} />
@@ -164,7 +211,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
                 card={cur}
                 upcoming={cards.slice(i + 1, i + 4)}
                 allowUp={false}
-                labels={{ right: 'Save', left: 'Skip' }}
+                labels={{ right: addWord, left: 'Skip' }}
                 onTap={() => setDetails(true)}
                 onUndo={undo}
                 onSwipe={(dir) => swipe(dir === 'right' ? 'right' : 'left')}
@@ -178,9 +225,9 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
               <div className="swipe-buttons">
                 <Cap label="Skip"><button className="round" {...skipPress} aria-label="Skip" disabled={!cur}>✕</button></Cap>
                 <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo last swipe" disabled={!steps.length}>↺</button></Cap>
-                <Cap label="Save"><button className="round yes" {...savePress} aria-label="Save" disabled={!cur}>✓</button></Cap>
+                <Cap label={addWord}><button className="round yes" {...savePress} aria-label={targetDeck ? `Add to ${targetDeck.name}` : 'Save'} disabled={!cur}>✓</button></Cap>
               </div>
-              <KeyHint maybe={false} right="Save" />
+              <KeyHint maybe={false} right={addWord} />
             </>
           )}
           </>}
@@ -190,7 +237,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur} actions={
             <>
-              <button className="btn" onClick={() => { setDetails(false); swipeVia('right'); }}>Save</button>
+              <button className="btn" onClick={() => { setDetails(false); swipeVia('right'); }}>{addWord}</button>
               <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('left'); }}>Skip</button>
               <button className="btn ghost" onClick={() => setDetails(false)}>Back to Swiping</button>
             </>
