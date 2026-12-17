@@ -27,7 +27,7 @@ export function UpgradeView() {
   const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const goal = deck?.upgradeGoal || 'powerUp';
+  const goal = deck?.upgradeGoal && tuning.upgradeGoals[deck.upgradeGoal] ? deck.upgradeGoal : 'best';
   const pairs = useMemo(
     () => (deck && stats ? upgradePairs(goal, pool, poolCards, { deck, stats, baseline, settings }, identity, upgradeDismissed, 5) : []),
     [deck, stats, pool, poolCards, baseline, settings, identity, upgradeDismissed, goal],
@@ -40,10 +40,8 @@ export function UpgradeView() {
   const pick = (name: string) => pair && setOverride({ ...override, [pair.add.card.name]: name });
   return (
     <div className="swipe-view">
-      <div className="chips center">
-        {Object.entries(tuning.upgradeGoals).map(([k, g]) => (
-          <button key={k} className={'chip' + (goal === k ? ' on' : '')} onClick={() => updateDeck({ upgradeGoal: k })}>{g.label}</button>
-        ))}
+      <div className="swipe-top">
+        <FocusControl goal={goal} onChange={(k) => updateDeck({ upgradeGoal: k })} />
       </div>
       {goal === 'custom' && <UpgradeGoalText />}
       {stats && stats.size < 100 && (
@@ -66,7 +64,7 @@ export function UpgradeView() {
         onUndo={undo}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => pair && (dir === 'right' ? acceptUpgrade(cutName, pair.add.card.name) : dir === 'up' ? addCard(pair.add.card.name, 'swap') : rejectUpgrade(pair.cut.card.name, pair.add.card.name))}
-        overlay={loading ? <Loader progress={loadProgress} what="upgrade feed" onRetry={() => void useStore.getState().openDeck()} /> : <div className="empty-note">No more swaps for this goal.</div>}
+        overlay={loading ? <Loader progress={loadProgress} what="upgrade feed" onRetry={() => void useStore.getState().openDeck()} /> : <div className="empty-note">No more swaps for this focus.</div>}
       />
       <div className="swipe-buttons">
         <Cap label="Keep"><button className="round" onClick={() => swipeVia('left')} disabled={!pair} title="Keep your card, skip this swap">✕</button></Cap>
@@ -109,6 +107,31 @@ export function UpgradeView() {
           <h5>Replacing</h5>
           {cutCard && <CardDetails card={cutCard} scored={cutName === pair.cut.card.name ? pair.cut : undefined} />}
         </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** Focus pill (like spice): what the swaps aim for. Best Swaps unless you pick another. */
+function FocusControl({ goal, onChange }: { goal: string; onChange: (k: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="spice">
+      <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Focus: ${tuning.upgradeGoals[goal].label}. Tap to change.`}>
+        <span aria-hidden>🎯</span><span>{tuning.upgradeGoals[goal].label}</span>
+      </button>
+      {open && (
+        <>
+          <div className="spice-scrim" onClick={() => setOpen(false)} />
+          <div className="spice-pop focus-pop">
+            <div className="spice-title">Focus</div>
+            {Object.entries(tuning.upgradeGoals).map(([k, g]) => (
+              <button key={k} className={'focus-opt' + (goal === k ? ' on' : '')} onClick={() => { onChange(k); setOpen(false); }}>
+                <b>{g.label}</b><span className="muted small">{g.blurb}</span>
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

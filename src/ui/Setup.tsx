@@ -230,17 +230,14 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [pauperOk, setPauperOk] = useState<boolean | null>(null); // is the picked commander allowed in Pauper Commander?
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
-  const [showBudget, setShowBudget] = useState(false);
   const [skipCmdr, setSkipCmdr] = useState(false);
-  const [goal, setGoal] = useState('powerUp');
-  const [goalText, setGoalText] = useState('');
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
   const [err, setErr] = useState('');
   const [starting, setStarting] = useState(false);
   const [profile, setProfile] = useState<string | null>(null);
   const [nick, setNick] = useState('');
-  // An imported list under 100 cards is a deck to finish: build mode (the swipe feed), not the Upgrade goal page.
+  // An imported list under 100 cards is a deck to finish: build mode (the swipe feed). A full one is an Upgrade deck.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
   const pk = cmdr ? partnerKind(cmdr) : null;
@@ -288,19 +285,18 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     // A rare/mythic commander over a list of commons is just a cheap deck, not PDH.
     if (pdh && c1) pdh = (await Promise.all([c1, c2].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every((ok) => ok !== false);
     setPauper(pdh);
-    // A deck to finish with a commander we can read: use what's in it and go straight to swiping.
+    // The list decides everything (Matt 2026-12-17): with a commander we can read, go straight in.
+    // Under 100 cards = finish it on the swipe feed; a full deck = Upgrade on Best Swaps.
     // The commander, bracket, combos and budget stay editable on the deck's Overview.
-    if (unfinished) {
-      const b = inferBracket(d.cards.map((c) => db.get(norm(c.name))).filter((c): c is Card => !!c));
-      setBracket(b);
-      if (c1 && (pdh || canBeCommander(c1)) && (!d.commanders[1] || c2)) return void start({ imp: d, cmdr: c1, second: c2, companion: comp, bracket: b, pdh });
-    }
+    const b = inferBracket(found);
+    setBracket(b);
+    if (c1 && (pdh || canBeCommander(c1)) && (!d.commanders[1] || c2)) return void start({ imp: d, cmdr: c1, second: c2, companion: comp, bracket: b, pdh, deckMode: unfinished ? 'build' : 'upgrade' });
     setStarting(false);
   };
 
   /** `o`: start right after an import, before the picks above have landed in state. */
-  const start = async (o?: { imp: ParsedDeck; cmdr: Card; second?: Card; companion?: Card; bracket: number; pdh: boolean }) => {
-    return create(o ? { imported: o.imp, cmdr: o.cmdr, second: o.second, companion: o.companion, bracket: o.bracket, deckMode: 'build', pauper: o.pdh }
+  const start = async (o?: { imp: ParsedDeck; cmdr: Card; second?: Card; companion?: Card; bracket: number; pdh: boolean; deckMode: 'build' | 'upgrade' }) => {
+    return create(o ? { imported: o.imp, cmdr: o.cmdr, second: o.second, companion: o.companion, bracket: o.bracket, deckMode: o.deckMode, pauper: o.pdh }
       : { imported, cmdr, second, companion, bracket, deckMode, pauper });
   };
 
@@ -314,16 +310,15 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
     const created = createDeck({
       name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
-      commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? goal : undefined,
+      commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? 'best' : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
       forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
-      vision: deckMode === 'upgrade' && goal === 'custom' && goalText.trim() ? { picks: [], features: [], ...goalVision(goalText) } : undefined,
       cards: imported
         ? importedCards(imported, (n) => skip.has(norm(n)))
         : [],
     });
-    // A deck to finish: its own cards say what it's about, so they set the theme chips.
-    const read = deckMode === 'build' && imported ? importVision(created) : undefined;
+    // An imported deck's own cards say what it's about, so they set the theme chips (and steer Best Swaps).
+    const read = imported ? importVision(created) : undefined;
     if (read) updateDeck({ vision: read.vision, importRead: read.on });
     onDone();
     await openDeck();
@@ -362,35 +357,9 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
               <div className="muted small">{bracketHint(bracket)}</div>
             </>
           )}
-          {deckMode === 'upgrade' && (
-            <>
-              <h5>Goal</h5>
-              <div className="chips">
-                {Object.entries(tuning.upgradeGoals).map(([k, g]) => (
-                  <button key={k} className={'chip' + (goal === k ? ' on' : '')} onClick={() => setGoal(k)}>{g.label}</button>
-                ))}
-              </div>
-              {goal === 'custom' && <input className="input" autoFocus placeholder="What should change? e.g. more removal, lean into sacrifice" value={goalText} onChange={(e) => setGoalText(e.target.value)} />}
-            </>
-          )}
           {imported ? (
-            // An imported deck already decides Pauper and its companion, so there's nothing advanced to set up:
-            // just the two things that change suggestions, combos and budget, in plain view.
-            <>
-              {companion && <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} />}
-              <h5>Infinite combos</h5>
-              <ComboChips value={combo} onChange={setCombo} />
-              {showBudget || goal === 'budget' || budgetCard || budgetDeck ? (
-                <>
-                  <h5>Budget</h5>
-                  <div className="row">
-                    <MoneyInput label="Max per card" value={budgetCard} onChange={setBudgetCard} />
-                    <MoneyInput label="Max deck" value={budgetDeck} onChange={setBudgetDeck} />
-                  </div>
-                  {budgetDeck && <label className="toggle small"><input type="checkbox" checked={skipCmdr} onChange={(e) => setSkipCmdr(e.target.checked)} />Commander Doesn't Count Toward the Budget</label>}
-                </>
-              ) : <button className="link small" onClick={() => setShowBudget(true)}>+ Set a Budget</button>}
-            </>
+            // An import already decides Pauper and its companion; combos and budget live on Overview.
+            companion ? <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} /> : null
           ) : (
           <details className="advanced" open={companion || pauper ? true : undefined}>
             <summary>Advanced options</summary>

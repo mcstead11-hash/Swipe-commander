@@ -38,4 +38,31 @@ describe('upgrade mode', () => {
     expect(pairs.length).toBeGreaterThan(0);
     expect(pairs.every((p) => p.add.score >= p.cut.score + 1)).toBe(true);
   });
+
+  it('Best Swaps fixes a light role first: removal in for the weakest no-job cards', () => {
+    const d = { ...base }; // 50 Zombies, no removal at all
+    const pairs = upgradePairs('best', pool, removal, { deck: d, stats: deckStats(d), baseline, settings }, ['B'], new Set(), 5);
+    expect(pairs.length).toBe(5);
+    expect(pairs.every((p) => p.add.card.name.startsWith('Snuff'))).toBe(true);
+    expect(pairs[0].note).toMatch(/^Adds removal \(0 of \d+\)$/);
+    expect(new Set(pairs.map((p) => p.cut.card.name)).size).toBe(5);
+  });
+
+  it('Best Swaps: keeping your card passes on that add, not just that cut', () => {
+    const d = { ...base };
+    const first = upgradePairs('best', pool, removal, { deck: d, stats: deckStats(d), baseline, settings }, ['B'], new Set(), 1)[0];
+    const next = upgradePairs('best', pool, removal, { deck: d, stats: deckStats(d), baseline, settings }, ['B'], new Set([first.cut.card.name + '>' + first.add.card.name]), 5);
+    expect(next.some((p) => p.add.card.name === first.add.card.name)).toBe(false);
+  });
+});
+
+describe('reading Pauper from an imported list', async () => {
+  const { looksPauper } = await import('../src/engine/pauper');
+  const common = (n: string) => card(n, { ...B, rarity: 'common', legalPauper: true });
+  it('all commons = Pauper, one rare = not, too many unknown names = not', () => {
+    const list = Array.from({ length: 10 }, (_, i) => common('C ' + i));
+    expect(looksPauper(list, 10)).toBe(true);
+    expect(looksPauper([...list, card('Rare', { ...B, rarity: 'rare', legalPauper: false })], 11)).toBe(false);
+    expect(looksPauper(list.slice(0, 5), 10)).toBe(false);
+  });
 });
