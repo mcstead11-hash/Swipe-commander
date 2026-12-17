@@ -66,3 +66,12 @@ describe('reading Pauper from an imported list', async () => {
     expect(looksPauper(list.slice(0, 5), 10)).toBe(false);
   });
 });
+
+describe('cut, then refill', async () => {
+  const { maybeCandidates } = await import('../src/engine/maybeFeed');
+  it('a card you cut to the Maybe pile is not offered straight back', () => {
+    const d = { ...base, cards: [...base.cards.slice(1), { name: 'Shambler 49', qty: 1, board: 'maybe' as const, addedBy: 'import' as const }],
+      history: [{ kind: 'cut' as const, name: 'Shambler 49', before: base.cards[0], toMaybe: true }] };
+    expect(maybeCandidates(d, deckStats(d), ['B']).map((c) => c.name)).not.toContain('Shambler 49');
+  });
+});

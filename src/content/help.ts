@@ -31,7 +31,7 @@ export const HELP: HelpSection[] = [
     title: 'Decks',
     items: [
       { q: 'What\'s the fastest way to start a deck?', a: 'New Deck, tap a popular commander (or search one), Start Swiping, then Skip to Swiping. Cards show up while the rest load. Goal and direction are optional and you can set them later on Overview.' },
-      { q: 'Can I upgrade a deck I already have?', a: 'Yes. Paste a Moxfield or Archidekt link or a text list and you go straight to swaps. Best Swaps fixes what Stats flags first, then finds better cards for your themes. Tap the Focus pill for Stronger, Cheaper, Lower Power, More On Theme or your own words.' },
+      { q: 'Can I upgrade a deck I already have?', a: 'Yes. Paste a Moxfield or Archidekt link or a text list. If you know what to cut, pick those cards from your list. If not, swipe through your deck weakest-first and cut as you go. Cuts go to your Maybe Deck, then you swipe for replacements. You can also swap one card at a time.' },
       { q: 'How do I finish a deck quickly?', a: 'Finish My Deck fills the rest to 100, then lets you review, swap or undo. It shows up once a deck has 50 cards.' },
       { q: 'How do I get a deck out of SwipeForge?', a: 'Deck tab > More > Copy for Moxfield (or Archidekt). Paste it into the site\'s import box.' },
       { q: 'What happens when my deck hits 100?', a: 'You get a reveal: the game plan, strongest cards and combos, and how it compares to a typical deck for your commander on EDHREC. Close it to keep tweaking. Overview > See Your Deck Reveal brings it back.' },

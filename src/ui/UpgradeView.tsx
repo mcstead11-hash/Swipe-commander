@@ -16,9 +16,49 @@ import { lazyNamed, Lazy } from './lazy';
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { UpgradeGoalText } from './Setup';
 import { CopyExport } from './CopyExport';
+import { CutView } from './CutView';
+import { cutOrder } from '../engine/cut';
 
 /** Swipe through cut/add pairs for the deck's upgrade goal. */
 export function UpgradeView() {
+  const deck = useStore((s) => s.decks.find((d) => d.id === s.currentDeckId));
+  const { updateDeck } = useStore();
+  if (!deck) return null;
+  // Old decks already swapping stay on swaps; everything else starts with the cuts question.
+  const step = deck.upgradeStep ?? (deck.history.some((h) => h.kind === 'upgradePair') ? 'swaps' : undefined);
+  // Cuts made: the deck turns into a build deck under 100, so the Swipe feed refills it.
+  const refill = () => updateDeck({ mode: 'build', upgradeStep: undefined, cutKept: undefined });
+  if (step === 'cutSwipe') return <CutView onDone={refill} />;
+  if (step === 'swaps') return <SwapView />;
+  return <CutStart onRefill={refill} />;
+}
+
+/** "Do you know what to cut?" Pick from the list, or swipe the deck weakest-first. Swaps stay one link away. */
+function CutStart({ onRefill }: { onRefill: () => void }) {
+  const { deck, stats } = useStats();
+  const { pool, baseline, identity, cutCard, updateDeck } = useStore();
+  const [picking, setPicking] = useState(false);
+  if (!deck || !stats) return null;
+  const suggested = () => cutOrder(deck, stats, baseline, pool, undefined, identity).slice(0, 8).map((p) => p.card.name);
+  return (
+    <div className="pad cut-start">
+      <h3>Know what you want to cut?</h3>
+      <button className="cut-start-opt" onClick={() => setPicking(true)}>
+        <b>Yes, I'll Pick My Cuts</b><span className="muted small">Choose them from your list</span>
+      </button>
+      <button className="cut-start-opt" onClick={() => updateDeck({ upgradeStep: 'cutSwipe' })}>
+        <b>No, Help Me Find Cuts</b><span className="muted small">Swipe your deck, weakest cards first</span>
+      </button>
+      <p className="muted small">Cuts go to your Maybe Deck, then you swipe for replacements.</p>
+      <button className="link small" onClick={() => updateDeck({ upgradeStep: 'swaps' })}>Or swap one card at a time</button>
+      {picking && <CutPicker suggested={suggested()} lands
+        onCut={(names) => { names.forEach((n) => cutCard(n)); setPicking(false); onRefill(); }} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+/** Swipe through cut/add pairs for the deck's upgrade focus. */
+function SwapView() {
   const { deck, stats } = useStats();
   const { pool, poolCards, baseline, settings, identity, upgradeDismissed, acceptUpgrade, rejectUpgrade, addCard, removeCard, undo, updateDeck, loading, loadProgress } = useStore();
   const [details, setDetails] = useState(false);
@@ -138,8 +178,8 @@ function FocusControl({ goal, onChange }: { goal: string; onChange: (k: string) 
 }
 
 /** Every card in the deck, grouped by role, searchable: pick what to cut. */
-function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }: {
-  addCard?: Card; onPick?: (name: string) => void; need?: number; suggested?: string[]; onCut?: (names: string[]) => void; onClose: () => void;
+function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose, lands }: {
+  addCard?: Card; onPick?: (name: string) => void; need?: number; suggested?: string[]; onCut?: (names: string[]) => void; onClose: () => void; lands?: boolean;
 }) {
   const [marked, setMarked] = useState<string[]>([]);
   const multi = !!onCut;
@@ -154,10 +194,10 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
   const cards = deck.cards
     .filter((c) => c.board === 'main' && !deck.commanders.includes(c.name))
     .map((c) => cached(c.name))
-    .filter((c): c is Card => !!c && !c.isLand)
+    .filter((c): c is Card => !!c && (lands || !c.isLand))
     .filter((c) => !fold(q) || fold(c.name).includes(fold(q)));
   const addRoles = addCard ? rolesOf(addCard) : [];
-  const typeOf = (c: Card) => (c.typeLine.split(' // ')[0].match(/Creature|Planeswalker|Battle|Artifact|Enchantment|Instant|Sorcery/)?.[0] || 'Other');
+  const typeOf = (c: Card) => (c.typeLine.split(' // ')[0].match(/Creature|Planeswalker|Battle|Artifact|Enchantment|Instant|Sorcery|Land/)?.[0] || 'Other');
   const COLOR_NAMES: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
   const label = (c: Card): string => {
     if (sort === 'mv') return `${Math.min(c.mv, 7)}${c.mv >= 7 ? '+' : ''} mana`;
@@ -176,7 +216,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
   const same = (g: string) => !!addCard && (sort === 'role' ? addRoleLabels.includes(g) : g === label(addCard));
   const ORDERS: Record<string, string[]> = {
     color: ['White', 'Blue', 'Black', 'Red', 'Green', 'Multicolor', 'Colorless'],
-    type: ['Creatures', 'Planeswalkers', 'Battles', 'Artifacts', 'Enchantments', 'Instants', 'Sorcerys', 'Others'],
+    type: ['Creatures', 'Planeswalkers', 'Battles', 'Artifacts', 'Enchantments', 'Instants', 'Sorcerys', 'Lands', 'Others'],
   };
   const rank = (g: string) => (sort === 'mv' ? parseInt(g) : ORDERS[sort]?.indexOf(g) ?? 0);
   const order = [...groups.keys()].sort((a, b) =>
@@ -189,17 +229,17 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose }
     </button>
   );
   return (
-    <Sheet onClose={onClose} title={addCard ? `Cut what for ${addCard.name}?` : `Cut ${need} card${need > 1 ? 's' : ''} to get to 100`}>
+    <Sheet onClose={onClose} title={addCard ? `Cut what for ${addCard.name}?` : need ? `Cut ${need} card${need > 1 ? 's' : ''} to get to 100` : 'Pick your cuts'}>
       {multi && (
         <div className="sheet-actions sticky">
           <button className="btn wide" disabled={!marked.length} onClick={() => onCut!(marked)}>
-            Cut {marked.length || ''} Card{marked.length === 1 ? '' : 's'}{marked.length && marked.length !== need ? ` (${need} needed)` : ''}
+            Cut {marked.length || ''} Card{marked.length === 1 ? '' : 's'}{need && marked.length && marked.length !== need ? ` (${need} needed)` : ''}
           </button>
         </div>
       )}
       {multi && !q.trim() && suggested.length > 0 && (
         <section>
-          <h5>Suggested cuts <span className="muted">Weakest for your goal</span></h5>
+          <h5>Suggested cuts <span className="muted">{need ? 'Weakest for your goal' : 'Weakest in the deck'}</span></h5>
           {suggested.map((n) => cached(n)).filter((c): c is Card => !!c).map((c) => row(c))}
         </section>
       )}
