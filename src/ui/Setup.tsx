@@ -1,5 +1,5 @@
 import { Pic } from './picture';
-import { commanderQueryFor, isPauperCommander } from '../engine/pauper';
+import { commanderQueryFor, isPauperCommander, looksPauper } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
 import { useEffect, useState } from 'react';
 import { bracketHint, inferBracket } from '../engine/power';
@@ -230,6 +230,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [pauperOk, setPauperOk] = useState<boolean | null>(null); // is the picked commander allowed in Pauper Commander?
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
+  const [showBudget, setShowBudget] = useState(false);
   const [skipCmdr, setSkipCmdr] = useState(false);
   const [goal, setGoal] = useState('powerUp');
   const [goalText, setGoalText] = useState('');
@@ -271,32 +272,39 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
 
   const onImported = async (d: ParsedDeck) => {
     const unfinished = isUnfinishedImport(d);
-    if (unfinished && d.commanders.length) setStarting(true);
+    setStarting(true);
     setImported(d);
-    const db = await getCards([...d.commanders, ...(d.companion ? [d.companion] : []), ...(unfinished ? d.cards.map((c) => c.name) : [])]);
+    const db = await getCards([...d.commanders, ...(d.companion ? [d.companion] : []), ...d.cards.map((c) => c.name)]);
     const c1 = d.commanders[0] ? db.get(norm(d.commanders[0])) : undefined;
     const c2 = d.commanders[1] ? db.get(norm(d.commanders[1])) : undefined;
     const comp = d.companion ? db.get(norm(d.companion)) : undefined;
     if (c1) setCmdr(c1);
     if (c2) setSecond(c2);
     if (comp) { setCompanion(comp); setShowCompanion(true); }
+    // The list already decides Pauper Commander: every card printed at common reads as PDH.
+    const listed = d.cards.filter((c) => !d.commanders.includes(c.name) && c.name !== d.companion);
+    const found = listed.map((c) => db.get(norm(c.name))).filter((c): c is Card => !!c);
+    let pdh = looksPauper(found, listed.length);
+    // A rare/mythic commander over a list of commons is just a cheap deck, not PDH.
+    if (pdh && c1) pdh = (await Promise.all([c1, c2].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every((ok) => ok !== false);
+    setPauper(pdh);
     // A deck to finish with a commander we can read: use what's in it and go straight to swiping.
     // The commander, bracket, combos and budget stay editable on the deck's Overview.
     if (unfinished) {
       const b = inferBracket(d.cards.map((c) => db.get(norm(c.name))).filter((c): c is Card => !!c));
       setBracket(b);
-      if (c1 && canBeCommander(c1) && (!d.commanders[1] || c2)) return void start({ imp: d, cmdr: c1, second: c2, companion: comp, bracket: b });
+      if (c1 && (pdh || canBeCommander(c1)) && (!d.commanders[1] || c2)) return void start({ imp: d, cmdr: c1, second: c2, companion: comp, bracket: b, pdh });
     }
     setStarting(false);
   };
 
   /** `o`: start right after an import, before the picks above have landed in state. */
-  const start = async (o?: { imp: ParsedDeck; cmdr: Card; second?: Card; companion?: Card; bracket: number }) => {
-    return create(o ? { imported: o.imp, cmdr: o.cmdr, second: o.second, companion: o.companion, bracket: o.bracket, deckMode: 'build' }
-      : { imported, cmdr, second, companion, bracket, deckMode });
+  const start = async (o?: { imp: ParsedDeck; cmdr: Card; second?: Card; companion?: Card; bracket: number; pdh: boolean }) => {
+    return create(o ? { imported: o.imp, cmdr: o.cmdr, second: o.second, companion: o.companion, bracket: o.bracket, deckMode: 'build', pauper: o.pdh }
+      : { imported, cmdr, second, companion, bracket, deckMode, pauper });
   };
 
-  const create = async ({ imported, cmdr, second, companion, bracket, deckMode }: { imported: ParsedDeck | null; cmdr?: Card; second?: Card; companion?: Card; bracket: number; deckMode: 'build' | 'upgrade' }) => {
+  const create = async ({ imported, cmdr, second, companion, bracket, deckMode, pauper }: { imported: ParsedDeck | null; cmdr?: Card; second?: Card; companion?: Card; bracket: number; deckMode: 'build' | 'upgrade'; pauper: boolean }) => {
     if (!cmdr) return setErr('Pick a commander first.');
     if (pauper) {
       const ok = pauperOk ?? (await Promise.all([cmdr, second].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every(Boolean);
@@ -327,7 +335,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     <div className="pad setup">
       <div className="subhead"><button className="link home-btn" onClick={onCancel} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>{mode === 'build' ? 'New Deck' : 'Upgrade or Finish a Deck'}</span></div>
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} onProfile={setProfile} />}
-      {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.`}</p>}
+      {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
           <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
@@ -365,6 +373,25 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
               {goal === 'custom' && <input className="input" autoFocus placeholder="What should change? e.g. more removal, lean into sacrifice" value={goalText} onChange={(e) => setGoalText(e.target.value)} />}
             </>
           )}
+          {imported ? (
+            // An imported deck already decides Pauper and its companion, so there's nothing advanced to set up:
+            // just the two things that change suggestions, combos and budget, in plain view.
+            <>
+              {companion && <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} />}
+              <h5>Infinite combos</h5>
+              <ComboChips value={combo} onChange={setCombo} />
+              {showBudget || goal === 'budget' || budgetCard || budgetDeck ? (
+                <>
+                  <h5>Budget</h5>
+                  <div className="row">
+                    <MoneyInput label="Max per card" value={budgetCard} onChange={setBudgetCard} />
+                    <MoneyInput label="Max deck" value={budgetDeck} onChange={setBudgetDeck} />
+                  </div>
+                  {budgetDeck && <label className="toggle small"><input type="checkbox" checked={skipCmdr} onChange={(e) => setSkipCmdr(e.target.checked)} />Commander Doesn't Count Toward the Budget</label>}
+                </>
+              ) : <button className="link small" onClick={() => setShowBudget(true)}>+ Set a Budget</button>}
+            </>
+          ) : (
           <details className="advanced" open={companion || pauper ? true : undefined}>
             <summary>Advanced options</summary>
             <label className="toggle small pauper-toggle"><input type="checkbox" checked={pauper} onChange={(e) => { setPauper(e.target.checked); setErr(''); if (e.target.checked) setCompanion(undefined); }} />Pauper Commander</label>
@@ -388,6 +415,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
           </div>
           {budgetDeck && <label className="toggle small"><input type="checkbox" checked={skipCmdr} onChange={(e) => setSkipCmdr(e.target.checked)} />Commander Doesn't Count Toward the Budget</label>}
           </details>
+          )}
           {err && <div className="error">{err}</div>}
           <button className="btn wide" onClick={() => start()}>{deckMode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>
         </>
