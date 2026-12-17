@@ -1731,7 +1731,7 @@ button.combo-pill:active { transform: scale(.96); }
 /* Free Swipe: swipe any search without a deck (ui/FreeSwipe.tsx) */
 .free-saved-btn { padding: 6px 12px; border-radius: 999px; background: var(--panel-2); font-size: 14px; white-space: nowrap; }
 .free-saved-btn b { color: var(--accent); margin-left: 2px; }
-.free-swipe .content { overflow-x: hidden; }
+.free-swipe .content { overflow-x: hidden; overflow-x: clip; }
 .free-search { display: flex; gap: 8px; margin: 10px 16px 0; }
 .free-search .input { flex: 1; min-width: 0; }
 .free-search .btn { padding: 0 14px; display: inline-flex; align-items: center; }
@@ -1782,3 +1782,8 @@ button.combo-pill:active { transform: scale(.96); }
   .sform-foot .row .btn { flex: 1; }
 }
 .free-hint { margin: 6px 16px 0; }
+.free-target { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; flex-wrap: wrap; }
+.free-target .input { width: auto; flex: 1 1 120px; max-width: 260px; min-width: 0; padding: 7px 10px; font-size: 15px; }
+.free-target .input + .input { flex: 0 0 auto; }
+.free-target label { white-space: nowrap; }
+.free-toast { margin: 6px 16px 0; color: var(--accent); }
