@@ -7,6 +7,14 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-17', date: 'December 17, 2026', title: 'The New Commander Brackets',
+    items: [
+      'Brackets follow Wizards\' December 14 update: Exhibition, Battlecruiser, Clash, the new High-Power, and Unlimited.',
+      'The updated Game Changer list is in, including fast mana like Mox Opal and Ancient Tomb, which Clash decks leave out.',
+      'Decks you made at bracket 4 move to 5 Unlimited if their cards go past the new High-Power limits. Others stay at 4.',
+    ],
+  },
+  {
     id: '2026-12-16', date: 'December 16, 2026', title: 'Advanced Search in Free Swipe',
     items: [
       'Free Swipe has Advanced Search, laid out like Scryfall\'s: card name, text, type line, colors, commander, mana cost, stats, sets, rarity, criteria, prices, artist, flavor text, lore and sort order.',

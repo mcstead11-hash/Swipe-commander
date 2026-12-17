@@ -1038,15 +1038,18 @@ export const tuning = {
   },
 
   /* ---------- Commander Brackets (1-5) ----------
-   * A card is flagged if adding it would push the deck past these limits.
-   * Infinity = no limit.
+   * Wizards' update of 2026-12-14 (config/gameChangers.ts has the source). A card is flagged if
+   * adding it would push the deck past these limits. Infinity = no limit. Tutors have no limit of
+   * their own any more (the strong ones are Game Changers). "No intent to take multiple extra
+   * turns" at 1-3 reads as one extra-turn card at most. `turns` = about how many turns a game
+   * goes before you'd expect to lose (shown as a guide).
    */
   brackets: {
-    1: { label: 'Exhibition', gameChangers: 0, massLandDenial: false, extraTurns: 0, twoCardCombos: false, tutors: 2 },
-    2: { label: 'Core', gameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
-    3: { label: 'Upgraded', gameChangers: 3, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
-    4: { label: 'Optimized', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
-    5: { label: 'cEDH', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+    1: { label: 'Exhibition', turns: 9, gameChangers: 0, fastManaGameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    2: { label: 'Battlecruiser', turns: 8, gameChangers: 0, fastManaGameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    3: { label: 'Clash', turns: 7, gameChangers: 3, fastManaGameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    4: { label: 'High-Power', turns: 5, gameChangers: 6, fastManaGameChangers: 3, massLandDenial: false, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+    5: { label: 'Unlimited', gameChangers: Infinity, fastManaGameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
   } as Record<number, BracketRule>,
   /* ---------- Bracket 1 concept ----------
    * At bracket 1 the goal box becomes "What's the idea behind this deck?": a flavor, story or art
@@ -1076,7 +1079,8 @@ export const tuning = {
       1: { tags: { gameChanger: -6, fastMana: -3, tutor: -4, freeSpell: -3, cheapInteraction: 0, clunky: 0 } },
       2: { tags: { gameChanger: -3, fastMana: -1, tutor: -1, freeSpell: -1, cheapInteraction: 0.25, clunky: 0 } },
       3: { tags: { gameChanger: 1, fastMana: 0.5, tutor: 0.25, freeSpell: 0.25, cheapInteraction: 0.5, clunky: -0.25 } },
-      4: { tags: { gameChanger: 2.5, fastMana: 3, tutor: 2.5, freeSpell: 2, cheapInteraction: 1.25, clunky: -0.75 } },
+      // 4 High-Power (new 2026-12-14): strong but capped (6 Game Changers, 3 of them fast mana). 5 Unlimited = old 4 + cEDH.
+      4: { tags: { gameChanger: 2, fastMana: 2.5, tutor: 2, freeSpell: 1.5, cheapInteraction: 1.25, clunky: -0.75 } },
       5: { tags: { gameChanger: 3.5, fastMana: 4.5, tutor: 4, freeSpell: 3.5, cheapInteraction: 2, clunky: -1.75 } },
     } as Record<number, { tags: Record<string, number> }>,
     maxBoost: 5, // total boost cap per card (a free, fast Game Changer tutor doesn't run away)
@@ -1214,7 +1218,11 @@ export const tuning = {
 
 export interface BracketRule {
   label: string;
+  /** About how many turns before you'd expect to lose (no guide at 5). */
+  turns?: number;
   gameChangers: number;
+  /** Permanent Fast Mana Game Changers (Mox Opal, Ancient Tomb...), counted inside gameChangers too. */
+  fastManaGameChangers: number;
   massLandDenial: boolean;
   extraTurns: number;
   twoCardCombos: boolean;

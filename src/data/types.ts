@@ -133,6 +133,8 @@ export interface Deck {
   bracket: number;
   /** Bracket the cards fit (engine/bracketWhy), saved when the deck is open so Home can tag it without combo data. */
   cardBracket?: number;
+  /** Bracket rules the deck's pick was last checked against (engine/bracketWhy BRACKET_RULES). Left out = made before 2026-12-14. */
+  bracketRules?: string;
   /** Pauper Commander (PDH): uncommon commander, 99 printed at common (engine/pauper.ts). Left out = regular Commander. */
   format?: 'pauper';
   spice?: number; // 1-5

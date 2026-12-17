@@ -2,6 +2,7 @@ import { formatQuery, isPauper, legalInPauper } from '../engine/pauper';
 import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
+import { BRACKET_RULES } from '../engine/bracketWhy';
 import { recordVersion, cardsAt } from '../engine/versions';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
@@ -263,7 +264,7 @@ export const useStore = create<Store>((set, get) => {
         id: uid(), name: partial.name || partial.commanders.join(' + '), commanders: partial.commanders,
         companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
-        mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(),
+        mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(), bracketRules: BRACKET_RULES,
         spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom,
       };
       if (d.cards.length) d.versions = recordVersion(undefined, [], d.cards);
@@ -427,7 +428,7 @@ export const useStore = create<Store>((set, get) => {
 
     updateDeck(patch) {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
-      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'priceLog' || k === 'published');
+      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
     },
 

@@ -22,7 +22,7 @@ export const HELP: HelpSection[] = [
       { q: 'Where do the cards come from?', a: 'EDHREC play data, Scryfall card tags and Commander Spellbook combos, blended and re-ranked after every swipe.' },
       { q: 'Why does the feed start with odd cards instead of staples?', a: 'It leads with cards that make your deck yours. Ramp, removal and draw phase in once the theme has a base.' },
       { q: 'What is spice?', a: 'How adventurous the picks are, from Plain (tried-and-true) to Flaming (deep cuts and wildcards). Tap the pepper pill on the swipe screen to change it.' },
-      { q: 'What do the Brackets do?', a: 'Pick a Commander Bracket from 1 to 5. Cards that would push the deck past it, like Game Changers, are flagged. Higher brackets favor fast mana and tutors.' },
+      { q: 'What do the Brackets do?', a: 'Pick a Commander Bracket from 1 to 5: Exhibition, Battlecruiser, Clash, High-Power or Unlimited, following Wizards\' December 2026 update. Cards that would push the deck past it, like a 4th Game Changer or fast mana at Clash, are flagged. Higher brackets favor fast mana and tutors. Tap the Bracket pill on a deck to see why it sits where it does.' },
       { q: 'What does the ∞ badge mean?', a: 'The card finishes an infinite combo with your deck. Tap it to see how. Combos can be off, flagged or sought out in Advanced options.' },
       { q: 'Can I steer toward a theme?', a: 'Yes. Set a goal when you start, pick a direction, star Perfect Fit cards, or tap Add to Goal when the app notices a pattern.' },
     ],
