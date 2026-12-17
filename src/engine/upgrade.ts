@@ -137,7 +137,7 @@ function gapFixes(cuts: Scored[], adds: Scored[], ctx: ScoreContext, identity: s
       used.add(add.card.name);
       cutUsed.add(cut.card.name);
       const alts = cutOrder.filter((c) => c !== cut && !cutUsed.has(c.card.name)).filter((c, i, a) => a.indexOf(c) === i).slice(0, tuning.upgrade.cutOptions);
-      pairs.push({ cut, add, alts, note: `Adds ${r.label} (${+r.have.toFixed(1)} of ${r.want})` });
+      pairs.push({ cut, add, alts, note: `Light on ${r.label} (${+r.have.toFixed(1)} of ${r.want})` });
       need--;
     }
   }

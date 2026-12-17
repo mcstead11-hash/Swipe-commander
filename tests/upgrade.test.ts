@@ -44,7 +44,7 @@ describe('upgrade mode', () => {
     const pairs = upgradePairs('best', pool, removal, { deck: d, stats: deckStats(d), baseline, settings }, ['B'], new Set(), 5);
     expect(pairs.length).toBe(5);
     expect(pairs.every((p) => p.add.card.name.startsWith('Snuff'))).toBe(true);
-    expect(pairs[0].note).toMatch(/^Adds removal \(0 of \d+\)$/);
+    expect(pairs[0].note).toMatch(/^Light on removal \(0 of \d+\)$/);
     expect(new Set(pairs.map((p) => p.cut.card.name)).size).toBe(5);
   });
 
