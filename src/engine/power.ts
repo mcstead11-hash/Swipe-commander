@@ -1,7 +1,8 @@
 import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
-import { rolesOf } from './roles';
+import { rolesOf, bracketFlagsOf } from './roles';
 import { isTutor } from './phase';
+import { isFastManaGameChanger } from './gameChangers';
 
 /* Bracket power: what makes a card strong in the Commander Brackets sense, and how much
  * the deck's bracket wants it (tuning.bracketPower). Never hides a card; it only nudges. */
@@ -50,13 +51,15 @@ export const bracketOf = (deck: Deck) => Math.min(5, Math.max(1, Math.round(deck
  * `room` says whether the deck still has room under its bracket for more Game Changers / tutors
  * (past the limit those cards are flagged, so they get no boost on top).
  */
-export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boolean; tutors: boolean } = { gameChangers: true, tutors: true }, onThemeTutor = false): { value: number; top?: PowerTag } {
+export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boolean; tutors: boolean; fastManaGameChangers?: boolean } = { gameChangers: true, tutors: true }, onThemeTutor = false): { value: number; top?: PowerTag } {
   const P = tuning.bracketPower;
   const w = P.levels[bracketOf(deck)]?.tags || {};
+  // A fast-mana Game Changer past the bracket's fast-mana limit (any at 3, a 4th at 4) gets no boost.
+  const fastGcFull = card.gameChanger && isFastManaGameChanger(card.name) && room.fastManaGameChangers === false;
   let value = 0, best = 0, top: PowerTag | undefined;
   for (const { tag, share } of powerTags(card)) {
     let v = (w[tag] ?? 0) * share;
-    if (v > 0 && ((tag === 'gameChanger' && !room.gameChangers) || (tag === 'tutor' && !room.tutors))) v = 0;
+    if (v > 0 && ((tag === 'gameChanger' && !room.gameChangers) || (tag === 'tutor' && !room.tutors) || fastGcFull)) v = 0;
     // Low brackets: a tutor that finds the deck's own theme shows off what the deck does, so it isn't pushed down.
     if (v < 0 && tag === 'tutor' && onThemeTutor && bracketOf(deck) <= P.onThemeTutorsUpTo) v = 0;
     value += v;
@@ -65,19 +68,27 @@ export function bracketPower(card: Card, deck: Deck, room: { gameChangers: boole
   return { value: Math.min(P.maxBoost, value), top };
 }
 
-/** A bracket guess for an imported list: past bracket 3's Game Changer limit = 4, else the default 3. */
+/**
+ * A bracket guess for an imported list, by the 2026-12-14 rules: mass land denial, more than 6 Game
+ * Changers or more than 3 fast-mana ones = 5; any fast-mana Game Changer or more than 3 Game Changers = 4;
+ * else the default 3. Combos aren't known yet at import, so they don't count here.
+ */
 export function inferBracket(cards: Card[]): number {
-  const gc = cards.filter((c) => c.gameChanger).length;
-  return gc > tuning.brackets[3].gameChangers ? 4 : 3;
+  const gc = cards.filter((c) => c.gameChanger);
+  const fast = gc.filter((c) => isFastManaGameChanger(c.name)).length;
+  const B = tuning.brackets;
+  if (cards.some((c) => bracketFlagsOf(c).includes('massLandDenial')) || gc.length > B[4].gameChangers || fast > B[4].fastManaGameChangers) return 5;
+  if (gc.length > B[3].gameChangers || fast > B[3].fastManaGameChangers) return 4;
+  return 3;
 }
 
 /** One line on how the bracket steers picks (shown under the bracket chips). */
 export function bracketHint(bracket: number): string {
   return ({
-    1: 'Fast mana, tutors and Game Changers pushed way down.',
-    2: 'Game Changers pushed down.',
-    3: 'A few Game Changers allowed.',
-    4: 'Fast mana, tutors and Game Changers favored.',
-    5: 'Everything fast and efficient, favored strongly.',
+    1: 'No Game Changers. Power pushed way down.',
+    2: 'No Game Changers or two-card combos.',
+    3: 'Up to 3 Game Changers, none of them fast mana.',
+    4: 'Up to 6 Game Changers, 3 fast mana. Combos OK.',
+    5: 'No limits. Fast and efficient favored.',
   } as Record<number, string>)[bracket] || '';
 }

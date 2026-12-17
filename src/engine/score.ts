@@ -501,6 +501,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const rule = tuning.brackets[bracketOf(ctx.deck)];
   const power = card.isLand ? { value: 0 } : bracketPower(card, ctx.deck, {
     gameChangers: ctx.stats.gameChangers.length < rule.gameChangers, tutors: ctx.stats.tutors.length < rule.tutors,
+    fastManaGameChangers: (ctx.stats.fastManaGameChangers?.length ?? 0) < rule.fastManaGameChangers,
   }, onThemeTutor(card, ctx, signals));
   if (power.value) {
     signals.bracketPower = power.value;
