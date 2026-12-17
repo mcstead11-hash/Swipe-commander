@@ -2,6 +2,7 @@ import type { Board, Card, Color, Deck, DeckCard } from '../data/types';
 import { fitsIdentity, isSyntaxQuery } from '../data/cards';
 import { formatBlock } from './pauper';
 import { maxCopies } from './copies';
+import { THEMES } from '../config/themes';
 
 /**
  * Free Swipe: swipe through any search, no deck needed. Plain words ("blue mana rocks", "cheap
@@ -39,7 +40,6 @@ const PHRASES: [RegExp, string][] = [
   [/\blandfall\b/, 'otag:landfall'],
   [/\bcantrips?\b/, 'otag:cantrip'],
   [/\bloot\w*\b/, 'otag:loot'],
-  [/\bgoad\w*\b/, 'otag:goad'],
   [/\bpingers?\b/, 'otag:pinger'],
   [/\buntap\w*\b/, 'otag:untapper'],
   [/\brituals?\b/, 'otag:ritual'],
@@ -81,6 +81,28 @@ const STOP = new Set(('a an the and or of for to in on with that which who i im 
 const IRREGULAR: Record<string, string> = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', werewolves: 'werewolf', mice: 'mouse', fungi: 'fungus', sphinxes: 'sphinx', foxes: 'fox', allies: 'ally', harpies: 'harpy', dryads: 'dryad', octopuses: 'octopus', thopters: 'thopter' };
 const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') ? w.slice(0, -1) : w);
 
+/**
+ * Deck themes by name ("lifegain", "spellslinger", "aristocrats", "goad"): their curated Scryfall
+ * search from config/themes.ts. Scryfall has no card text or type called "lifegain", so a plain
+ * word search finds nothing. Several-word names are read before card types ("big creatures"),
+ * one-word names after them, so "lands" stays a card type.
+ */
+const THEME_SKIP = new Set(['big', 'cheat', 'attack', 'copy', 'chaos', 'lands', 'spells', 'flash', 'untap', 'party']);
+const THEME_ALIASES: [string, string][] = (() => {
+  const out = new Map<string, string>();
+  const put = (name: string, query: string) => {
+    const n = name.toLowerCase().replace(/[^a-z0-9+/ -]+/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+    if (n && !THEME_SKIP.has(n) && !STOP.has(n) && !out.has(n)) out.set(n, query);
+  };
+  for (const t of THEMES) {
+    put(t.key, t.query);
+    for (const part of t.label.split('&')) put(part, t.query);
+  }
+  put('life gain', THEMES.find((t) => t.key === 'lifegain')?.query || '');
+  return [...out.entries()].filter(([, q]) => q).sort((a, b) => b[0].length - a[0].length);
+})();
+const themeRe = (name: string) => new RegExp(`(?<![\\w+/-])${name.replace(/[+/]/g, (c) => `\\${c}`)}(?:s|es)?(?![\\w+/-])`);
+
 /** WUBRG order, so "id<=ub" reads the way Scryfall prints it. */
 const WUBRG = 'wubrgc';
 const sortColors = (s: string) => [...new Set(s)].sort((a, b) => WUBRG.indexOf(a) - WUBRG.indexOf(b)).join('');
@@ -106,7 +128,9 @@ export function plainToScryfall(text: string): string {
   take(/(?:under|below|less than|<)\s*\$\s*(\d+(?:\.\d+)?)|(?:under|below|less than)\s*(\d+(?:\.\d+)?)\s*(?:dollars?|bucks|usd)/, (m) => `usd<${m[1] ?? m[2]}`);
   take(/\b(\d+)\s*(?:mana|mv|cmc|drops?)\b|\b(\d+)-drops?\b/, (m) => `mv=${m[1] ?? m[2]}`);
   for (const [re, out] of PHRASES) take(re, out);
+  for (const [name, q] of THEME_ALIASES) if (name.includes(' ')) take(themeRe(name), q);
   for (const [re, out] of TYPES) take(re, out);
+  for (const [name, q] of THEME_ALIASES) if (!name.includes(' ')) take(themeRe(name), q);
   let colors = '';
   t = t.replace(/\b[a-z]+\b/g, (w) => (COLOR_WORDS[w] ? ((colors += COLOR_WORDS[w]), ' ') : w));
   if (colors) parts.push(`id<=${colors.includes('c') && colors.length > 1 ? sortColors(colors.replace(/c/g, '')) : sortColors(colors)}`);
@@ -197,7 +221,7 @@ export const CRITERIA: [string, string][] = [
   ['is:historic', 'Historic'], ['is:modal', 'Modal (choose one)'], ['is:vanilla', 'Vanilla creature'], ['is:frenchvanilla', 'French vanilla'],
   ['is:bear', 'Bear (2 mana 2/2)'], ['is:dfc', 'Double-faced'], ['is:mdfc', 'Modal double-faced'], ['is:split', 'Split card'],
   ['is:adventure', 'Adventure'], ['is:flip', 'Flip card'], ['is:meld', 'Meld'], ['is:transform', 'Transforms'],
-  ['is:hybrid', 'Hybrid mana'], ['is:phyrexian', 'Phyrexian mana'], ['is:funny', 'Un-set / funny'],
+  ['is:hybrid', 'Hybrid mana'], ['is:phyrexian', 'Phyrexian mana'],
   ['is:fetchland', 'Fetch land'], ['is:shockland', 'Shock land'], ['is:dual', 'Original dual land'], ['is:checkland', 'Check land'],
   ['is:fastland', 'Fast land'], ['is:painland', 'Pain land'], ['is:bounceland', 'Bounce land'], ['is:gainland', 'Gain land'],
   ['is:triland', 'Tri land'], ['is:manland', 'Creature land'], ['is:scryland', 'Scry land'], ['is:shadowland', 'Shadow land'],

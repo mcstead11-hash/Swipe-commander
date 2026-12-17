@@ -22,6 +22,17 @@ describe('Free Swipe plain words', () => {
     expect(plainToScryfall('Elves')).toBe('(t:elf or o:elf)');
     expect(plainToScryfall('golgari zombies')).toBe('id<=bg (t:zombie or o:zombie)');
   });
+  test('deck theme names use the theme search (Scryfall has no card text called lifegain)', () => {
+    const lifegain = '(otag:lifegain-matters or o:"whenever you gain life")';
+    expect(plainToScryfall('Orzhov lifegain')).toBe(`${lifegain} id<=wb`);
+    expect(plainToScryfall('life gain creatures')).toBe(`${lifegain} t:creature`);
+    expect(plainToScryfall('izzet spellslinger 2 mana')).toContain('otag:synergy-spellslinger');
+    expect(plainToScryfall('goad')).toBe('(keyword:goad or o:goad or o:"attacks each combat if able")');
+    expect(plainToScryfall('aristocrats')).toContain('otag:death-trigger');
+    // card types and the words "lands" / "spells" stay what they were
+    expect(plainToScryfall('green lands')).toBe('t:land id<=g');
+    expect(plainToScryfall('blue spells')).toBe('id<=u');
+  });
   test('Scryfall syntax is used as typed', () => {
     expect(plainToScryfall('t:artifact otag:ramp id<=u')).toBe('t:artifact otag:ramp id<=u');
   });
