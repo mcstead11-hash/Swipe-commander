@@ -155,9 +155,15 @@ export const tuning = {
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
     chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',
       'Blink & ETB', 'Lifegain & Drain', 'Theft', 'Group Hug', 'Donate', 'Wheels', 'Mill', 'Self-Mill', 'Stax', 'Extra Combats',
-      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort', 'Superfriends', 'Vehicles'],
+      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort', 'Superfriends', 'Vehicles', 'Tribal'],
     chipsShown: 10, // chips visible before "More"
     chipCommanderWeight: 25, // a chip the commander's own text fits counts as this many pool cards
+    // Tribal: once the goal says Tribal, a "Which creature type?" row offers types (engine/tribes.ts).
+    tribe: {
+      minPool: 3, // a type needs this many cards in the commander's pool to be offered (types the commander is or cares about always are)
+      deckWeight: 5, // each deck card of the type counts like this many pool cards when ordering
+      shown: 8, // types visible before "More"
+    },
     keywords: {
       removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
       'card draw': ['role:draw'], 'more cards': ['role:draw'], 'board wipe': ['role:wipe'], wipes: ['role:wipe'], wrath: ['role:wipe'],
@@ -186,7 +192,7 @@ export const tuning = {
       flash: ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'],
       'exile matters': ['theme:exile-matters'], multicolor: ['theme:multicolor'], 'gold cards': ['theme:multicolor'], colorless: ['theme:colorless'], eldrazi: ['theme:colorless'],
       exalted: ['theme:lone-attacker'], 'attack alone': ['theme:lone-attacker'], experience: ['theme:experience'], 'lands matter': ['theme:lands'], 'extra lands': ['theme:lands'],
-      'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
+      tribal: ['theme:tribal'], 'creature type': ['theme:tribal'], 'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
       proliferate: ['theme:proliferate'], 'counters of all kinds': ['theme:proliferate'], '-1/-1': ['theme:minus-counters'], wither: ['theme:minus-counters'],
      
       'group slug': ['theme:group-slug'], 'hurt everyone': ['theme:group-slug'], 'punish': ['theme:group-slug'], adventure: ['theme:adventure'], foretell: ['theme:adventure'],
@@ -254,7 +260,7 @@ export const tuning = {
       animate: ['manlands', 'into creatures', 'become creatures', 'turn my artifacts into', 'turn my lands into', 'animated'],
       aristocrat: ['aristocrats', 'death triggers', 'blood artist'],
       burn: ['direct damage', 'deal damage', 'damage to each opponent'],
-      tribal: ['typal'],
+      tribal: ['typal', 'kindred'],
     } as Record<string, string[]>,
     roundBoost: 1.5, // how much the direction rounds favor cards matching your goal
     // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
@@ -556,6 +562,13 @@ export const tuning = {
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
+    // Creature types steer when your picks keep sharing one (four Advisors), even if no card's text names the type.
+    // A type the goal names always does. Before this only cards that care about a type ("other Elves") steered.
+    tribe: {
+      minPicks: 2, // recent picks of the type before it steers...
+      minShare: 0.3, // ...and this share of recent picks
+      commonShare: 0.5, // types that are everywhere (tuning.direction.tribe.common: Human, Wizard...) need this share
+    },
     // Side themes are only ever taxonomy themes (config/themes.ts), never roles or raw tags.
     // Which part of your picks you want (engine/contrast.ts). Hydras have an {X} cost; skip a few {X} cards that
     // aren't Hydras and the feed learns it's the Hydra you're after, not the {X}. Works for any trait: creature

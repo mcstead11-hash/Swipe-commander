@@ -4,6 +4,7 @@ import { cached } from '../data/cards';
 import { steeringFeatures } from './roles';
 import { isThemeKey, isBroadTheme, backsFeature } from './themes';
 import { contrast, contrastScore, type Contrast } from './contrast';
+import { ownCreatureTypes } from './tribes';
 
 /**
  * Steering: your last few swipes push the feed right away.
@@ -27,7 +28,8 @@ function poolStats(cards: Card[]) {
   const hit = dfCache.get(cards);
   if (hit && hit.otagKey === otagVersion) return hit;
   const df = new Map<string, number>();
-  for (const c of cards) for (const f of new Set(steerFeatures(c))) df.set(f, (df.get(f) || 0) + 1);
+  // Creature types count for every card that is one, so a type steers by how rare it really is in the pool.
+  for (const c of cards) for (const f of new Set([...steerFeatures(c), ...ownCreatureTypes(c)])) df.set(f, (df.get(f) || 0) + 1);
   const out = { n: cards.length, df, otagKey: otagVersion };
   dfCache.set(cards, out);
   return out;
@@ -53,7 +55,30 @@ export interface Momentum {
   idf: (f: string) => number;
   /** Which of your picks' shared traits you want, learned from skips that had some of them but not all (engine/contrast.ts). */
   contrast?: Contrast;
+  /** Creature types that steer even on cards whose text doesn't name them: your goal's, or ones your picks keep sharing. */
+  tribes?: Set<string>;
 }
+
+/**
+ * Creature types your picks keep sharing (or your goal names): picks that are Advisors pull more Advisors, even when
+ * no card's text says "Advisor". Types that are everywhere (Human) need more of your picks.
+ */
+function steerTribes(deck: Deck, picks: Card[]): Set<string> {
+  const T = tuning.steering.tribe;
+  const out = new Set((deck.vision?.goalFeatures || []).filter((f) => f.startsWith('sub:')));
+  const n = new Map<string, number>();
+  for (const c of picks) for (const f of ownCreatureTypes(c)) n.set(f, (n.get(f) || 0) + 1);
+  for (const [f, k] of n) {
+    const share = tuning.direction.tribe.common.includes(f.slice(4)) ? T.commonShare : T.minShare;
+    if (k >= T.minPicks && k / Math.max(1, picks.length) >= share) out.add(f);
+  }
+  for (const f of deck.vision?.offThemes || []) out.delete(f);
+  return out;
+}
+
+/** A card's steering mechanics plus its creature types that are steering this deck. */
+const withTribes = (card: Card, feats: string[], tribes?: Set<string>) =>
+  tribes?.size ? [...new Set([...feats, ...ownCreatureTypes(card).filter((f) => tribes.has(f))])] : feats;
 
 export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   const S = tuning.steering;
@@ -65,6 +90,16 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   };
   const pull = new Map<string, number>();
   const accepts: Momentum['accepts'] = [];
+  // First pass: the recent picks, to learn which creature types you keep choosing.
+  const picked: Card[] = [];
+  for (let i = deck.history.length - 1, age = 0; i >= 0 && age < S.window; i--) {
+    const a = deck.history[i];
+    if ((a.kind !== 'swipe' && a.kind !== 'add' && a.kind !== 'superLike') || (a.kind === 'add' && a.quiet)) continue;
+    age++;
+    const c = a.kind !== 'swipe' || a.dir === 'right' ? cached(a.name) : undefined;
+    if (c) picked.push(c);
+  }
+  const tribes = steerTribes(deck, picked);
   let age = 0;
   for (let i = deck.history.length - 1; i >= 0 && age < S.window; i--) {
     const a = deck.history[i];
@@ -77,7 +112,7 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
     const card = cached(name);
     if (!card) { age++; continue; }
     const w = sign * Math.pow(0.5, age / S.halfLife);
-    const feats = new Set(steerFeatures(card));
+    const feats = new Set(withTribes(card, steerFeatures(card), tribes));
     for (const f of feats) pull.set(f, (pull.get(f) || 0) + w);
     // Only real picks count as accepts ("You keep picking X", "Because you added X"). A Maybe still nudges the feed
     // through its pull, but it isn't a pick: three Maybes must never make a theme look like one you keep choosing.
@@ -89,13 +124,13 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   // Picks share a trait the skips had too (an {X} cost on Hydras and on the skipped non-Hydras): that trait's pull fades.
   const c = contrast(deck);
   if (c) for (const [f, d] of c.decoy) { const p = pull.get(f); if (p && p > 0) pull.set(f, p * (1 - S.contrast.damp * d)); }
-  return { pull, accepts, idf, ...(c ? { contrast: c } : {}) };
+  return { pull, accepts, idf, ...(c ? { contrast: c } : {}), ...(tribes.size ? { tribes } : {}) };
 }
 
 /** Steering value for a card (-1..1) and the recent accept that pulled it most. */
 export function steerScore(card: Card, m: Momentum): { value: number; because?: string; via?: string; wanted?: string } {
   const S = tuning.steering;
-  const feats = steerFeatures(card);
+  const feats = withTribes(card, steerFeatures(card), m.tribes);
   const ct = m.contrast ? contrastScore(card, m.contrast) : { value: 0 };
   if (!feats.length && !ct.value) return { value: 0 };
   let s = 0;
@@ -119,7 +154,8 @@ export function steerScore(card: Card, m: Momentum): { value: number; because?: 
  * curated taxonomy: never a role every deck runs (draw, ramp, removal) or a
  * raw Scryfall tag.
  */
-export function isSideTheme(f: string): boolean {
+export function isSideTheme(f: string, m?: Momentum | null): boolean {
+  if (f.startsWith('sub:')) return !!m?.tribes?.has(f); // a creature type you keep picking ("You keep picking Advisors")
   return f.startsWith('theme:') && isThemeKey(f.slice(6)) && !isBroadTheme(f.slice(6));
 }
 
@@ -133,7 +169,7 @@ export function sideTheme(deck: Deck, m: Momentum | undefined | null, minAccepts
   const own = new Set([...(deck.vision?.goalFeatures || []), ...(deck.vision?.features || []), ...(includeDismissed ? [] : deck.dismissedThemes || [])]);
   const count = new Map<string, number>();
   for (const a of m.accepts) for (const f of a.feats) {
-    if (own.has(f) || !isSideTheme(f) || m.idf(f) < S.sideMinIdf) continue;
+    if (own.has(f) || !isSideTheme(f, m) || m.idf(f) < S.sideMinIdf) continue;
     count.set(f, (count.get(f) || 0) + 1);
   }
   let best: { feature: string; count: number } | undefined, bestV = 0;

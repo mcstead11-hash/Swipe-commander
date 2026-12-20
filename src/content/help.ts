@@ -25,6 +25,7 @@ export const HELP: HelpSection[] = [
       { q: 'What do the Brackets do?', a: 'Pick a Commander Bracket from 1 to 5: Exhibition, Battlecruiser, Clash, High-Power or Unlimited, following Wizards\' December 2026 update. Cards that would push the deck past it, like a 4th Game Changer or fast mana at Clash, are flagged. Higher brackets favor fast mana and tutors. Tap the Bracket pill on a deck to see why it sits where it does.' },
       { q: 'What does the ∞ badge mean?', a: 'The card finishes an infinite combo with your deck. Tap it to see how. Combos can be off, flagged or sought out in Advanced options.' },
       { q: 'Can I steer toward a theme?', a: 'Yes. Set a goal when you start, pick a direction, star Perfect Fit cards, or tap Add to Goal when the app notices a pattern.' },
+      { q: 'How do I build a tribal deck?', a: 'Tap Tribal in the goal, then pick a creature type (or a few) under Which Creature Type?. You can change it on Overview. Picking cards of one type also steers the feed toward it.' },
     ],
   },
   {
