@@ -44,7 +44,7 @@ export function tribeOptions(commanders: Card[], pool: Card[], deckCards: Card[]
   for (const c of deckCards) for (const f of ownCreatureTypes(c)) inDeck.set(f, (inDeck.get(f) || 0) + 1);
   const cmd = new Set<string>();
   for (const c of commanders) {
-    for (const f of featuresOf(c)) if (f.startsWith('sub:')) cmd.add(f);
+    for (const f of ownCreatureTypes(c)) cmd.add(f); // a Background's own subtype isn't a creature type
     for (const f of count.keys()) if (caresAboutType(c, f)) cmd.add(f);
   }
   const subs = new Set([...count.keys(), ...cmd]);
