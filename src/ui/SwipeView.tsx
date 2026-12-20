@@ -19,6 +19,8 @@ import { ComboSheet } from './ComboSheet';
 import { asksHowMany, maxCopies, quickCounts } from '../engine/copies';
 import type { Card } from '../data/types';
 import { tribePlural } from '../engine/tribes';
+import { adminOn, addEntry, describeShown } from '../engine/steerLog';
+import { SteerLogSheet } from './SteerLog';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
@@ -53,6 +55,21 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const many = cur && asksHowMany(cur.card) ? cur.card : undefined;
   const [copies, setCopies] = useState({ name: '', n: 1 });
   const count = many && copies.name === many.name ? copies.n : 1;
+  // Admin-only steering log (engine/steerLog.ts): why each card came up. Off for everyone else.
+  const admin = adminOn();
+  const [logOpen, setLogOpen] = useState(false);
+  useEffect(() => {
+    if (!admin || !cur || !deck) return;
+    const why: string[] = [`Feed: ${filter.kind}${'role' in filter && filter.role ? ` (${filter.role})` : ''}`];
+    if (feed.fromMaybe) why.push('From your Maybe pile (near the end)');
+    const skip = deck.skips?.[cur.card.name];
+    if (skip) why.push(`Coming back: skipped ${skip.n}x, last at swipe ${skip.at}`);
+    if (deck.vision?.passed?.includes(cur.card.name)) why.push('Coming back: a signpost you passed');
+    if (cur.card.isLand && filter.kind === 'main') why.push('Land slot');
+    if (side) why.push(`Side theme on offer: ${chipLabel(side.feature)} (${side.count} picks)`);
+    addEntry(describeShown(cur, deck, feed.ranked, why));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin, cur?.card.name]);
   const flags = cur ? feed.flagsFor(cur.card) : [];
   const comboText = cur ? feed.comboFor(cur.card) : '';
   // One pill when a combo also trips the bracket: "⚠ ∞ with X"
@@ -67,6 +84,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
       <div className="swipe-top">
         <SpiceControl />
         {deck?.budgetDeck && stats ? <BudgetPill deck={deck} stats={stats} /> : null}
+        {admin && deck && <button className="log-pill" onClick={() => setLogOpen(true)} title="Steering log (admin)">🛠 Log</button>}
         {onOpenDeck && (
           <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
             <span>📚 Deck</span><b>{stats?.size ?? 0}/100</b><span className="muted">›</span>
@@ -129,6 +147,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         <Cap label="Add"><button className="round yes" {...addPress} aria-label={count > 1 ? `Add ${count} copies` : 'Add'} title="Add to deck (swipe right). Hold or swipe up: definitely yes, more like this" disabled={!cur}>✓</button></Cap>
       </div>
       <KeyHint up="Love It" />
+      {logOpen && deck && <SteerLogSheet deckId={deck.id} onClose={() => setLogOpen(false)} />}
       {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} />}
       {comboOpen && deck && cur?.card.name === comboOpen && (
         <ComboSheet combos={feed.combosFor(cur.card)} card={comboOpen} onClose={() => setComboOpen(undefined)}

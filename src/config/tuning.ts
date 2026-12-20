@@ -1227,6 +1227,13 @@ export const tuning = {
     pageDelayMs: 300, // pause between list pages
     deckDelayMs: 600, // pause between deck imports so neither site gets hammered
   },
+  /** Admin-only steering log on the swipe screen (engine/steerLog.ts); off for everyone, per device. */
+  steerLog: {
+    keep: 300, // entries kept on this device (all decks)
+    signals: 6, // signals / taste changes / pulls listed per entry
+    top: 5, // cards listed in "Top now"
+    unlockTaps: 7, // taps on Profile's version line to turn admin tools on or off
+  },
 };
 
 export interface BracketRule {
