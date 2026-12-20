@@ -1236,7 +1236,8 @@ export const tuning = {
   steerLog: {
     keep: 300, // entries kept on this device (all decks)
     signals: 6, // signals / taste changes / pulls listed per entry
-    top: 5, // cards listed in "Top now"
+    top: 5, // cards listed in "Top of the feed now"
+    minChange: 0.02, // smallest taste change worth listing (each swipe fades every taste a little)
     unlockTaps: 7, // taps on Profile's version line to turn admin tools on or off
   },
 };

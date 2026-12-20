@@ -10,16 +10,26 @@ import type { Momentum } from './steer';
  * browser only (localStorage), is never sent anywhere, and keeps the last tuning.steerLog.keep entries.
  */
 
+/** One labeled row of an entry: plain text, or a list of named items with an up/down tone. */
+export interface LogRow {
+  label: string;
+  text?: string;
+  items?: { name: string; value?: string; tone?: 'up' | 'down' }[];
+}
+
 export interface LogEntry {
   at: number;
   deck: string; // deck id
   kind: 'show' | 'swipe' | 'undo';
-  title: string;
-  lines: string[];
+  action: string; // Shown, Add, Skip, Love It, Not For This Deck, Maybe, Undo
+  card: string;
+  summary?: string; // one short line under the title
+  rows: LogRow[];
+  more?: LogRow[]; // detail rows, folded away until tapped
 }
 
 const ADMIN_KEY = 'sf-admin';
-const LOG_KEY = 'sf-steer-log';
+const LOG_KEY = 'sf-steer-log-2'; // v2: labeled rows (v1 entries were plain lines)
 const store = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
 
 export function adminOn(): boolean {
@@ -27,7 +37,7 @@ export function adminOn(): boolean {
 }
 
 export function setAdmin(on: boolean) {
-  try { if (on) store()?.setItem(ADMIN_KEY, '1'); else { store()?.removeItem(ADMIN_KEY); store()?.removeItem(LOG_KEY); } } catch { /* private mode */ }
+  try { if (on) store()?.setItem(ADMIN_KEY, '1'); else { store()?.removeItem(ADMIN_KEY); store()?.removeItem(LOG_KEY); store()?.removeItem('sf-steer-log'); } } catch { /* private mode */ }
   entries = on ? load() : [];
   emit();
 }
@@ -62,13 +72,35 @@ export function clearLog(deckId?: string) {
   emit();
 }
 
+const rowText = (r: LogRow) => `${r.label}: ${r.text ?? (r.items || []).map((x) => (x.tone === 'up' ? '↑ ' : x.tone === 'down' ? '↓ ' : '') + x.name + (x.value ? ` ${x.value}` : '')).join(', ')}`;
+
 /** Plain text of a deck's log, oldest first, for pasting into a bug report or a chat. */
 export function logText(list: LogEntry[]): string {
-  return list.map((e) => `[${new Date(e.at).toLocaleTimeString()}] ${e.title}\n${e.lines.map((l) => '  ' + l).join('\n')}`).join('\n\n');
+  return list.map((e) => [`[${new Date(e.at).toLocaleTimeString()}] ${e.action}: ${e.card}`, ...(e.summary ? [e.summary] : []),
+    ...[...e.rows, ...(e.more || [])].map(rowText)].join('\n  ')).join('\n\n');
 }
 
-const num = (x: number) => (x > 0 ? '+' : '') + (Math.abs(x) >= 10 ? x.toFixed(0) : x.toFixed(1));
-const label = (f: string) => { try { return featureLabel(f); } catch { return f; } };
+const num = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1);
+// featureLabel plurals some types oddly ("Sorcerys"); fix that here.
+const label = (f: string) => { let l: string; try { l = featureLabel(f); } catch { l = f; } return l.replace(/([^aeiou])ys$/i, '$1ies'); };
+const tone = (x: number) => (x > 0 ? 'up' : 'down') as 'up' | 'down';
+
+/** Plain names for score signals (engine/score.ts). Anything missing shows its key. */
+export const SIGNAL_NAMES: Record<string, string> = {
+  goal: 'Your goal', goalAvoid: 'Goal says no', vision: 'Deck vision', visionPerfect: 'Perfect-fit theme', steer: 'Recent swipes',
+  mechanicOverlap: 'Shares your picks\' themes', affinity: 'Your taste', theme: 'Matches a theme', tribe: 'Creature type',
+  lookingFor: 'Like your 🎯 card', 'lookingFor.found': 'Like your 🎯 card', 'lookingFor.otag': 'Tagged like your 🎯 card',
+  'edhrec.synergy': 'EDHREC synergy', 'edhrec.inclusion': 'EDHREC play rate', 'edhrec.theme': 'EDHREC theme page', 'edhrec.budget': 'EDHREC budget list',
+  'scryfall.popularity': 'Popularity', 'userDecks.frequency': 'In your favorite decks', 'history.picked': 'Picked in other decks',
+  'spellbook.combo': 'Combo piece', comboSeek: 'Combo (Seek)', comboOff: 'Combo (Off)', 'spice.deepcut': 'Deep-cut bonus',
+  roleGap: 'Fills a short role', cleanWipe: 'Needed wipe', curveFit: 'Fits the curve', curveOver: 'Curve too high', checkGap: 'Fixes a deck check',
+  themeBalance: 'Payoff/enabler balance', owned: 'You own it', nearBudget: 'Near budget', budgetPace: 'Budget pace', noRole: 'No role',
+  rejected: 'Passed on in other decks', recentSimilar: 'Like cards just shown', extraCounter: 'Extra counterspell', bigRamp: 'Big ramp',
+  rampMisfit: 'Wrong kind of ramp', stapleCap: 'Staple cap', staplePhase: 'Staple held back early', powerStaple: 'Bracket staple',
+  bracketPower: 'Bracket power', concept: 'Fits your concept', conditional: 'Conditional role', unbacked: 'Theme not backed by text',
+  untapped: 'Enters untapped', landQuality: 'Land quality', mdfcLand: 'Doubles as a land',
+};
+export const signalName = (k: string) => SIGNAL_NAMES[k] ?? k;
 
 /** Each signal's share of the score (value × weight), biggest first. */
 export function contributions(s: Scored, deck: Deck): [string, number][] {
@@ -79,19 +111,25 @@ export function contributions(s: Scored, deck: Deck): [string, number][] {
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 }
 
+const grade = (x: number | undefined) => (x === undefined ? 'n/a' : `${Math.round(x)}/10`);
+
 /** Why the card now on screen came up: where it sits in the ranking, its biggest signals, its grades. */
 export function describeShown(s: Scored, deck: Deck, ranked: Scored[], why: string[]): Omit<LogEntry, 'at'> {
   const pos = ranked.findIndex((r) => r.card.name === s.card.name);
-  const lines: string[] = [];
-  lines.push(`${pos >= 0 ? `#${pos + 1} of ${ranked.length}` : 'Not in the ranking'} · score ${s.score.toFixed(1)}${s.grades ? ` · Quality ${s.grades.quality.toFixed(1)} / Fit ${s.grades.fit?.toFixed(1) ?? 'n/a'} (gates ×${s.grades.qGate.toFixed(2)} / ×${s.grades.fGate.toFixed(2)})` : ''}`);
-  if (pos >= tuning.feed.sampleTopN) lines.push(`Picked from deeper than the top ${tuning.feed.sampleTopN}: wildcard, side theme, role gap or land slot`);
-  for (const w of why) lines.push(w);
+  const summary = [pos >= 0 ? `Rank ${pos + 1} of ${ranked.length}` : 'Not in the ranking', `score ${s.score.toFixed(1)}`,
+    ...(s.grades ? [`Quality ${grade(s.grades.quality)}`, `Fit ${grade(s.grades.fit)}`] : [])].join(' · ');
+  const rows: LogRow[] = [];
+  const how = [...why];
+  if (pos >= tuning.feed.sampleTopN) how.push(`Picked from below the top ${tuning.feed.sampleTopN} (wildcard, side theme, role gap or land slot)`);
+  if (how.length) rows.push({ label: 'Came up', text: how.join('. ') });
   const parts = contributions(s, deck).slice(0, tuning.steerLog.signals);
-  if (parts.length) lines.push('Signals: ' + parts.map(([k, c]) => `${k} ${num(c)}`).join(', '));
-  if (s.reasons.length) lines.push('Why text: ' + s.reasons.slice(0, 3).join(' | '));
-  const top = ranked.slice(0, tuning.steerLog.top).map((r) => `${r.card.name} ${r.score.toFixed(1)}`);
-  if (top.length) lines.push('Top now: ' + top.join(', '));
-  return { deck: deck.id, kind: 'show', title: `Shown: ${s.card.name}`, lines };
+  if (parts.length) rows.push({ label: 'Score from', items: parts.map(([k, c]) => ({ name: signalName(k), value: num(c), tone: tone(c) })) });
+  const more: LogRow[] = [];
+  if (s.reasons.length) more.push({ label: 'Card says', text: s.reasons.slice(0, 3).join(' · ') });
+  if (s.grades) more.push({ label: 'Gates', text: `Theme signals count ×${s.grades.qGate.toFixed(2)} (quality), popularity ×${s.grades.fGate.toFixed(2)} (fit)` });
+  const top = ranked.slice(0, tuning.steerLog.top);
+  if (top.length) more.push({ label: 'Top of the feed now', items: top.map((r) => ({ name: r.card.name, value: r.score.toFixed(1) })) });
+  return { deck: deck.id, kind: 'show', action: 'Shown', card: s.card.name, summary, rows, more };
 }
 
 const SWIPE_WORD: Record<SwipeDir, [string, string]> = { left: ['Skip', 'Not For This Deck'], right: ['Add', 'Love It'], up: ['Maybe', 'Maybe'] };
@@ -99,39 +137,41 @@ const SWIPE_WORD: Record<SwipeDir, [string, string]> = { left: ['Skip', 'Not For
 /** What one swipe changed underneath: taste, quality bars, stars, skip state, and the steering pull after it. */
 export function describeSwipe(card: Card | undefined, name: string, dir: SwipeDir, strong: boolean, before: Deck, after: Deck,
   settingsBefore: Settings, settingsAfter: Settings, m?: Momentum | null): Omit<LogEntry, 'at'> {
-  const lines: string[] = [];
+  const rows: LogRow[] = [];
   const act = after.history[after.history.length - 1];
   const sw = act?.kind === 'swipe' && act.name === name ? act : undefined;
-  if (sw?.blame) lines.push(`No blamed on ${sw.blame}${sw.learnScale !== undefined && sw.learnScale !== 1 ? ` (theme learning ×${sw.learnScale.toFixed(2)})` : ''}`);
-  // Taste on this card's features (the rest only fade a little each swipe).
-  const feats = sw?.features ?? [];
-  const taste = feats
-    .map((f) => [f, before.affinity[f] || 0, after.affinity[f] || 0] as const)
-    .filter(([, a, b]) => Math.abs(b - a) >= 0.01)
-    .sort((x, y) => Math.abs(y[2] - y[1]) - Math.abs(x[2] - x[1]))
+  let summary: string | undefined;
+  if (sw?.blame === 'quality') summary = 'Counted as "not good enough", not "wrong theme"';
+  else if (sw?.blame === 'fit') summary = 'Counted as "wrong theme for this deck"';
+  // Taste on this card's features (everything else only fades a little each swipe).
+  const taste = (sw?.features ?? [])
+    .map((f) => [f, (after.affinity[f] || 0) - (before.affinity[f] || 0)] as const)
+    .filter(([, d]) => Math.abs(d) >= tuning.steerLog.minChange)
+    .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
     .slice(0, tuning.steerLog.signals);
-  if (taste.length) lines.push('Deck taste: ' + taste.map(([f, a, b]) => `${label(f)} ${a.toFixed(2)}→${b.toFixed(2)}`).join(', '));
+  if (taste.length) rows.push({ label: 'Taste', items: taste.map(([f, d]) => ({ name: label(f), value: num(d * 10), tone: tone(d) })) });
   const bars = Object.keys({ ...before.qualityBars, ...after.qualityBars })
-    .filter((k) => (before.qualityBars?.[k] ?? 0) !== (after.qualityBars?.[k] ?? 0))
-    .map((k) => `${label(k)} ${(before.qualityBars?.[k] ?? 0).toFixed(2)}→${(after.qualityBars?.[k] ?? 0).toFixed(2)}`);
-  if (bars.length) lines.push('Quality bar: ' + bars.join(', '));
+    .map((k) => [k, (after.qualityBars?.[k] ?? 0) - (before.qualityBars?.[k] ?? 0)] as const)
+    .filter(([, d]) => Math.abs(d) >= 0.01);
+  if (bars.length) rows.push({ label: 'Pickier about', items: bars.map(([k, d]) => ({ name: label(k), value: d > 0 ? 'stricter' : 'looser', tone: tone(-d) })) });
   const starred = (after.vision?.starred || []).filter((f) => !(before.vision?.starred || []).includes(f));
-  if (starred.length) lines.push('Starred themes: ' + starred.map(label).join(', '));
+  if (starred.length) rows.push({ label: 'Starred', items: starred.map((f) => ({ name: label(f), tone: 'up' })) });
   if (dir === 'left') {
     const n = after.skips?.[name]?.n ?? 1;
-    lines.push(n >= 2 ? 'Blacklisted for this deck' : `Rests ${tuning.feed.resurfaceAfter} swipes, then may come back once`);
-    const rb = settingsBefore.rejected?.[name]?.decks.length ?? 0, ra = settingsAfter.rejected?.[name]?.decks.length ?? 0;
-    if (ra !== rb) lines.push(`Passed on in ${ra} deck${ra === 1 ? '' : 's'} (cross-deck push-down from 2)`);
+    const ra = settingsAfter.rejected?.[name]?.decks.length ?? 0, rb = settingsBefore.rejected?.[name]?.decks.length ?? 0;
+    rows.push({ label: 'This card', text: (n >= 2 ? 'Won\'t show again in this deck' : `Rests ${tuning.feed.resurfaceAfter} swipes, may come back once`)
+      + (ra !== rb && ra >= 2 ? `. Skipped in ${ra} decks, so it's pushed down everywhere` : '') });
   }
+  const more: LogRow[] = [];
   if (m) {
-    const pull = [...m.pull].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, tuning.steerLog.signals);
-    if (pull.length) lines.push('Steering pull: ' + pull.map(([f, v]) => `${label(f)} ${num(v)}`).join(', '));
-    const want = [...(m.contrast?.want ?? [])].filter(([, v]) => v > 0.05).map(([f, v]) => `${label(f)} ${v.toFixed(2)}`);
-    const decoy = [...(m.contrast?.decoy ?? [])].filter(([, v]) => v > 0.05).map(([f, v]) => `${label(f)} ${v.toFixed(2)}`);
-    if (want.length) lines.push('Learned you want: ' + want.join(', '));
-    if (decoy.length) lines.push('Not enough alone: ' + decoy.join(', '));
-    if (m.tribes?.size) lines.push('Steering creature types: ' + [...m.tribes].map(label).join(', '));
+    const pull = [...m.pull].filter(([, v]) => Math.abs(v) >= 0.1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, tuning.steerLog.signals);
+    if (pull.length) rows.push({ label: 'Feed leans', items: pull.map(([f, v]) => ({ name: label(f), value: num(v), tone: tone(v) })) });
+    const want = [...(m.contrast?.want ?? [])].filter(([, v]) => v > 0.05);
+    const decoy = [...(m.contrast?.decoy ?? [])].filter(([, v]) => v > 0.05);
+    if (want.length) more.push({ label: 'Learned you want', items: want.map(([f]) => ({ name: label(f), tone: 'up' })) });
+    if (decoy.length) more.push({ label: 'Not enough on its own', items: decoy.map(([f]) => ({ name: label(f), tone: 'down' })) });
+    if (m.tribes?.size) more.push({ label: 'Creature types steering', items: [...m.tribes].map((f) => ({ name: label(f) })) });
   }
-  if (!card) lines.push('Card not in the cache, so its features are unknown');
-  return { deck: after.id, kind: 'swipe', title: `${SWIPE_WORD[dir][strong ? 1 : 0]}: ${name}`, lines };
+  if (!card) rows.push({ label: 'Note', text: 'Card not loaded yet, so its traits are unknown' });
+  return { deck: after.id, kind: 'swipe', action: SWIPE_WORD[dir][strong ? 1 : 0], card: name, summary, rows, more };
 }

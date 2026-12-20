@@ -60,13 +60,13 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const [logOpen, setLogOpen] = useState(false);
   useEffect(() => {
     if (!admin || !cur || !deck) return;
-    const why: string[] = [`Feed: ${filter.kind}${'role' in filter && filter.role ? ` (${filter.role})` : ''}`];
-    if (feed.fromMaybe) why.push('From your Maybe pile (near the end)');
+    const why: string[] = [filter.kind === 'role' ? `${filter.role} feed` : { main: 'Main feed', lands: 'Lands feed', fresh: 'New cards feed' }[filter.kind]];
+    if (feed.fromMaybe) why.push('Back from your Maybe pile (deck is nearly done)');
     const skip = deck.skips?.[cur.card.name];
-    if (skip) why.push(`Coming back: skipped ${skip.n}x, last at swipe ${skip.at}`);
-    if (deck.vision?.passed?.includes(cur.card.name)) why.push('Coming back: a signpost you passed');
-    if (cur.card.isLand && filter.kind === 'main') why.push('Land slot');
-    if (side) why.push(`Side theme on offer: ${chipLabel(side.feature)} (${side.count} picks)`);
+    if (skip) why.push(`Coming back after a skip ${(deck.swipeCount ?? 0) - skip.at} swipes ago`);
+    if (deck.vision?.passed?.includes(cur.card.name)) why.push('Coming back: a signpost you didn\'t pick');
+    if (cur.card.isLand && filter.kind === 'main') why.push('Took a land slot');
+    if (side) why.push(`You keep picking ${chipLabel(side.feature)} (${side.count} picks)`);
     addEntry(describeShown(cur, deck, feed.ranked, why));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [admin, cur?.card.name]);
