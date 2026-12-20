@@ -38,14 +38,16 @@ function homeBracket(d: Deck): number {
 const tagTitle = (d: Deck) => (homeBracket(d) === d.bracket ? `Bracket ${d.bracket}` : `Cards fit bracket ${homeBracket(d)} (target ${d.bracket})`);
 
 function Pills({ d }: { d: Deck }) {
+  const stamps = useStore((s) => s.settings.cheaterStamps) !== false; // Profile toggle: off shows every Challenge deck plainly
+  const cheated = stamps && !!d.challenge?.cheated;
   return (
     <>
       {isPauper(d) ? <span className="deck-pill pauper" title="Pauper Commander: uncommon commander, commons in the 99">Pauper</span> : <span className="deck-pill" title={tagTitle(d)}>Bracket {homeBracket(d)}</span>}
       {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
       {d.published && <span className="deck-pill public" title="Published: shows in Browse and on your profile"><Icon name="browse" size={12} />Public</span>}
       {d.challenge && (
-        <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, not one clean spin of both wheels' : 'Made from a Challenge spin'}>
-          <Icon name="dice" size={12} />{d.challenge.cheated ? 'Cheater' : 'Challenge'}
+        <span className={'deck-pill flair' + (cheated ? ' cheater' : '')} title={cheated ? 'Challenge deck, not one clean spin of both wheels' : 'Made from a Challenge spin'}>
+          <Icon name="dice" size={12} />{cheated ? 'Cheater' : 'Challenge'}
         </span>
       )}
     </>
