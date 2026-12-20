@@ -902,6 +902,7 @@ export const tuning = {
     themedFeatures: ['otag:landfall', 'otag:lands-matter', 'otag:extra-land', 'theme:landfall', 'kw:landfall'],
     mdfcShare: 0.35,
     mdfcDepth: 120,
+    mdfcMinFit: 4, // a spell // land card needs at least this Fit (0-10) to take a land slot (no themes yet = always fits)
     // Spell // land cards (Matt 2026-12-08: "show more" of them): a bonus in their score as spells (weights scale,
     // curveFit is 1), and they can take a land slot before spells are full too (they're spells first).
     // The Lands tab shows one about lands.mdfcTabShare of the time when a decent one is around.
@@ -1237,6 +1238,7 @@ export const tuning = {
     keep: 300, // entries kept on this device (all decks)
     signals: 6, // signals / taste changes / pulls listed per entry
     top: 5, // cards listed in "Top of the feed now"
+    fewLeft: 80, // under this many cards left to show, the log says so
     minChange: 0.02, // smallest taste change worth listing (each swipe fades every taste a little)
     unlockTaps: 7, // taps on Profile's version line to turn admin tools on or off
   },

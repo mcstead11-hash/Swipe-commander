@@ -682,6 +682,9 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
   return ranked;
 }
 
+/** Which rule picked a feed card (for the admin steering log). */
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the
  * same order doesn't repeat), sometimes a wildcard from further down.
@@ -689,10 +692,11 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 export function pickNext(
   ranked: Scored[], rng = Math.random,
   explore = tuning.feed.explore, depth = tuning.feed.exploreDepth,
-  topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature,
+  topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature, why?: PickWhy,
 ): Scored | undefined {
   if (!ranked.length) return undefined;
-  if (rng() < explore) return ranked[Math.floor(rng() * Math.min(depth, ranked.length))];
+  if (rng() < explore) { if (why) why.reason = 'wildcard'; return ranked[Math.floor(rng() * Math.min(depth, ranked.length))]; }
+  if (why) why.reason = 'top';
   if (temperature <= 0 || topN <= 1) return ranked[0];
   const top = ranked.slice(0, topN);
   const weights = top.map((s) => Math.exp((s.score - top[0].score) / temperature));
@@ -706,7 +710,7 @@ export function pickNext(
  * card comes from the strongest theme you're picking outside your deck goal,
  * so a side theme isn't drowned out by the goal boost.
  */
-export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string, ahead = 0): Scored | undefined {
+export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string, ahead = 0, why?: PickWhy): Scored | undefined {
   const S = tuning.steering;
   const n = deck.swipeCount ?? 0;
   // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
@@ -714,18 +718,18 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
   const sideSlot = S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1;
   if (gapRole && B.every > 0 && n % B.every === B.every - 1 && !sideSlot) {
     const pick = ranked.find((r) => r.roles.includes(gapRole));
-    if (pick) return pick;
+    if (pick) { if (why) Object.assign(why, { reason: 'roleGap', detail: gapRole }); return pick; }
   }
   if (S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
     const side = sideTheme(deck, m, S.sideMinAccepts);
     if (side) {
       const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);
-      if (pick) return pick;
+      if (pick) { if (why) Object.assign(why, { reason: 'sideTheme', detail: side.feature }); return pick; }
     } else {
       // No side theme yet: this slot shows one of the best off-goal cards, so you get a chance to start one.
       const off = ranked.filter((r) => !r.signals.goal);
       const pick = pickNext(off, rng, 0, 1, tuning.feed.sampleTopN * 2);
-      if (pick) return pick;
+      if (pick) { if (why) why.reason = 'offGoal'; return pick; }
     }
   }
   // Split probe: after a pick with several themes, its themes take turns, then lean toward the one you take.
@@ -734,9 +738,9 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
   if (pt) {
     const pool = ranked.slice(0, tuning.steering.contrast.probe.reach).filter((r) => !r.card.isLand && hasTheme(r.card, pt));
     const pick = pickNext(pool, rng, 0, 1);
-    if (pick) return pick;
+    if (pick) { if (why) Object.assign(why, { reason: 'probe', detail: pt }); return pick; }
   }
-  return pickNext(ranked, rng, explore, depth);
+  return pickNext(ranked, rng, explore, depth, undefined, undefined, why);
 }
 
 /** Updates affinity maps after an action. Returns new maps. */

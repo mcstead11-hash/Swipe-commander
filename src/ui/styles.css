@@ -1811,8 +1811,8 @@ button.combo-pill:active { transform: scale(.96); }
 .sl-icon { width: 18px; text-align: center; flex: none; }
 .sl-title { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
 .sl-action { color: var(--muted); font-weight: 500; }
-.sl-summary { color: var(--muted); font-size: 13px; }
-.sl-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: start; }
+.sl-summary { font-size: 14px; }
+.sl-row { display: grid; grid-template-columns: 104px 1fr; gap: 8px; align-items: start; }
 .sl-label { color: var(--muted); font-size: 12px; padding-top: 3px; }
 .sl-text { overflow-wrap: anywhere; }
 .sl-items { display: flex; flex-wrap: wrap; gap: 4px; }

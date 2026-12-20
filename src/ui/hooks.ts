@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { deckStats, bracketStatus, bracketFlags, type DeckStats } from '../engine/stats';
-import { rankSteps, finish, pickFeed, spiceOf, spiceLevel, deckFeatureCounts, excluded, scoreCard, type Scored } from '../engine/score';
+import { rankSteps, finish, pickFeed, spiceOf, spiceLevel, deckFeatureCounts, excluded, scoreCard, type Scored, type PickWhy } from '../engine/score';
 import { cached, isBasic } from '../data/cards';
 import type { Card, Deck, Baseline, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
@@ -173,6 +173,8 @@ const sameDeps = (a: unknown[], b: unknown[]) => a.length === b.length && a.ever
 
 function useFeedInner(filter: FeedFilter) {
   const pin = useRef<Pin>(newPin());
+  // Which rule picked each card (admin steering log only).
+  const pickWhy = useRef(new Map<string, PickWhy>());
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
   const role = (filter as { role?: string }).role ?? (filter.kind === 'fresh' ? filter.names.join('|') : undefined);
@@ -211,7 +213,7 @@ function useFeedInner(filter: FeedFilter) {
   }, deps);
 
   return useMemo(() => {
-    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', combosFor: () => [] as Combo[], side: undefined, fromMaybe: false };
+    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', combosFor: () => [] as Combo[], side: undefined, fromMaybe: false, whyPicked: (_: string) => undefined as PickWhy | undefined };
     const { ranked, ctxM, gapRole, land, lands: rankedLands, mdfcs, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
@@ -246,14 +248,15 @@ function useFeedInner(filter: FeedFilter) {
       return pickAt(fresh, offset) ?? pickAt(taken, offset);
     };
     const pickAt = (taken: Set<string>, offset: number) => {
+      const got = (n: string | undefined, w: PickWhy) => { if (n) pickWhy.current.set(n, w); return n; };
       const avail = ranked.filter((r) => !taken.has(r.card.name));
       // New cards: a short list, best fit first, no exploring.
-      if (filter.kind === 'fresh') return avail.find((r) => valid(r.card.name))?.card.name;
+      if (filter.kind === 'fresh') return got(avail.find((r) => valid(r.card.name))?.card.name, { reason: 'top' });
       if (lands) {
         // Now and then a spell // land card (its own roll per swipe position, so undo lands on the same answer).
         if (mdfcs.length && seeded((n0 + offset + 1) * 31337 + 7)() < tuning.lands.mdfcTabShare) {
           const md = mdfcs.find((r) => !taken.has(r.card.name) && valid(r.card.name));
-          if (md) return md.card.name;
+          if (md) return got(md.card.name, { reason: 'mdfcSlot' });
         }
         // Best land first; at higher spice some picks come from a little deeper in the list (variety, not worse lands).
         const ok: Scored[] = [];
@@ -262,13 +265,13 @@ function useFeedInner(filter: FeedFilter) {
           if (ok.length >= tuning.lands.varietyDepth) break;
         }
         const odd = varietyLand(ok, spiceLevel(deck), seeded((n0 + offset + 1) * 15485863 + 29), 3);
-        return (odd ?? ok[0])?.card.name;
+        return got((odd ?? ok[0])?.card.name, { reason: odd ? 'wildcard' : 'top' });
       }
       const d = offset ? { ...deck, swipeCount: n0 + offset } : deck;
       // Maybe slot: its own roll per swipe position, like the land slot.
       if (maybes.length && seeded((n0 + offset + 1) * 7727 + 41)() < mShare) {
         const mb = maybes.find((n) => !taken.has(n));
-        if (mb) return mb;
+        if (mb) return got(mb, { reason: 'maybe' });
       }
       // Land slot: its own roll per swipe position, so undo and re-ranks land on the same answer.
       if (land.share > 0) {
@@ -276,17 +279,18 @@ function useFeedInner(filter: FeedFilter) {
         if (roll() < land.share) {
           const onTheme = land.onThemeOnly ? (r: Scored) => onThemeLand(r.card, deck, r.signals) : undefined;
           const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid, onTheme, spiceLevel(deck));
-          if (ls) return ls.card.name;
+          if (ls) return got(ls.card.name, { reason: ls.card.isLand ? 'landSlot' : 'mdfcSlot' });
         }
       }
       for (let tries = 0; tries < 4; tries++) {
-        const p = pickFeed(avail, d, m, seeded((deck.history.length + offset) * 7919 + poolVersion + tries), sp.explore, sp.exploreDepth, gapRole, offset)?.card.name;
-        if (!p || valid(p)) return p;
+        const why: PickWhy = {};
+        const p = pickFeed(avail, d, m, seeded((deck.history.length + offset) * 7919 + poolVersion + tries), sp.explore, sp.exploreDepth, gapRole, offset, why)?.card.name;
+        if (!p || valid(p)) return got(p, why);
         taken.add(p);
         const i = avail.findIndex((r) => r.card.name === p);
         if (i >= 0) avail.splice(i, 1);
       }
-      return avail.find((r) => valid(r.card.name))?.card.name;
+      return got(avail.find((r) => valid(r.card.name))?.card.name, { reason: 'fallback' });
     };
     const q = feedQueue(pin.current, { key, histLen: deck.history.length, valid, pick, fresh: upToDate, buffer: Math.min(2, Math.max(1, tuning.feed.buffer)), saved: deck.pinned?.[feedKey], acted: actedOn(deck) });
     const scored = (n: string) => byName.get(n) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
@@ -298,7 +302,8 @@ function useFeedInner(filter: FeedFilter) {
     const cand = filter.kind === 'main' ? sideTheme(deck, m, tuning.steering.suggestAt, true) : undefined;
     const side = cand && promptAllowed(deck, cand.feature) ? cand : undefined;
     const fromMaybe = !!current && maybeSet.has(current.card.name);
-    return { ranked, current, next, status, flagsFor, comboFor, combosFor, feedKey, side, fromMaybe };
+    const whyPicked = (n: string) => pickWhy.current.get(n);
+    return { ranked, current, next, status, flagsFor, comboFor, combosFor, feedKey, side, fromMaybe, whyPicked };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck, stats, ranking.current, upToDate, key, combos, identity]);
 }
