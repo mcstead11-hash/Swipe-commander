@@ -1025,7 +1025,7 @@ export const tuning = {
 
   /* ---------- Feed ---------- */
   feed: {
-    howMany: { seconds: 5, picks: [1, 5, 10, 15, 20] }, // after adding a many-copies card (Relentless Rats) from a swipe feed: quick count strip; restarts on each tap, gone on the next swipe
+    howMany: { picks: [1, 5, 10, 15, 20] }, // many-copies card (Relentless Rats) on top of a swipe feed: count strip under it; Add puts in that many
     longPressMs: 450, // hold Add or Skip this long for "definitely yes" / "definitely not" (swipe up is also definitely yes)
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     resurfaceEvery: 10, // cards coming back (skipped or passed signposts) are spread out: at most 1 in any run of this many cards (Matt 2026-12-08)
