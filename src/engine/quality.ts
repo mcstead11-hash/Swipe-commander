@@ -5,6 +5,7 @@ import { cached } from '../data/cards';
 import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, cardStamp } from './roles';
 import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag, isBroadTheme } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
+import { ownCreatureTypes } from './tribes';
 
 /**
  * Two grades per card, 0-10 each (tuning.quality):
@@ -87,7 +88,8 @@ export function peerIndex(cards: Card[], pool?: Map<string, Candidate>): PeerInd
     if (c.isLand) continue;
     const p = popularity(c, pool?.get(c.name)?.signals).v;
     const b = bucket(c.mv);
-    for (const j of jobsOf(c)) {
+    // Every creature type is a job too, so a tribal deck's Advisors are judged against other Advisors.
+    for (const j of new Set([...jobsOf(c), ...ownCreatureTypes(c)])) {
       let arr = byJob.get(j);
       if (!arr) byJob.set(j, (arr = Array.from({ length: 9 }, () => [])));
       arr[b].push(p);
@@ -275,7 +277,7 @@ export function gradeCard(card: Card, cand: Candidate | undefined, deck: Deck, s
   const fit = fitOf(card, deck, sig);
   let rel: number | undefined, peerJob: string | undefined;
   if (peers) {
-    const jobs = jobsOf(card);
+    const jobs = [...new Set([...jobsOf(card), ...ownCreatureTypes(card).filter((f) => fit.matched.includes(f))])];
     const onTheme = jobs.filter((j) => fit.matched.includes(themeKey(j)));
     for (const j of onTheme.length ? onTheme : jobs) {
       const x = percentile(peers, j, card.mv, p.v);

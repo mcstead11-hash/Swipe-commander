@@ -19,7 +19,7 @@ import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept'
 import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
-import { tribePlural } from './tribes';
+import { tribePlural, ownCreatureTypes } from './tribes';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
@@ -58,7 +58,7 @@ export interface ScoreContext {
  * Signals that say "you'd want this card" (theme, goal, steering, role gaps...). Their positive part only counts
  * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
  */
-export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
+export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
   'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
@@ -148,6 +148,21 @@ function onThemeTutor(card: Card, ctx: ScoreContext, signals: Record<string, num
   const stem = t.replace(/s$/, '');
   return (ctx.deckFeatures?.get(`sub:${stem}`) ?? 0) >= 2 || conceptWords(ctx.deck.concept).includes(stem)
     || ctx.deck.commanders.some((n) => (cached(n)?.typeLine || '').toLowerCase().includes(stem));
+}
+
+/** Main-deck creatures of the goal's creature types (cached per deck version). */
+const tribeCountCache = new WeakMap<Deck, number>();
+function tribeCount(deck: Deck, tribes: string[]): number {
+  const hit = tribeCountCache.get(deck);
+  if (hit !== undefined) return hit;
+  let n = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = cached(dc.name);
+    if (c && ownCreatureTypes(c).some((f) => tribes.includes(f))) n += dc.qty;
+  }
+  tribeCountCache.set(deck, n);
+  return n;
 }
 
 /** How many cards in the deck hit one of the goal mechanics (cached per deck version). */
@@ -415,6 +430,19 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
       signals.goal = fade * spec;
       const names = full ? themeNames(hits, card, 2, true) : [];
       if (names.length) reasons.unshift(`On your goal: ${names.join(', ')}`);
+    }
+  }
+
+  // Tribal: a creature type the goal picked (Advisors) is the deck's backbone. Its cards lead until the deck has plenty,
+  // whether or not their text names the type.
+  const tribes = (ctx.deck.vision?.goalFeatures || []).filter((f) => f.startsWith('sub:') && !(ctx.deck.vision?.offThemes || []).includes(f));
+  if (tribes.length && !card.isLand) {
+    const mine = ownCreatureTypes(card).filter((f) => tribes.includes(f));
+    if (mine.length) {
+      const T = tuning.goal.tribe;
+      const have = tribeCount(ctx.deck, tribes);
+      signals.tribe = have <= T.fadeFrom ? 1 : Math.max(T.fadeFloor, 1 - (1 - T.fadeFloor) * (have - T.fadeFrom) / Math.max(1, T.fadeTo - T.fadeFrom));
+      full && reasons.unshift(`Your tribe: ${mine.map(tribePlural).join(', ')}`);
     }
   }
 

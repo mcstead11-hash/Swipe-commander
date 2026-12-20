@@ -1790,6 +1790,14 @@ button.combo-pill:active { transform: scale(.96); }
 .tribe-pick { margin-top: 4px; }
 .tribe-pick .input { margin-top: 8px; }
 .tribe-pick .goal-chips { margin: 8px 0 12px; }
+.field-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.vision-summary .field { margin: 4px 0; gap: 8px; }
+.vision-summary .field .input { font-size: 15px; }
+.vision-summary .goal-chips { margin: 4px 0 0; }
+.tribe-pick-compact { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.tribe-pick-compact .chips { align-items: center; }
+.vision-themes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.vision-themes .theme-chips { margin: 0; }
 
 /* Admin-only steering log (ui/SteerLog.tsx) */
 .log-pill { align-self: flex-end; margin: 8px 0 -2px 8px; padding: 7px 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 13px; }
