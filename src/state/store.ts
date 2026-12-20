@@ -19,10 +19,11 @@ import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, otagsOf } from '../engine/roles';
 import { learn } from '../engine/score';
 import { swipeDeck, swipeSignal, starVision, unstarVision } from '../engine/swipe';
+import { adminOn, addEntry, describeSwipe } from '../engine/steerLog';
 import { gradeCard, peerIndex } from '../engine/quality';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
-import { bumpOtagVersion } from '../engine/steer';
+import { bumpOtagVersion, momentum } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
@@ -443,7 +444,9 @@ export const useStore = create<Store>((set, get) => {
       // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
       const sc = cached(name), { pool, poolCards } = get();
       const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
-      const r = swipeDeck(deck()!, get().settings, name, dir, strong, grades);
+      const settingsBefore = get().settings;
+      const r = swipeDeck(deck()!, settingsBefore, name, dir, strong, grades);
+      if (adminOn()) addEntry(describeSwipe(sc, name, dir, strong, deck()!, r.deck, settingsBefore, r.settings, momentum(r.deck, poolCards)));
       set({ settings: r.settings });
       const n = dir === 'right' && sc ? Math.min(copies, maxCopies(sc)) : 1;
       const withCopies = n > 1 ? { ...r.deck, cards: r.deck.cards.map((c) => (c.name === name && c.board === 'main' ? { ...c, qty: n } : c)) } : r.deck;
@@ -621,6 +624,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       const last = d?.history[d.history.length - 1];
       if (!d || !last) return;
+      if (adminOn()) addEntry({ deck: d.id, kind: 'undo', title: `Undo: ${'name' in last ? (last as { name?: string }).name : last.kind}`, lines: [] });
       logEvent('undo', d, { card: 'name' in last ? (last as { name?: string }).name : undefined, data: { what: last.kind } });
       const L = tuning.learning;
       const reverse = (features: string[], signal: number) => applyLearning(features, -signal);
