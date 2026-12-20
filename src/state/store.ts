@@ -19,10 +19,11 @@ import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, otagsOf } from '../engine/roles';
 import { learn } from '../engine/score';
 import { swipeDeck, swipeSignal, starVision, unstarVision } from '../engine/swipe';
+import { adminOn, addEntry, describeSwipe } from '../engine/steerLog';
 import { gradeCard, peerIndex } from '../engine/quality';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
-import { bumpOtagVersion } from '../engine/steer';
+import { bumpOtagVersion, momentum } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
@@ -72,7 +73,8 @@ interface Actions {
   /** Put the deck's cards back to how they were right after version `index` (engine/versions.ts). */
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
-  swipe(name: string, dir: SwipeDir, strong?: boolean): void;
+  /** copies: how many to add on a right swipe (many-copies cards like Relentless Rats); one undo step takes them all back. */
+  swipe(name: string, dir: SwipeDir, strong?: boolean, copies?: number): void;
   /** Brings named cards into the open deck's pool (new cards that fit, from state/returns.ts) so a feed can rank them. */
   poolAdd(names: string[]): Promise<void>;
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
@@ -438,13 +440,17 @@ export const useStore = create<Store>((set, get) => {
       if (todo.length) await mergeCandidates(todo.map((name) => ({ name, signals: {}, reasons: ['New card'] })));
     },
 
-    swipe(name, dir, strong = false) {
+    swipe(name, dir, strong = false, copies = 1) {
       // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
       const sc = cached(name), { pool, poolCards } = get();
       const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
-      const r = swipeDeck(deck()!, get().settings, name, dir, strong, grades);
+      const settingsBefore = get().settings;
+      const r = swipeDeck(deck()!, settingsBefore, name, dir, strong, grades);
+      if (adminOn()) addEntry(describeSwipe(sc, name, dir, strong, deck()!, r.deck, settingsBefore, r.settings, momentum(r.deck, poolCards)));
       set({ settings: r.settings });
-      const ac = dir === 'right' && sc ? autoCutBasic(r.deck, sc, get().identity) : { deck: r.deck };
+      const n = dir === 'right' && sc ? Math.min(copies, maxCopies(sc)) : 1;
+      const withCopies = n > 1 ? { ...r.deck, cards: r.deck.cards.map((c) => (c.name === name && c.board === 'main' ? { ...c, qty: n } : c)) } : r.deck;
+      const ac = dir === 'right' && sc ? autoCutBasic(withCopies, sc, get().identity) : { deck: withCopies };
       const before = deck()!;
       const combo = comboPieces(get().combos.almost, before).has(name) || undefined; // completes a 2-3 card infinite
       mutateDeck(() => ac.deck);
@@ -618,6 +624,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       const last = d?.history[d.history.length - 1];
       if (!d || !last) return;
+      if (adminOn()) addEntry({ deck: d.id, kind: 'undo', title: `Undo: ${'name' in last ? (last as { name?: string }).name : last.kind}`, lines: [] });
       logEvent('undo', d, { card: 'name' in last ? (last as { name?: string }).name : undefined, data: { what: last.kind } });
       const L = tuning.learning;
       const reverse = (features: string[], signal: number) => applyLearning(features, -signal);

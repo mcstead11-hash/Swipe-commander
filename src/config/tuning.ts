@@ -1030,7 +1030,7 @@ export const tuning = {
 
   /* ---------- Feed ---------- */
   feed: {
-    howMany: { seconds: 5, picks: [1, 5, 10, 15, 20] }, // after adding a many-copies card (Relentless Rats) from a swipe feed: quick count strip; restarts on each tap, gone on the next swipe
+    howMany: { picks: [1, 5, 10, 15, 20] }, // many-copies card (Relentless Rats) on top of a swipe feed: count strip under it; Add puts in that many
     longPressMs: 450, // hold Add or Skip this long for "definitely yes" / "definitely not" (swipe up is also definitely yes)
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     resurfaceEvery: 10, // cards coming back (skipped or passed signposts) are spread out: at most 1 in any run of this many cards (Matt 2026-12-08)
@@ -1231,6 +1231,13 @@ export const tuning = {
     maxPages: 10, // safety stop: the newest 1,000 decks
     pageDelayMs: 300, // pause between list pages
     deckDelayMs: 600, // pause between deck imports so neither site gets hammered
+  },
+  /** Admin-only steering log on the swipe screen (engine/steerLog.ts); off for everyone, per device. */
+  steerLog: {
+    keep: 300, // entries kept on this device (all decks)
+    signals: 6, // signals / taste changes / pulls listed per entry
+    top: 5, // cards listed in "Top now"
+    unlockTaps: 7, // taps on Profile's version line to turn admin tools on or off
   },
 };
 

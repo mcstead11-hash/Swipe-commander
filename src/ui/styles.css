@@ -1798,3 +1798,10 @@ button.combo-pill:active { transform: scale(.96); }
 .tribe-pick-compact .chips { align-items: center; }
 .vision-themes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .vision-themes .theme-chips { margin: 0; }
+
+/* Admin-only steering log (ui/SteerLog.tsx) */
+.log-pill { align-self: flex-end; margin: 8px 0 -2px 8px; padding: 7px 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 13px; }
+.steer-log-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.steer-log-entry { padding: 8px 10px; border-radius: 10px; background: var(--panel); overflow-wrap: anywhere; }
+.steer-log-entry.swipe { border-left: 3px solid var(--accent); }
+.steer-log-entry.undo { opacity: .7; }
