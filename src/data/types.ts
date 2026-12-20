@@ -242,6 +242,7 @@ export interface Settings {
   profileName?: string; // display name (synced with the account when signed in)
   profilePic?: string; // small square photo as a data URL (ui/avatarImage.ts); also uploaded to the account when signed in
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
+  cheaterStamps?: boolean; // Challenge Cheater stamps and the red Cheater pill (default on); off = cheats still recorded, just never shown
   guided?: boolean; // Guided mode (default on): deck checks, notes and nudges toward fixing gaps (engine/checks.ts)
   currency?: Currency; // prices and budget caps (default usd)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=

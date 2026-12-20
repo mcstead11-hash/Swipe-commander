@@ -44,7 +44,8 @@ export function cheats(now: Rolls, rolled: Rolls, solo: Solo) {
 
 /** Roll a surprising commander and a theme. Accept starts a deck with the theme as its goal. */
 export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAccept: () => void }) {
-  const { createDeck, openDeck } = useStore();
+  const { createDeck, openDeck, settings } = useStore();
+  const stamps = settings.cheaterStamps !== false; // Profile > Preferences: some people would rather not be called out
   const [filters, setFilters] = useState<ChallengeFilters>({ colors: [], exactColors: false });
   const [cmdr, setCmdr] = useState<Card>();
   const [theme, setTheme] = useState('');
@@ -206,13 +207,13 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
           <div className={'challenge-card' + (revealed && cmdr ? ' shown' : '')} onClick={() => revealed && cmdr && setZoom(cmdr)}
             role="button" aria-label={cmdr ? `Magnify ${cmdr.name}` : undefined}>
             {cmdr && <CardImage card={cmdr} />}
-            {cheat.cmdr && <div key={stamp} className="cheater-stamp">Cheater</div>}
+            {stamps && cheat.cmdr && <div key={stamp} className="cheater-stamp">Cheater</div>}
           </div>
           {duo && (
             <div className={'challenge-card partner-card' + (partnerLanded ? ' shown' : '')} onClick={() => partnerLanded && setZoom(partner)}
               role="button" aria-label={`Magnify ${partner!.name}`}>
               <CardImage card={partner!} />
-              {cheat.partner && <div key={stamp} className="cheater-stamp">Cheater</div>}
+              {stamps && cheat.partner && <div key={stamp} className="cheater-stamp">Cheater</div>}
             </div>
           )}
         </div>

@@ -117,6 +117,13 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           <span>Guided mode</span>
         </label>
         <hr className="rule" />
+        <b>Cheater Stamps</b>
+        <p className="muted small">Calls out Challenge spins you nudged by hand.</p>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.cheaterStamps !== false} onChange={(e) => updateSettings({ cheaterStamps: e.target.checked })} />
+          <span>Show Cheater stamps</span>
+        </label>
+        <hr className="rule" />
         <b>Currency</b>
         <p className="muted small">Dollars use TCGplayer, euros use Cardmarket.</p>
         <div className="chips">
