@@ -77,7 +77,10 @@ describe('lands in the main swipe feed', () => {
 describe('only on-theme lands before spells are full', () => {
   const fetchy = card('Landfall Field', { typeLine: 'Land', isLand: true, producedMana: ['R'], identity: ['R'], manaCost: '', mv: 0,
     oracle: 'Landfall — Whenever a land you control enters, Landfall Field deals 1 damage to each opponent.', edhrecRank: 2000 });
-  seedCards([fetchy]);
+  // A spell // land card on the deck's theme (landfall), and one that isn't.
+  const mdfcOn = card('Landfall Spell // Land', { identity: ['R'], manaCost: '{2}{R}', mv: 3, typeLine: 'Sorcery // Land', isMdfcLand: true, producedMana: ['R'], edhrecRank: 300,
+    otags: ['landfall'], oracle: 'Landfall — Whenever a land you control enters, this deals 2 damage to any target.' });
+  seedCards([fetchy, mdfcOn]);
 
   it('spells are full at 100 minus the land target', () => {
     expect(spellsFull(deckStats(withSpells(60)))).toBe(false);
@@ -98,7 +101,7 @@ describe('only on-theme lands before spells are full', () => {
     const d = { ...withSpells(55), vision: { picks: [], features: ['otag:landfall'] } };
     const stats = deckStats(d);
     const ctx = { deck: d, stats, baseline, settings };
-    const rankedSpells = rank([...spells.slice(60), mdfc], new Map(), ctx, id);
+    const rankedSpells = rank([...spells.slice(60), mdfcOn], new Map(), ctx, id);
     const rankedLands = rank([...lands, fetchy], new Map(), ctx, id);
     const onTheme = (r: { card: Card; signals: Record<string, number> }) => onThemeLand(r.card, d, r.signals);
     const seen = new Map<string, number>();
@@ -108,8 +111,12 @@ describe('only on-theme lands before spells are full', () => {
       const p = pickLandSlot(rankedSpells, rankedLands, stats, id, true, rng, () => true, onTheme);
       seen.set(p!.card.name, (seen.get(p!.card.name) ?? 0) + 1);
     }
-    expect([...seen.keys()].sort()).toEqual(['Landfall Field', 'Spell // Land']);
-    expect(seen.get('Spell // Land')!).toBeLessThan(seen.get('Landfall Field')!);
+    expect([...seen.keys()].sort()).toEqual(['Landfall Field', 'Landfall Spell // Land']);
+    expect(seen.get('Landfall Spell // Land')!).toBeLessThan(seen.get('Landfall Field')!);
+    // An off-theme spell // land card (Fit under tuning.landFeed.mdfcMinFit) never takes the land slot.
+    const offTheme = rank([...spells.slice(60), mdfc], new Map(), ctx, id);
+    expect(offTheme.find((r) => r.card.name === 'Spell // Land')!.grades!.fit!).toBeLessThan(tuning.landFeed.mdfcMinFit);
+    for (let i = 0; i < 50; i++) expect(pickLandSlot(offTheme, rankedLands, stats, id, true, Math.random, () => true, onTheme)?.card.name).toBe('Landfall Field');
     // Nothing on theme and no MDFC: no land at all (the slot goes back to spells).
     const plain = rank(lands, new Map(), ctx, id);
     const noMdfc = rank(spells.slice(60), new Map(), ctx, id);

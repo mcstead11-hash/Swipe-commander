@@ -5,7 +5,7 @@ import { Sheet } from './Sheets';
 /** Admin-only: the steering log for this deck, newest first, with Copy so it can be pasted into a bug report. */
 export function SteerLogSheet({ deckId, onClose }: { deckId: string; onClose: () => void }) {
   const all = useSyncExternalStore(subscribeLog, logEntries, logEntries);
-  const list = all.filter((e) => e.deck === deckId && Array.isArray(e.rows));
+  const list = all.filter((e) => e.deck === deckId && Array.isArray(e.rows) && typeof e.title === 'string');
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(logText(list)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* no clipboard */ }
@@ -27,16 +27,18 @@ export function SteerLogSheet({ deckId, onClose }: { deckId: string; onClose: ()
   );
 }
 
-const ICON: Record<string, string> = { Shown: '👁', Add: '✓', 'Love It': '★', Skip: '✕', 'Not For This Deck': '⛔', Maybe: '?', Undo: '↺' };
+const icon = (e: LogEntry) => (e.kind === 'show' ? '👁' : e.kind === 'undo' ? '↺' : e.title.startsWith('You added') ? '✓' : e.title.startsWith('You loved') ? '★'
+  : e.title.startsWith('You skipped') ? '✕' : e.title.startsWith('You said never') ? '⛔' : '?');
 
 function Entry({ e, open }: { e: LogEntry; open: boolean }) {
   const [more, setMore] = useState(open);
-  const tone = e.action === 'Add' || e.action === 'Love It' ? ' yes' : e.action === 'Skip' || e.action === 'Not For This Deck' ? ' no' : '';
+  const i = icon(e);
+  const tone = i === '✓' || i === '★' ? ' yes' : i === '✕' || i === '⛔' ? ' no' : '';
   return (
     <li className={'steer-log-entry ' + e.kind + tone}>
       <div className="sl-head">
-        <span className="sl-icon" aria-hidden>{ICON[e.action] ?? '•'}</span>
-        <span className="sl-title"><span className="sl-action">{e.action}</span> {e.card}</span>
+        <span className="sl-icon" aria-hidden>{i}</span>
+        <span className="sl-title">{e.title}</span>
         <span className="muted tiny">{new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span>
       </div>
       {e.summary && <div className="sl-summary">{e.summary}</div>}
@@ -56,7 +58,7 @@ function Row({ r }: { r: LogRow }) {
         <span className="sl-items">
           {(r.items || []).map((x, i) => (
             <span key={i} className={'sl-chip' + (x.tone ? ' ' + x.tone : '')}>
-              {x.tone === 'up' ? '↑ ' : x.tone === 'down' ? '↓ ' : ''}{x.name}{x.value ? <b> {x.value}</b> : null}
+              {x.name}
             </span>
           ))}
         </span>

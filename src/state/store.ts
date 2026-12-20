@@ -624,7 +624,7 @@ export const useStore = create<Store>((set, get) => {
       const d = deck();
       const last = d?.history[d.history.length - 1];
       if (!d || !last) return;
-      if (adminOn()) addEntry({ deck: d.id, kind: 'undo', action: 'Undo', card: 'name' in last ? String((last as { name?: string }).name) : last.kind, rows: [] });
+      if (adminOn()) { const c = 'name' in last ? String((last as { name?: string }).name) : last.kind; addEntry({ deck: d.id, kind: 'undo', title: `You undid ${c}`, card: c, rows: [] }); }
       logEvent('undo', d, { card: 'name' in last ? (last as { name?: string }).name : undefined, data: { what: last.kind } });
       const L = tuning.learning;
       const reverse = (features: string[], signal: number) => applyLearning(features, -signal);

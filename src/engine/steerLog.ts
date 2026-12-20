@@ -1,6 +1,6 @@
 import { tuning } from '../config/tuning';
 import type { Card, Deck, Settings, SwipeDir } from '../data/types';
-import type { Scored } from './score';
+import type { Scored, PickWhy } from './score';
 import { spiceOf, featureLabel } from './score';
 import type { Momentum } from './steer';
 
@@ -10,26 +10,27 @@ import type { Momentum } from './steer';
  * browser only (localStorage), is never sent anywhere, and keeps the last tuning.steerLog.keep entries.
  */
 
-/** One labeled row of an entry: plain text, or a list of named items with an up/down tone. */
+/** One labeled row of an entry: a sentence, or a list of names leaning up (green) or down (red). */
 export interface LogRow {
   label: string;
   text?: string;
-  items?: { name: string; value?: string; tone?: 'up' | 'down' }[];
+  items?: { name: string; tone?: 'up' | 'down' }[];
 }
 
 export interface LogEntry {
   at: number;
   deck: string; // deck id
   kind: 'show' | 'swipe' | 'undo';
-  action: string; // Shown, Add, Skip, Love It, Not For This Deck, Maybe, Undo
+  title: string; // "Showing X", "You skipped X"
   card: string;
-  summary?: string; // one short line under the title
+  summary?: string; // one plain sentence under the title
   rows: LogRow[];
   more?: LogRow[]; // detail rows, folded away until tapped
+  tech?: string[]; // numbers for debugging: only in Copy Log, never on screen
 }
 
 const ADMIN_KEY = 'sf-admin';
-const LOG_KEY = 'sf-steer-log-2'; // v2: labeled rows (v1 entries were plain lines)
+const LOG_KEY = 'sf-steer-log-3'; // v3: plain-English rows (older entries are dropped)
 const store = () => (typeof localStorage === 'undefined' ? undefined : localStorage);
 
 export function adminOn(): boolean {
@@ -37,7 +38,7 @@ export function adminOn(): boolean {
 }
 
 export function setAdmin(on: boolean) {
-  try { if (on) store()?.setItem(ADMIN_KEY, '1'); else { store()?.removeItem(ADMIN_KEY); store()?.removeItem(LOG_KEY); store()?.removeItem('sf-steer-log'); } } catch { /* private mode */ }
+  try { if (on) store()?.setItem(ADMIN_KEY, '1'); else { store()?.removeItem(ADMIN_KEY); store()?.removeItem(LOG_KEY); for (const k of ['sf-steer-log', 'sf-steer-log-2']) store()?.removeItem(k); } } catch { /* private mode */ }
   entries = on ? load() : [];
   emit();
 }
@@ -72,35 +73,46 @@ export function clearLog(deckId?: string) {
   emit();
 }
 
-const rowText = (r: LogRow) => `${r.label}: ${r.text ?? (r.items || []).map((x) => (x.tone === 'up' ? '↑ ' : x.tone === 'down' ? '↓ ' : '') + x.name + (x.value ? ` ${x.value}` : '')).join(', ')}`;
+const rowText = (r: LogRow) => `${r.label}: ${r.text ?? (r.items || []).map((x) => (x.tone === 'up' ? '↑ ' : x.tone === 'down' ? '↓ ' : '') + x.name).join(', ')}`;
 
-/** Plain text of a deck's log, oldest first, for pasting into a bug report or a chat. */
+/** Plain text of a deck's log, oldest first, for pasting into a bug report or a chat (with the numbers behind it). */
 export function logText(list: LogEntry[]): string {
-  return list.map((e) => [`[${new Date(e.at).toLocaleTimeString()}] ${e.action}: ${e.card}`, ...(e.summary ? [e.summary] : []),
-    ...[...e.rows, ...(e.more || [])].map(rowText)].join('\n  ')).join('\n\n');
+  return list.map((e) => [`[${new Date(e.at).toLocaleTimeString()}] ${e.title}`, ...(e.summary ? [e.summary] : []),
+    ...[...e.rows, ...(e.more || [])].map(rowText), ...(e.tech?.length ? ['Numbers: ' + e.tech.join(' | ')] : [])].join('\n  ')).join('\n\n');
 }
 
-const num = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1);
 // featureLabel plurals some types oddly ("Sorcerys"); fix that here.
 const label = (f: string) => { let l: string; try { l = featureLabel(f); } catch { l = f; } return l.replace(/([^aeiou])ys$/i, '$1ies'); };
-const tone = (x: number) => (x > 0 ? 'up' : 'down') as 'up' | 'down';
+const roleName = (k: string) => tuning.roles.find((r) => r.key === k)?.label.toLowerCase() || k;
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-/** Plain names for score signals (engine/score.ts). Anything missing shows its key. */
-export const SIGNAL_NAMES: Record<string, string> = {
-  goal: 'Your goal', goalAvoid: 'Goal says no', vision: 'Deck vision', visionPerfect: 'Perfect-fit theme', steer: 'Recent swipes',
-  mechanicOverlap: 'Shares your picks\' themes', affinity: 'Your taste', theme: 'Matches a theme', tribe: 'Creature type',
-  lookingFor: 'Like your 🎯 card', 'lookingFor.found': 'Like your 🎯 card', 'lookingFor.otag': 'Tagged like your 🎯 card',
-  'edhrec.synergy': 'EDHREC synergy', 'edhrec.inclusion': 'EDHREC play rate', 'edhrec.theme': 'EDHREC theme page', 'edhrec.budget': 'EDHREC budget list',
-  'scryfall.popularity': 'Popularity', 'userDecks.frequency': 'In your favorite decks', 'history.picked': 'Picked in other decks',
-  'spellbook.combo': 'Combo piece', comboSeek: 'Combo (Seek)', comboOff: 'Combo (Off)', 'spice.deepcut': 'Deep-cut bonus',
-  roleGap: 'Fills a short role', cleanWipe: 'Needed wipe', curveFit: 'Fits the curve', curveOver: 'Curve too high', checkGap: 'Fixes a deck check',
-  themeBalance: 'Payoff/enabler balance', owned: 'You own it', nearBudget: 'Near budget', budgetPace: 'Budget pace', noRole: 'No role',
-  rejected: 'Passed on in other decks', recentSimilar: 'Like cards just shown', extraCounter: 'Extra counterspell', bigRamp: 'Big ramp',
-  rampMisfit: 'Wrong kind of ramp', stapleCap: 'Staple cap', staplePhase: 'Staple held back early', powerStaple: 'Bracket staple',
-  bracketPower: 'Bracket power', concept: 'Fits your concept', conditional: 'Conditional role', unbacked: 'Theme not backed by text',
-  untapped: 'Enters untapped', landQuality: 'Land quality', mdfcLand: 'Doubles as a land',
+/**
+ * Each score signal in plain words: [when it pushes the card up, when it pushes it down].
+ * Anything missing falls back to its key (and shows up in tests).
+ */
+export const SIGNAL_WORDS: Record<string, [string, string]> = {
+  goal: ['Fits your goal', 'Works against your goal'], goalAvoid: ['', 'Your goal says no to this'],
+  vision: ['Fits your deck vision', 'Off your deck vision'], visionPerfect: ['Has a theme you starred', 'Off your starred themes'],
+  steer: ['Like your recent picks', 'Like cards you just skipped'], mechanicOverlap: ['Shares themes with your picks', ''],
+  affinity: ['Like cards you\'ve added', 'Like cards you\'ve skipped'], theme: ['Matches a deck theme', ''], tribe: ['Your creature type', ''],
+  lookingFor: ['Like your 🎯 card', ''], 'lookingFor.found': ['Like your 🎯 card', ''], 'lookingFor.otag': ['Does what your 🎯 card does', ''],
+  'edhrec.synergy': ['Often played with this commander', ''], 'edhrec.inclusion': ['Played in lots of decks', ''],
+  'edhrec.theme': ['Popular in decks with your theme', ''], 'edhrec.budget': ['On EDHREC\'s budget list', ''],
+  'scryfall.popularity': ['Popular card', ''], 'userDecks.frequency': ['In your favorite decks', ''], 'history.picked': ['You\'ve picked it in other decks', ''],
+  'spellbook.combo': ['Part of a combo', 'Part of a combo'], comboSeek: ['Completes a combo you asked for', ''], comboOff: ['', 'Combo, and combos are off'],
+  'spice.deepcut': ['Deep cut (spice bonus)', 'Too well known for your spice level'],
+  roleGap: ['Fills a job the deck is short on', ''], cleanWipe: ['The deck needs a board wipe', ''], curveFit: ['Fits your mana curve', 'Mana curve is crowded here'],
+  curveOver: ['', 'Mana curve is crowded here'], checkGap: ['Fixes something the deck is missing', ''],
+  themeBalance: ['Evens out payoffs and enablers', 'You have plenty of this side already'], owned: ['You own it', ''],
+  nearBudget: ['', 'Close to your budget limit'], budgetPace: ['', 'Pricey for where your budget is'], noRole: ['', 'Doesn\'t do a job the deck needs'],
+  rejected: ['', 'You\'ve passed on it in other decks'], recentSimilar: ['', 'Too much like cards just shown'], extraCounter: ['', 'Deck already has enough counterspells'],
+  bigRamp: ['Big ramp for a big-mana deck', 'Small ramp in a big-mana deck'], rampMisfit: ['', 'Wrong kind of ramp for this deck'],
+  stapleCap: ['', 'Deck already has its share of generic staples'], staplePhase: ['', 'Generic staple, held back until the theme is set'],
+  powerStaple: ['Strong for your bracket', 'Too strong for your bracket'], bracketPower: ['Strong for your bracket', 'Too strong for your bracket'],
+  concept: ['Fits your concept', 'Breaks your concept'], conditional: ['', 'Only does its job sometimes'], unbacked: ['', 'Tagged with a theme its text doesn\'t really do'],
+  untapped: ['Enters untapped', 'Enters tapped'], landQuality: ['Good land', 'Weak land'], mdfcLand: ['Can also be played as a land', ''],
 };
-export const signalName = (k: string) => SIGNAL_NAMES[k] ?? k;
+export const signalWords = (k: string, up: boolean) => SIGNAL_WORDS[k]?.[up ? 0 : 1] || k;
 
 /** Each signal's share of the score (value × weight), biggest first. */
 export function contributions(s: Scored, deck: Deck): [string, number][] {
@@ -111,67 +123,109 @@ export function contributions(s: Scored, deck: Deck): [string, number][] {
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 }
 
-const grade = (x: number | undefined) => (x === undefined ? 'n/a' : `${Math.round(x)}/10`);
-
-/** Why the card now on screen came up: where it sits in the ranking, its biggest signals, its grades. */
-export function describeShown(s: Scored, deck: Deck, ranked: Scored[], why: string[]): Omit<LogEntry, 'at'> {
-  const pos = ranked.findIndex((r) => r.card.name === s.card.name);
-  const summary = [pos >= 0 ? `Rank ${pos + 1} of ${ranked.length}` : 'Not in the ranking', `score ${s.score.toFixed(1)}`,
-    ...(s.grades ? [`Quality ${grade(s.grades.quality)}`, `Fit ${grade(s.grades.fit)}`] : [])].join(' · ');
-  const rows: LogRow[] = [];
-  const how = [...why];
-  if (pos >= tuning.feed.sampleTopN) how.push(`Picked from below the top ${tuning.feed.sampleTopN} (wildcard, side theme, role gap or land slot)`);
-  if (how.length) rows.push({ label: 'Came up', text: how.join('. ') });
-  const parts = contributions(s, deck).slice(0, tuning.steerLog.signals);
-  if (parts.length) rows.push({ label: 'Score from', items: parts.map(([k, c]) => ({ name: signalName(k), value: num(c), tone: tone(c) })) });
-  const more: LogRow[] = [];
-  if (s.reasons.length) more.push({ label: 'Card says', text: s.reasons.slice(0, 3).join(' · ') });
-  if (s.grades) more.push({ label: 'Gates', text: `Theme signals count ×${s.grades.qGate.toFixed(2)} (quality), popularity ×${s.grades.fGate.toFixed(2)} (fit)` });
-  const top = ranked.slice(0, tuning.steerLog.top);
-  if (top.length) more.push({ label: 'Top of the feed now', items: top.map((r) => ({ name: r.card.name, value: r.score.toFixed(1) })) });
-  return { deck: deck.id, kind: 'show', action: 'Shown', card: s.card.name, summary, rows, more };
+/** Why the feed picked this card, as a sentence. */
+export function pickSentence(why: PickWhy | undefined, spiceName: string): string {
+  switch (why?.reason) {
+    case 'top': return 'It\'s one of the best matches for your deck right now.';
+    case 'wildcard': return `A wildcard from further down the list, to keep things varied (your spice is ${spiceName}).`;
+    case 'roleGap': return `Your deck is short on ${roleName(why.detail || '')}, so this slot went to the best ${roleName(why.detail || '')} card.`;
+    case 'sideTheme': return `Every few cards, one comes from a side theme you keep picking: ${label(why.detail || '')}.`;
+    case 'offGoal': return 'Every few cards, one comes from outside your goal, so you can find a side theme.';
+    case 'probe': return `Checking which part of your last pick you liked: ${label(why.detail || '')}.`;
+    case 'maybe': return 'Back from your Maybe pile, since the deck is nearly done.';
+    case 'landSlot': return 'This was a land slot. Every so often the feed shows a land.';
+    case 'mdfcSlot': return 'This was a land slot, and this card can be played as a land.';
+    case 'fallback': return 'Nothing better was left to show.';
+    default: return '';
+  }
 }
 
-const SWIPE_WORD: Record<SwipeDir, [string, string]> = { left: ['Skip', 'Not For This Deck'], right: ['Add', 'Love It'], up: ['Maybe', 'Maybe'] };
+const qualityWords = (q: number) => (q >= 8 ? 'A strong, widely played card' : q >= 5 ? 'A decent card' : q >= 3 ? 'Not played much' : 'Rarely played');
+const fitWords = (f: number | undefined) => (f === undefined ? 'Your deck has no themes yet to match' : f >= 7 ? 'Right on your deck\'s themes'
+  : f >= 4 ? 'Loosely on your deck\'s themes' : 'Doesn\'t match your deck\'s themes');
 
-/** What one swipe changed underneath: taste, quality bars, stars, skip state, and the steering pull after it. */
+/** Why the card now on screen came up, in plain words. */
+export function describeShown(s: Scored, deck: Deck, ranked: Scored[], why: PickWhy | undefined, extra: string[]): Omit<LogEntry, 'at'> {
+  const pos = ranked.findIndex((r) => r.card.name === s.card.name);
+  const n = ranked.length;
+  const band = pos < 0 ? '' : pos < Math.max(3, n * 0.1) ? 'A top match' : pos < n * 0.5 ? 'A middling match' : 'A weak match';
+  const how = pickSentence(why, spiceOf(deck).label);
+  const rows: LogRow[] = [];
+  const whyNow = [how, ...extra].filter(Boolean);
+  if (whyNow.length) rows.push({ label: 'Why now', text: whyNow.join(' ') });
+  if (n < tuning.steerLog.fewLeft) rows.push({ label: 'Running low', text: `Only ${n} cards are left that the app could show you. It loads more as you swipe.` });
+  if (s.grades) rows.push({ label: 'The card', text: `${qualityWords(s.grades.quality)}. ${fitWords(s.grades.fit)}.` });
+  const parts = contributions(s, deck);
+  const up = parts.filter(([, c]) => c > 0).slice(0, tuning.steerLog.signals).map(([k]) => signalWords(k, true));
+  const down = parts.filter(([, c]) => c < 0).slice(0, tuning.steerLog.signals).map(([k]) => signalWords(k, false));
+  if (up.length) rows.push({ label: 'Helping it', items: [...new Set(up)].map((name) => ({ name, tone: 'up' as const })) });
+  if (down.length) rows.push({ label: 'Holding it back', items: [...new Set(down)].map((name) => ({ name, tone: 'down' as const })) });
+  const more: LogRow[] = [];
+  const top = ranked.slice(0, tuning.steerLog.top).map((r) => r.card.name).filter((x) => x !== s.card.name);
+  if (top.length) more.push({ label: 'Best matches now', text: list(top) });
+  const tech = [`rank ${pos + 1}/${n}`, `score ${s.score.toFixed(1)}`, `pick ${why?.reason ?? '?'}${why?.detail ? ':' + why.detail : ''}`,
+    ...(s.grades ? [`Q ${s.grades.quality.toFixed(1)} F ${s.grades.fit?.toFixed(1) ?? '-'} qGate ${s.grades.qGate.toFixed(2)} fGate ${s.grades.fGate.toFixed(2)}`] : []),
+    parts.slice(0, 8).map(([k, c]) => `${k} ${c.toFixed(1)}`).join(', '),
+    'top: ' + ranked.slice(0, tuning.steerLog.top).map((r) => `${r.card.name} ${r.score.toFixed(1)}`).join(', ')];
+  return { deck: deck.id, kind: 'show', title: `Showing ${s.card.name}`, card: s.card.name, summary: pos >= 0 ? `${band}: ${ordinal(pos + 1)} of ${n} cards it could show you.` : undefined, rows, more, tech };
+}
+
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+const SWIPE_TITLE: Record<SwipeDir, [string, string]> = { left: ['You skipped', 'You said never'], right: ['You added', 'You loved'], up: ['Maybe:', 'Maybe:'] };
+
+/** What one swipe changed underneath, in plain words. */
 export function describeSwipe(card: Card | undefined, name: string, dir: SwipeDir, strong: boolean, before: Deck, after: Deck,
   settingsBefore: Settings, settingsAfter: Settings, m?: Momentum | null): Omit<LogEntry, 'at'> {
   const rows: LogRow[] = [];
   const act = after.history[after.history.length - 1];
   const sw = act?.kind === 'swipe' && act.name === name ? act : undefined;
   let summary: string | undefined;
-  if (sw?.blame === 'quality') summary = 'Counted as "not good enough", not "wrong theme"';
-  else if (sw?.blame === 'fit') summary = 'Counted as "wrong theme for this deck"';
-  // Taste on this card's features (everything else only fades a little each swipe).
+  if (dir === 'left') {
+    summary = sw?.blame === 'quality'
+      ? 'The app reads this as "not a strong enough card", not "wrong theme". It keeps showing the theme, just better cards.'
+      : sw?.blame === 'fit'
+        ? 'The app reads this as "not what this deck is about", so it shows fewer cards like it.'
+        : 'The app shows fewer cards like this one.';
+  } else if (dir === 'right') summary = strong ? 'Added, and its themes became top priority for this deck.' : 'Added. The app shows more cards like it.';
+  else summary = 'Saved to your Maybe pile. It nudges the feed a little toward cards like it.';
+  // Taste on this card's traits (everything else fades a little each swipe).
   const taste = (sw?.features ?? [])
     .map((f) => [f, (after.affinity[f] || 0) - (before.affinity[f] || 0)] as const)
     .filter(([, d]) => Math.abs(d) >= tuning.steerLog.minChange)
     .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))
     .slice(0, tuning.steerLog.signals);
-  if (taste.length) rows.push({ label: 'Taste', items: taste.map(([f, d]) => ({ name: label(f), value: num(d * 10), tone: tone(d) })) });
-  const bars = Object.keys({ ...before.qualityBars, ...after.qualityBars })
-    .map((k) => [k, (after.qualityBars?.[k] ?? 0) - (before.qualityBars?.[k] ?? 0)] as const)
-    .filter(([, d]) => Math.abs(d) >= 0.01);
-  if (bars.length) rows.push({ label: 'Pickier about', items: bars.map(([k, d]) => ({ name: label(k), value: d > 0 ? 'stricter' : 'looser', tone: tone(-d) })) });
+  const liked = taste.filter(([, d]) => d > 0).map(([f]) => label(f)), disliked = taste.filter(([, d]) => d < 0).map(([f]) => label(f));
+  if (liked.length) rows.push({ label: 'Noted you like', items: liked.map((x) => ({ name: x, tone: 'up' })) });
+  if (disliked.length) rows.push({ label: 'Noted you don\'t want', items: disliked.map((x) => ({ name: x, tone: 'down' })) });
+  const stricter = Object.keys({ ...before.qualityBars, ...after.qualityBars }).filter((k) => (after.qualityBars?.[k] ?? 0) - (before.qualityBars?.[k] ?? 0) > 0.01);
+  const looser = Object.keys({ ...before.qualityBars, ...after.qualityBars }).filter((k) => (after.qualityBars?.[k] ?? 0) - (before.qualityBars?.[k] ?? 0) < -0.01);
+  if (stricter.length) rows.push({ label: 'Pickier about', text: `Only stronger ${list(stricter.map(label))} cards from now on.` });
+  if (looser.length) rows.push({ label: 'Less picky about', text: `Less-played ${list(looser.map(label))} cards are OK too.` });
   const starred = (after.vision?.starred || []).filter((f) => !(before.vision?.starred || []).includes(f));
-  if (starred.length) rows.push({ label: 'Starred', items: starred.map((f) => ({ name: label(f), tone: 'up' })) });
+  if (starred.length) rows.push({ label: 'Top priority now', items: starred.map((f) => ({ name: label(f), tone: 'up' })) });
   if (dir === 'left') {
     const n = after.skips?.[name]?.n ?? 1;
     const ra = settingsAfter.rejected?.[name]?.decks.length ?? 0, rb = settingsBefore.rejected?.[name]?.decks.length ?? 0;
-    rows.push({ label: 'This card', text: (n >= 2 ? 'Won\'t show again in this deck' : `Rests ${tuning.feed.resurfaceAfter} swipes, may come back once`)
-      + (ra !== rb && ra >= 2 ? `. Skipped in ${ra} decks, so it's pushed down everywhere` : '') });
+    rows.push({ label: 'This card', text: (n >= 2 ? 'Won\'t show up in this deck again.' : `Takes a break for ${tuning.feed.resurfaceAfter} swipes, then may come back once.`)
+      + (ra !== rb && ra >= 2 ? ` You've now skipped it in ${ra} decks, so it ranks lower in every deck.` : '') });
   }
   const more: LogRow[] = [];
+  const tech: string[] = [];
   if (m) {
     const pull = [...m.pull].filter(([, v]) => Math.abs(v) >= 0.1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, tuning.steerLog.signals);
-    if (pull.length) rows.push({ label: 'Feed leans', items: pull.map(([f, v]) => ({ name: label(f), value: num(v), tone: tone(v) })) });
-    const want = [...(m.contrast?.want ?? [])].filter(([, v]) => v > 0.05);
-    const decoy = [...(m.contrast?.decoy ?? [])].filter(([, v]) => v > 0.05);
-    if (want.length) more.push({ label: 'Learned you want', items: want.map(([f]) => ({ name: label(f), tone: 'up' })) });
-    if (decoy.length) more.push({ label: 'Not enough on its own', items: decoy.map(([f]) => ({ name: label(f), tone: 'down' })) });
-    if (m.tribes?.size) more.push({ label: 'Creature types steering', items: [...m.tribes].map((f) => ({ name: label(f) })) });
+    const toward = pull.filter(([, v]) => v > 0).map(([f]) => label(f)), away = pull.filter(([, v]) => v < 0).map(([f]) => label(f));
+    if (toward.length) rows.push({ label: 'Feed now leans toward', items: toward.map((x) => ({ name: x, tone: 'up' })) });
+    if (away.length) rows.push({ label: 'And away from', items: away.map((x) => ({ name: x, tone: 'down' })) });
+    const want = [...(m.contrast?.want ?? [])].filter(([, v]) => v > 0.05).map(([f]) => label(f));
+    const decoy = [...(m.contrast?.decoy ?? [])].filter(([, v]) => v > 0.05).map(([f]) => label(f));
+    if (want.length) more.push({ label: 'Worked out you want', text: `${list(want)}: your skips had the rest of what your picks share, but not this.` });
+    if (decoy.length) more.push({ label: 'Not enough alone', text: `${list(decoy)}: your picks have it, but you skip cards that only have that.` });
+    if (m.tribes?.size) more.push({ label: 'Creature types it follows', text: list([...m.tribes].map(label)) });
+    tech.push('pull: ' + pull.map(([f, v]) => `${f} ${v.toFixed(2)}`).join(', '));
   }
-  if (!card) rows.push({ label: 'Note', text: 'Card not loaded yet, so its traits are unknown' });
-  return { deck: after.id, kind: 'swipe', action: SWIPE_WORD[dir][strong ? 1 : 0], card: name, summary, rows, more };
+  if (sw?.blame) tech.push(`blame ${sw.blame}${sw.learnScale !== undefined ? ` x${sw.learnScale.toFixed(2)}` : ''}`);
+  if (taste.length) tech.push('taste: ' + taste.map(([f, d]) => `${f} ${d > 0 ? '+' : ''}${d.toFixed(2)}`).join(', '));
+  if (!card) rows.push({ label: 'Note', text: 'The card hadn\'t loaded yet, so the app couldn\'t tell what it does.' });
+  return { deck: after.id, kind: 'swipe', title: `${SWIPE_TITLE[dir][strong ? 1 : 0]} ${name}`, card: name, summary, rows, more, tech };
 }
