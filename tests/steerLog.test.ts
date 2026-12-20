@@ -20,10 +20,10 @@ describe('admin steering log', () => {
 
   it('records nothing unless admin is turned on for this device', () => {
     expect(adminOn()).toBe(false);
-    addEntry({ deck: 'd', kind: 'undo', title: 'Undo: X', lines: [] });
+    addEntry({ deck: 'd', kind: 'undo', action: 'Undo', card: 'X', rows: [] });
     expect(logEntries()).toEqual([]);
     setAdmin(true);
-    addEntry({ deck: 'd', kind: 'undo', title: 'Undo: X', lines: [] });
+    addEntry({ deck: 'd', kind: 'undo', action: 'Undo', card: 'X', rows: [] });
     expect(logEntries()).toHaveLength(1);
     clearLog('d');
     expect(logEntries()).toEqual([]);
@@ -35,11 +35,13 @@ describe('admin steering log', () => {
     const d = deck({ id: 'x', commanders: [] });
     const ctx = { deck: d, stats: deckStats(d), baseline, settings, identity: ['G'] };
     const ranked = [lord, elf].map((c) => scoreCard(c, undefined, ctx)).sort((a, b) => b.score - a.score);
-    const e = describeShown(ranked[1], d, ranked, ['Feed: main']);
-    expect(e.title).toBe(`Shown: ${ranked[1].card.name}`);
-    expect(e.lines[0]).toMatch(/^#2 of 2 · score/);
-    expect(e.lines).toContain('Feed: main');
-    expect(e.lines.some((l) => l.startsWith('Top now: '))).toBe(true);
+    const e = describeShown(ranked[1], d, ranked, ['Main feed']);
+    expect(e.card).toBe(ranked[1].card.name);
+    expect(e.summary).toMatch(/^Rank 2 of 2 · score/);
+    expect(e.rows.find((r) => r.label === 'Came up')?.text).toContain('Main feed');
+    // Signals read as plain names, never raw keys like edhrec.synergy
+    for (const x of e.rows.find((r) => r.label === 'Score from')?.items ?? []) expect(x.name).not.toMatch(/^[a-z]+\.[a-z]+$/);
+    expect(e.more?.some((r) => r.label === 'Top of the feed now')).toBe(true);
   });
 
   it('says what a swipe taught the feed', () => {
@@ -47,12 +49,12 @@ describe('admin steering log', () => {
     const d = deck({ id: 'x', commanders: [] });
     const r = swipeDeck(d, settings, 'Elvish Archdruid', 'right');
     const e = describeSwipe(lord, 'Elvish Archdruid', 'right', false, d, r.deck, settings, r.settings, momentum(r.deck, [elf, lord]));
-    expect(e.title).toBe('Add: Elvish Archdruid');
-    expect(e.lines.some((l) => l.startsWith('Deck taste: '))).toBe(true);
+    expect([e.action, e.card]).toEqual(['Add', 'Elvish Archdruid']);
+    expect(e.rows.find((r) => r.label === 'Taste')?.items?.every((x) => x.tone === 'up')).toBe(true);
     const s = swipeDeck(d, settings, 'Llanowar Elves', 'left', true);
     const no = describeSwipe(elf, 'Llanowar Elves', 'left', true, d, s.deck, settings, s.settings);
-    expect(no.title).toBe('Not For This Deck: Llanowar Elves');
-    expect(no.lines).toContain('Blacklisted for this deck');
-    expect(logText([{ ...no, at: 0 }])).toContain('Blacklisted for this deck');
+    expect(no.action).toBe('Not For This Deck');
+    expect(no.rows.find((r) => r.label === 'This card')?.text).toMatch(/^Won't show again in this deck/);
+    expect(logText([{ ...no, at: 0 }])).toContain("This card: Won't show again in this deck");
   });
 });

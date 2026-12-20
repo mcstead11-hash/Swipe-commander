@@ -1802,6 +1802,22 @@ button.combo-pill:active { transform: scale(.96); }
 /* Admin-only steering log (ui/SteerLog.tsx) */
 .log-pill { align-self: flex-end; margin: 8px 0 -2px 8px; padding: 7px 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--muted); font-size: 13px; }
 .steer-log-list { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 10px; }
-.steer-log-entry { padding: 8px 10px; border-radius: 10px; background: var(--panel); overflow-wrap: anywhere; }
-.steer-log-entry.swipe { border-left: 3px solid var(--accent); }
+.steer-log-entry { padding: 10px 12px; border-radius: 12px; background: var(--panel); border-left: 3px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.35; }
+.steer-log-entry.yes { border-left-color: var(--yes); }
+.steer-log-entry.no { border-left-color: var(--no); }
+.steer-log-entry.show { background: transparent; border: 1px solid var(--hairline); border-left-width: 3px; }
 .steer-log-entry.undo { opacity: .7; }
+.sl-head { display: flex; align-items: baseline; gap: 8px; }
+.sl-icon { width: 18px; text-align: center; flex: none; }
+.sl-title { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.sl-action { color: var(--muted); font-weight: 500; }
+.sl-summary { color: var(--muted); font-size: 13px; }
+.sl-row { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: start; }
+.sl-label { color: var(--muted); font-size: 12px; padding-top: 3px; }
+.sl-text { overflow-wrap: anywhere; }
+.sl-items { display: flex; flex-wrap: wrap; gap: 4px; }
+.sl-chip { padding: 2px 8px; border-radius: 999px; background: var(--panel-2); font-size: 12.5px; white-space: nowrap; }
+.sl-chip b { font-weight: 600; }
+.sl-chip.up { color: var(--yes); }
+.sl-chip.down { color: var(--no); }
+.steer-log .link { align-self: flex-start; padding: 0; }
