@@ -72,7 +72,8 @@ interface Actions {
   /** Put the deck's cards back to how they were right after version `index` (engine/versions.ts). */
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
-  swipe(name: string, dir: SwipeDir, strong?: boolean): void;
+  /** copies: how many to add on a right swipe (many-copies cards like Relentless Rats); one undo step takes them all back. */
+  swipe(name: string, dir: SwipeDir, strong?: boolean, copies?: number): void;
   /** Brings named cards into the open deck's pool (new cards that fit, from state/returns.ts) so a feed can rank them. */
   poolAdd(names: string[]): Promise<void>;
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
@@ -438,13 +439,15 @@ export const useStore = create<Store>((set, get) => {
       if (todo.length) await mergeCandidates(todo.map((name) => ({ name, signals: {}, reasons: ['New card'] })));
     },
 
-    swipe(name, dir, strong = false) {
+    swipe(name, dir, strong = false, copies = 1) {
       // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
       const sc = cached(name), { pool, poolCards } = get();
       const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
       const r = swipeDeck(deck()!, get().settings, name, dir, strong, grades);
       set({ settings: r.settings });
-      const ac = dir === 'right' && sc ? autoCutBasic(r.deck, sc, get().identity) : { deck: r.deck };
+      const n = dir === 'right' && sc ? Math.min(copies, maxCopies(sc)) : 1;
+      const withCopies = n > 1 ? { ...r.deck, cards: r.deck.cards.map((c) => (c.name === name && c.board === 'main' ? { ...c, qty: n } : c)) } : r.deck;
+      const ac = dir === 'right' && sc ? autoCutBasic(withCopies, sc, get().identity) : { deck: withCopies };
       const before = deck()!;
       const combo = comboPieces(get().combos.almost, before).has(name) || undefined; // completes a 2-3 card infinite
       mutateDeck(() => ac.deck);
