@@ -11,6 +11,7 @@ export const CHANGES: Release[] = [
     items: [
       'Choose Tribal in your goal and pick the creature type you want, like Advisors or Elves. Those cards lead the feed.',
       'Keep picking one creature type and the feed leans into it, even when the cards never name their type.',
+      'A picked creature type leads the feed, with the best-played cards of that type first.',
     ],
   },
   {

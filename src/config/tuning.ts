@@ -35,6 +35,7 @@ export const tuning = {
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
+    tribe: 5, // is one of the creature types your goal picked (Tribal > Advisors); fades as the deck fills with them (tuning.goal.tribe)
     rejected: -1.5, // per step: you've skipped this card in other decks too (rejected below); never hidden
     goalAvoid: -4, // has a mechanic the goal says no to ("no sacrifice", "stop their recursion")
     visionPerfect: 6, // matches a starred (perfect fit) theme
@@ -163,6 +164,10 @@ export const tuning = {
       minPool: 3, // a type needs this many cards in the commander's pool to be offered (types the commander is or cares about always are)
       deckWeight: 5, // each deck card of the type counts like this many pool cards when ordering
       shown: 8, // types visible before "More"
+      // A picked type is the deck's backbone, so its cards get their own boost (weights.tribe) on top of the goal's...
+      fadeFrom: 25, // ...in full until the deck has this many of them...
+      fadeTo: 40, // ...fading to fadeFloor by this many
+      fadeFloor: 0.4,
     },
     keywords: {
       removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
