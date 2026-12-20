@@ -1787,3 +1787,6 @@ button.combo-pill:active { transform: scale(.96); }
 .free-target .input + .input { flex: 0 0 auto; }
 .free-target label { white-space: nowrap; }
 .free-toast { margin: 6px 16px 0; color: var(--accent); }
+.tribe-pick { margin-top: 4px; }
+.tribe-pick .input { margin-top: 8px; }
+.tribe-pick .goal-chips { margin: 8px 0 12px; }

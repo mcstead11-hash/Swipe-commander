@@ -18,6 +18,7 @@ import { HalfwayCheck } from './Halfway';
 import { ComboSheet } from './ComboSheet';
 import { asksHowMany, maxCopies, quickCounts } from '../engine/copies';
 import type { Card } from '../data/types';
+import { tribePlural } from '../engine/tribes';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
@@ -113,7 +114,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
       {many && <HowMany card={many} onDone={() => setMany(undefined)} />}
       {side && !many && (
         <div className="side-theme">
-          <span>You keep picking {chipLabel(side.feature)}.</span>
+          <span>You keep picking {side.feature.startsWith('sub:') ? tribePlural(side.feature) : chipLabel(side.feature)}.</span>
           <button className="link" onClick={() => addSide('yes')}>Add to Goal</button>
           <button className="link muted" onClick={() => addSide('no')} aria-label="No thanks">✕</button>
           <div key={side.feature} className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }}

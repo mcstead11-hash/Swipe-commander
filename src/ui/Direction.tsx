@@ -15,6 +15,7 @@ import { Icon } from './Icons';
 import { longPress } from './hooks';
 import { CONCEPT_RULES, conceptWords } from '../engine/concept';
 import type { DeckConcept } from '../data/types';
+import { wantsTribe, tribeOptions, tribeInGoal, toggleTribe } from '../engine/tribes';
 
 /**
  * Deck direction: a few rounds of "pick 1 of 3" right after choosing the
@@ -252,6 +253,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
             </>;
           })()}
         </div>
+        <TribePicker goal={goal} onChange={setGoal} commanders={commanders} />
         {goalFeats.length > 0 && (() => {
           const plan = goalPlan(goal, deck.commanders);
           const no = goalAvoid(goal, deck.commanders);
@@ -473,11 +475,12 @@ function GoalEditor() {
   const deck = useDeck();
   const { updateDeck, poolCards, loadGoalCards } = useStore();
   const [text, setText] = useState(deck?.vision?.goal || '');
+  const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck?.commanders]);
   if (!deck) return null;
-  const save = () => {
-    if (text.trim() === (deck.vision?.goal || '')) return; // unchanged: keep themes you turned off
+  const save = (next = text) => {
+    if (next.trim() === (deck.vision?.goal || '')) return; // unchanged: keep themes you turned off
     const v = deck.vision || { picks: [], features: [] };
-    const gv = goalVision(text, poolCards, deck.commanders);
+    const gv = goalVision(next, poolCards, deck.commanders);
     const named = new Set(gv.goalFeatures.map(chipKey));
     updateDeck({ vision: { ...v, ...gv, offThemes: v.offThemes?.filter((f) => !named.has(chipKey(f))) } });
     // Fetch the new goal's cards now (in the background), so the swipes show them without reopening the deck.
@@ -485,9 +488,42 @@ function GoalEditor() {
   };
   return (
     <label className="field">What this deck should do
-      <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={() => save()} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      <TribePicker goal={text} onChange={(g) => { setText(g); save(g); }} commanders={commanders} />
       {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">{deck.vision?.goal?.trim() ? 'Looking for' : 'Added from your swipes'}: {featureLabels(deck.vision!.goalFeatures!).join(', ')}</span>}
     </label>
+  );
+}
+
+/**
+ * Tribal goals: "Which creature type?" chips under the goal, types your commander is or cares about first, then the
+ * ones your deck and pool have most of. A pick goes into the goal text as its plural ("Advisors").
+ */
+function TribePicker({ goal, onChange, commanders }: { goal: string; onChange: (goal: string) => void; commanders: Card[] }) {
+  const deck = useDeck();
+  const poolCards = useStore((s) => s.poolCards);
+  const [more, setMore] = useState(false);
+  const [find, setFind] = useState('');
+  const show = wantsTribe(goal);
+  const deckKey = deck?.cards.map((c) => c.name).join('|') ?? '';
+  const opts = useMemo(() => (show ? tribeOptions(commanders, poolCards, (deck?.cards || []).map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [show, commanders, poolCards, deckKey]);
+  if (!show || !opts.length) return null;
+  const on = (sub: string) => tribeInGoal(goal, sub);
+  const f = find.trim().toLowerCase();
+  const shown = more
+    ? opts.filter((o) => on(o.sub) || !f || o.label.toLowerCase().includes(f) || o.sub.slice(4).includes(f))
+    : opts.filter((o, i) => i < tuning.goal.tribe.shown || on(o.sub));
+  return (
+    <div className="tribe-pick">
+      <div className="muted small">Which creature type?</div>
+      {more && <input className="input" placeholder="Find a type" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a creature type" />}
+      <div className="chips goal-chips">
+        {shown.map((o) => <button key={o.sub} className={'chip' + (on(o.sub) ? ' on' : '')} aria-pressed={on(o.sub)} onClick={() => onChange(toggleTribe(goal, o.sub))}>{o.label}</button>)}
+        {!more && opts.length > shown.length && <button className="chip more" onClick={() => setMore(true)}>More…</button>}
+      </div>
+    </div>
   );
 }
 

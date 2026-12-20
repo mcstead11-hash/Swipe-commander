@@ -19,6 +19,7 @@ import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept'
 import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
+import { tribePlural } from './tribes';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
@@ -164,7 +165,7 @@ function goalCardCount(deck: Deck, gf: string[]): number {
   return n;
 }
 
-export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
+export const featureLabel = (f: string) => (f.startsWith('sub:') ? tribePlural(f) : cap(rawFeatureLabel(f))); // "Advisors", not "Advisor cards"
 /** Labels for a list of features, each shown once (several otags share a label, e.g. three read as Lands Matter). */
 export const featureLabels = (fs: string[], max = Infinity): string[] => [...new Set(fs.map(featureLabel))].slice(0, max);
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
