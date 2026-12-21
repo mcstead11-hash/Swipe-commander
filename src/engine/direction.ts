@@ -1,7 +1,7 @@
 import { tuning } from '../config/tuning';
 import { TRIBE_TYPES, themeTuning } from '../config/themes';
 import { conceptFit, breaksConcept } from './concept';
-import { bracketPower } from './power';
+import { bracketPower, bracketHides } from './power';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
@@ -347,7 +347,7 @@ export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
 export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = [], rejected: Map<string, number> = new Map()): Card[] {
   const D = tuning.direction;
   const eligible = pool
-    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept))
+    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept) && !bracketHides(c, deck))
     .map((c) => {
       const f = mech(c);
       const goalHits = seed.filter((x) => f.has(x)).length;

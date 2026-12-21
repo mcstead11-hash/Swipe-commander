@@ -14,7 +14,7 @@ import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats'
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf, popularityOf } from './staples';
 import { failedChecks, checksOf } from './checks';
-import { bracketPower, bracketOf, POWER_LABELS } from './power';
+import { bracketPower, bracketOf, bracketHides, POWER_LABELS } from './power';
 import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept';
 import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
@@ -293,6 +293,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     const why = companionBlock(card, deck.companion, others);
     if (why) return 'companion';
   }
+  if (bracketHides(card, deck)) return 'bracket'; // fast-mana Game Changers at 1-3 (engine/power.ts)
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
   return overBudget(card, deck, stats, credit, credit > 0);
   return null;
