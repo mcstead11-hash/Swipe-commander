@@ -78,6 +78,10 @@ textarea.input { resize: vertical; }
 .app { display: flex; flex-direction: column; position: fixed; inset: 0; overflow: hidden; }
 .app > .topbar, .app > .tabbar { flex: none; }
 .app > .content { min-height: 0; overscroll-behavior: contain; }
+/* Never pan sideways (Matt 2026-12-21): the invisible hammer and flung cards stick out past the right edge, and a
+   wide row (5-color pip line) made .content scroll horizontally, so phones could drag the whole screen off to the side.
+   Rows that should scroll sideways get their own overflow-x container. Test: tests/appShell.test.ts. */
+.content { overflow-x: hidden; }
 .topbar { display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; border-bottom: 1px solid var(--line); }
 .topbar .link { font-size: 22px; min-width: 40px; }
 .topbar .title { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -91,7 +95,7 @@ textarea.input { resize: vertical; }
 .home-btn { white-space: nowrap; }
 
 /* Swipe */
-.swipe-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.swipe-view { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-x: clip; }
 .stack { flex: 1; position: relative; min-height: 300px; margin: 10px 16px 0; touch-action: none; user-select: none; }
 .stack.empty { display: grid; place-items: center; }
 .stack-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -189,6 +193,13 @@ textarea.input { resize: vertical; }
 .basic { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .basic button { width: 28px; height: 28px; border-radius: 8px; background: var(--panel-2); }
 .basic b { min-width: 18px; text-align: center; }
+@media (max-width: 480px) {
+  .basics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+  .basic { min-width: 0; }
+  .basic span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .basics > .btn { grid-column: span 2; justify-self: start; }
+  .basics > .basic:nth-last-child(2):nth-child(odd) + .btn { grid-column: auto; justify-self: stretch; }
+}
 
 /* Deck list */
 .commanders { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -309,14 +320,6 @@ select.input { appearance: none; }
 .bar-fill.over { background: var(--maybe); }
 .bar-button { display: block; width: 100%; text-align: left; padding: 6px 10px; margin: 4px 0; border-radius: 12px; background: var(--panel); }
 
-/* Lands */
-.lands { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.land-summary { font-size: 15px; }
-.land-summary b { font-size: 22px; }
-.basics { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 8px 0; }
-.basic { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.basic button { width: 28px; height: 28px; border-radius: 8px; background: var(--panel-2); }
-.basic b { min-width: 18px; text-align: center; }
 
 /* Deck list */
 .commanders { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -962,6 +965,8 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .ms.inline { width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin: 0 .04em; }
 .details-cost { margin-top: 4px; }
 .details-cost .ms { width: 17px; height: 17px; }
+/* Lands tab color sources: one chip per color, wrapping onto more lines rather than running off screen. */
+.land-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
 .src-color { white-space: nowrap; }
 .hover-preview { position: fixed; z-index: 50; width: 250px; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.6); pointer-events: none; animation: enter .12s var(--ease); }
 

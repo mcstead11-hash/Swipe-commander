@@ -54,8 +54,9 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           ))}
           <button className="btn ghost small" onClick={autoBasics}>Auto-Fill Basics</button>
         </div>
-        <div className="muted small">
-          Sources: {identity.length ? identity.map((c, i) => <span key={c} className="src-color">{i > 0 && ' · '}<ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : 'colorless'}
+        <div className="muted small land-sources">
+          <span>Sources:</span>
+          {identity.length ? identity.map((c) => <span key={c} className="src-color"><ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : <span>colorless</span>}
         </div>
       </div>
       <div className="swipe-view">
