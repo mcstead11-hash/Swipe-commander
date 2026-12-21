@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { gameChangerFlag, isFastManaGameChanger } from '../src/engine/gameChangers';
 import { gameChangerGroups } from '../src/config/gameChangers';
-import { inferBracket, bracketPower } from '../src/engine/power';
+import { inferBracket, bracketPower, bracketHides } from '../src/engine/power';
+import { excluded } from '../src/engine/score';
+import { nextRound } from '../src/engine/direction';
 import { deckStats, bracketFlags, bracketStatus } from '../src/engine/stats';
 import { seedCards } from '../src/data/cards';
 import { card, deck } from './fixtures';
@@ -51,5 +53,34 @@ describe('fast-mana Game Changers by bracket', () => {
     expect(inferBracket([opal])).toBe(4);
     const many = Array.from({ length: 7 }, (_, i) => card(`GC ${i}`, { gameChanger: true }));
     expect(inferBracket(many)).toBe(5);
+  });
+});
+
+describe('fast-mana Game Changers are never suggested at brackets 1-3 (Matt 2026-12-21)', () => {
+  const opal = card('Mox Opal', { gameChanger: true, typeLine: 'Legendary Artifact', oracle: 'Metalcraft — {T}: Add one mana of any color.', mv: 0, identity: [] });
+  const tomb = card('Ancient Tomb', { gameChanger: true, typeLine: 'Land', oracle: '{T}: Add {C}{C}. Ancient Tomb deals 2 damage to you.', mv: 0, identity: [], isLand: true });
+  const rhystic = card('Rhystic Study', { gameChanger: true, typeLine: 'Enchantment', oracle: 'Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.', mv: 3 });
+  seedCards([opal, tomb, rhystic]);
+  it('hides them from every feed at 1-3, shows them at 4-5; other Game Changers are only flagged', () => {
+    for (const b of [1, 2, 3]) {
+      const d = deck({ bracket: b });
+      expect(excluded(opal, d, deckStats(d), ['U'])).toBe('bracket');
+      expect(excluded(tomb, d, deckStats(d), ['U'])).toBe('bracket');
+      expect(bracketHides(opal, d)).toBe(true);
+    }
+    const d3 = deck({ bracket: 3 });
+    expect(excluded(rhystic, d3, deckStats(d3), ['U'])).toBeNull();
+    for (const b of [4, 5]) {
+      const d = deck({ bracket: b });
+      expect(excluded(opal, d, deckStats(d), ['U'])).toBeNull();
+    }
+  });
+  it('signpost rounds skip them too', () => {
+    const d3 = deck({ bracket: 3 });
+    const pool = [opal, rhystic, ...Array.from({ length: 8 }, (_, i) => card(`Filler ${i}`, { oracle: 'Whenever you cast a spell, draw a card.', otags: ['card-advantage'] } as any))];
+    for (let i = 0; i < 20; i++) expect(nextRound(pool, new Map(), [], new Set(), d3).map((c) => c.name)).not.toContain('Mox Opal');
+  });
+  it('a pauper deck is untouched', () => {
+    expect(bracketHides(opal, { bracket: 3, format: 'pauper' } as any)).toBe(false);
   });
 });

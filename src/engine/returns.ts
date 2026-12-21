@@ -1,6 +1,7 @@
 import { tuning } from '../config/tuning';
 import type { Board, Card, Color, Currency, Deck } from '../data/types';
 import type { PriceRow } from '../data/priceHistory';
+import { bracketHides } from './power';
 import { identityQuery, isBasic, norm } from '../data/cards';
 import { formatQuery } from './pauper';
 import { companionQuery } from './companion';
@@ -79,7 +80,7 @@ export function freshFits(deck: Deck, cards: Card[], weights: Map<string, number
   const out: (FreshCard & { rank: number })[] = [];
   const seen = new Set<string>();
   for (const c of cards) {
-    if (seen.has(c.name) || skip.has(c.name) || isBasic(c.name)) continue;
+    if (seen.has(c.name) || skip.has(c.name) || isBasic(c.name) || bracketHides(c, deck)) continue;
     seen.add(c.name);
     // Over the deck's own per-card cap: not a reason to come back.
     const p = price?.(c);

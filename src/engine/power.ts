@@ -47,6 +47,14 @@ export const isPowerCard = (card: Card) => powerTags(card).some((t) => t.tag !==
 export const bracketOf = (deck: Deck) => Math.min(5, Math.max(1, Math.round(deck.bracket || 3)));
 
 /**
+ * Matt 2026-12-21: a bracket that allows no fast-mana Game Changers (1-3, tuning.brackets) never suggests one
+ * (Mox Opal, Ancient Tomb, Gaea's Cradle...) in any feed, signpost round, Finish fill or come-back list.
+ * The one exception to "flag, never hide": a manual search add still works and gets the bracket flag.
+ */
+export const bracketHides = (card: Pick<Card, 'name'>, deck: Pick<Deck, 'bracket' | 'format'>) =>
+  deck.format !== 'pauper' && tuning.brackets[bracketOf(deck as Deck)].fastManaGameChangers === 0 && isFastManaGameChanger(card.name);
+
+/**
  * How much this deck's bracket wants the card: positive = favored, negative = pushed down.
  * `room` says whether the deck still has room under its bracket for more Game Changers / tutors
  * (past the limit those cards are flagged, so they get no boost on top).
