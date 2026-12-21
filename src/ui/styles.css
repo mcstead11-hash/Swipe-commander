@@ -850,7 +850,7 @@ h5 { font-family: var(--display); font-weight: 700; font-size: 16px; color: var(
    grows with every :not(); when it didn't (PR 141), deck screens fell back to normal flow and the tab bar floated
    mid-screen on short content, like the swipe loader. Test: tests/appShell.test.ts. */
 #root > .app:not(.forge-embers):not(.feedback-fab) { position: fixed; }
-body[data-embers='off'] .forge-embers { opacity: 0; }
+body[data-embers='off'] .forge-embers, body[data-swiping] .forge-embers { opacity: 0; }
 
 /* Hammer strike when a card is added. The hammer follows the drag and lands at the Add point. */
 .strike { position: absolute; inset: 0; z-index: 6; pointer-events: none; --hx: 90px; }
@@ -913,6 +913,8 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
   .feedback-fab { background: var(--panel); }
   /* A blend mode makes the whole swipe stack render into an extra offscreen layer on every strike. */
   .strike-flash { mix-blend-mode: normal; }
+  /* The hammer's two drop shadows are re-filtered every frame it moves, at 3x on an iPhone. */
+  .hammer { filter: none; }
 }
 /* Deck header opens the commander card */
 .title-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: inherit; cursor: pointer; min-width: 0; }
