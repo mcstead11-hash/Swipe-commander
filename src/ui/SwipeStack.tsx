@@ -6,6 +6,7 @@ import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
 import { ManaCost, ManaText } from './Mana';
 import { releaseImage, warm } from './imageMemory';
+import { useEmbersOff } from './ForgeEmbers';
 import { usePicture } from './picture';
 
 /**
@@ -177,6 +178,7 @@ export function dragIntent(dx: number, dy: number, o: { up?: boolean; down?: boo
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onCombo, price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay, onUndo }: Props) {
+  useEmbersOff(); // no background sparks behind any swipe stack (iPhone memory)
   // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
   // State only changes when something visible switches: dragging on/off, or which label shows.
   const drag = useRef({ x: 0, y: 0 });
@@ -358,7 +360,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
     mode === 'drag' ? { transition: 'none' }
     : mode === 'lift' ? { transform: 'rotate(18deg)', opacity: 0, transition: 'transform .3s ease-out .06s, opacity .25s ease-out .1s' }
     : mode === 'swing' ? { transform: 'rotate(0deg)', opacity: 1, transition: 'transform .1s cubic-bezier(.55,0,.9,.5), opacity .05s' }
-    : { transform: `rotate(${RAISED}deg)`, opacity: 0 };
+    : { transform: `rotate(${RAISED}deg)`, opacity: 0, visibility: 'hidden' }; // hidden, not just see-through: no layer held while idle
   const strikeFx = (
     <div className="strike" aria-hidden style={{ ['--hx' as string]: `${hx}px` }}>
       <svg ref={hammerRef} className="hammer" style={hammerStyle} viewBox="0 0 200 70">

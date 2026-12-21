@@ -34,3 +34,19 @@ describe('swipe picture memory (iPhone tab crashes on fast swiping)', () => {
     expect(block).toMatch(/\.strike-flash \{ mix-blend-mode: normal; \}/);
   });
 });
+
+describe('no background sparks behind any swipe stack (iPhone tab crash on the Lands tab, 2026-12-21)', () => {
+  it('every swipe stack turns the sparks off, not just the Swipe tab', () => {
+    const stack = readFileSync('src/ui/SwipeStack.tsx', 'utf8');
+    expect(stack).toMatch(/useEmbersOff\(\);/);
+    const embers = readFileSync('src/ui/ForgeEmbers.tsx', 'utf8');
+    expect(embers).toMatch(/attributeFilter: \['data-embers', 'data-swiping'\]/);
+    expect(embers).toMatch(/else if \(embersHeldOff\(\)\) stopTimer/);
+  });
+  it('phones draw the hammer without filters, and the idle hammer is hidden', () => {
+    const css = readFileSync('src/ui/styles.css', 'utf8');
+    const phone = css.slice(css.indexOf('@media (pointer: coarse), (max-width: 699px) {'));
+    expect(phone.slice(0, phone.indexOf('\n}\n'))).toMatch(/\.hammer \{ filter: none; \}/);
+    expect(readFileSync('src/ui/SwipeStack.tsx', 'utf8')).toMatch(/opacity: 0, visibility: 'hidden' \}/);
+  });
+});

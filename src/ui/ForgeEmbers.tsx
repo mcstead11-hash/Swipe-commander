@@ -138,7 +138,7 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     const sync = () => {
       clearTimeout(stopTimer);
       if (document.visibilityState !== 'visible') stop();
-      else if (document.body.dataset.embers === 'off') stopTimer = window.setTimeout(stop, 450);
+      else if (embersHeldOff()) stopTimer = window.setTimeout(stop, 450);
       else start();
     };
     sync();
@@ -146,7 +146,7 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     addEventListener('pagehide', stop);
     addEventListener('pageshow', sync);
     const watch = new MutationObserver(sync);
-    watch.observe(document.body, { attributes: true, attributeFilter: ['data-embers'] });
+    watch.observe(document.body, { attributes: true, attributeFilter: ['data-embers', 'data-swiping'] });
     return () => {
       alive = false; stop(); clearTimeout(resizeTimer); clearTimeout(stopTimer); watch.disconnect();
       removeEventListener('resize', resize); removeEventListener('pagehide', stop); removeEventListener('pageshow', sync);
@@ -154,4 +154,22 @@ export function ForgeEmbers({ density = 1 }: { density?: number }) {
     };
   }, [density]);
   return <canvas ref={ref} className="forge-embers" aria-hidden />;
+}
+
+/** Sparks are off on the screen (App's data-embers) or while any swipe stack is up (data-swiping). */
+export const embersHeldOff = () => document.body.dataset.embers === 'off' || !!document.body.dataset.swiping;
+
+let swipeStacks = 0;
+/**
+ * A swipe stack is on screen: stop the sparks and free their canvas. Every swipe screen counts (main feed,
+ * Lands, Cut, role feeds, Find Replacement, Free Swipe), not just the Swipe tab: running a full-screen canvas
+ * behind the flying card and hammer is what got iPhone tabs killed on the Lands tab (2026-12-21).
+ */
+export function useEmbersOff() {
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    swipeStacks++;
+    document.body.dataset.swiping = '1';
+    return () => { if (--swipeStacks <= 0) { swipeStacks = 0; delete document.body.dataset.swiping; } };
+  }, []);
 }
