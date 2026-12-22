@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
-import { chipLabel } from '../engine/score';
+import { chipLabel, deckFeatureCounts } from '../engine/score';
 import { useFeed, type FeedFilter } from './hooks';
 import { answerPrompt } from '../engine/sidePrompt';
 import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
@@ -20,6 +20,8 @@ import { asksHowMany, maxCopies, quickCounts } from '../engine/copies';
 import type { Card } from '../data/types';
 import { tribePlural } from '../engine/tribes';
 import { adminOn, addEntry, describeShown } from '../engine/steerLog';
+import { momentum } from '../engine/steer';
+import { cached } from '../data/cards';
 import { SteerLogSheet } from './SteerLog';
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
@@ -66,7 +68,9 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
     if (skip) extra.push(`It's back after you skipped it ${(deck.swipeCount ?? 0) - skip.at} swipes ago.`);
     if (deck.vision?.passed?.includes(cur.card.name)) extra.push('It\'s back after you passed on it as a signpost.');
     if (side) extra.push(`(The "You keep picking ${chipLabel(side.feature)}" prompt is up.)`);
-    addEntry(describeShown(cur, deck, feed.ranked, feed.fromMaybe ? { reason: 'maybe' } : feed.whyPicked(cur.card.name), extra));
+    const pool = useStore.getState().poolCards;
+    addEntry(describeShown(cur, deck, feed.ranked, feed.fromMaybe ? { reason: 'maybe' } : feed.whyPicked(cur.card.name), extra,
+      { momentum: momentum(deck, pool), deckFeatures: deckFeatureCounts(deck, cached) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [admin, cur?.card.name]);
   const flags = cur ? feed.flagsFor(cur.card) : [];

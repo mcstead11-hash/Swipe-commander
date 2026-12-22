@@ -63,6 +63,19 @@ export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe',
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
+/**
+ * One signal's real share of the score after the Quality and Fit gates: "want" signals count by the Quality gate,
+ * popularity by the Fit gate. The deep-cut (spice) bonus needs both: spice favors rarely played cards that fit the
+ * deck, never obscure cards in general (Matt 2026-12-22: an off-theme Axebane Guardian ranked 4th).
+ */
+export function gatedPart(k: string, c: number, grades: Grades | undefined, fGate: number): number {
+  if (!grades || c <= 0) return c;
+  if (k === 'spice.deepcut') return c * grades.qGate * grades.fGate;
+  if (WANT_SIGNALS.has(k)) return c * grades.qGate;
+  if (POPULAR_SIGNALS.has(k)) return c * fGate;
+  return c;
+}
+
 /** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
 export function featureSimilarity(a: string[], b: string[]) {
   const A = new Set(a.filter((f) => !f.startsWith('role:'))), B = new Set(b.filter((f) => !f.startsWith('role:')));
@@ -625,14 +638,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const gated = tuning.quality.on && !!grades;
   const roleCard = roles.some((r) => tuning.phasing.stapleRoles.includes(r));
   const fGate = gated && !roleCard ? grades!.fGate : 1;
-  let score = 0, want = 0, popular = 0;
-  for (const [k, v] of Object.entries(signals)) {
-    const c = v * (w[k] ?? 0);
-    if (gated && c > 0 && WANT_SIGNALS.has(k)) want += c;
-    else if (gated && c > 0 && POPULAR_SIGNALS.has(k)) popular += c;
-    else score += c;
-  }
-  if (gated) score += want * grades!.qGate + popular * fGate;
+  let score = 0;
+  for (const [k, v] of Object.entries(signals)) score += gatedPart(k, v * (w[k] ?? 0), gated ? grades : undefined, fGate);
   // At higher spice, lead the "why" with synergy and put popularity last.
   if (!full) return { card, score, signals, reasons, roles, grades };
   // A source line that already names your 🎯 card ("Tagged … like your 🎯 X") makes "Like your 🎯 X" a repeat.

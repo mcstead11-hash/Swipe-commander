@@ -1823,7 +1823,7 @@ button.combo-pill:active { transform: scale(.96); }
 .sl-label { color: var(--muted); font-size: 12px; padding-top: 3px; }
 .sl-text { overflow-wrap: anywhere; }
 .sl-items { display: flex; flex-wrap: wrap; gap: 4px; }
-.sl-chip { padding: 2px 8px; border-radius: 999px; background: var(--panel-2); font-size: 12.5px; white-space: nowrap; }
+.sl-chip { padding: 3px 9px; border-radius: 10px; background: var(--panel-2); font-size: 12.5px; }
 .sl-chip b { font-weight: 600; }
 .sl-chip.up { color: var(--yes); }
 .sl-chip.down { color: var(--no); }

@@ -335,7 +335,7 @@ const jobLabel = (job?: string) => {
   if (kind === 'sub') return v.charAt(0).toUpperCase() + v.slice(1);
   return v;
 };
-const keyLabel = (k?: string) => {
+export const keyLabel = (k?: string) => {
   if (!k) return '';
   if (isThemeKey(k)) return themeLabel(k);
   const [kind, v] = k.split(':');
