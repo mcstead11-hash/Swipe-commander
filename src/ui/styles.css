@@ -189,6 +189,11 @@ textarea.input { resize: vertical; }
 .lands { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .land-summary { font-size: 15px; }
 .land-summary b { font-size: 22px; }
+.land-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.needs-basics { flex: none; margin-top: 2px; }
+.chip.needs-basics.short, .need-group .short { color: var(--accent); }
+.basic small { display: block; font-size: 11px; line-height: 1.2; }
+.need-group h5 .small { font-weight: 400; margin-left: 6px; }
 .basics { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 8px 0; }
 .basic { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .basic button { width: 28px; height: 28px; border-radius: 8px; background: var(--panel-2); }
