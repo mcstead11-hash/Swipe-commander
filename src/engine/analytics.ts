@@ -32,7 +32,8 @@ export interface Analytics {
   themes: ThemeRow[];
 }
 
-const TYPES = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'];
+export const TYPES = ['Creature', 'Planeswalker', 'Battle', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'];
+export const typePlural = (label: string) => (label === 'Sorcery' ? 'Sorceries' : label + 's');
 /** Roles where having few isn't a problem: tutors (bracket-limited). */
 const neverLight = (key: string) => tuning.analytics.neverLight.includes(key);
 const byMv = (a: Card, b: Card) => a.mv - b.mv || a.name.localeCompare(b.name);

@@ -99,7 +99,8 @@ interface Actions {
   undo(): void;
   acceptUpgrade(cut: string, add: string): void;
   rejectUpgrade(cut: string, add: string): void;
-  loadMore(): Promise<void>;
+  /** More candidates for the feed; with a card type, only cards of that type (Stats > Card Types). */
+  loadMore(type?: string): Promise<void>;
   refreshCombos(): Promise<void>;
   addFavorite(f: Omit<FavoriteDeck, 'id'>): Promise<void>;
   removeFavorite(id: string): Promise<void>;
@@ -128,6 +129,8 @@ export let flushSave: () => Promise<void> = () => Promise.resolve();
 let comboTimer: ReturnType<typeof setTimeout> | undefined;
 /** Bumped by every openDeck: work started for an earlier open checks it and drops its results. */
 let loadGen = 0;
+/** How many pages each card-type feed has pulled, for the pool of load `gen`. */
+let typePages = { gen: 0, pages: new Map<string, number>() };
 let loadWatchdog: ReturnType<typeof setTimeout> | undefined;
 const pulledTags = new Set<string>(); // otags whose cards were pulled into this deck's pool
 
@@ -709,11 +712,25 @@ export const useStore = create<Store>((set, get) => {
       mutateDeck((d) => ({ ...d, history: [...d.history, { kind: 'upgradePair', cut, add, accepted: false }] }));
     },
 
-    async loadMore() {
+    async loadMore(type) {
       const ctx = sourceCtx();
       if (!ctx || get().loading) return;
-      const page = get().page + 1;
       const gen = loadGen;
+      if (type) {
+        if (typePages.gen !== gen) typePages = { gen, pages: new Map() };
+        const pages = typePages.pages, page = pages.get(type) ?? 0;
+        set({ loading: 'Finding more cards…', loadProgress: 0.05 });
+        try {
+          const found = (await tracked(gen, sources.filter((s) => s.moreOfType).map((s) => s.moreOfType!(ctx, type, page).catch(() => [])), 0.05, 0.85)).flat();
+          // Nothing back (the end, or Scryfall didn't answer): stay on this page so Find More can ask again.
+          if (found.length) pages.set(type, page + 1);
+          await mergeCandidates(found, gen);
+        } finally {
+          if (gen === loadGen) set({ loading: '', loadProgress: 1 });
+        }
+        return;
+      }
+      const page = get().page + 1;
       set({ page, loading: 'Finding more cards…', loadProgress: 0.05 });
       try {
         const results = await tracked(gen, sources.filter((s) => s.more).map((s) => s.more!(ctx, page).catch(() => [])), 0.05, 0.85);

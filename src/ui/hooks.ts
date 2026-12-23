@@ -7,11 +7,13 @@ import type { Card, Deck, Baseline, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { rolesOf, featuresOf } from '../engine/roles';
+import { hasType } from '../engine/analytics';
+import { peerIndex } from '../engine/quality';
 import { tuning } from '../config/tuning';
 import { staplePhase } from '../engine/phase';
 import { feedStaplesCapped } from '../engine/finish';
 import { comboPieces, comboBadge } from '../engine/combos';
-import { momentum, sideTheme, promptAllowed } from '../engine/steer';
+import { featureRarity, momentum, sideTheme, promptAllowed } from '../engine/steer';
 import { biggestGap } from '../engine/balance';
 import { landShare, pickLandSlot, onThemeLand, varietyLand } from '../engine/landFeed';
 import { maybeShare, maybeCandidates } from '../engine/maybeFeed';
@@ -41,8 +43,9 @@ function recentFeatures(deck: Deck): string[][] {
   return out;
 }
 
-/** fresh = new cards that fit the deck (state/returns.ts), best first: Overview > New for This Deck > Swipe Them. */
-export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'lands' } | { kind: 'fresh'; names: string[] };
+/** type = the main feed's spells narrowed to one card type (Stats > Card Types).
+ *  fresh = new cards that fit the deck (state/returns.ts), best first: Overview > New for This Deck > Swipe Them. */
+export type FeedFilter = { kind: 'main' } | { kind: 'role'; role: string } | { kind: 'type'; type: string } | { kind: 'lands' } | { kind: 'fresh'; names: string[] };
 
 /**
  * Keeps the card on screen fixed until it's acted on, with a small buffer of
@@ -121,7 +124,7 @@ interface RankInputs {
   baseline: Baseline; settings: Settings; identity: string[]; combos: { almost: Combo[] };
 }
 /** The heavy part: scores the whole pool. Runs off the swipe path, in slices (see useFeedInner). */
-function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baseline, settings, identity, combos }: RankInputs, sliceMs = Infinity) {
+export function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baseline, settings, identity, combos }: RankInputs, sliceMs = Infinity) {
   // New cards in the pool need their features worked out once (the slow part); do that in slices too.
   if (sliceMs < Infinity) {
     let t = performance.now();
@@ -131,21 +134,29 @@ function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baselin
       if ((i & 15) === 15 && performance.now() - t > sliceMs) { yield; t = performance.now(); }
     }
   }
-  const usePhase = filter.kind === 'main' || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
+  // A card-type feed is ranked just like the main one, only with the other types left out.
+  const mainLike = filter.kind === 'main' || filter.kind === 'type';
+  const usePhase = mainLike || (filter.kind === 'role' && tuning.phasing.applyInRoleFeeds);
   const ctx = { deck, stats, baseline, settings, phase: usePhase ? staplePhase(deck, pool) : undefined, deckFeatures: deckFeatureCounts(deck, cached), recent: recentFeatures(deck), comboMap: comboPieces(combos.almost, deck) };
   let cards: Card[] = filter.kind === 'lands' ? landCards : poolCards;
   if (filter.kind === 'role') cards = cards.filter((c) => rolesOf(c).includes(filter.role));
+  if (filter.kind === 'type') cards = cards.filter((c) => hasType(c, filter.type));
   if (filter.kind === 'fresh') { const want = new Set(filter.names); cards = [...poolCards, ...landCards].filter((c) => want.has(c.name)); }
-  // Main feed: past the spice share of off-theme staples, they drop in priority (same cap as Finish).
-  const capped = filter.kind === 'main' && feedStaplesCapped(ctx, pool);
-  const ctxM = { ...ctx, stapleCapped: capped, momentum: momentum(deck, cards) ?? null };
+  // Main and card-type feeds: past the spice share of off-theme staples, they drop in priority (same cap as Finish).
+  const capped = mainLike && feedStaplesCapped(ctx, pool);
+  // Steering, quality peers and goal rarity compare against the whole pool, so a card scores the same in both feeds.
+  const wholePool = filter.kind === 'type' ? {
+    peers: peerIndex(poolCards, pool),
+    goalRarity: deck.vision?.goalFeatures?.length ? featureRarity(poolCards, tuning.goal.feed.rareShare, tuning.goal.feed.commonFloor) : undefined,
+  } : {};
+  const ctxM = { ...ctx, ...wholePool, stapleCapped: capped, momentum: momentum(deck, filter.kind === 'type' ? poolCards : cards) ?? null };
   let ranked: Scored[] = yield* rankSteps(cards, pool, ctxM, identity, sliceMs);
   // Resume on the saved undecided card even if this batch of candidates doesn't include it yet.
   const savedName = deck.pinned?.[feedKeyOf(filter)];
   const savedCard = savedName ? cached(savedName) : undefined;
   if (savedCard && !ranked.some((r) => r.card.name === savedName) && !excluded(savedCard, deck, stats, identity)) ranked = [scoreCard(savedCard, pool.get(savedName!), ctxM), ...ranked];
   // Once staples are phasing in, every few cards fills the role you're furthest behind on.
-  const gapRole = filter.kind === 'main' && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
+  const gapRole = mainLike && (ctx.phase ?? 0) > 0 ? biggestGap(stats, baseline, identity, deck)?.role : undefined;
   // Past ~45 cards the main feed mixes in nonbasic lands and MDFCs, more as the deck fills (tuning.landFeed).
   // Until spells are full, only on-theme lands (generic ones wait for the Lands tab).
   const land = filter.kind === 'main' ? landShare(deck, stats, identity) : { share: 0, nonbasicRoom: false, onThemeOnly: true };
@@ -160,7 +171,7 @@ function* computeRank({ filter, deck, stats, pool, poolCards, landCards, baselin
 }
 type Ranking = ReturnType<typeof computeRank> extends Generator<void, infer R> ? R : never;
 
-const feedKeyOf = (filter: FeedFilter) => filter.kind + ':' + ((filter as { role?: string }).role || '');
+const feedKeyOf = (filter: FeedFilter) => filter.kind + ':' + (filter.kind === 'role' ? filter.role : filter.kind === 'type' ? filter.type : '');
 /** Remembering which card is on screen (deck.pinned) doesn't change the ranking, so it doesn't count as a change. */
 const IGNORE = new Set(['pinned', 'updatedAt']);
 function sameDeck(a: Deck, b: Deck) {
@@ -177,10 +188,10 @@ function useFeedInner(filter: FeedFilter) {
   const pickWhy = useRef(new Map<string, PickWhy>());
   const { deck, stats } = useStats();
   const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
-  const role = (filter as { role?: string }).role ?? (filter.kind === 'fresh' ? filter.names.join('|') : undefined);
+  const narrowedTo = filter.kind === 'role' ? filter.role : filter.kind === 'type' ? filter.type : filter.kind === 'fresh' ? filter.names.join('|') : undefined;
   const feedKey = feedKeyOf(filter);
   const key = deck ? deck.id + ':' + feedKey : '';
-  const deps: unknown[] = [deck, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, role];
+  const deps: unknown[] = [deck, pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, filter.kind, narrowedTo];
   const inputs = deck && stats ? { filter, deck, stats, pool, poolCards, landCards, baseline, settings, identity, combos } : undefined;
 
   // Ranking the pool takes a noticeable moment on a phone. Opening a deck or feed ranks right away; after that,

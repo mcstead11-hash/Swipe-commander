@@ -28,6 +28,8 @@ export interface CardSource {
   gather(ctx: SourceContext): Promise<Candidate[]>;
   /** More candidates when the feed runs low (optional; called with an increasing page). */
   more?(ctx: SourceContext, page: number): Promise<Candidate[]>;
+  /** The most-played cards of one card type, a page at a time from 0 (optional; for a card-type feed that runs low). */
+  moreOfType?(ctx: SourceContext, type: string, page: number): Promise<Candidate[]>;
   /** Re-evaluate after the deck changes (optional, e.g. combos). */
   refresh?(ctx: SourceContext): Promise<Candidate[]>;
 }
