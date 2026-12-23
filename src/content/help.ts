@@ -35,6 +35,7 @@ export const HELP: HelpSection[] = [
     items: [
       { q: 'What\'s the fastest way to start a deck?', a: 'New Deck, tap a popular commander (or search one), Start Swiping, then Skip to Swiping. Cards show up while the rest load. Goal and direction are optional and you can set them later on Overview.' },
       { q: 'Can I upgrade a deck I already have?', a: 'Yes. Paste a Moxfield or Archidekt link or a text list, pick what you want to change, and swipe through swaps.' },
+      { q: 'How many basics should I run?', a: 'The Lands tab counts the cards that need basics, like Cultivate, and the ones that name a type, like Plains. Tap the count to see them. It turns orange when a group has more cards than lands they can use.' },
       { q: 'How do I finish a deck quickly?', a: 'Finish My Deck fills the rest to 100, then lets you review, swap or undo. It shows up once a deck has 50 cards.' },
       { q: 'How do I get a deck out of SwipeForge?', a: 'Deck tab > More > Copy for Moxfield (or Archidekt). Paste it into the site\'s import box.' },
       { q: 'What happens when my deck hits 100?', a: 'You get a reveal: the game plan, strongest cards and combos, and how it compares to a typical deck for your commander on EDHREC. Close it to keep tweaking. Overview > See Your Deck Reveal brings it back.' },
