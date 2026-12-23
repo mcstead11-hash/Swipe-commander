@@ -81,12 +81,19 @@ export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: Deck
           <p className="reveal-headline">{r.headline}</p>
           {r.plan.length > 0 && (
             <ul className="reveal-steps">
-              {r.plan.map((p) => (
-                <li key={p.text}><b>{p.role === 'finisher' ? 'Finish' : 'Engine'}</b> {p.text.charAt(0).toUpperCase() + p.text.slice(1)} <span className="muted">· {p.count ? `${p.count} card${p.count > 1 ? 's' : ''}` : 'no cards yet'}</span></li>
-              ))}
+              {r.plan.map((p, i) => {
+                const label = p.role === 'win' ? 'Win' : 'Engine';
+                const more = p.count > p.cards.length ? `${p.count} cards` : '';
+                return (
+                  <li key={p.text}>
+                    <b className={r.plan[i - 1]?.role === p.role ? 'again' : undefined}>{label}</b>
+                    <div>{p.text}{p.cards.length > 0 && <span className="muted small">{[p.cards.join(', '), more].filter(Boolean).join(' · ')}</span>}</div>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <ul className="reveal-lines">{r.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+          {r.lines.length > 0 && <ul className="reveal-lines">{r.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
           {r.themes.length > 0 && (
             <div className="reveal-themes">{r.themes.map((t) => <span key={t.key} className="reveal-chip">{t.label} <span className="n">{t.count}</span></span>)}</div>
           )}

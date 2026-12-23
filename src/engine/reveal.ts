@@ -7,8 +7,8 @@ import { cached, isBasic } from '../data/cards';
 import { deckThemes, analyze, type ThemeRow } from './analytics';
 import { roleFits, targets, type DeckStats } from './stats';
 import { relevantCombos } from './combos';
-import { goalPlan, type PlanStep } from './goal';
-import { hitsGoal, themeFeaturesOf } from './direction';
+import { gamePlan, type PlanLine } from './gamePlan';
+import { themeFeaturesOf } from './direction';
 import { chipKey } from './score';
 import { isThemeKey, themeLabel } from './themes';
 import { rolesOf } from './roles';
@@ -43,12 +43,9 @@ export function headline(themes: string[], commanders: string[]): string {
   return `${themes[0]} first, backed by ${list(themes.slice(1, 3))}.`;
 }
 
-/** How the deck plays, from its curve and interaction. */
-export function paceLine(avgMv: number, bigRamp: boolean): string {
-  const P = R().pace;
-  if (avgMv < P.fastBelow) return 'Low curve: it gets going early.';
-  if (avgMv > P.bigAbove || bigRamp) return 'Ramps into big threats.';
-  return 'A steady midrange curve.';
+/** Curve and interaction, only when the deck stands out: what's true of most decks isn't worth a line (Matt 2026-12-23). */
+export function paceLine(avgMv: number): string {
+  return avgMv < R().fastBelow ? 'Low curve: it gets going early.' : '';
 }
 
 export function interactionLine(count: number, want: number): string {
@@ -56,10 +53,9 @@ export function interactionLine(count: number, want: number): string {
   const r = count / want;
   if (r >= R().interaction.plentyAt) return `Plenty of answers (${count} pieces of interaction).`;
   if (r < R().interaction.lightBelow) return `Light on answers (${count}): it races more than it stops things.`;
-  return `A fair share of answers (${count} pieces of interaction).`;
+  return '';
 }
 
-export interface PlanLine { role: PlanStep['role']; text: string; count: number }
 export interface StarCard { card: Card; why: string }
 export type Diff = 'more' | 'fewer' | 'par';
 export interface CompareRow { label: string; yours: string; typical: string; diff: Diff }
@@ -149,19 +145,14 @@ export function buildReveal(input: RevealInput): Reveal {
   const cards = spells(deck, lookup);
   const t = targets(baseline, stats, identity);
 
-  // Plan: goal steps with how many cards carry each, then pace, answers, combos.
-  const plan: PlanLine[] = [];
-  if (deck.vision?.goal?.trim()) {
-    for (const st of goalPlan(deck.vision.goal, deck.commanders).slice(0, R().planSteps)) {
-      plan.push({ role: st.role, text: st.text, count: cards.filter((c) => hitsGoal(c, st.features)).length });
-    }
-  }
   const combos = relevantCombos(input.combos).slice().sort((x, y) => (y.popularity ?? 0) - (x.popularity ?? 0)).slice(0, R().combos);
+  const best = starCards(cards, input, themes, cards.length);
+  const plan = gamePlan({ deck, commanders: deck.commanders.map(lookup).filter((c): c is Card => !!c), cards: best.map((s) => s.card), combos });
   const wantInter = a.interaction.roles.reduce((s, k) => s + (t.roles[k] || 0), 0);
   const lines = [
-    paceLine(stats.avgMv, !!stats.bigMana?.extraRamp),
+    ...plan.notes,
+    paceLine(stats.avgMv),
     interactionLine(a.interaction.count, wantInter),
-    combos.length ? `Can win on the spot with ${combos[0].cards.join(' + ')}.` : '',
   ].filter(Boolean);
 
   // Compare: lands, curve and creatures against EDHREC's average deck for this commander; roles against typical counts.
@@ -195,9 +186,9 @@ export function buildReveal(input: RevealInput): Reveal {
   return {
     headline: headline(themes.map((x) => x.label), deck.commanders),
     lines,
-    plan,
+    plan: plan.lines,
     themes,
-    stars: starCards(cards, input, themes),
+    stars: best.slice(0, R().stars),
     combos,
     compare,
     compareFrom: { edhrecDecks: avg?.decks || undefined, favorites: baseline.deckCount || undefined },

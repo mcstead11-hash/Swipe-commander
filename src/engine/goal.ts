@@ -1,7 +1,8 @@
 import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
 import { cached } from '../data/cards';
-import { themesOf, isBroadTheme } from './themes';
+import { themesOf, isBroadTheme, themeOfFeature } from './themes';
+import { isWinTheme } from '../config/gamePlan';
 
 export interface PlanStep { text: string; features: string[]; role: 'engine' | 'finisher' }
 
@@ -200,7 +201,14 @@ export function phraseRead(text: string, commanders: string[] = []): GoalRead {
       if (features.length) steps.push({ text: p.replace(/qqcmdr[a-d]/g, 'your commander'), features, role: 'engine' });
     }
   }
-  steps.forEach((x, i) => { if (FINISH.test(x.text) || (i === steps.length - 1 && steps.length > 1)) x.role = 'finisher'; });
+  for (const x of steps) if (FINISH.test(x.text)) x.role = 'finisher';
+  // No step says how it wins: the last one that can end a game does ("Voltron, Blink" wins with Voltron, never with Blink).
+  if (steps.length > 1 && !steps.some((x) => x.role === 'finisher')) {
+    // A step's own theme is its first theme: feature (Voltron's first tag is Equipment). Ramp is a means, whatever it ramps into.
+    const canWin = (x: PlanStep) => !/^(?:role:|otag:land-ramp$)/.test(x.features[0]) && isWinTheme(themeOfFeature(x.features.find((f) => f.startsWith('theme:')) ?? x.features[0]));
+    const last = steps.filter(canWin).pop();
+    if (last) last.role = 'finisher';
+  }
   return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [], rest };
 }
 
@@ -211,8 +219,8 @@ export function readGoal(text: string, commanders: string[] = []): GoalRead {
 
 /**
  * A win plan split into steps ("make artifact tokens | use them for value |
- * animate them | swing out"), each with its mechanics. The last step, or any
- * step about attacking/winning, is the finisher; the rest are the engine.
+ * animate them | swing out"), each with its mechanics. Any step about attacking/winning
+ * is the finisher, else the last step that can end a game; the rest are the engine.
  */
 export function goalPlan(text: string, commanders: string[] = []): PlanStep[] {
   return readGoal(text, commanders).steps;
