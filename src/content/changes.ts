@@ -12,6 +12,7 @@ export const CHANGES: Release[] = [
       'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
       'The mana curve on Stats splits by card type: tap the types you want and the columns stack by color.',
       'The finished-deck reveal has a real game plan: what your deck does, how it wins, and the cards behind each part.',
+      'Playtest is full screen now: see your whole hand, tap a card to read it, flick it up to play it, and undo anything.',
       'Lands shows how many cards need basics, and how many name each type, like Plains or Island. Tap the count for the list.',
     ],
   },
