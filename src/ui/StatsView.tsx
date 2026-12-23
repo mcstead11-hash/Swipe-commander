@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
-import { analyze, TYPES, typePlural, type Level } from '../engine/analytics';
+import { analyze, curveByType, TYPES, typePlural, type Level } from '../engine/analytics';
 import { fmt, colorName, needsCleanWipe } from '../engine/stats';
 import { ManaCost, ManaSymbol } from './Mana';
 import { tuning } from '../config/tuning';
@@ -26,6 +26,7 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
 }
 
 const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
+const typeColor = (label: string) => ({ '--type': `var(--type-${label.toLowerCase()})` }) as React.CSSProperties;
 const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'mass interaction', counter: 'counters' };
 
 function CardList({ cards, onOpen, empty = 'None yet', dim }: { cards: Card[]; onOpen: (n: string) => void; empty?: string; dim?: readonly string[] }) {
@@ -50,6 +51,7 @@ export function StatsView() {
   const [card, setCard] = useState<string | null>(null);
   const [swipeRole, setSwipeRole] = useState<string | null>(null);
   const [swipeType, setSwipeType] = useState<string | null>(null);
+  const [picked, setCurveTypes] = useState<string[]>([]);
   const a = useMemo(() => (deck && stats ? analyze(deck, baseline, identity, stats) : null), [deck, stats, baseline, identity]);
   const checks = useMemo(() => (deck && guidedOn(settings) ? deckChecks(deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []), [deck, settings]);
   if (!deck || !a) return null;
@@ -86,6 +88,9 @@ export function StatsView() {
 
   const openType = TYPES.find((label) => open === 'type:' + label);
   const t = a.curve.target;
+  // Types toggled on the curve. One that's no longer in the deck has no toggle, so it drops out.
+  const curveTypes = picked.filter((x) => a.types.some((y) => y.label === x));
+  const split = curveTypes.length ? curveByType(deck, curveTypes) : undefined;
   const maxCurve = Math.max(...a.curve.counts, ...t, 1);
   const openCard = card ? cached(card) : undefined;
   const balance = themeBalance(deck);
@@ -183,23 +188,54 @@ export function StatsView() {
         </>
       )}
 
-      <h5>Mana curve</h5>
+      <h5>Mana Curve</h5>
+      {a.types.length > 1 && (
+        <div className="chips curve-types" role="group" aria-label="Card types on the curve">
+          {a.types.map(({ label }) => (
+            <button key={label} className={'chip small' + (curveTypes.includes(label) ? ' picked' : '')} style={typeColor(label)} aria-pressed={curveTypes.includes(label)}
+              onClick={() => setCurveTypes(curveTypes.includes(label) ? curveTypes.filter((x) => x !== label) : [...curveTypes, label])}><i className="swatch" />{typePlural(label)}</button>
+          ))}
+        </div>
+      )}
       <div className="curve">
-        {a.curve.counts.map((n, mv) => (
-          <button key={mv} className={'curve-col' + (open === 'mv:' + mv ? ' on' : '')} onClick={() => toggle('mv:' + mv)} aria-label={`${n} cards at ${mv === 6 ? '6 or more' : mv}`}>
-            <div className="curve-bars">
-              <div className="curve-target" style={{ height: `${((t[mv] || 0) / maxCurve) * 100}%` }} />
-              <div className="curve-bar" style={{ height: `${(n / maxCurve) * 100}%` }} />
-            </div>
-            <div className="small">{n}</div>
-            <div className="muted small">{mv === 6 ? '6+' : mv}</div>
-          </button>
-        ))}
+        {(split?.counts ?? a.curve.counts).map((n, mv) => {
+          const parts = split?.stacks.filter((s) => s.counts[mv]) ?? [];
+          const detail = parts.map((s) => `${s.counts[mv]} ${s.counts[mv] === 1 ? s.label : typePlural(s.label)}`).join(', ');
+          return (
+            <button key={mv} className={'curve-col' + (open === 'mv:' + mv ? ' on' : '')} onClick={() => toggle('mv:' + mv)} title={detail || undefined}
+              aria-label={`${n} cards at ${mv === 6 ? '6 or more' : mv}${detail ? `: ${detail}` : ''}`}>
+              <div className="curve-bars">
+                {split ? (
+                  <>
+                    <div className="curve-bar rest" style={{ height: `${(a.curve.counts[mv] / maxCurve) * 100}%` }} />
+                    <div className="curve-stack" style={{ height: `${(n / maxCurve) * 100}%` }}>
+                      {parts.map((s) => (
+                        <div key={s.label} className="curve-part" style={{ ...typeColor(s.label), flexGrow: s.counts[mv] }}>
+                          {parts.length > 1 && s.counts[mv] / maxCurve >= tuning.analytics.stackLabelFrom ? s.counts[mv] : ''}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="curve-target" style={{ height: `${((t[mv] || 0) / maxCurve) * 100}%` }} />
+                    <div className="curve-bar" style={{ height: `${(n / maxCurve) * 100}%` }} />
+                  </>
+                )}
+              </div>
+              <div className="small">{n}</div>
+              <div className="muted small">{mv === 6 ? '6+' : mv}</div>
+            </button>
+          );
+        })}
       </div>
-      <div className="muted small">Average mana value {a.stats.avgMv.toFixed(2)}. Outline is a typical curve.</div>
+      <div className="muted small">
+        Average mana value {(split?.avgMv ?? a.stats.avgMv).toFixed(2)}. {split ? 'Faded is the whole deck.' : 'Outline is a typical curve.'}
+        {split?.shared.map(([as, also]) => ` ${also} ${typePlural(as).toLowerCase()} count as ${typePlural(as).toLowerCase()}.`)}
+      </div>
       {open?.startsWith('mv:') && (
         <div className="stats-drawer">
-          <CardList cards={a.curve.cards[Number(open.slice(3))]} onOpen={setCard} empty="No cards at this mana value" />
+          <CardList cards={(split?.cards ?? a.curve.cards)[Number(open.slice(3))]} onOpen={setCard} empty="No cards at this mana value" />
         </div>
       )}
 

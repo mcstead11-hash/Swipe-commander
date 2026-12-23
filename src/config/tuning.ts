@@ -936,6 +936,7 @@ export const tuning = {
 
   /* ---------- Stats tab ---------- */
   analytics: {
+    stackLabelFrom: 0.13, // curve split by type: a color block at least this share of the chart height shows its count
     // Roles that count as interaction (a card in several counts once).
     interaction: ['removal', 'wipe', 'counter'],
     roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
