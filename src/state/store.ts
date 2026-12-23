@@ -17,7 +17,9 @@ import { findCombos, type ComboResult } from '../sources/spellbook';
 import { comboPieces } from '../engine/combos';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
 import { featuresOf, otagsOf } from '../engine/roles';
-import { learn } from '../engine/score';
+import { excluded, learn } from '../engine/score';
+import { deckStats } from '../engine/stats';
+import { hasType } from '../engine/analytics';
 import { swipeDeck, swipeSignal, starVision, unstarVision } from '../engine/swipe';
 import { adminOn, addEntry, describeSwipe } from '../engine/steerLog';
 import { gradeCard, peerIndex } from '../engine/quality';
@@ -27,11 +29,12 @@ import { bumpOtagVersion, momentum } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
+import { cutFrom } from '../engine/cut';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
 import { reportError, cleanMessage } from '../engine/errorLog';
 
-import { canHaveMany, maxCopies } from '../engine/copies';
+import { maxCopies } from '../engine/copies';
 import { placeCards, type Placed } from '../engine/freeSwipe';
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -75,8 +78,9 @@ interface Actions {
   /** `strong`: definitely yes (right) / definitely not (left). */
   /** copies: how many to add on a right swipe (many-copies cards like Relentless Rats); one undo step takes them all back. */
   swipe(name: string, dir: SwipeDir, strong?: boolean, copies?: number): void;
-  /** Brings named cards into the open deck's pool (new cards that fit, from state/returns.ts) so a feed can rank them. */
-  poolAdd(names: string[]): Promise<void>;
+  /** Home and Overview's new-card sheet: a swipe on a card for any deck, open or not. `out`: the card it replaces, which
+   *  goes to the Maybe Deck. Returns its undo (call newest first). */
+  decideNew(deckId: string, name: string, dir: SwipeDir, opts?: { strong?: boolean; out?: string }): () => void;
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
   /** Free Swipe's Send to Deck: put cards in any deck (open or not), main board or Maybe pile (engine/freeSwipe.ts placeCards). */
   sendCards(deckId: string, names: string[], board: Board): Promise<Placed>;
@@ -99,8 +103,9 @@ interface Actions {
   undo(): void;
   acceptUpgrade(cut: string, add: string): void;
   rejectUpgrade(cut: string, add: string): void;
-  /** More candidates for the feed; with a card type, only cards of that type (Stats > Card Types). */
-  loadMore(type?: string): Promise<void>;
+  /** More candidates for the feed; with a card type, only cards of that type (Stats > Card Types).
+   *  Resolves to how many new cards of that type the feed can show (0 = none left, or Scryfall didn't answer). */
+  loadMore(type?: string): Promise<number>;
   refreshCombos(): Promise<void>;
   addFavorite(f: Omit<FavoriteDeck, 'id'>): Promise<void>;
   removeFavorite(id: string): Promise<void>;
@@ -437,10 +442,25 @@ export const useStore = create<Store>((set, get) => {
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
     },
 
-    async poolAdd(names) {
-      const have = new Set([...get().poolCards, ...get().landCards].map((c) => c.name));
-      const todo = names.filter((n) => !have.has(n));
-      if (todo.length) await mergeCandidates(todo.map((name) => ({ name, signals: {}, reasons: ['New card'] })));
+    decideNew(deckId, name, dir, { strong = false, out } = {}) {
+      const before = get().decks.find((x) => x.id === deckId);
+      const card = cached(name);
+      if (!before || !card) return () => undefined;
+      const settingsBefore = get().settings;
+      const r = swipeDeck(before, settingsBefore, name, dir, strong);
+      const identity = [...new Set(before.commanders.flatMap((n) => cached(n)?.identity || []))] as Color[];
+      set({ settings: r.settings });
+      mutateDeck(() => (dir !== 'right' ? r.deck : out ? cutFrom(r.deck, out) : autoCutBasic(r.deck, card, identity).deck), true, deckId);
+      logEvent('swipe', before, { card: name, data: { dir, strong, land: card.isLand, from: 'new', swap: !!out } });
+      const after = get().decks.find((x) => x.id === deckId);
+      if (after && deckCount(before) < 100 && deckCount(after) >= 100) logEvent('deck_full', after);
+      return () => {
+        // Only what this decision touched goes back; anything else changed since (settings, printings) stays.
+        const { globalAffinity, pickCounts, rejected } = settingsBefore;
+        set({ settings: { ...get().settings, globalAffinity, pickCounts, rejected } });
+        const { cards, vision, affinity, skipped, skips, swipeCount, qualityBars, history } = before;
+        mutateDeck((d) => ({ ...d, cards, vision, affinity, skipped, skips, swipeCount, qualityBars, history }), true, deckId);
+      };
     },
 
     swipe(name, dir, strong = false, copies = 1) {
@@ -584,19 +604,7 @@ export const useStore = create<Store>((set, get) => {
 
     cutCard(name) {
       logEvent('cut', deck(), { card: name });
-      mutateDeck((d) => {
-        const dc = d.cards.find((c) => c.name === name && c.board === 'main');
-        if (!dc) return d;
-        const card = cached(name);
-        const many = !!card && canHaveMany(card);
-        let cards: DeckCard[];
-        let toMaybe = false;
-        if (many && dc.qty > 1) cards = d.cards.map((c) => (c === dc ? { ...c, qty: c.qty - 1 } : c));
-        else if (many || d.cards.some((c) => c.name === name && c.board === 'maybe')) cards = d.cards.filter((c) => c !== dc);
-        else { cards = d.cards.map((c) => (c === dc ? { ...c, board: 'maybe' as const } : c)); toMaybe = true; }
-        const vision = unstarVision(d.vision, name);
-        return { ...d, cards, vision, history: [...d.history, { kind: 'cut', name, before: dc, toMaybe, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }] };
-      });
+      mutateDeck((d) => cutFrom(d, name));
     },
 
     keepCard(name) {
@@ -714,21 +722,34 @@ export const useStore = create<Store>((set, get) => {
 
     async loadMore(type) {
       const ctx = sourceCtx();
-      if (!ctx || get().loading) return;
+      if (!ctx || get().loading) return 0;
       const gen = loadGen;
       if (type) {
         if (typePages.gen !== gen) typePages = { gen, pages: new Map() };
-        const pages = typePages.pages, page = pages.get(type) ?? 0;
+        const pages = typePages.pages;
+        let added = 0;
         set({ loading: 'Finding more cards…', loadProgress: 0.05 });
         try {
-          const found = (await tracked(gen, sources.filter((s) => s.moreOfType).map((s) => s.moreOfType!(ctx, type, page).catch(() => [])), 0.05, 0.85)).flat();
-          // Nothing back (the end, or Scryfall didn't answer): stay on this page so Find More can ask again.
-          if (found.length) pages.set(type, page + 1);
-          await mergeCandidates(found, gen);
+          // The most-played cards are often in the pool (and swiped) already, so keep turning pages until there's
+          // a fair number of new ones to show.
+          const max = tuning.feed.typeFillPages;
+          for (let i = 0; i < max && added < tuning.feed.typeFillBelow; i++) {
+            const page = pages.get(type) ?? 0;
+            const found = (await tracked(gen, sources.filter((s) => s.moreOfType).map((s) => s.moreOfType!(ctx, type, page).catch(() => [])), 0.05 + (0.9 * i) / max, 0.05 + (0.9 * (i + 1)) / max)).flat();
+            // Nothing back (the end, or Scryfall didn't answer): stay on this page so Find More can ask again.
+            if (!found.length || gen !== loadGen) break;
+            const have = new Set(get().poolCards.map((c) => c.name));
+            await mergeCandidates(found, gen);
+            const d = deck();
+            if (gen !== loadGen || !d) break;
+            pages.set(type, page + 1);
+            const stats = deckStats(d);
+            added += get().poolCards.filter((c) => !have.has(c.name) && hasType(c, type) && !excluded(c, d, stats, get().identity)).length;
+          }
         } finally {
           if (gen === loadGen) set({ loading: '', loadProgress: 1 });
         }
-        return;
+        return added;
       }
       const page = get().page + 1;
       set({ page, loading: 'Finding more cards…', loadProgress: 0.05 });
@@ -739,6 +760,7 @@ export const useStore = create<Store>((set, get) => {
         // A deck opened meanwhile owns the loader now.
         if (gen === loadGen) set({ loading: '', loadProgress: 1 });
       }
+      return 0;
     },
 
     async refreshCombos() {

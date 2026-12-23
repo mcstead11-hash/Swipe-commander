@@ -7,8 +7,11 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-23', date: 'December 23, 2026', title: 'Swipe One Card Type',
+    id: '2026-12-23', date: 'December 23, 2026', title: 'New Set Cards, Easier, and Swiping One Card Type',
     items: [
+      'Tap the ✨ bar under a deck on Home and swipe through its new cards right there.',
+      'In a full deck, swiping right swaps the card in for a suggested cut. Tap Change to pick another.',
+      'Card type feeds keep finding more cards as you swipe.',
       'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
       'The mana curve on Stats splits by card type: tap the types you want and the columns stack by color.',
       'The finished-deck reveal has a real game plan: what your deck does, how it wins, and the cards behind each part.',

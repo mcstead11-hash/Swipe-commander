@@ -3,6 +3,7 @@ import { seedCards } from '../src/data/cards';
 import { finish } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';
 import { computeRank } from '../src/ui/hooks';
+import { useStore } from '../src/state/store';
 import { scryfallSource } from '../src/sources/scryfall';
 import { tuning } from '../src/config/tuning';
 import type { SourceContext } from '../src/sources/types';
@@ -56,5 +57,24 @@ describe('finding more of one type', () => {
     const found = await scryfallSource.moreOfType!(ctx, 'Battle', 0);
     expect(asked[0]).toMatch(/^t:battle id<=g .*-t:land/i);
     expect(found.map((c) => c.name)).toEqual(['Invasion of Test']);
+  });
+
+  it('keeps turning pages past cards already in the pool until there are new ones to swipe', async () => {
+    tuning.network.scryfallDelayMs = tuning.network.scryfallLimitedGapMs = 0;
+    const raw = (name: string) => ({ name, id: name, oracle_id: name, type_line: 'Creature — Elf', color_identity: ['G'], legalities: { commander: 'legal' }, rarity: 'rare', prices: {} });
+    const old = Array.from({ length: 175 }, (_, i) => raw('Old Elf ' + i));
+    const more = Array.from({ length: 30 }, (_, i) => raw('New Elf ' + i));
+    globalThis.fetch = (async (u: string) => {
+      const second = String(u).includes('page=2');
+      return new Response(JSON.stringify(second ? { data: more, has_more: false } : { data: old, has_more: true, next_page: 'https://api.scryfall.com/cards/search?page=2' }), { status: 200 });
+    }) as typeof fetch;
+    const oldCards = old.map((c) => card(c.name, { typeLine: 'Creature — Elf', identity: ['G'] }));
+    seedCards(oldCards);
+    // A full deck that has already swiped every creature in its pool.
+    const d = deck({ id: 'full', commanders: ['Cmdr'], swipeCount: 175, skipped: oldCards.map((c) => c.name), skips: Object.fromEntries(oldCards.map((c) => [c.name, { n: 2, at: 0 }])) });
+    useStore.setState({ decks: [d], currentDeckId: 'full', identity: ['G'], pool: new Map(), poolCards: oldCards, landCards: [], loading: '' });
+    expect(await useStore.getState().loadMore('Creature')).toBe(30);
+    expect(useStore.getState().loading).toBe('');
+    expect(await useStore.getState().loadMore('Creature')).toBe(0); // the end: the feed stops asking by itself
   });
 });
