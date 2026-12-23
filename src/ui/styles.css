@@ -1820,6 +1820,7 @@ button.combo-pill:active { transform: scale(.96); }
 .new-why { text-align: center; font-size: 13.5px; color: var(--accent-hi); margin: 12px 0 0; }
 .new-cut { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 10px; padding: 6px 12px 6px 8px; border-radius: 12px; background: var(--panel-2); color: var(--text); text-align: left; }
 .new-cut .mini { width: 30px !important; }
+.new-cut .new-cut-why { line-height: 1.3; }
 .new-cut > span:not(.accent):not(.card-img) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .new-cut b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .new-note { text-align: center; margin-top: 8px; }

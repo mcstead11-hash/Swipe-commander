@@ -11,13 +11,16 @@ import { card, deck, settings, baseline } from './fixtures';
 import type { Candidate } from '../src/sources/types';
 import type { Deck } from '../src/data/types';
 
+/** Good enough cards that a no is about the trait, not the card (Quality reads the body too). */
+const BIG = { power: '10', toughness: '10' };
+
 /** Hydras with {X}, Hydras without, {X} cards that aren't Hydras, and filler. */
 function pool() {
   const cards = [];
-  for (let i = 0; i < 12; i++) cards.push(card(`X Hydra ${i}`, { typeLine: 'Creature — Hydra', manaCost: '{X}{G}{G}', mv: 2, oracle: 'Trample\nThis creature enters with X +1/+1 counters on it.' }));
-  for (let i = 0; i < 6; i++) cards.push(card(`Plain Hydra ${i}`, { typeLine: 'Creature — Hydra', manaCost: '{3}{G}{G}', mv: 5, oracle: 'Trample\nWhenever this creature attacks, put a +1/+1 counter on it.' }));
-  for (let i = 0; i < 12; i++) cards.push(card(`X Burn ${i}`, { typeLine: 'Sorcery', manaCost: '{X}{R}', mv: 1, oracle: 'This spell deals X damage to any target.' }));
-  for (let i = 0; i < 12; i++) cards.push(card(`X Beast ${i}`, { typeLine: 'Creature — Beast', manaCost: '{X}{G}', mv: 1, oracle: 'This creature enters with X +1/+1 counters on it.' }));
+  for (let i = 0; i < 12; i++) cards.push(card(`X Hydra ${i}`, { typeLine: 'Creature — Hydra', ...BIG, manaCost: '{X}{G}{G}', mv: 2, oracle: 'Trample\nThis creature enters with X +1/+1 counters on it.' }));
+  for (let i = 0; i < 6; i++) cards.push(card(`Plain Hydra ${i}`, { typeLine: 'Creature — Hydra', ...BIG, manaCost: '{3}{G}{G}', mv: 5, oracle: 'Trample\nWhenever this creature attacks, put a +1/+1 counter on it.' }));
+  for (let i = 0; i < 12; i++) cards.push(card(`X Burn ${i}`, { typeLine: 'Sorcery', manaCost: '{X}{R}', mv: 1, oracle: 'This spell deals X damage to each creature.' }));
+  for (let i = 0; i < 12; i++) cards.push(card(`X Beast ${i}`, { typeLine: 'Creature — Beast', ...BIG, manaCost: '{X}{G}', mv: 1, oracle: 'This creature enters with X +1/+1 counters on it.' }));
   for (let i = 0; i < 80; i++) cards.push(card(`Filler ${i}`, { typeLine: 'Creature — Bear', manaCost: '{1}{G}', mv: 2, oracle: 'Vigilance.' }));
   seedCards(cards);
   bumpOtagVersion();
@@ -96,7 +99,7 @@ describe('trait contrast: learning which part of your picks you want', () => {
 
   it('one pick is enough: a two-mechanic card, then skips that only share one mechanic, teach the other fast', () => {
     const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
-    for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
+    for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', ...BIG, oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
     for (let i = 0; i < 20; i++) cards.push(card(`Counter Card ${i}`, { typeLine: 'Instant', oracle: 'Proliferate. Draw a card.', mv: 2 }));
     for (let i = 0; i < 60; i++) cards.push(card(`Elf ${i}`, { typeLine: 'Creature — Elf', oracle: 'Vigilance.', mv: 2 }));
     seedCards(cards);
@@ -118,7 +121,7 @@ describe('trait contrast: learning which part of your picks you want', () => {
 
   it('split probe (off by default): after a two-theme pick both themes take turns, then the feed leans toward the one you take', () => {
     const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
-    for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
+    for (let i = 0; i < 20; i++) cards.push(card(`Land Payoff ${i}`, { typeLine: 'Creature — Elemental', ...BIG, oracle: 'Landfall — Whenever a land you control enters, you gain 1 life.', mv: 3 }));
     for (let i = 0; i < 20; i++) cards.push(card(`Counter Card ${i}`, { typeLine: 'Instant', oracle: 'Proliferate. Draw a card.', mv: 2 }));
     seedCards(cards);
     bumpOtagVersion();
@@ -155,7 +158,7 @@ describe('trait contrast: learning which part of your picks you want', () => {
 
   it('a normal pick whose themes the deck already has plenty of starts no split', () => {
     const cards = [card('Both Card', { typeLine: 'Creature — Elf Druid', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 })];
-    for (let i = 0; i < 8; i++) cards.push(card(`Land Prolif ${i}`, { typeLine: 'Creature — Elemental', oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 }));
+    for (let i = 0; i < 8; i++) cards.push(card(`Land Prolif ${i}`, { typeLine: 'Creature — Elemental', ...BIG, oracle: 'Landfall — Whenever a land you control enters, proliferate.', mv: 3 }));
     seedCards(cards);
     const d = go(deck({ spice: 2, cards: Array.from({ length: 8 }, (_, i) => ({ name: `Land Prolif ${i}`, qty: 1, board: 'main' as const })) }), [['Both Card', 'right']]);
     expect(splitProbe(d)).toBeUndefined();

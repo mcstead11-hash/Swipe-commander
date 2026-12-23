@@ -12,7 +12,7 @@ import { themeFeaturesOf } from './direction';
 import { chipKey } from './score';
 import { isThemeKey, themeLabel } from './themes';
 import { rolesOf } from './roles';
-import { popularity, type Grades } from './quality';
+import { merit, type Grades } from './quality';
 
 /**
  * The finished-deck reveal (Matt 2026-12-14): when a deck you're building reaches 100 cards, one screen
@@ -114,7 +114,7 @@ export function starCards(cards: Card[], input: Pick<RevealInput, 'deck' | 'pool
   const scored = cards.map((c) => {
     const g = input.grade?.(c);
     const sig = input.pool?.get(c.name)?.signals || {};
-    const q = g?.quality ?? popularity(c, sig).v * 10;
+    const q = g?.quality ?? merit(c, sig) * 10;
     const f = g?.fit;
     let s = f === undefined ? q : 0.5 * (q + f) + 0.5 * Math.min(q, f);
     const syn = sig['edhrec.synergy'] ?? 0;

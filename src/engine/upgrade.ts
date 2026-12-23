@@ -26,7 +26,7 @@ export function rankCuts(goal: string, pool: Map<string, Candidate>, ctx: ScoreC
 
   const cutScore = (s: Scored): number => {
     switch (g.cutBias) {
-      case 'strongest': return -((s.signals['edhrec.inclusion'] || 0) + (s.signals['scryfall.popularity'] || 0) + (s.card.gameChanger ? 2 : 0) + (isPowerCard(s.card) ? 1 : 0));
+      case 'strongest': return -((s.grades?.quality ?? 5) / 5 + (s.card.gameChanger ? 2 : 0) + (isPowerCard(s.card) ? 1 : 0));
       case 'priciest': return -(priceOf(s.card) || 0);
       case 'offTheme': return (s.signals.theme || 0) + (s.signals['edhrec.theme'] || 0) + (s.signals.affinity || 0);
       case 'offGoal': return goalFit(s) * 10 + s.score; // least on-goal first; among those, the weakest card
@@ -70,7 +70,7 @@ export function upgradePairs(
       if (goal === 'budget' && (addPrice == null || addPrice >= cutPrice * tuning.upgrade.budgetMaxShare)) return false;
       if (overBudget(a.card, ctx.deck, ctx.stats, cutPrice, true)) return false;
       if (goal === 'powerUp' && a.score < cut.score + tuning.upgrade.minGain) return false; // a clear upgrade, not a sidegrade
-      if (goal === 'powerDown' && (a.signals['scryfall.popularity'] || 0) >= (cut.signals['scryfall.popularity'] || 0)) return false;
+      if (goal === 'powerDown' && (a.grades?.quality ?? 5) >= (cut.grades?.quality ?? 5)) return false;
       if (goal === 'custom' && goalFit(a) <= goalFit(cut)) return false;
       if (goal === 'theme' && (a.signals.theme || 0) + (a.signals['edhrec.theme'] || 0) <= (cut.signals.theme || 0) + (cut.signals['edhrec.theme'] || 0)) return false;
       return true;

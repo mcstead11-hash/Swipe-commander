@@ -178,7 +178,7 @@ function NewCardsSheet({ deck, first, onClose, onOpenDeck }: { deck: Deck; first
   const size = deck.commanders.length + deck.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0);
   const full = size >= 100;
   const order = useMemo(() => (full && load === 'ok' ? cutOrder(deck, stats, baseline, currentDeckId === deck.id ? pool : new Map()) : []), [deck, stats, baseline, full, load]);
-  const cuts = card && full ? cutsFor(card, deck, order) : [];
+  const cuts = card && full ? cutsFor(card, deck, order, { stats, baseline, pool: currentDeckId === deck.id ? pool : undefined }) : [];
   const cut = card && out?.card === card.name ? cuts.find((c) => c.card.name === out.cut) : cuts[0];
   // A full deck's cut is worked out from its own cards: wait for them rather than add a 101st card by surprise.
   const waiting = full && load === 'busy';
@@ -256,7 +256,7 @@ function NewCardsSheet({ deck, first, onClose, onOpenDeck }: { deck: Deck; first
             <div className="new-why">{whyText(cur, deck, weights)}{cur.setName && <span className="muted"> · {cur.setName}</span>}</div>
             {full && card && !waiting && (
               <button className="new-cut" onClick={() => setView('cut')}>
-                {cut ? <><CardImage card={cut.card} className="mini" /><span><span className="muted small">Takes out</span><b>{cut.card.name}</b></span></> : <span><b>No cut</b><span className="muted small">The deck goes to {size + 1} cards</span></span>}
+                {cut ? <><CardImage card={cut.card} className="mini" /><span><span className="muted small">Takes out</span><b>{cut.card.name}</b><span className="muted small new-cut-why">{cut.why}</span></span></> : <span><b>No cut</b><span className="muted small">The deck goes to {size + 1} cards</span></span>}
                 <span className="accent small">Change</span>
               </button>
             )}
