@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
-import { analyze, type Level } from '../engine/analytics';
+import { analyze, TYPES, typePlural, type Level } from '../engine/analytics';
 import { fmt, colorName, needsCleanWipe } from '../engine/stats';
 import { ManaCost, ManaSymbol } from './Mana';
 import { tuning } from '../config/tuning';
@@ -49,6 +49,7 @@ export function StatsView() {
   const [open, setOpen] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const [swipeRole, setSwipeRole] = useState<string | null>(null);
+  const [swipeType, setSwipeType] = useState<string | null>(null);
   const a = useMemo(() => (deck && stats ? analyze(deck, baseline, identity, stats) : null), [deck, stats, baseline, identity]);
   const checks = useMemo(() => (deck && guidedOn(settings) ? deckChecks(deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []), [deck, settings]);
   if (!deck || !a) return null;
@@ -69,6 +70,21 @@ export function StatsView() {
     );
   }
 
+  if (swipeType) {
+    return (
+      <SwipeView
+        filter={{ kind: 'type', type: swipeType }}
+        header={
+          <div className="subhead">
+            <button className="link" onClick={() => setSwipeType(null)}>‹ Stats</button>
+            <span>{typePlural(swipeType)}: {a.types.find((x) => x.label === swipeType)?.count ?? 0}</span>
+          </div>
+        }
+      />
+    );
+  }
+
+  const openType = TYPES.find((label) => open === 'type:' + label);
   const t = a.curve.target;
   const maxCurve = Math.max(...a.curve.counts, ...t, 1);
   const openCard = card ? cached(card) : undefined;
@@ -132,6 +148,21 @@ export function StatsView() {
         </div>
       )}
 
+      <h5>Card Types</h5>
+      <div className="chips">
+        {TYPES.map((label) => (
+          <button key={label} className={'chip' + (open === 'type:' + label ? ' on' : '')} onClick={() => toggle('type:' + label)}>{typePlural(label)} {a.types.find((x) => x.label === label)?.count ?? 0}</button>
+        ))}
+      </div>
+      {openType && (
+        <div className="stats-drawer">
+          <div className="row">
+            <button className="btn ghost wide" onClick={() => setSwipeType(openType)}>Swipe {typePlural(openType)}</button>
+          </div>
+          <CardList cards={a.types.find((x) => x.label === openType)?.cards ?? []} onOpen={setCard} />
+        </div>
+      )}
+
       {checks.length > 0 && (
         <>
           <h5>Checks</h5>
@@ -180,18 +211,6 @@ export function StatsView() {
         </div>
       ))}
       <div className="muted small">Rocks and dorks count half.</div>
-
-      {a.types.length > 0 && (
-        <>
-          <h5>Card types</h5>
-          <div className="chips">
-            {a.types.map((x) => (
-              <button key={x.label} className={'chip' + (open === 'type:' + x.label ? ' on' : '')} onClick={() => toggle('type:' + x.label)}>{x.label} {x.count}</button>
-            ))}
-          </div>
-          {open?.startsWith('type:') && <div className="stats-drawer"><CardList cards={a.types.find((x) => 'type:' + x.label === open)?.cards || []} onOpen={setCard} /></div>}
-        </>
-      )}
 
       <h5>Top themes</h5>
       {a.themes.length ? (

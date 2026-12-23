@@ -7,6 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-23', date: 'December 23, 2026', title: 'Swipe One Card Type',
+    items: [
+      'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
+    ],
+  },
+  {
     id: '2026-12-20', date: 'December 20, 2026', title: 'Tribal Decks Pick Their Type',
     items: [
       'Choose Tribal in your goal and pick the creature type you want, like Advisors or Elves. Those cards lead the feed.',

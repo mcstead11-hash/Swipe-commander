@@ -1,5 +1,5 @@
 import { hasBudget, priceLabel, priceTone } from '../engine/budget';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
 import { useStore, useDeck } from '../state/store';
@@ -36,6 +36,14 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const addSide = (answer: 'yes' | 'no' | 'timeout') => {
     if (deck && side) updateDeck(answerPrompt(deck, side.feature, answer));
   };
+  // A card type the pool has little of (battles, planeswalkers) gets one search of its own when its feed opens.
+  const cardType = filter.kind === 'type' ? filter.type : undefined;
+  const filledType = useRef<string>();
+  useEffect(() => {
+    if (!cardType || loading || !online || filledType.current === cardType) return;
+    filledType.current = cardType;
+    if (feed.ranked.length < tuning.feed.typeFillBelow) void loadMore(cardType);
+  }, [cardType, loading, online, feed.ranked.length]);
   const [details, setDetails] = useState(false);
   const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
   // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).
@@ -64,6 +72,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
     if (!admin || !cur || !deck) return;
     const extra: string[] = [];
     if (filter.kind === 'role') extra.push(`(${filter.role} feed)`);
+    if (filter.kind === 'type') extra.push(`(${filter.type} feed)`);
     const skip = deck.skips?.[cur.card.name];
     if (skip) extra.push(`It's back after you skipped it ${(deck.swipeCount ?? 0) - skip.at} swipes ago.`);
     if (deck.vision?.passed?.includes(cur.card.name)) extra.push('It\'s back after you passed on it as a signpost.');
@@ -121,7 +130,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
             {loadFailed || !online ? emptyFeedText(failedSources, online) : filter.kind === 'fresh' ? "That's every new card for this deck." : 'Nothing left in this feed.'}
             {loadFailed && online
               ? <button className="btn ghost" onClick={() => void openDeck()}>Retry</button>
-              : !loading && filter.kind !== 'lands' && filter.kind !== 'fresh' && online && <button className="btn ghost" onClick={() => loadMore()}>Find More</button>}
+              : !loading && filter.kind !== 'lands' && filter.kind !== 'fresh' && online && <button className="btn ghost" onClick={() => loadMore(cardType)}>Find More</button>}
           </div>
         }
       />

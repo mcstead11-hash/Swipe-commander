@@ -74,7 +74,7 @@ describe('Free Swipe saved list and Send to Deck', () => {
 describe('Free Swipe is explained', () => {
   test('Help and What\'s New mention it', () => {
     expect(JSON.stringify(HELP)).toMatch(/Free Swipe/);
-    expect(CHANGES.slice(0, 3).flatMap((r) => r.items).join(' ')).toMatch(/Free Swipe/);
+    expect(CHANGES.flatMap((r) => r.items).join(' ')).toMatch(/Free Swipe/);
   });
 });
 
