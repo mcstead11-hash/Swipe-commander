@@ -533,11 +533,20 @@ export const tuning = {
     themes: 4, // theme chips shown
     stars: 5, // strongest cards shown
     combos: 3, // infinite combos listed
-    planSteps: 3, // goal steps listed
+    // The game plan (engine/gamePlan.ts): a few "Engine" lines, then how it wins.
+    plan: {
+      minCards: 3, // a theme needs this many cards to be part of the plan
+      winCards: 5, // ...and this many to be called the win when the goal doesn't name one
+      minEngine: 2, maxEngine: 3, // engine lines
+      sameCards: 0.7, // a theme sharing this much of its cards with a line above adds nothing new
+      examples: 2, // cards named per line
+      combatCreatures: 10, // creatures it takes to say it wins through combat when nothing else does
+      noNote: ['attack', 'big-creatures', 'lands', 'landfall'], // goal themes never flagged as light: decks do these without theme cards
+    },
     // Strongest cards: Quality + Fit (both must be good), plus EDHREC synergy, combo pieces and top-theme cards.
     synergyWeight: 3, comboBonus: 2, themeBonus: 1,
     signatureSynergy: 0.35, // EDHREC synergy at which a card reads "Signature card for X"
-    pace: { fastBelow: 2.6, bigAbove: 3.5 }, // avg MV words
+    fastBelow: 2.6, // avg MV under this = a fast deck
     interaction: { plentyAt: 1.1, lightBelow: 0.7 }, // interaction vs its typical count
     regularAt: 0.3, // in this share of the commander's EDHREC decks = a regular
     ownBelow: 0.05, // under this share (or not listed) = your own pick

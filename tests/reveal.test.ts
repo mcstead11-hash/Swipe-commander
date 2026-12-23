@@ -42,9 +42,10 @@ describe('plain-words plan', () => {
     expect(headline([], ['Atraxa, Praetors\' Voice'])).toBe('Strong cards that back up Atraxa.');
     expect(headline(['Landfall'], ['Omnath, Locus of Rage'])).toBe('Landfall through and through, led by Omnath.');
     expect(headline(['Tokens', 'Sacrifice', 'Aristocrats', 'Lifegain'], ['X'])).toBe('Tokens first, backed by Sacrifice and Aristocrats.');
-    expect(paceLine(2.2, false)).toMatch(/early/);
-    expect(paceLine(3, true)).toMatch(/big threats/);
-    expect(paceLine(3, false)).toMatch(/midrange/);
+    expect(paceLine(2.2)).toMatch(/early/);
+    expect(paceLine(3)).toBe(''); // true of most decks: says nothing
+    expect(paceLine(4.2)).toBe('');
+    expect(interactionLine(11, 12)).toBe('');
     expect(interactionLine(5, 12)).toMatch(/^Light/);
     expect(interactionLine(14, 12)).toMatch(/^Plenty/);
   });
