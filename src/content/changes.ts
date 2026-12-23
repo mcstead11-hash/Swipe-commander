@@ -11,6 +11,8 @@ export const CHANGES: Release[] = [
     items: [
       'Tap the ✨ bar under a deck on Home and swipe through its new cards right there.',
       'In a full deck, swiping right swaps the card in for a suggested cut. Tap Change to pick another.',
+      'Cards are now judged by what they do for their mana and in your deck, not just by how many people play them.',
+      'Suggested cuts tell you why, and say so when nothing in your deck is clearly weaker.',
       'Card type feeds keep finding more cards as you swipe.',
       'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
       'The mana curve on Stats splits by card type: tap the types you want and the columns stack by color.',

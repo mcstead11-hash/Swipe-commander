@@ -27,3 +27,7 @@
 - Every `<Loader>` offers Retry after `tuning.network.stuckAfterMs`; pass `onRetry` (else it reloads the page) and a `what` label. New loading states use Loader or `useStuck`, never a bare spinner.
 - Card-site fallbacks: EDHREC pages and Scryfall searches fall back to the last saved copy, then the `card-cache` Supabase edge function (`supabase/functions/card-cache`, table `public.source_cache`). A source that truly can't answer throws, so the Retry note names it; a missing page (404) is just empty.
 - `.github/workflows/smoke.yml` runs `tools/smoke/smoke.cjs` on the live site after each deploy and daily; failures open a `smoke-test` issue. If you change the new-deck flow's buttons, update the script in the same PR.
+
+## How good a card is (2026-12-23)
+- "Good" and "bad" never rest on EDHREC alone (Matt: "I don't want this to become an EDHREC simulator"). Quality is mostly `src/engine/strength.ts` (what the text does for its mana, and whether the deck has the cards it needs; numbers in `src/config/strength.ts`), with play data as the smaller share (`playShare`). Anything that ranks best or worst cards uses `gradeCard` or `merit` (`src/engine/quality.ts`), not `edhrecRank` or inclusion.
+- When a card is misjudged, fix the general rule in `config/strength.ts`, never the named card, and add it to `tests/strengthCards.ts`.

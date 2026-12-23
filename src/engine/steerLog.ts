@@ -103,7 +103,7 @@ export const SIGNAL_WORDS: Record<string, [string, string]> = {
   lookingFor: ['Like your 🎯 card', ''], 'lookingFor.found': ['Like your 🎯 card', ''], 'lookingFor.otag': ['Does what your 🎯 card does', ''],
   'edhrec.synergy': ['Often played with this commander', ''], 'edhrec.inclusion': ['Played in lots of decks', ''],
   'edhrec.theme': ['Popular in decks with your theme', ''], 'edhrec.budget': ['On EDHREC\'s budget list', ''],
-  'scryfall.popularity': ['Popular card', ''], 'userDecks.frequency': ['In your favorite decks', ''], 'history.picked': ['You\'ve picked it in other decks', ''],
+  'scryfall.popularity': ['Popular card', ''], cardQuality: ['Strong card for its mana', ''], 'userDecks.frequency': ['In your favorite decks', ''], 'history.picked': ['You\'ve picked it in other decks', ''],
   'spellbook.combo': ['Part of a combo', 'Part of a combo'], comboSeek: ['Completes a combo you asked for', ''], comboOff: ['', 'Combo, and combos are off'],
   'spice.deepcut': ['Deep cut (spice bonus)', 'Too well known for your spice level'],
   roleGap: ['Fills a job the deck is short on', ''], cleanWipe: ['The deck needs a board wipe', ''], curveFit: ['Fits your mana curve', 'Mana curve is crowded here'],

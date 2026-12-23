@@ -486,7 +486,7 @@ export function stapleOptions(input: FinishInput, role: string, picked: string[]
     const g = s.signals;
     const themeFit = clamp(Math.max(g.visionPerfect ?? 0, g.vision ?? 0, g.goal ? 1 : 0, g.theme ?? 0, g.lookingFor ?? 0,
       g.mechanicOverlap ?? 0, g.concept ?? 0, (g['edhrec.theme'] ?? 0) * 2));
-    const v = S.popularity * pop + themeW * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
+    const v = S.popularity * pop + S.quality * (s.grades ? s.grades.quality / 10 : pop) + themeW * themeFit + S.fit * (1 - i / Math.max(1, ranked.length))
       + S.synergy * clamp(s.signals['edhrec.synergy'] ?? 0) - S.manaValue * Math.max(0, s.card.mv - mvFrom)
       + tuning.bracketPower.roundsWeight * (s.signals.bracketPower ?? 0) // bracket 4-5: Sol Ring, Swords; 1-2: Game Changers down
       - S.conditional * (isConditional(s.card, role) ? 1 : 0); // reliable ramp, removal and draw first (reliable.ts)

@@ -43,6 +43,8 @@ export interface Card {
   /** Front face power ("3", "*"); Left out on older cached cards and noncreatures. */
   power?: string;
   toughness?: string;
+  /** First printed (YYYY-MM-DD), known when this printing isn't a reprint. Newer cards have less play data to go on. */
+  released?: string;
 }
 
 /** One printing of a card: what a Pauper Commander deck shows instead of Scryfall's default printing. */

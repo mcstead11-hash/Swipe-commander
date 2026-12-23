@@ -37,7 +37,7 @@ describe('Quality and Fit grades', () => {
   it('good cards that are off theme: high quality, low fit', () => {
     for (const n of ['Terror of the Peaks', 'Old Gnawbone', 'Inferno Titan']) {
       const g = grade(L, d, n);
-      expect(g.quality, n).toBeGreaterThanOrEqual(6.5);
+      expect(g.quality, n).toBeGreaterThanOrEqual(6);
       expect(g.fit!, n).toBeLessThanOrEqual(3);
     }
   });

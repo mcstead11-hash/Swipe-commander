@@ -16,8 +16,8 @@ const DRAW = 'Draw two cards.';
 const RAMP = '{T}: Add {C}.';
 const pirate = (name: string, p: Partial<Card> = {}) => card(name, { ...UR, typeLine: 'Creature — Human Pirate', oracle: 'Whenever this attacks, create a Treasure token.', mv: 3, edhrecRank: 2000, rarity: 'common', ...p });
 const pirates = Array.from({ length: 30 }, (_, i) => pirate(`Pirate Crew ${i}`, { mv: (i % 4) + 1, edhrecRank: 1500 + i * 50 }));
-const seaKill = card('Broadside Volley', { ...UR, typeLine: 'Instant', oracle: KILL, mv: 2, edhrecRank: 3000, rarity: 'common', flavorText: 'The pirates fired every cannon at once.' });
-const seaDraw = card('Plunder the Hold', { ...UR, typeLine: 'Sorcery', oracle: DRAW, mv: 3, edhrecRank: 2500, rarity: 'uncommon', flavorText: 'Every pirate dreams of a full hold.' });
+const seaKill = card('Broadside Volley', { ...UR, typeLine: 'Instant', oracle: 'Destroy target creature.', mv: 2, edhrecRank: 3000, rarity: 'common', flavorText: 'The pirates fired every cannon at once.' });
+const seaDraw = card('Plunder the Hold', { ...UR, typeLine: 'Sorcery', oracle: 'Draw three cards.', mv: 3, edhrecRank: 2500, rarity: 'uncommon', flavorText: 'Every pirate dreams of a full hold.' });
 const staples = [
   ...Array.from({ length: 8 }, (_, i) => card(`Staple Bolt ${i}`, { ...UR, typeLine: 'Instant', oracle: KILL, mv: 1, edhrecRank: 20 + i, rarity: 'uncommon' })),
   ...Array.from({ length: 8 }, (_, i) => card(`Staple Draw ${i}`, { ...UR, typeLine: 'Sorcery', oracle: DRAW, mv: 2, edhrecRank: 40 + i, rarity: 'common' })),

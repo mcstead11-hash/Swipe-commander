@@ -18,15 +18,15 @@ const newZap = card('New Zap', kill);
 const newLand = card('New Land', { typeLine: 'Land', oracle: '{T}: Add {G}.', isLand: true });
 seedCards([cmdr, forest, zap, star, bear, newZap, newLand]);
 const full = () => deck({ id: 'full', commanders: ['Cmdr'], cards: [entry('Old Zap'), entry('Star Zap'), entry('Bear'), entry('Forest', 96)], vision: { picks: [], features: [], perfect: ['Star Zap'] } });
-const cuts = (c: typeof newZap) => cutsFor(c, full(), cutOrder(full(), deckStats(full()), baseline, new Map())).map((x) => x.card.name);
+const cuts = (c: typeof newZap) => cutsFor(c, full(), cutOrder(full(), deckStats(full()), baseline, new Map()), { stats: deckStats(full()), baseline }).map((x) => x.card.name);
 const get = () => useStore.getState().decks.find((d) => d.id === 'full')!;
 const size = () => get().commanders.length + get().cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0);
 
 describe('New cards for a deck that is not open', () => {
   beforeEach(() => useStore.setState({ decks: [full(), deck({ id: 'open' })], currentDeckId: 'open', settings }));
 
-  it('suggests a cut that does the same job first, never a star pick, and a land for a land', () => {
-    expect(cuts(newZap)).toEqual(['Old Zap', 'Bear']);
+  it('short on removal: the weakest card goes, and never a star pick, and a land for a land', () => {
+    expect(cuts(newZap)).toEqual(['Bear', 'Old Zap']);
     expect(cuts(newLand)).toEqual(['Forest']);
   });
 

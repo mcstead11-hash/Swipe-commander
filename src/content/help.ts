@@ -20,6 +20,7 @@ export const HELP: HelpSection[] = [
     title: 'Suggestions',
     items: [
       { q: 'Where do the cards come from?', a: 'EDHREC play data, Scryfall card tags and Commander Spellbook combos, blended and re-ranked after every swipe.' },
+      { q: 'How does it decide if a card is good?', a: 'Mostly from the card itself: what it does for its mana, how often, and whether your deck has the cards it needs. How much it\'s played on EDHREC is the smaller part. Open any card to see its Quality and Fit.' },
       { q: 'Why does the feed start with odd cards instead of staples?', a: 'It leads with cards that make your deck yours. Ramp, removal and draw phase in once the theme has a base.' },
       { q: 'Can I swipe just one kind of card?', a: 'Yes. On Stats, tap a role like Ramp or a card type like Creatures, then the Swipe button.' },
       { q: 'Can I see the mana curve for just some card types?', a: 'Yes. On Stats, tap types like Creatures and Artifacts above the Mana Curve. Each gets its own color in the columns. Tap a column for its cards.' },

@@ -47,6 +47,7 @@ export const tuning = {
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
     'lookingFor.found': 0.5, // found by a text search built from a 🎯 card
     'lookingFor.otag': 3, // shares a Scryfall otag with a 🎯 card (found by an otag search)
+    cardQuality: 0, // the Quality grade itself (engine/quality.ts), used by Upgrade's power up / down
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
@@ -330,12 +331,12 @@ export const tuning = {
       roles: ['removal', 'wipe', 'draw', 'ramp', 'gyhate', 'counter'], // in this order; counterspells only in blue control decks
       options: 3, // cards per round
       minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
-      // Which cards a round shows: widely played staples first, fit with the deck as a tiebreak.
+      // Which cards a round shows: proven staples first (half play rate, half the Quality grade), fit with the deck as a tiebreak.
       // popularity = max(EDHREC inclusion for this commander / inclusionFull, overall EDHREC rank on a log scale to rankFloor).
       // minPopularityBySpice: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
       // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
       // themeFit: boost for staples that also fit your vision/goal/mechanics (only among cards that clear the bar).
-      staple: { conditional: 0.5, popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
+      staple: { conditional: 0.5, popularity: 1, quality: 1, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
         mvFrom: { ramp: 3, gyhate: 3, default: 4 } as Record<string, number>, mvOverMax: 2,
         // The popularity bar loosens as spice rises, so deep cuts can show at 4 and 5 (the mana bar stays).
         minPopularityBySpice: { 1: 0.35, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number> },
@@ -491,7 +492,10 @@ export const tuning = {
     on: true,
     roleKeep: 0.35, // added to a card's keep score for each role the deck is at or under its target on (cutting it opens a gap)
     starKeep: 2, // star picks (★ perfect fit) come last
-    noFit: 0.6, // Fit gate used when the deck has no themes yet
+    roleFit: 5, // ramp, removal, draw and the like count as at least this much Fit: they do their job in any deck
+    sameJob: 0.25, // swaps: when the deck has enough of the new card's job, cards doing that job move up this much
+    fillsGap: 0.15, // swaps: a new card that fills a role the deck is short on is worth this much more
+    clearGain: 0.06, // swaps: the new card has to beat the cut by this much (0-1) to call it an upgrade
     basicKeep: -0.5, // keep score of a basic land when the deck has more lands than it needs (extra basics are the easiest cut)
     nonbasicKeep: 0.25, // nonbasic land floor (plus its play rate) when there are extra lands
     landKeep: 1.7, // added to every land when the deck isn't over its land target, so spells come up first
@@ -642,8 +646,9 @@ export const tuning = {
   },
 
   /* ---------- Two grades per card: Quality and Fit (engine/quality.ts) ----------
-   * Quality (0-10): is it a good card? How widely it's played (EDHREC rank overall, share of this
-   * commander's decks, share of the matching theme page's decks, your favorite decks), then compared
+   * Quality (0-10): is it a good card? Mostly what its text does for its mana and whether this deck has
+   * the cards it needs (config/strength.ts, Matt 2026-12-23), with how widely it's played (EDHREC, your
+   * favorite decks) as the smaller share (strength.playShare), then compared
    * with cards that do the same job (same theme or role) at about the same mana value.
    * Fit (0-10): does it do what this deck is about? Its themes against your goal, vision and the
    * themes you keep picking: a real payoff or engine scores high, a passing mention low.
@@ -662,8 +667,8 @@ export const tuning = {
     themeInclusionFull: 0.3, // same for the matching EDHREC theme page
     favoriteFull: 0.5, // same for your favorite decks
     // Compared with peers: cards in the pool that share a job (a defining theme, a role, a tribe it cares
-    // about) within mvWindow mana. Percentile of popularity among them, best job counts.
-    relativeShare: 0.35, // Quality = 10 × ((1 - relativeShare) × popularity + relativeShare × percentile)
+    // about) within mvWindow mana. Percentile of merit among them, best job counts.
+    relativeShare: 0.35, // Quality = 10 × ((1 - relativeShare) × merit + relativeShare × percentile)
     mvWindow: 1,
     minPeers: 6, // fewer peers than this: no comparison (percentile = its own popularity)
     gameChangerMin: 8, // a Game Changer is at least this good
@@ -692,7 +697,7 @@ export const tuning = {
     },
     // Swipe learning blames the weaker grade.
     learning: {
-      goodQuality: 7, // a no on a card at least this good that's on theme is a mild "not this theme right now"
+      goodQuality: 6, // a no on a card at least this good that's on theme is a mild "not this theme right now"
       onTheme: 5, // Fit at or above this = on one of your themes
       qualityNoThemeShare: 0.1, // a no blamed on quality pushes the card's themes down only this much (of a normal no)
       softNoThemeShare: 0.5, // a no on a good, on-theme card: half a push (a few in a row and the theme does drop)
@@ -702,7 +707,7 @@ export const tuning = {
       maxRaise: 3, // learned bar change per theme stays within [-maxLower, +maxRaise]
       maxLower: 1.5,
     },
-    signpostWeight: 1.5, // signpost rounds: (popularity - 0.5) × this, so a theme's flag-bearer is a good card
+    signpostWeight: 1.5, // signpost rounds: (merit - 0.5) × this, so a theme's flag-bearer is a good card
   },
 
   /* ---------- Payoffs vs enablers, per theme (engine/themeBalance.ts) ----------
@@ -1177,8 +1182,8 @@ export const tuning = {
     budgetMaxShare: 0.8, // Cut cost: the add must cost at most this share of the cut (and have a known price)
   },
   upgradeGoals: {
-    powerUp: { label: 'Power up', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
-    powerDown: { label: 'Power down', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
+    powerUp: { label: 'Power up', weights: { cardQuality: 6, 'edhrec.inclusion': 1.5, 'scryfall.popularity': 0.5, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
+    powerDown: { label: 'Power down', weights: { cardQuality: -2, 'edhrec.inclusion': -0.5, 'scryfall.popularity': -0.5, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
     budget: { label: 'Cut cost', weights: { nearBudget: -4 }, cutBias: 'priciest' },
     theme: { label: 'Theme shift', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
     // Free text ("more removal", "lean into sacrifice"...): parsed like the deck goal, steers via vision features.

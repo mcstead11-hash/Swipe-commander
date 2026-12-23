@@ -188,6 +188,7 @@ export function trimCard(c: any): Card {
     artist: c.artist ?? front.artist ?? undefined,
     power: c.power ?? front.power ?? undefined,
     toughness: c.toughness ?? front.toughness ?? undefined,
+    released: c.reprint === false ? c.released_at || undefined : undefined,
   };
 }
 

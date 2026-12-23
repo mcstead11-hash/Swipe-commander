@@ -634,6 +634,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   // Quality and Fit: a card has to clear both (tuning.quality).
   const grades = card.isLand ? undefined : gradeCard(card, cand, ctx.deck, signals, ctx.peers);
+  if (grades && w.cardQuality) signals.cardQuality = grades.quality / 10;
   if (grades && similarTo && grades.fitLevel === 'similar') grades.similarTo = similarTo;
   const gated = tuning.quality.on && !!grades;
   const roleCard = roles.some((r) => tuning.phasing.stapleRoles.includes(r));
