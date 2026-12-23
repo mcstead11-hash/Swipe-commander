@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { analyze, curveByType, TYPES, typePlural, type Level } from '../engine/analytics';
 import { fmt, colorName, needsCleanWipe } from '../engine/stats';
-import { ManaCost, ManaSymbol } from './Mana';
+import { CardList } from './CardList';
+import { ManaSymbol } from './Mana';
 import { tuning } from '../config/tuning';
 import { cached } from '../data/cards';
 import type { Card } from '../data/types';
@@ -28,20 +29,6 @@ export function Bar({ have, want, label, right, overOk }: { have: number; want: 
 const LEVEL: Record<Level, string> = { light: 'Light', ok: '', heavy: 'Heavy' };
 const typeColor = (label: string) => ({ '--type': `var(--type-${label.toLowerCase()})` }) as React.CSSProperties;
 const INTERACTION_WORD: Record<string, string> = { removal: 'removal', wipe: 'mass interaction', counter: 'counters' };
-
-function CardList({ cards, onOpen, empty = 'None yet', dim }: { cards: Card[]; onOpen: (n: string) => void; empty?: string; dim?: readonly string[] }) {
-  if (!cards.length) return <p className="muted small stats-empty">{empty}</p>;
-  return (
-    <ul className="deck-list stats-list">
-      {cards.map((c) => (
-        <li key={c.name} className={'deck-row' + (dim?.includes(c.name) ? ' conditional' : '')} onClick={() => onOpen(c.name)}>
-          <span className="name">{c.name}{dim?.includes(c.name) && <span className="cond-tag">Conditional</span>}</span>
-          <ManaCost cost={c.manaCost} />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** Stats tab: role counts vs. your typical decks, curve, colors, types and themes. Tap anything to see its cards. */
 export function StatsView() {
