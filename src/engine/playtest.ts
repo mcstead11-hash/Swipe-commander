@@ -16,6 +16,8 @@ export interface PtCard {
   commander?: boolean;
   /** Newly drawn this turn (highlighted in hand). */
   fresh?: boolean;
+  /** Played as its back face (a spell // land card played as the land). */
+  back?: boolean;
 }
 
 export interface PtState {
@@ -71,19 +73,20 @@ export function mulligan(s: PtState, rand: () => number = Math.random): PtState 
   return { ...draw({ ...s, cards: [...others, ...lib] }, 7, false), mulligans: m, toBottom: Math.max(0, m - 1) };
 }
 
-/** Keep the hand: the picked cards go to the bottom (as many as mulligans taken), and turn 1 starts. */
+/** Keep the hand: the picked cards go to the bottom (as many as mulligans taken), and turn 1 starts with its draw
+ *  (in multiplayer nobody skips the first draw, rule 103.8c). */
 export function keep(s: PtState, bottom: number[] = []): PtState {
   if (s.turn > 0 || bottom.length !== s.toBottom) return s;
   let out = s;
   for (const uid of bottom) out = move(out, uid, 'library', 'bottom');
-  return { ...out, turn: 1, toBottom: 0, log: [`Kept ${7 - s.toBottom}`] };
+  return draw({ ...out, turn: 1, toBottom: 0, log: [`Kept ${7 - s.toBottom}`] });
 }
 
 /** Move a card. Library moves go to the top unless `bottom`. A commander sent home raises its tax. */
 export function move(s: PtState, uid: number, to: Zone, where: 'top' | 'bottom' = 'top'): PtState {
   const c = s.cards.find((x) => x.uid === uid);
   if (!c) return s;
-  const moved: PtCard = { ...c, zone: to, tapped: false, fresh: false };
+  const moved: PtCard = { ...c, zone: to, tapped: false, fresh: false, back: false };
   const rest = s.cards.filter((x) => x.uid !== uid);
   let cards: PtCard[];
   if (to === 'library') {
@@ -94,6 +97,15 @@ export function move(s: PtState, uid: number, to: Zone, where: 'top' | 'bottom' 
   } else cards = [...rest, moved];
   const tax = c.commander && to === 'command' && c.zone !== 'command' ? { ...s.tax, [c.name]: (s.tax[c.name] || 0) + 1 } : s.tax;
   return { ...s, cards, tax };
+}
+
+/** Where a card goes when played: instants and sorceries resolve to the graveyard, everything else stays. */
+export const playZone = (typeLine = ''): Zone => (/\b(Instant|Sorcery)\b/.test(typeLine.split(' // ')[0]) ? 'graveyard' : 'battlefield');
+
+/** Play a card from anywhere. `asLand` plays a spell // land card as its land side. */
+export function play(s: PtState, uid: number, typeLine = '', asLand = false): PtState {
+  const out = move(s, uid, asLand ? 'battlefield' : playZone(typeLine));
+  return asLand ? { ...out, cards: out.cards.map((c) => (c.uid === uid ? { ...c, back: true } : c)) } : out;
 }
 
 /** Commander tax in mana for the next cast. */
