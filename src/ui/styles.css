@@ -220,7 +220,7 @@ textarea.input { resize: vertical; }
 .notes li { background: var(--panel); border-left: 3px solid var(--accent); padding: 8px 10px; margin: 6px 0; border-radius: 4px 10px 10px 4px; font-size: 14px; }
 .bracket-status { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel); font-size: 14px; }
 .bracket-status.over { border: 1px solid var(--maybe); }
-.curve { display: flex; gap: 6px; height: 130px; align-items: flex-end; }
+.curve { display: flex; gap: 6px; height: 160px; align-items: flex-end; }
 .curve-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
 .curve-bars { flex: 1; width: 100%; position: relative; }
 .curve-bar, .curve-target { position: absolute; bottom: 0; left: 15%; right: 15%; border-radius: 4px 4px 0 0; }
@@ -340,7 +340,7 @@ select.input { appearance: none; }
 .notes li { background: var(--panel); border-left: 3px solid var(--accent); padding: 8px 10px; margin: 6px 0; border-radius: 4px 10px 10px 4px; font-size: 14px; }
 .bracket-status { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--panel); font-size: 14px; }
 .bracket-status.over { border: 1px solid var(--maybe); }
-.curve { display: flex; gap: 6px; height: 130px; align-items: flex-end; }
+.curve { display: flex; gap: 6px; height: 160px; align-items: flex-end; }
 .curve-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
 .curve-bars { flex: 1; width: 100%; position: relative; }
 .curve-bar, .curve-target { position: absolute; bottom: 0; left: 15%; right: 15%; border-radius: 4px 4px 0 0; }
@@ -676,6 +676,16 @@ button.cut-strip { width: calc(100% - 32px); border: 0; color: inherit; font: in
 .level.heavy { background: rgba(106,168,255,.15); color: var(--maybe); }
 button.curve-col { padding: 0; border-radius: 6px; }
 button.curve-col.on { background: var(--panel); }
+/* Curve by card type. Colors are checked for color-blind safety in the stack's order (STACK in engine/analytics.ts); keep the two in step. */
+:root { --type-battle: #e76624; --type-creature: #2370cd; --type-planeswalker: #00a888; --type-artifact: #d28e05; --type-enchantment: #9887ef; --type-instant: #0aac23; --type-sorcery: #e24d8b; }
+.curve-types { margin-bottom: 12px; }
+.curve-types .chip { margin: 0; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--hairline); }
+.curve-types .chip.picked { border-color: var(--type); background: color-mix(in srgb, var(--type) 24%, var(--panel-2)); }
+.swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--type); opacity: .55; }
+.picked .swatch { opacity: 1; }
+.curve-bar.rest { background: var(--panel-2); opacity: 1; }
+.curve-stack { position: absolute; bottom: 0; left: 15%; right: 15%; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
+.curve-part { flex: 1 1 0; min-height: 0; background: var(--type); color: #110c0a; font-size: 11px; font-weight: 700; line-height: 1; display: grid; place-items: center; overflow: hidden; }
 
 /* ───────── Polish layer: one visual system on top of the base styles ───────── */
 body { background: radial-gradient(120% 60% at 50% -10%, var(--glow), transparent 60%) fixed, var(--bg); }

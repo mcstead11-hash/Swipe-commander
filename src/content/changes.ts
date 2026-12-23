@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-23', date: 'December 23, 2026', title: 'Swipe One Card Type',
     items: [
       'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
+      'The mana curve on Stats splits by card type: tap the types you want and the columns stack by color.',
     ],
   },
   {

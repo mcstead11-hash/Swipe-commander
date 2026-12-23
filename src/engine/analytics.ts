@@ -69,6 +69,37 @@ export function cardTypes(nonland: Card[], unique: Card[] = [...new Map(nonland.
 /** The Deck tab's type chips: same numbers as Stats' Card types. */
 export const deckTypeCounts = (deck: Deck) => cardTypes(spells(deck));
 
+/** Bottom to top in a curve column. A card with two picked types counts once, as the first one here. */
+const STACK = ['Battle', 'Creature', 'Planeswalker', 'Artifact', 'Enchantment', 'Instant', 'Sorcery'];
+
+export interface TypeCurve {
+  stacks: { label: string; counts: number[] }[]; // one per picked type, bottom to top; index = mana value, 6 = 6+
+  counts: number[]; // all picked types together, each card once
+  cards: Card[][];
+  avgMv: number;
+  shared: [string, string][]; // [counted as, also a]: picked types that some cards share
+}
+
+/** The mana curve of just these card types, split into one stack per type (Stats > Mana Curve toggles). */
+export function curveByType(deck: Deck, picked: string[]): TypeCurve {
+  const zero = () => Array<number>(7).fill(0);
+  const stacks = STACK.filter((t) => picked.includes(t)).map((label) => ({ label, counts: zero() }));
+  const counts = zero(), cards: Card[][] = zero().map(() => []), shared = new Map<string, [string, string]>();
+  let mv = 0;
+  for (const c of spells(deck).sort(byMv)) {
+    const [own, ...rest] = stacks.filter((s) => hasType(c, s.label));
+    if (!own) continue;
+    const at = Math.min(6, Math.round(c.mv));
+    own.counts[at]++;
+    counts[at]++;
+    mv += c.mv;
+    if (!cards[at].includes(c)) cards[at].push(c);
+    for (const r of rest) shared.set(own.label + r.label, [own.label, r.label]);
+  }
+  const n = counts.reduce((s, x) => s + x, 0);
+  return { stacks, counts, cards, avgMv: n ? mv / n : 0, shared: [...shared.values()] };
+}
+
 export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats: DeckStats = deckStats(deck)): Analytics {
   const t = targets(baseline, stats, identity);
   const nonland = spells(deck);
