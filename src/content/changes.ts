@@ -11,6 +11,7 @@ export const CHANGES: Release[] = [
     items: [
       'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
       'The mana curve on Stats splits by card type: tap the types you want and the columns stack by color.',
+      'The finished-deck reveal has a real game plan: what your deck does, how it wins, and the cards behind each part.',
     ],
   },
   {

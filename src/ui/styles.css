@@ -1713,7 +1713,10 @@ button.combo-pill:active { transform: scale(.96); }
 .reveal-headline { font-family: var(--display); font-size: 20px; line-height: 1.25; margin: 2px 0 8px; }
 .reveal-steps, .reveal-lines { list-style: none; margin: 0 0 8px; padding: 0; }
 .reveal-steps li, .reveal-lines li { padding: 3px 0; }
-.reveal-steps b { display: inline-block; min-width: 54px; color: var(--accent); font-weight: 600; }
+.reveal-steps li { display: flex; gap: 8px; padding: 4px 0; }
+.reveal-steps b { flex: none; width: 54px; color: var(--accent); font-weight: 600; }
+.reveal-steps b.again { opacity: 0; }
+.reveal-steps li .small { display: block; margin-top: 1px; }
 .reveal-lines li::before { content: '·'; color: var(--accent); margin-right: 8px; font-weight: 700; }
 .reveal-themes { display: flex; flex-wrap: wrap; gap: 6px; }
 .reveal-chip { padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #ffd2b8; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
