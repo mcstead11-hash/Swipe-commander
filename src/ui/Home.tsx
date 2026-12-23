@@ -14,7 +14,7 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { GetStarted } from './GetStarted';
 import { showGetStarted } from '../engine/intro';
-import { ReturnPills } from './Returns';
+import { NewCardsBar } from './Returns';
 import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
@@ -54,7 +54,7 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview', swipeNew?: string[]) => void }) {
+export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
@@ -85,11 +85,11 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
         <span className="deck-meta">
           {size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
-          <ReturnPills deck={d} onOpen={(names) => onOpen(d.id, size >= 100, 'overview', names)} />
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
       {deleteX(d)}
+      <NewCardsBar deck={d} onOpen={() => onOpen(d.id, size >= 100, 'overview')} />
     </li>
   );
 
@@ -119,8 +119,8 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
               <span className="deck-count">{resume.size}/100</span>
               <span className="deck-progress"><span style={{ width: `${resume.size}%` }} /></span>
               <Pills d={resume.d} />
-              <ReturnPills deck={resume.d} onOpen={(names) => onOpen(resume.d.id, false, 'overview', names)} />
             </span>
+            <NewCardsBar deck={resume.d} onOpen={() => onOpen(resume.d.id, false, 'overview')} />
             <button className="btn hm-go" onClick={(e) => { e.stopPropagation(); onOpen(resume.d.id, false); }}>
               {resume.d.mode === 'upgrade' ? 'Keep Upgrading' : 'Keep Swiping'}<Icon name="chevron" size={18} />
             </button>

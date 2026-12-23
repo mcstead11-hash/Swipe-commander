@@ -508,7 +508,8 @@ export const tuning = {
     deckThemeShare: 0.08, // a theme the deck's own cards lean on: at least this share of its main cards...
     deckThemeMin: 3, // ...and at least this many cards
     deckOtags: 6, // most otag themes asked about per deck (one Scryfall search)
-    freshMax: 12, // new cards listed per deck at most
+    freshKeep: 60, // fitting new cards remembered per deck, so the queue doesn't end while more fit
+    freshMax: 12, // new cards pictured on Overview at most; the sheet goes through all of them
     dropShare: 0.15, // a price drop is at least this share of the highest price seen...
     dropMin: 0.5, // ...and at least this much money (in your currency)
     dropWindowDays: 60, // the highest price is looked for this far back
@@ -1043,7 +1044,8 @@ export const tuning = {
     rerankSliceMs: 6, // ...in slices this long, handing the screen back in between so a drag never stutters
     rerankPatienceMs: 1500, // out of date this long (prices and tags still arriving after a deck opens), a newer change no longer restarts the re-rank: it finishes first (ui/rerank.ts)
     reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
-    typeFillBelow: 20, // a card-type feed (Stats > Card Types) that opens with fewer cards than this searches Scryfall for more of that type
+    typeFillBelow: 20, // a card-type feed (Stats > Card Types) with fewer cards left than this searches Scryfall for more of that type
+    typeFillPages: 4, // ...looking through at most this many result pages at a time (the first ones are often all in the pool already)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,

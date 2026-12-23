@@ -1,12 +1,13 @@
 import { tuning } from '../config/tuning';
-import type { Baseline, Card, Deck } from '../data/types';
+import type { Baseline, Card, Deck, DeckCard } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { cached, isBasic } from '../data/cards';
 import { gradeCard, gradeWords, blameFor, type Grades, type PeerIndex } from './quality';
 import { rolesOf } from './roles';
 import { targets, landTarget, fmt, type DeckStats } from './stats';
 import { popularityOf } from './staples';
-import { isStarPick } from './swipe';
+import { isStarPick, unstarVision } from './swipe';
+import { canHaveMany } from './copies';
 
 /**
  * Cut mode: once a deck is over 100, the Swipe tab shows the deck's own cards, the ones most worth
@@ -73,3 +74,29 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
 }
 
 const roleLabel = (key: string) => tuning.roles.find((r) => r.key === key)?.label || key;
+
+/** Takes one card out of the main deck, to the Maybe Deck (one copy of a basic is simply removed). On the undo list. */
+export function cutFrom(d: Deck, name: string): Deck {
+  const dc = d.cards.find((c) => c.name === name && c.board === 'main');
+  if (!dc) return d;
+  const card = cached(name);
+  const many = !!card && canHaveMany(card);
+  let cards: DeckCard[];
+  let toMaybe = false;
+  if (many && dc.qty > 1) cards = d.cards.map((c) => (c === dc ? { ...c, qty: c.qty - 1 } : c));
+  else if (many || d.cards.some((c) => c.name === name && c.board === 'maybe')) cards = d.cards.filter((c) => c !== dc);
+  else { cards = d.cards.map((c) => (c === dc ? { ...c, board: 'maybe' as const } : c)); toMaybe = true; }
+  const vision = unstarVision(d.vision, name);
+  return { ...d, cards, vision, history: [...d.history, { kind: 'cut', name, before: dc, toMaybe, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }] };
+}
+
+/**
+ * What to take out for `card` when the deck is full: weakest cards first (cutOrder), ones doing the same job ahead
+ * of the rest. A land makes room among the lands, a spell among the spells. Star picks are never offered.
+ */
+export function cutsFor(card: Card, deck: Deck, order: CutPick[], max = tuning.upgrade.cutOptions): CutPick[] {
+  const roles = rolesOf(card);
+  const fits = order.filter((c) => c.card.isLand === card.isLand && c.card.name !== card.name && !isStarPick(deck, c.card.name));
+  const same = card.isLand ? [] : fits.filter((c) => rolesOf(c.card).some((r) => roles.includes(r)));
+  return [...same, ...fits.filter((c) => !same.includes(c))].slice(0, max);
+}
