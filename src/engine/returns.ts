@@ -119,13 +119,13 @@ export function priceDrop(rows: PriceRow[], cur: Currency): { was: number; now: 
   return { was, now, day: top[0] };
 }
 
-/** Cards you want but don't have in the 100 yet: Maybe pile, Sideboard, and (with a collection) deck cards you don't own. */
+/** Cards you want but don't have in the 100 yet: Maybe pile (minus ones you later said no to), Sideboard, and (with a collection) deck cards you don't own. */
 export function wantedCards(deck: Deck, collection: string[] | null): { name: string; board: Board }[] {
   const owned = collection?.length ? new Set(collection.map(norm)) : null;
   const out: { name: string; board: Board }[] = [];
   const seen = new Set<string>();
   for (const c of deck.cards) {
-    if (seen.has(c.name) || isBasic(c.name)) continue;
+    if (seen.has(c.name) || isBasic(c.name) || (c.board === 'maybe' && c.passed)) continue;
     if (c.board === 'main' && (!owned || owned.has(norm(c.name)))) continue;
     seen.add(c.name);
     out.push({ name: c.name, board: c.board });

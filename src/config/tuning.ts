@@ -940,7 +940,7 @@ export const tuning = {
    * Once `slotsLeft` or fewer spell (nonland) slots are open, the main swipe feed starts mixing in cards from the
    * deck's Maybe pile, about `share` of the time (rolled per swipe position, so Undo lands on the same answer).
    * Best-scoring Maybe cards come first. Each Maybe card comes back once: right adds it, Maybe leaves it in the pile,
-   * left takes it out of the Maybe pile (an ordinary skip from then on). Build decks only (not Upgrade or Cut mode).
+   * left leaves it there too, marked as passed (only the Deck tab takes cards out of the pile). Build decks only (not Upgrade or Cut mode).
    * Colors, budget, concept and companion rules still apply. Off = slotsLeft 0.
    */
   maybeFeed: {

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { deckStats } from '../src/engine/stats';
 import { maybeShare, maybeCandidates, spellSlotsLeft } from '../src/engine/maybeFeed';
+import { wantedCards } from '../src/engine/returns';
 import { swipeDeck } from '../src/engine/swipe';
 import { spiceLevel } from '../src/engine/score';
 import { useStore } from '../src/state/store';
@@ -51,9 +52,11 @@ describe('Maybe cards come back near the end', () => {
     // Right: into the deck, out of the pile.
     const right = swipeDeck(up, settings, 'Maybe B', 'right').deck;
     expect(right.cards.filter((c) => c.name === 'Maybe B').map((c) => c.board)).toEqual(['main']);
-    // Left: out of the Maybe pile.
+    // Left: stays in the pile as a card you considered, but isn't offered again, even once the swipe leaves the history.
     const left = swipeDeck(right, settings, 'Maybe C', 'left').deck;
-    expect(left.cards.some((c) => c.name === 'Maybe C')).toBe(false);
+    expect(left.cards.filter((c) => c.name === 'Maybe C').map((c) => [c.board, c.passed])).toEqual([['maybe', true]]);
+    expect(maybeCandidates({ ...left, history: [], skips: {}, skipped: [] }, deckStats(left), id).map((c) => c.name)).not.toContain('Maybe C');
+    expect(wantedCards(left, null).map((w) => w.name)).not.toContain('Maybe C');
     expect(maybeCandidates(left, deckStats(left), id)).toEqual([]);
   });
 
@@ -76,6 +79,12 @@ describe('Maybe cards come back near the end', () => {
     const get = () => useStore.getState().decks.find((x) => x.id === d.id)!;
     const boards = (n: string) => get().cards.filter((c) => c.name === n).map((c) => c.board);
     s.swipe('Maybe A', 'left');
+    expect(boards('Maybe A')).toEqual(['maybe']);
+    s.undo();
+    expect(boards('Maybe A')).toEqual(['maybe']);
+    expect(get().cards.find((c) => c.name === 'Maybe A')!.passed).toBeUndefined();
+    // Only taking it out by hand empties the pile, and that undoes too.
+    s.removeCard('Maybe A', 'maybe');
     expect(boards('Maybe A')).toEqual([]);
     s.undo();
     expect(boards('Maybe A')).toEqual(['maybe']);

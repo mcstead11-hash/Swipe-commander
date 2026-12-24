@@ -38,7 +38,7 @@ export function maybeResting(deck: Deck, name: string): boolean {
 }
 
 /**
- * Maybe pile cards that can come back now: not also in the main deck, not brought back before, not just put there, and still
+ * Maybe pile cards that can come back now: not also in the main deck, not brought back before or said no to, not just put there, and still
  * allowed by the deck's rules (colors, budget, concept, companion). Pile order.
  */
 export function maybeCandidates(deck: Deck, stats: DeckStats, identity: string[]): Card[] {
@@ -47,7 +47,7 @@ export function maybeCandidates(deck: Deck, stats: DeckStats, identity: string[]
   // Cards you cut (Cut mode, Upgrade cuts) went to the pile on purpose: don't offer them straight back.
   const cut = new Set(deck.history.filter((a) => a.kind === 'cut').map((a) => a.name));
   for (const dc of deck.cards) {
-    if (dc.board !== 'maybe' || main.has(dc.name) || cut.has(dc.name) || maybeReviewed(deck, dc.name) || maybeResting(deck, dc.name)) continue;
+    if (dc.board !== 'maybe' || dc.passed || main.has(dc.name) || cut.has(dc.name) || maybeReviewed(deck, dc.name) || maybeResting(deck, dc.name)) continue;
     const card = cached(dc.name);
     if (!card) continue;
     // Judge it as if it weren't in the pile (otherwise it's "in deck").

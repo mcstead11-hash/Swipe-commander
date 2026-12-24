@@ -588,7 +588,7 @@ export const useStore = create<Store>((set, get) => {
         const vision = board === 'maybe' ? unstarVision(d.vision, name) : d.vision;
         return {
           ...d, vision,
-          cards: d.cards.map((c) => (c === dc ? { ...c, board } : c)),
+          cards: d.cards.map((c) => (c === dc ? { ...c, board, passed: undefined } : c)), // moving it by hand is a fresh decision
           history: [...d.history, { kind: 'board', name, from: dc.board, to: board, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }],
         };
       });
@@ -662,7 +662,11 @@ export const useStore = create<Store>((set, get) => {
         }
         else cards = cards.filter((c) => c.name !== last.name);
         // A Maybe card brought back near the end goes back to the Maybe pile as it was.
-        if (last.maybeBefore) cards = [...cards.filter((c) => c.name !== last.name), last.maybeBefore];
+        if (last.maybeBefore) {
+          const was = last.maybeBefore;
+          cards = cards.some((c) => c.name === was.name && c.board === 'maybe') // a no left it in the pile
+            ? cards.map((c) => (c.name === was.name && c.board === 'maybe' ? was : c)) : [...cards, was];
+        }
         if (last.prevReject !== undefined) settings.rejected = restoreReject(settings.rejected, last.name, last.prevReject);
         if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
       } else if (last.kind === 'add') {

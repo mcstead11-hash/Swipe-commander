@@ -131,9 +131,18 @@ function MoveBtn({ to, onMove }: { to: 'main' | 'maybe'; onMove: () => void }) {
   );
 }
 
-type CardHandlers = { onTap: () => void; onLong?: () => void; onMove?: () => void };
+/** One-tap remove from the Maybe Deck. */
+function DropBtn({ name, onDrop }: { name: string; onDrop: () => void }) {
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <button className="move-btn drop" onPointerDown={stop} onPointerUp={stop} onPointerMove={stop}
+      onClick={(e) => { e.stopPropagation(); onDrop(); }} aria-label={`Remove ${name} from the Maybe Deck`} title="Remove from the Maybe Deck">✕</button>
+  );
+}
 
-function Row({ dc, star, onTap, onLong, onHover, onMove }: CardHandlers & { dc: DeckCard; star?: boolean; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
+type CardHandlers = { onTap: () => void; onLong?: () => void; onMove?: () => void; onDrop?: () => void };
+
+function Row({ dc, star, onTap, onLong, onHover, onMove, onDrop }: CardHandlers & { dc: DeckCard; star?: boolean; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
   const card = cached(dc.name);
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
@@ -144,12 +153,13 @@ function Row({ dc, star, onTap, onLong, onHover, onMove }: CardHandlers & { dc: 
       {!!dc.tags?.length && <span className="row-tags">{dc.tags.slice(0, 2).map((t) => <span key={t} className="utag rt">{t}</span>)}</span>}
       {card && <ManaCost cost={card.manaCost} />}
       {onMove && <MoveBtn to={dc.board === 'main' ? 'maybe' : 'main'} onMove={onMove} />}
+      {onDrop && <DropBtn name={dc.name} onDrop={onDrop} />}
     </li>
   );
 }
 
 /** Full card image, for the Grid and Stacks views. */
-function Tile({ dc, star, onTap, onLong, onMove, className }: CardHandlers & { dc: DeckCard; star?: boolean; className: string }) {
+function Tile({ dc, star, onTap, onLong, onMove, onDrop, className }: CardHandlers & { dc: DeckCard; star?: boolean; className: string }) {
   const raw = cached(dc.name);
   const card = raw && shown(raw);
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
@@ -158,7 +168,7 @@ function Tile({ dc, star, onTap, onLong, onMove, className }: CardHandlers & { d
       <Pic src={card?.images[0]} alt={dc.name} loading="lazy" decoding="async" draggable={false} fallback={<span className="sc-fallback">{dc.name}</span>} />
       {dc.qty > 1 && <span className="sc-qty">{dc.qty}×</span>}
       {star && <span className="sc-star"><StarMark /></span>}
-      {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'main' ? 'maybe' : 'main'} onMove={onMove} /></span>}
+      {onMove && <span className="sc-move"><MoveBtn to={dc.board === 'main' ? 'maybe' : 'main'} onMove={onMove} />{onDrop && <DropBtn name={dc.name} onDrop={onDrop} />}</span>}
     </li>
   );
 }
@@ -263,7 +273,8 @@ export function DeckView() {
   const arts = deck.commanders.map((n) => artOf(cached(n))).filter(Boolean) as string[];
   const last = deck.history[deck.history.length - 1];
   const handlers = (dc: DeckCard): CardHandlers =>
-    ({ onTap: () => setOpen(dc.name, dc.board), onLong: () => setSwap(dc.name), onMove: dc.board !== 'main' || canHover ? () => toggle(dc) : undefined });
+    ({ onTap: () => setOpen(dc.name, dc.board), onLong: () => setSwap(dc.name), onMove: dc.board !== 'main' || canHover ? () => toggle(dc) : undefined,
+      onDrop: dc.board === 'maybe' ? () => { setHover(null); removeCard(dc.name, 'maybe'); } : undefined });
   const partnerOf = open && deck.commanders.length > 1 && deck.commanders.includes(open) ? deck.commanders.find((n) => n !== open) : undefined;
 
   const companionWarning = (() => {
@@ -312,6 +323,7 @@ export function DeckView() {
           ? <ul className={'deck-list' + (extra ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
           : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
         {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{narrowed ? 'No matches.' : 'Maybe cards land here.'}</p>}
+        {!shut && extra === 'maybe-deck' && last?.kind === 'remove' && last.card.board === 'maybe' && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
       </section>
     );
   };
@@ -380,7 +392,7 @@ export function DeckView() {
       {copied && <p className="deck-note small" role="status">✓ Copied. Paste it into {siteLabel}.</p>}
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
       {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
-      {last?.kind === 'remove' && last.card.qty > 1 && <button className="link small deck-note" onClick={undo}>Undo: put back {last.card.qty} {last.name}</button>}
+      {last?.kind === 'remove' && last.card.qty > 1 && last.card.board !== 'maybe' && <button className="link small deck-note" onClick={undo}>Undo: put back {last.card.qty} {last.name}</button>}
       {last?.kind === 'board' && <button className="link small deck-note" onClick={undo}>Undo: move {last.name} back to {last.from === 'main' ? 'the deck' : last.from === 'side' ? 'the Sideboard' : 'the Maybe Deck'}</button>}
 
       <div className={'deck-groups layout-' + prefs.layout}>
