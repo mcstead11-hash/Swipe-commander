@@ -8,6 +8,7 @@ import {
   PRIMER_MAX, primerParagraphs, readMeta, readMyShare, readProfile, readTiles, shortCount,
   type BrowseSort, type DeckMeta, type DeckTile, type MyShare, type PublicProfile,
 } from '../engine/publicDecks';
+import { setWaiting } from '../engine/autoPublish';
 import { Icon } from './Icons';
 import { SignInSheet, UsernameEditor } from './Account';
 import { useStore } from '../state/store';
@@ -72,7 +73,11 @@ export function PublishPanel({ deck }: { deck: Deck }) {
     setBusy(true);
     try {
       const s = readMyShare(await (await acct()).publishDeck(deck.id, listed, text));
-      if (s) { setMine(s); setPrimer(s.primer ?? ''); updateDeck({ published: s.listed }); }
+      if (s) {
+        setMine(s); setPrimer(s.primer ?? '');
+        // Your choice here is also the deck's Private setting.
+        if (s.listed !== mine.listed) { setWaiting(deck.id, undefined); updateDeck({ published: s.listed, private: s.listed ? undefined : true }); }
+      }
       flash(listed !== mine.listed ? (listed ? 'Published' : 'Unpublished') : 'Saved');
     } catch (e) {
       flash(/username/.test(String(e)) ? 'Pick a username in Profile first.' : 'Couldn’t reach the server. Try again.');

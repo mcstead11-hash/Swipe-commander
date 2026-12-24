@@ -173,6 +173,8 @@ export interface Deck {
   shareId?: string;
   /** Published in Browse and on the owner's @username (the server is the truth; this mirrors it for Home's Public pill). */
   published?: boolean;
+  /** Set to Private by its owner: finishing it doesn't put it in Browse (engine/autoPublish.ts). Share links still work. */
+  private?: boolean;
   revealSeen?: number; // when the finished-deck reveal was shown (engine/reveal.ts), so it shows once per deck
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   /** Deck value by day (engine/collection.ts notePoint), saved while the deck is open. */
