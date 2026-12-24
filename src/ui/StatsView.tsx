@@ -14,6 +14,7 @@ import { themeBalance, type Side } from '../engine/themeBalance';
 import { deckChecks, guidedOn } from '../engine/checks';
 import { BudgetTracker } from './Budget';
 import { ValueSection } from './Value';
+import { OpeningHand } from './OpeningHand';
 
 export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
   const pct = want ? Math.min(100, (have / want) * 100) : 0;
@@ -225,6 +226,8 @@ export function StatsView() {
           <CardList cards={(split?.cards ?? a.curve.cards)[Number(open.slice(3))]} onOpen={setCard} empty="No cards at this mana value" />
         </div>
       )}
+
+      <OpeningHand deck={deck} identity={identity} />
 
       <h5>Colors: pips vs. sources</h5>
       {a.colors.map((c) => (

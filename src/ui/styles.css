@@ -1954,3 +1954,7 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .bulk-acts .btn:disabled { opacity: .4; }
 .bulk-done { width: 100%; margin-top: 16px; }
 .layout-stacks .group-pick, .layout-grid .group-pick { top: -3px; right: 26px; }
+/* Stats > Opening Hand */
+.hand-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.hand-tiles > div { background: var(--panel); border-radius: 12px; padding: 10px 12px; }
+.hand-tiles b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
