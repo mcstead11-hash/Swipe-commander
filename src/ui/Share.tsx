@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, Deck, DeckCard } from '../data/types';
 import type { DeckStats } from '../engine/stats';
 import { cached, getCards, shown } from '../data/cards';
+import { imagesOf, setPrintDeck } from '../data/printings';
 import { halfwayThemes } from '../engine/halfway';
 import { logEvent } from '../engine/events';
 import { exportText, SITE_INFO } from '../engine/importExport';
@@ -218,6 +219,14 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
 
   const main: DeckCard[] = deck.cards.map(([name, qty]) => ({ name, qty, board: 'main', addedBy: 'import' }));
   const groups = groupCards(main, 'type', 'mv');
+  // The builder's chosen printings: pictures only (App clears this when another screen shows).
+  setPrintDeck(deck.prints && {
+    commanders: deck.commanders, companion: deck.companion, cards: main,
+    printings: Object.fromEntries(Object.entries(deck.prints).flatMap(([n, id]) => {
+      const c = cached(n);
+      return c ? [[n, { id, images: imagesOf(id, c.images.length), set: c.set || '', setName: c.setName, rarity: c.rarity || '', scryfallUri: c.scryfallUri, priceUsd: c.priceUsd, priceEur: c.priceEur }]] : [];
+    })),
+  });
   const arts = deck.commanders.map((n) => artOf(cached(n))).filter(Boolean) as string[];
   const cmdr = deck.commanders.join(' + ');
   const openCard = open ? cached(open) : undefined;

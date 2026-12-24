@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draw, inZone, keep, move, mulligan, newGame, nextTurn, play, playZone, taxOf, toggleTap } from '../src/engine/playtest';
+import { addCounters, addTokens, draw, inZone, keep, move, mulligan, newGame, nextTurn, play, playZone, removeTokens, stacks, taxOf, toggleTap } from '../src/engine/playtest';
 
 const pool = Array.from({ length: 99 }, (_, i) => `Card ${i}`);
 let seed = 1;
@@ -65,5 +65,40 @@ describe('Playtester', () => {
     expect(taxOf(s, 'Meren')).toBe(2);
     s = move(move(s, m.uid, 'battlefield'), m.uid, 'command');
     expect(taxOf(s, 'Meren')).toBe(4);
+  });
+});
+
+describe('Playtest tokens and counters', () => {
+  const start = () => keep(newGame(pool, [], rand));
+  it('makes tokens with their own ids, and alike ones share a stack', () => {
+    let s = addTokens(addTokens(start(), { name: 'Goblin', tokenId: 'g' }, 5), { name: 'Treasure', tokenId: 't' });
+    expect(new Set(s.cards.map((c) => c.uid)).size).toBe(s.cards.length);
+    expect(stacks(inZone(s, 'battlefield')).map((t) => t.length)).toEqual([5, 1]);
+    s = toggleTap(s, inZone(s, 'battlefield')[0].uid);
+    expect(stacks(inZone(s, 'battlefield')).map((t) => t.length)).toEqual([1, 4, 1]);
+  });
+  it('never stacks real cards, even with the same name', () => {
+    const card = (uid: number) => ({ uid, name: 'Relentless Rats', zone: 'battlefield' as const });
+    expect(stacks([card(1), card(2)])).toHaveLength(2);
+  });
+  it('drops a token that leaves the battlefield', () => {
+    const s = addTokens(start(), { name: 'Goblin', tokenId: 'g' });
+    const out = move(s, inZone(s, 'battlefield')[0].uid, 'graveyard');
+    expect(inZone(out, 'graveyard')).toHaveLength(0);
+    expect(out.cards).toHaveLength(99);
+  });
+  it('counts +1/+1 into -1/-1, stops other counters at zero, and clears them when a card leaves', () => {
+    let s = start();
+    const { uid } = inZone(s, 'hand')[0];
+    s = play(s, uid, 'Legendary Planeswalker', false, 4);
+    expect(inZone(s, 'battlefield')[0].counters).toBe(4);
+    s = addCounters(addCounters(s, [uid], 'plus', -1), [uid], 'counters', -9);
+    expect(inZone(s, 'battlefield')[0]).toMatchObject({ plus: -1, counters: 0 });
+    expect(addCounters(s, [uid], 'counters', -1)).toBe(s);
+    expect(inZone(move(s, uid, 'hand'), 'hand').at(-1)?.plus).toBe(0);
+  });
+  it('removes only tokens', () => {
+    const s = addTokens(start(), { name: 'Goblin', tokenId: 'g' }, 3);
+    expect(removeTokens(s, s.cards.map((c) => c.uid)).cards).toHaveLength(99);
   });
 });

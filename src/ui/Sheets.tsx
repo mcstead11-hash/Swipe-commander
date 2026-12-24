@@ -13,6 +13,8 @@ import type { Side } from '../engine/themeBalance';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
+import { canPick, printLabel, shownPick } from '../data/printings';
+import { lazyNamed, Lazy } from './lazy';
 import { SwipeStack, CardImage, KeyHint, swipeVia } from './SwipeStack';
 
 /**
@@ -86,8 +88,24 @@ function OwnedNote({ name }: { name: string }) {
   return has ? <div className="muted small owned-note">✓ In your collection</div> : null;
 }
 
+const PrintPicker = lazyNamed(() => import('./PrintPicker'), 'PrintPicker');
+
+/** For cards in the open deck: which printing it shows, and a button to choose another. */
+function PrintingLine({ card }: { card: Card }) {
+  const [open, setOpen] = useState(false);
+  const pick = shownPick(card.name);
+  return (
+    <div className="print-line">
+      {pick && <span className="muted small">{printLabel(pick)}</span>}
+      <button className="link small" onClick={() => setOpen(true)}>{pick ? 'Change Printing' : 'Choose Printing'}</button>
+      {open && <Lazy quiet><PrintPicker card={card} picked={pick} onClose={() => setOpen(false)} /></Lazy>}
+    </div>
+  );
+}
+
 /** The drill-down: why this card, role tags, price, stats. */
 export function CardDetails({ card: raw, scored, flags = [], actions }: { card: Card; scored?: Scored; flags?: string[]; actions?: React.ReactNode }) {
+  useStore((s) => s.decks); // a new printing changes the picture and price here
   const card = shown(raw);
   const roles = rolesOf(card);
   const themes = definingThemes(card);
@@ -105,8 +123,9 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
             <span>{price}</span>
             {card.edhrecRank && <span>EDHREC #{card.edhrecRank}</span>}
           </div>
-          <PriceTrend name={raw.name} />
+          {!shownPick(raw.name) && <PriceTrend name={raw.name} />}
           <OwnedNote name={raw.name} />
+          {canPick(raw.name) && <PrintingLine card={raw} />}
         </div>
       </div>
       {flags.length > 0 && (
@@ -283,7 +302,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
     if (!deck || !stats || !original) return [];
     const roles = rolesOf(original);
     const was = priceOf(original);
-    const maxPrice = (was ?? 1) * tuning.swap.priceFactor + tuning.swap.priceSlack;
+    const maxPrice = (priceOf(original, undefined, null) ?? 1) * tuning.swap.priceFactor + tuning.swap.priceSlack;
     const src = original.isLand ? landCards : poolCards;
     return src
       .filter((c) => c.name !== original.name && !excluded(c, deck, stats, identity, was ?? 0)) // the swapped-out card's price is freed

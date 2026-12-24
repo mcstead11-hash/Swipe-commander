@@ -1,11 +1,12 @@
 import type { Card, Deck } from '../data/types';
 import type { ParsedDeck } from './importExport';
+import { isPrintId, pickFor } from '../data/printings';
 
 /**
  * Shareable deck links (Matt 2026-12-13). A share is a frozen copy of a deck's list, read by anyone with
  * the link. Short links (?d=<id>) live in Supabase (supabase/migrations/20261213_shared_decks.sql);
  * when the account server can't be reached the whole list rides in the link instead (#deck=<packed>).
- * Only what's on a deck site goes out: name, commanders, list, bracket, top themes. Never who made it,
+ * Only what's on a deck site goes out: name, commanders, list, chosen printings, bracket, top themes. Never who made it,
  * swipes, skips, budget or notes.
  */
 export interface SharedDeck {
@@ -19,6 +20,8 @@ export interface SharedDeck {
   themes: string[];
   /** Main deck, commanders left out: [name, qty]. */
   cards: [string, number][];
+  /** Chosen printings: card name to Scryfall id, for the pictures. */
+  prints?: Record<string, string>;
   /** Server time of the last share (ms), filled in by the server. */
   updated?: number;
 }
@@ -31,10 +34,16 @@ export function shareSnapshot(deck: Deck, themes: string[]): SharedDeck {
   const cards: [string, number][] = deck.cards
     .filter((c) => c.board === 'main' && !cmdrs.has(c.name) && c.name !== deck.companion)
     .map((c) => [c.name, c.qty]);
+  const prints: Record<string, string> = {};
+  for (const n of [...deck.commanders, ...(deck.companion ? [deck.companion] : []), ...cards.map(([c]) => c)]) {
+    const p = pickFor(deck, n);
+    if (p) prints[n] = p.id;
+  }
   return {
     v: 1, name: deck.name, commanders: deck.commanders.slice(0, 2), companion: deck.companion || undefined, bracket: deck.bracket,
     format: deck.format === 'pauper' ? 'pauper' : undefined, themes: themes.slice(0, SHARE_LIMITS.themes),
     cards: cards.slice(0, SHARE_LIMITS.cards),
+    ...(Object.keys(prints).length ? { prints } : {}),
   };
 }
 
@@ -53,6 +62,10 @@ export function readShared(raw: unknown): SharedDeck | undefined {
     const q = Math.floor(Number(c[1]));
     if (n && q >= 1 && q <= 99) cards.push([n, q]);
   }
+  // Ids only, checked, and only for cards in the list: they become picture addresses.
+  const names = new Set([...commanders, str(r.companion, SHARE_LIMITS.cardName), ...cards.map(([n]) => n)]);
+  const prints = Object.fromEntries(Object.entries(r.prints && typeof r.prints === 'object' ? r.prints : {})
+    .filter((e): e is [string, string] => names.has(e[0]) && isPrintId(e[1])));
   const b = Math.round(Number(r.bracket));
   return {
     v: 1,
@@ -63,6 +76,7 @@ export function readShared(raw: unknown): SharedDeck | undefined {
     format: r.format === 'pauper' ? 'pauper' : undefined,
     themes: Array.isArray(r.themes) ? r.themes.map((t) => str(t, 40)).filter((t): t is string => !!t).slice(0, SHARE_LIMITS.themes) : [],
     cards,
+    ...(Object.keys(prints).length ? { prints } : {}),
     updated: typeof r.updated === 'number' ? r.updated : undefined,
   };
 }

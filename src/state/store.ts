@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import { BRACKET_RULES } from '../engine/bracketWhy';
 import { recordVersion, cardsAt } from '../engine/versions';
+import { refreshPicks } from '../data/printSearch';
+import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
@@ -30,6 +32,7 @@ import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
 import { cutFrom } from '../engine/cut';
+import { applyBulk, undoBulk, type BulkOp, type CardRef } from '../engine/bulk';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
 import { reportError, cleanMessage } from '../engine/errorLog';
@@ -94,6 +97,10 @@ interface Actions {
   moveBoard(name: string, board: Board, from?: Board): void;
   /** Sets a card's own tags (first = its category). Not on the undo list: tags are just labels. */
   setTags(name: string, board: Board, tags: string[]): void;
+  /** The printing to show and price for a card in this deck (null = default picture, cheapest price). Not on the undo list. */
+  setPrinting(name: string, printing: Printing | null): void;
+  /** Tag, move or remove several cards as one undo step. */
+  bulkEdit(cards: CardRef[], op: BulkOp): void;
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
   cutCard(name: string): void;
   keepCard(name: string): void;
@@ -407,6 +414,15 @@ export const useStore = create<Store>((set, get) => {
         const names = [...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)].filter((n) => !d.commanders.includes(n));
         refreshPdhPrints(names, [], currency(), Date.now(), bump).catch(() => undefined);
       } else lowPrices(d);
+      // Printings you chose keep their own prices fresh (not an edit, so the deck doesn't move up on Home).
+      refreshPicks(d.printings).then((fresh) => {
+        if (!fresh) return;
+        mutateDeck((x) => {
+          const printings = { ...x.printings };
+          for (const [n, p] of Object.entries(fresh)) if (printings[n]?.id === p.id) printings[n] = p; // not one changed meanwhile
+          return { ...x, printings };
+        }, false, d.id);
+      }).catch(() => undefined);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
@@ -602,6 +618,23 @@ export const useStore = create<Store>((set, get) => {
       }));
     },
 
+    setPrinting(name, printing) {
+      mutateDeck((d) => {
+        const { [name]: _old, ...rest } = d.printings || {};
+        const next = printing ? { ...rest, [name]: printing } : rest;
+        return { ...d, printings: Object.keys(next).length ? next : undefined };
+      });
+    },
+
+    bulkEdit(refs, op) {
+      const d = deck();
+      if (!d) return;
+      const next = applyBulk(d, refs, op);
+      if (next === d) return;
+      mutateDeck(() => next);
+      if (op.what === 'remove') for (const c of refs) logEvent('remove', next, { card: c.name, data: { by: 'bulk' } });
+    },
+
     cutCard(name) {
       logEvent('cut', deck(), { card: name });
       mutateDeck((d) => cutFrom(d, name));
@@ -697,6 +730,9 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'cut') {
         const i = cards.findIndex((c) => c.name === last.name && (c.board === 'main' || (last.toMaybe && c.board === 'maybe')));
         cards = i >= 0 ? cards.map((c, j) => (j === i ? last.before : c)).filter((c, j) => j === i || !(c.name === last.name && c.board === 'main')) : [...cards, last.before];
+        if (last.prevVision) vision = last.prevVision;
+      } else if (last.kind === 'bulk') {
+        cards = undoBulk(cards, last);
         if (last.prevVision) vision = last.prevVision;
       } else if (last.kind === 'keep') {
         cutKept = (cutKept || []).filter((n) => n !== last.name);

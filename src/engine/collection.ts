@@ -1,21 +1,21 @@
 import type { Currency, Deck } from '../data/types';
 import { cached, isBasic, norm } from '../data/cards';
 import { missingCards, type BuyLine } from './monetization';
-import { priceOf, isBasicLand } from './budget';
+import { priceIn, isBasicLand } from './budget';
 
 /** Owned vs missing for a deck's 100 (commanders in, Sideboard / Maybe / basics out). Copies count once per name. */
 export interface Ownership { total: number; owned: number; missing: (BuyLine & { price: number | null })[]; missingCost: number }
 
 export const ownedSet = (collection: string[]) => new Set(collection.map(norm));
 
-export function ownership(deck: Pick<Deck, 'commanders' | 'cards'>, collection: string[], cur?: Currency): Ownership {
+export function ownership(deck: Pick<Deck, 'commanders' | 'cards' | 'printings'>, collection: string[], cur?: Currency): Ownership {
   const lines = missingCards(deck, collection);
   let total = 0;
   for (const n of deck.commanders) if (!isBasic(n)) total++;
   for (const dc of deck.cards) if (dc.board === 'main' && !deck.commanders.includes(dc.name) && !isBasic(dc.name)) total += dc.qty;
   const missing = lines.map((l) => {
     const c = cached(l.name);
-    return { ...l, price: c ? (isBasicLand(c) ? 0 : priceOf(c, cur)) : null };
+    return { ...l, price: c ? (isBasicLand(c) ? 0 : priceIn(deck, c, cur)) : null };
   }).sort((a, b) => (b.price ?? 0) - (a.price ?? 0) || a.name.localeCompare(b.name));
   const missQty = missing.reduce((n, l) => n + l.qty, 0);
   return { total, owned: total - missQty, missing, missingCost: missing.reduce((s, l) => s + (l.price ?? 0) * l.qty, 0) };
