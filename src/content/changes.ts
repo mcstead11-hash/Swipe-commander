@@ -11,6 +11,7 @@ export const CHANGES: Release[] = [
     items: [
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
+      'Edit several cards at once: on the Deck tab, open ••• > Select Cards, then tag, move or remove them together.',
     ],
   },
   {
