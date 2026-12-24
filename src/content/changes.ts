@@ -7,6 +7,13 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-24', date: 'December 24, 2026', title: 'Your Maybe Pile Sticks Around',
+    items: [
+      'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
+      'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
+    ],
+  },
+  {
     id: '2026-12-23', date: 'December 23, 2026', title: 'New Set Cards, Easier, and Swiping One Card Type',
     items: [
       'Tap the ✨ bar under a deck on Home and swipe through its new cards right there.',

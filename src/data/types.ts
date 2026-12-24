@@ -73,6 +73,8 @@ export interface DeckCard {
   addedBy: AddSource;
   /** Your own tags / categories ("Ramp", "Win Con"); the first one is the card's category when grouping by tag. */
   tags?: string[];
+  /** A Maybe card you later said no to: it stays in the pile as one you considered, but isn't offered again. */
+  passed?: boolean;
 }
 
 export type SwipeDir = 'right' | 'left' | 'up';
