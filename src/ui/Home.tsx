@@ -14,7 +14,7 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { GetStarted } from './GetStarted';
 import { showGetStarted } from '../engine/intro';
-import { NewCardsBar } from './Returns';
+import { NewCardsBar, NewCardsSheet } from './Returns';
 import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
@@ -54,7 +54,7 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void }) {
+export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
@@ -64,6 +64,8 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
   useEffect(() => { if (status === 'signedIn') setSignInOpen(false); }, [status]);
   const [syncHint, setSyncHint] = useState(() => readFlag(SYNC_HINT_KEY, true));
   const [filter, setFilter] = useState<Filter>(() => readFilter());
+  const [review, setReview] = useState<string>(); // the deck whose new cards are open
+  const reviewing = decks.find((d) => d.id === review);
   const pickFilter = (f: Filter) => { setFilter(f); try { localStorage.setItem(FILTER_KEY, f); } catch { /* private mode */ } };
 
   const { resume, building, finished } = homeLists(decks);
@@ -77,19 +79,19 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
   const shown = !both || filter === 'all' ? [...building, ...finished].sort(byLastChange) : filter === 'building' ? building : finished;
 
   const row = ({ d, size }: Sized) => (
-    <li key={d.id} onClick={() => onOpen(d.id, size >= 100)}>
+    <li key={d.id} onClick={() => (size > 100 && d.mode !== 'upgrade' ? onCut(d.id) : onOpen(d.id, size >= 100))}>
       <Art d={d} className="hm-thumb" />
       <div className="hm-row-body">
         <b>{d.name}</b>
         {nicknameOf(d) && <span className="hm-cmdr">{commanderName(d.commanders)}</span>}
         <span className="deck-meta">
-          {size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
+          {size > 100 ? <span className="hm-done over">✂ {size - 100} to Cut</span> : size === 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
       {deleteX(d)}
-      <NewCardsBar deck={d} onOpen={() => onOpen(d.id, size >= 100, 'overview')} />
+      <NewCardsBar deck={d} onReview={() => setReview(d.id)} />
     </li>
   );
 
@@ -120,7 +122,7 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
               <span className="deck-progress"><span style={{ width: `${resume.size}%` }} /></span>
               <Pills d={resume.d} />
             </span>
-            <NewCardsBar deck={resume.d} onOpen={() => onOpen(resume.d.id, false, 'overview')} />
+            <NewCardsBar deck={resume.d} onReview={() => setReview(resume.d.id)} />
             <button className="btn hm-go" onClick={(e) => { e.stopPropagation(); onOpen(resume.d.id, false); }}>
               {resume.d.mode === 'upgrade' ? 'Keep Upgrading' : 'Keep Swiping'}<Icon name="chevron" size={18} />
             </button>
@@ -168,6 +170,11 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
           </div>
           <ul className="hm-rows">{shown.map(row)}</ul>
         </section>
+      )}
+
+      {reviewing && (
+        <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}
+          onOpenDeck={() => { setReview(undefined); onOpen(reviewing.id, false, 'overview'); }} />
       )}
 
       {signInOpen && (

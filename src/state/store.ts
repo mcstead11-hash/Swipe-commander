@@ -78,9 +78,9 @@ interface Actions {
   /** `strong`: definitely yes (right) / definitely not (left). */
   /** copies: how many to add on a right swipe (many-copies cards like Relentless Rats); one undo step takes them all back. */
   swipe(name: string, dir: SwipeDir, strong?: boolean, copies?: number): void;
-  /** Home and Overview's new-card sheet: a swipe on a card for any deck, open or not. `out`: the card it replaces, which
-   *  goes to the Maybe Deck. Returns its undo (call newest first). */
-  decideNew(deckId: string, name: string, dir: SwipeDir, opts?: { strong?: boolean; out?: string }): () => void;
+  /** Home and Overview's new-card sheet: a swipe on a card for any deck, open or not. It never takes a card out, even
+   *  past 100 (you choose the cuts after). Returns its undo (call newest first). */
+  decideNew(deckId: string, name: string, dir: SwipeDir, strong?: boolean): () => void;
   addCard(name: string, by: AddSource, board?: Board, opts?: { quiet?: boolean }): Promise<void>;
   /** Free Swipe's Send to Deck: put cards in any deck (open or not), main board or Maybe pile (engine/freeSwipe.ts placeCards). */
   sendCards(deckId: string, names: string[], board: Board): Promise<Placed>;
@@ -442,24 +442,24 @@ export const useStore = create<Store>((set, get) => {
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
     },
 
-    decideNew(deckId, name, dir, { strong = false, out } = {}) {
+    decideNew(deckId, name, dir, strong = false) {
       const before = get().decks.find((x) => x.id === deckId);
       const card = cached(name);
       if (!before || !card) return () => undefined;
       const settingsBefore = get().settings;
       const r = swipeDeck(before, settingsBefore, name, dir, strong);
-      const identity = [...new Set(before.commanders.flatMap((n) => cached(n)?.identity || []))] as Color[];
       set({ settings: r.settings });
-      mutateDeck(() => (dir !== 'right' ? r.deck : out ? cutFrom(r.deck, out) : autoCutBasic(r.deck, card, identity).deck), true, deckId);
-      logEvent('swipe', before, { card: name, data: { dir, strong, land: card.isLand, from: 'new', swap: !!out } });
+      // You just said yes to this one, so the cut flow doesn't ask about it again (Go Through Again does).
+      mutateDeck(() => (dir === 'right' ? { ...r.deck, cutKept: [...new Set([...(before.cutKept || []), name])] } : r.deck), true, deckId);
+      logEvent('swipe', before, { card: name, data: { dir, strong, land: card.isLand, from: 'new' } });
       const after = get().decks.find((x) => x.id === deckId);
       if (after && deckCount(before) < 100 && deckCount(after) >= 100) logEvent('deck_full', after);
       return () => {
         // Only what this decision touched goes back; anything else changed since (settings, printings) stays.
         const { globalAffinity, pickCounts, rejected } = settingsBefore;
         set({ settings: { ...get().settings, globalAffinity, pickCounts, rejected } });
-        const { cards, vision, affinity, skipped, skips, swipeCount, qualityBars, history } = before;
-        mutateDeck((d) => ({ ...d, cards, vision, affinity, skipped, skips, swipeCount, qualityBars, history }), true, deckId);
+        const { cards, vision, affinity, skipped, skips, swipeCount, qualityBars, history, cutKept } = before;
+        mutateDeck((d) => ({ ...d, cards, vision, affinity, skipped, skips, swipeCount, qualityBars, history, cutKept }), true, deckId);
       };
     },
 

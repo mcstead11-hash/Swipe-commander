@@ -30,22 +30,24 @@ describe('New cards for a deck that is not open', () => {
     expect(cuts(newLand)).toEqual(['Forest']);
   });
 
-  it('swaps in at 100, the cut goes to Maybe, and undo puts everything back', () => {
+  it('a yes at 100 only adds: nothing leaves the deck, not even a basic for a land, and undo puts it back', () => {
     const before = get();
-    const undo = useStore.getState().decideNew('full', 'New Zap', 'right', { out: 'Old Zap' });
-    expect(size()).toBe(100);
-    expect(get().cards.find((c) => c.name === 'New Zap')?.board).toBe('main');
-    expect(get().cards.find((c) => c.name === 'Old Zap')?.board).toBe('maybe');
-    undo();
+    const undo = useStore.getState().decideNew('full', 'New Zap', 'right');
+    const undo2 = useStore.getState().decideNew('full', 'New Land', 'right');
+    expect(size()).toBe(102);
+    for (const c of before.cards) expect(get().cards).toContainEqual(c);
+    undo2(); undo();
     expect(get().cards).toEqual(before.cards);
     expect(get().history).toEqual(before.history);
+    expect(get().cutKept).toEqual(before.cutKept);
     expect(useStore.getState().settings.pickCounts).toEqual(settings.pickCounts);
   });
 
-  it('swapping in a land takes out one basic, not all of them', () => {
-    useStore.getState().decideNew('full', 'New Land', 'right', { out: 'Forest' });
-    expect(size()).toBe(100);
-    expect(get().cards.find((c) => c.name === 'Forest')?.qty).toBe(95);
+  it('the cut flow after it does not ask about the card you just added', () => {
+    useStore.getState().decideNew('full', 'New Zap', 'right');
+    const names = cutOrder(get(), deckStats(get()), baseline, new Map()).map((c) => c.card.name);
+    expect(names).not.toContain('New Zap');
+    expect(names).toContain('Old Zap');
   });
 
   it('skip and Maybe change that deck only', () => {

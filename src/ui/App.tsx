@@ -23,7 +23,7 @@ import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
 import { useStuck } from './Loader';
-import { cutMode } from '../engine/cut';
+import { cutMode, overBy } from '../engine/cut';
 import { revealDue } from '../engine/reveal';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
@@ -222,10 +222,25 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [deck?.id, full]);
   useEffect(() => { if (tab !== 'lands') setLandsNote(false); }, [tab]);
   // Over 100: the Swipe tab becomes cut mode. Once back to 100, forget what was kept so a later cut starts fresh.
-  const cutting = !!deck && !!stats && cutMode(deck, stats);
+  // Coming from the new cards, any deck over 100 (an Upgrade one too) goes through the same cut flow, then on to its list.
+  const [cutFor, setCutFor] = useState<string>();
+  const over = stats ? overBy(stats) : 0;
+  const afterNew = !!deck && cutFor === deck.id;
+  const cutting = !!deck && !!stats && (cutMode(deck, stats) || (afterNew && over > 0));
+  const goCut = (id: string) => {
+    const s = useStore.getState();
+    if (s.currentDeckId !== id || !(s.loading || s.poolCards.length)) void openDeck(id); // the new-card sheet usually started it already
+    setCutFor(id); setTab('swipe'); setScreen('deck');
+  };
+  useEffect(() => {
+    if (!cutFor || !deck || screen !== 'deck') return;
+    if (cutFor !== deck.id) setCutFor(undefined);
+    else if (!over) { setCutFor(undefined); if (tab === 'swipe') setTab('deck'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cutFor, deck?.id, over, screen]);
   const updateDeck = useStore((s) => s.updateDeck);
   const updateSettingsFn = useStore((s) => s.updateSettings);
-  useEffect(() => { if (deck && stats && !cutting && deck.cutKept) updateDeck({ cutKept: undefined }); }, [cutting, deck?.id]);
+  useEffect(() => { if (screen === 'deck' && deck && stats && !over && deck.cutKept) updateDeck({ cutKept: undefined }); }, [over > 0, deck?.id, screen]);
 
   // Finished-deck reveal: the swipe (or Finish, or last cut) that brings a build deck to exactly 100 shows it, once per
   // deck. Opening a deck that's already done never does; Overview replays it.
@@ -293,9 +308,9 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onFree={() => setScreen('free')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onOpen={(id, finished, to) => { setTab(to ?? (finished ? 'deck' : 'swipe')); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
+    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onFree={() => setScreen('free')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={(id, finished, to) => { setTab(to ?? (finished ? 'deck' : 'swipe')); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
 
-  const tabs: [Tab, string][] = [['swipe', deck.mode === 'upgrade' ? 'Upgrade' : cutting ? 'Cut' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
+  const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
     <div className="app">
       <header className="topbar">
@@ -309,11 +324,11 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       </header>
       <main className="content">
         <Lazy>
-        {tab === 'swipe' && (deck.mode === 'upgrade' ? <UpgradeView /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} onEditVision={() => setScreen('direction')} />)}
+        {tab === 'swipe' && (cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenDeck={() => setTab('deck')} onOpenLands={() => setTab('lands')} onEditVision={() => setScreen('direction')} />)}
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
-        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} />}
+        {tab === 'overview' && <OverviewView onEditVision={() => setScreen('direction')} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
       <nav className="tabbar">

@@ -115,6 +115,7 @@ export interface Swap extends CutPick {
 }
 
 /**
+ * Not on screen since Matt 2026-12-24 (new cards are only added; you choose cuts after, in cutOrder's order).
  * What to take out for `card` when the deck is full, the most to gain first. The new card is graded the same way as
  * the deck's own, so a cut is only called an upgrade when it is one. When the deck already has enough of the new card's
  * job, cards doing that job go first (like for like); when it's short, the weakest card goes and the new one fills the gap.

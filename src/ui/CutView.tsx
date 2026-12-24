@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { cutOrder, overBy } from '../engine/cut';
@@ -19,15 +19,26 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
   const [details, setDetails] = useState(false);
   const peers = useMemo(() => peerIndex(poolCards, pool), [poolCards, pool]);
   const order = useMemo(() => (deck && stats ? cutOrder(deck, stats, baseline, pool, peers, identity) : []), [deck, stats, baseline, pool, peers, identity]);
+  // The card on screen stays until you decide on it, even when prices or tags arriving in the background reorder the
+  // rest. Until the deck's play data is in, there's no fair order yet: wait for it rather than suggest a guess.
+  const pin = useRef<string>();
+  const pinned = pin.current ? order.find((p) => p.card.name === pin.current) : undefined;
+  const cur = pinned ?? (loading ? undefined : order[0]);
+  if (cur) pin.current = cur.card.name;
   // A new card on top closes any open details sheet.
-  useEffect(() => setDetails(false), [order[0]?.card.name]);
+  useEffect(() => setDetails(false), [cur?.card.name]);
   if (!deck || !stats) return null;
   const over = overBy(stats);
-  const cur = order[0];
   const decide = (dir: string) => {
     if (!cur) return;
+    pin.current = undefined;
     if (dir === 'left') cutCard(cur.card.name);
     else keepCard(cur.card.name);
+  };
+  const back = () => {
+    const last = deck.history[deck.history.length - 1];
+    pin.current = last?.kind === 'cut' || last?.kind === 'keep' ? last.name : undefined; // the card that comes back
+    undo();
   };
   const full = cur && details ? scoreCard(cur.card, pool.get(cur.card.name), { deck, stats, baseline, settings, peers, identity }) : undefined;
   const scored = full && { ...full, reasons: [] }; // its grades, not the reasons it was once suggested
@@ -42,17 +53,17 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         )}
       </div>
       <p className="cut-intro muted small">
-        Your deck is over 100, so here are its own cards, the easiest cuts first. Swipe left to cut it to your Maybe Deck, right to keep it.
+        You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.
       </p>
       <SwipeStack
         key={cur ? `${cur.card.name}:${cur.qty}` : ''} // the same basic comes back with one fewer copy: a fresh card, not the one that flew off
         card={cur?.card}
-        upcoming={order.slice(1, 3).map((p) => p.card)}
+        upcoming={cur ? order.filter((p) => p !== cur).slice(0, 2).map((p) => p.card) : []}
         allowUp={false}
         labels={{ left: 'Cut', right: 'Keep' }}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => decide(dir)}
-        onUndo={undo}
+        onUndo={back}
         overlay={loading ? <Loader progress={loadProgress} what="cut feed" onRetry={() => void useStore.getState().openDeck()} /> :
           <div className="empty-note">
             {`You kept everything that was left. Still ${over} over.`}
@@ -68,7 +79,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
       )}
       <div className="swipe-buttons">
         <Cap label="Cut"><button className="round" onClick={() => swipeVia('left')} aria-label="Cut" title="Cut it to the Maybe Deck (swipe left)" disabled={!cur}>✂</button></Cap>
-        <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" title="Undo">↺</button></Cap>
+        <Cap label="Undo"><button className="round small" onClick={back} aria-label="Undo" title="Undo">↺</button></Cap>
         <Cap label="Keep"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Keep" title="Keep it (swipe right)" disabled={!cur}>✓</button></Cap>
       </div>
       <KeyHint left="Cut" right="Keep" maybe={false} />

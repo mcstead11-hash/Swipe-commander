@@ -189,6 +189,6 @@ describe('Help and What\'s New explain it', () => {
     const qs = HELP.flatMap((s) => s.items.map((i) => i.q + ' ' + i.a)).join('\n');
     expect(qs).toMatch(/new cards for my decks/i);
     expect(qs).toMatch(/Cheaper Now/);
-    expect(CHANGES.flatMap((r) => r.items).join(' ')).toMatch(/swaps the card in for a suggested cut/);
+    expect(CHANGES.flatMap((r) => r.items).join(' ')).toMatch(/new cards right there/);
   });
 });
