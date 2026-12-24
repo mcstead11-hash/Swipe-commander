@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-24', date: 'December 24, 2026', title: 'Finished Decks Go in Browse',
     items: [
+      'Feeds for one role, like Mass Interaction or Removal on Stats, no longer run out early: they load fully each time you open a deck and keep finding more.',
       'Signed in with a username? Decks you build here now go in Browse when they reach 100 cards. You\'re told first, and Keep Private is one tap.',
       'To keep a deck out from the start, turn on Private under Deck settings on Overview. Decks you already finished stay as they were.',
       'Pick the art you want: open a card on the Deck tab and tap Choose Printing. Its price, your share image and your export follow.',

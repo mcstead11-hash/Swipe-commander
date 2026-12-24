@@ -1,7 +1,6 @@
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { search, identityQuery, norm } from '../data/cards';
-import { scryfallFailures } from '../data/http';
 import { themesOf } from './themes';
 import { EVERGREEN_KEYWORDS } from '../config/themes';
 
@@ -12,7 +11,6 @@ import { EVERGREEN_KEYWORDS } from '../config/themes';
 
 const otagIndex = new Map<string, Set<string>>(); // normalized card name -> role keys from otags
 const flagIndex = new Map<string, Set<string>>(); // normalized name -> 'massLandDenial' | 'extraTurn'
-const loadedIdentities = new Set<string>();
 const cardOtags = new Map<string, Set<string>>(); // normalized name -> Scryfall otags we know it has
 
 /** Record Scryfall otags for a card (from a tag lookup or from an otag search that found it). */
@@ -240,36 +238,51 @@ export function bracketFlagsOf(card: Card): string[] {
 
 function tag(index: Map<string, Set<string>>, name: string, key: string) {
   const n = norm(name);
+  if (index.get(n)?.has(key)) return; // known already: keep the card's cached features (reopening a deck re-reads every role)
   touch(n);
   if (!index.has(n)) index.set(n, new Set());
   index.get(n)!.add(key);
 }
 
+/** The Scryfall search for one role's cards: its otags, minus the ones that don't count. */
+export function roleQuery(key: string): string | undefined {
+  const role = tuning.roles.find((r) => r.key === key) as { otags: string[]; excludeOtags?: string[] } | undefined;
+  if (!role?.otags.length) return undefined;
+  const not = (role.excludeOtags || []).map((t) => ` -otag:${t}`).join('');
+  return `(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}`;
+}
+
+/**
+ * Cards a role search found past the first index pages. A card with no tagged roles yet keeps the ones its text
+ * gives it: one tagged role would otherwise replace them all (rolesOf).
+ */
+export function addRoleCards(cards: Card[], role: string) {
+  for (const c of cards) {
+    const known = otagIndex.get(norm(c.name));
+    if (known?.has(role)) continue;
+    if (!known?.size) for (const r of heuristicRoles(c)) tag(otagIndex, c.name, r);
+    tag(otagIndex, c.name, role);
+  }
+}
+
 /**
  * Loads the most-played cards for each role in a color identity from
  * Scryfall otag searches. Returns every card found, which also feeds
- * the candidate pool.
+ * the candidate pool. Every open needs the full list, since opening a deck empties the pool: search() keeps
+ * answers for a day, so asking again costs no requests.
  */
 export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander'): Promise<Card[]> {
   // Pauper Commander decks index commons (f:paupercommander), so roles are known for the cards they can run.
-  const key = (ci === 'all' ? 'all' : identityQuery(ci)) + (format === 'f:commander' ? '' : ' ' + format);
   const idq = ci === 'all' ? '' : ` id<=${identityQuery(ci)}`;
   const found: Card[] = [];
-  if (loadedIdentities.has(key)) return found;
-  loadedIdentities.add(key);
-  const failedBefore = scryfallFailures;
   // All at once: Scryfall's queue still sends them one by one, but saved answers come back together.
-  const roleCards = await Promise.all(tuning.roles.map((role) => {
-    const not = ((role as { excludeOtags?: string[] }).excludeOtags || []).map((t) => ` -otag:${t}`).join('');
-    return search(`(${role.otags.map((t) => `otag:${t}`).join(' or ')})${not}${idq} ${format} -t:land`, tuning.roleIndexPages);
-  }));
+  const roleCards = await Promise.all(tuning.roles.map((role) => search(`${roleQuery(role.key)}${idq} ${format} -t:land`, tuning.roleIndexPages)));
   const flagCards = await Promise.all(Object.values(tuning.bracketOtags).map((tags) => search(`(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} ${format}`, 1)));
   tuning.roles.forEach((role, i) => {
     for (const c of roleCards[i]) tag(otagIndex, c.name, role.key);
     found.push(...roleCards[i]);
   });
   Object.keys(tuning.bracketOtags).forEach((flag, i) => { for (const c of flagCards[i]) tag(flagIndex, c.name, flag); });
-  if (scryfallFailures > failedBefore) loadedIdentities.delete(key); // retry on the next open
   return found;
 }
 

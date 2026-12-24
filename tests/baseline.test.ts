@@ -54,6 +54,16 @@ describe('role tagging', () => {
     expect(t('When this enters, draw two cards.')).toContain('draw');
     expect(t('Draw a card for each creature you control.')).toContain('draw');
   });
+  it('gives the role cards again when a deck in the same colors is opened again', async () => {
+    const wipe = card('Big Wipe', { typeLine: 'Sorcery', oracle: 'Everyone goes home.' });
+    const was = (search as any).getMockImplementation();
+    (search as any).mockImplementation(async (q: string) => (q.includes('otag:board-wipe') && !q.includes('-otag:board-wipe') ? [wipe] : []));
+    const first = await loadRoleIndex(['W']);
+    const again = await loadRoleIndex(['W']);
+    (search as any).mockImplementation(was);
+    expect(first.map((c) => c.name)).toEqual(['Big Wipe']);
+    expect(again).toEqual(first);
+  });
   it('excludes land tutors, cantrips and sweepers from the otag role searches', async () => {
     await loadRoleIndex(['G']);
     const qs = (search as any).mock.calls.map((c: any[]) => c[0] as string);
