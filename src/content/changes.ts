@@ -11,6 +11,7 @@ export const CHANGES: Release[] = [
     items: [
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
+      'Comment on published decks, and follow builders to see their new decks in Browse. Home shows when there\'s something new.',
     ],
   },
   {

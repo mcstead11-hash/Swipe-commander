@@ -15,6 +15,8 @@ import { SignInSheet } from './Account';
 import { GetStarted } from './GetStarted';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
+import { newsPill, type BrowseTab } from '../engine/social';
+import { useSocialNews } from './Social';
 import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
@@ -54,10 +56,11 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
+export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
+  const talk = newsPill(useSocialNews()); // new comments, decks from builders you follow
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
   const closeSignIn = useCallback(() => setSignInOpen(false), []);
@@ -145,7 +148,7 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
       {onFree && (
         <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>
       )}
-      {onBrowse && <button className="hm-browse" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
+      {onBrowse && <button className="hm-browse" onClick={() => onBrowse(talk?.tab)}><Icon name="browse" size={18} /><span>Browse Decks</span>{talk && <b className="hm-free-count">{talk.text}</b>}<Icon name="chevron" size={16} /></button>}
 
       {signedOut && syncHint && decks.length > 0 && (
         <div className="hm-sync">

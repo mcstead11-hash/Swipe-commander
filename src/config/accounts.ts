@@ -28,6 +28,9 @@ export const accounts = {
   /** Publish, Browse Decks, likes and @username profiles (supabase/migrations/20261213b_public_decks.sql).
    * Stays off until that migration is applied, so nothing points at server functions that aren't there yet. */
   publicDecks: true,
+  /** Comments on published decks, following and blocking (supabase/migrations/20261224_comments_follows.sql).
+   * Stays off until that migration is applied. */
+  social: true,
   /** Wait this long after the last edit before sending changes up. */
   pushDebounceMs: 4000,
   requestTimeoutMs: 20_000, // any account-server request (sync, Browse, profiles, uploads) gives up after this long

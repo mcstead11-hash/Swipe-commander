@@ -289,6 +289,26 @@ export const browseCommanders = () => rpc('browse_commanders', { p_limit: 24 });
 export const publicProfile = (username: string) => rpc('public_profile', { p_username: username });
 export const myLikedDecks = () => rpc('my_liked_decks');
 
+/* ---------- comments, following, blocking (engine/social.ts) ---------- */
+
+export const commentsPage = (id: string, before?: number) => rpc('comments_page', { p_id: id, p_before: before ?? null });
+export const addComment = (id: string, body: string) => rpc('add_comment', { p_id: id, p_body: body });
+export const deleteComment = (comment: number) => rpc('delete_comment', { p_comment: comment });
+export const reportComment = (comment: number) => rpc('report_comment', { p_comment: comment });
+export const setCommentsOff = (id: string, off: boolean) => rpc('set_comments_off', { p_id: id, p_off: off });
+export const builderState = (username: string) => rpc('builder_state', { p_username: username });
+export const followBuilder = (username: string, on: boolean) => rpc('follow_builder', { p_username: username, p_on: on });
+export const blockBuilder = (username: string, on: boolean) => rpc('block_builder', { p_username: username, p_on: on });
+export const myBlocks = () => rpc('my_blocks');
+export const followingDecks = (offset = 0) => rpc('following_decks', { p_limit: 24, p_offset: offset });
+export const myComments = () => rpc('my_comments');
+/** Counts since the given times (ms). */
+export const socialNews = (comments: number, decks: number) => rpc('social_news', { p_comments: comments, p_decks: decks });
+/** Moderators only; null for everyone else. */
+export const modQueue = () => rpc('mod_queue');
+export const modComment = (comment: number, keep: boolean) => rpc('mod_comment', { p_comment: comment, p_keep: keep });
+export const modMute = (username: string, on: boolean) => rpc('mod_mute', { p_username: username, p_on: on });
+
 export async function signOut() {
   const sb = await client();
   await syncAccount().catch(() => undefined); // last changes up first

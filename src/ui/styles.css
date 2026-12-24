@@ -1709,6 +1709,31 @@ button.combo-pill:active { transform: scale(.96); }
 .pub-tile-by { color: var(--accent); font-size: 13px; }
 .pub-user-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
 .pub-user-name { font-family: var(--display); font-size: 22px; }
+/* Comments, following (ui/Social.tsx) */
+.pub-byline { gap: 10px; }
+.pub-by { min-width: 0; }
+.pub-by span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.pub-like { flex: none; }
+.pub-to-comments { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pub-user-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 6px; }
+.browse .pub-sort { margin-left: 0; overflow-x: auto; scrollbar-width: none; }
+.browse .pub-sort .hm-chip { flex: none; min-height: 32px; }
+.hm-chip-n { margin-left: 5px; color: var(--accent); }
+.cms { margin: 18px 2px 24px; scroll-margin-top: 12px; }
+.cms-head { display: flex; align-items: center; justify-content: space-between; }
+.cm-form .input { resize: vertical; min-height: 64px; line-height: 1.4; }
+.cm-send { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.cm-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.cm { display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.cm:last-child { border-bottom: 0; }
+.cm-face { flex: none; align-self: flex-start; padding: 0; }
+.cm-body { flex: 1; min-width: 0; }
+.cm-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.cm-by { padding: 0; font-weight: 600; color: var(--text); }
+.cm-more { margin: -8px -6px -8px auto; padding: 8px; color: var(--muted); }
+.cm-text { display: block; margin: 3px 0 0; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.cm-menu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cm-open { display: block; width: 100%; padding: 0; text-align: left; color: var(--text); font: inherit; }
 .btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 
 /* ---------- Add Card advanced search ---------- */
