@@ -6,6 +6,7 @@ import { deckStats } from '../src/engine/stats';
 import { isStarPick } from '../src/engine/swipe';
 import type { DeckCard } from '../src/data/types';
 import { card, deck, baseline } from './fixtures';
+import { UNREAD, cardsFrom } from './strengthCards';
 
 const main = (name: string, qty = 1): DeckCard => ({ name, qty, board: 'main', addedBy: 'swipe' });
 
@@ -35,6 +36,25 @@ describe('Cut mode', () => {
     expect(cutOrder(many, deckStats(many), baseline, new Map())[0].card.name).toBe('Forest');
     const few = deck({ commanders: ['Land Cmdr'], cards: [forests(30), main('Some Spell')] });
     expect(cutOrder(few, deckStats(few), baseline, new Map())[0].card.name).toBe('Some Spell');
+  });
+
+  it("never calls a card weak because its text can't be read", () => {
+    const [balan] = cardsFrom(UNREAD);
+    const eq = (n: string, text: string, p = {}) => card(n, { typeLine: 'Artifact — Equipment', oracle: text + '\nEquip {2}', mv: 3, edhrecRank: 5000, ...p });
+    const good = Array.from({ length: 12 }, (_, i) => eq(`Good Blade ${i}`, 'Whenever equipped creature attacks, draw two cards.', { edhrecRank: 900 }));
+    const weak = Array.from({ length: 8 }, (_, i) => eq(`Dull Blade ${i}`, 'Equipped creature gets +1/+1.'));
+    seedCards([card('Eq Cmdr', { typeLine: 'Legendary Creature — Human', oracle: 'Whenever an Equipment you control enters, draw a card.' }), balan, ...good, ...weak]);
+    const order = (b: typeof balan) => {
+      seedCards([b]);
+      const d = deck({ commanders: ['Eq Cmdr'], cards: [b, ...good, ...weak].map((c) => main(c.name)), vision: { picks: [], features: ['theme:equipment'] } });
+      return cutOrder(d, deckStats(d), baseline, new Map());
+    };
+    for (const rank of [4000, 7000, 25000]) {
+      const o = order({ ...balan, edhrecRank: rank }), at = o.findIndex((p) => p.card.name === balan.name);
+      expect(at, `rank ${rank}`).toBeGreaterThanOrEqual(weak.length);
+      expect(o[at].why).not.toMatch(/judge|read|Not much|weaker/);
+      expect(o[0].why).toMatch(/^Not much for 3 mana/);
+    }
   });
 
   it('cuts to the Maybe Deck (one copy of a basic), keeps for the round, and undo reverses each', () => {

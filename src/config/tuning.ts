@@ -493,6 +493,7 @@ export const tuning = {
     roleKeep: 0.35, // added to a card's keep score for each role the deck is at or under its target on (cutting it opens a gap)
     starKeep: 2, // star picks (★ perfect fit) come last
     roleFit: 5, // ramp, removal, draw and the like count as at least this much Fit: they do their job in any deck
+    unreadBelow: 0.5, // share of a card's text the rules must understand before a cut line calls it weak
     sameJob: 0.25, // swaps: when the deck has enough of the new card's job, cards doing that job move up this much
     fillsGap: 0.15, // swaps: a new card that fills a role the deck is short on is worth this much more
     clearGain: 0.06, // swaps: the new card has to beat the cut by this much (0-1) to call it an upgrade

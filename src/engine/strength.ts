@@ -107,9 +107,12 @@ const NOT_TYPES = new Set(('Forest Island Swamp Mountain Plains Treasure Food Cl
 const TYPE_NEED = /(?:whenever (?:you cast|~ or another|another|an?|one or more)|for each|number of|other|another|with an?|search your library for an?) (?:\w+ ){0,3}?(artifact|enchantment|instant|sorcery|equipment|aura|planeswalker|vehicle)s?\b[^.,]*/i;
 const single = (w: string) => w.replace(/lves$/, 'lf').replace(/rves$/, 'rf').replace(/ies$/, 'y').replace(/(ch|sh|x|ss)es$/, '$1').replace(/([^s])s$/, '$1').toLowerCase();
 
+/** Types a card hands out rather than asks for: "becomes a 2/2 Robot Villain creature", "are Zombies in addition to their other types", "except it's a Spirit", "amass Orcs". */
+const GIVES_TYPE = /\bbecomes? (?:an? |\d|x\/)[^."]*|(?:\bis|\bare|'s|'re) [^.,"]*\bin addition to (?:its|their) other[^.,"]*|\bexcept (?:it's|it is|they're|its|the token)\b[^."]*|\bamass \w+/gi;
+
 function needsOf(line: string, own: string): Need | undefined {
   // Making tokens of a type isn't needing it; neither is removing or taxing an opponent's cards.
-  const t = line.replace(/creates? [^.]*?tokens?[^.]*/gi, '').replace(/[^.]*(?:destroy|exile|counter) (?:up to \w+ )?(?:other )?target[^.]*/gi, '').replace(/[^.]*opponent[^.]*/gi, '');
+  const t = line.replace(GIVES_TYPE, '').replace(/creates? [^.]*?tokens?[^.]*/gi, '').replace(/[^.]*(?:destroy|exile|counter) (?:up to \w+ )?(?:other )?target[^.]*/gi, '').replace(/[^.]*opponent[^.]*/gi, '');
   const subs = [...t.matchAll(/(?<=[a-z,~}] )([A-Z][a-z]{2,})\b/g)].map((m) => m[1]).filter((w) => !NOT_TYPES.has(w));
   if (subs.length) {
     const keys = [...new Set(subs.map(single))];
@@ -286,7 +289,7 @@ export function strengthWords(card: Card, s: Strength): string {
   const rep = s.repeats && s.label && !/doubling|slowing|off you|drops|pump|cheaper|combats|as big/.test(s.label);
   const what = s.label ? ': ' + (rep ? 'repeatable ' + s.label.replace(/^an? /, '') : s.label) : '';
   if (s.missing) return `Needs ${plural(s.missing.label)}, and this deck has ${s.missing.have || 'none'}`;
-  if (s.sure < 0.5 && !s.label) return `Hard to judge from its text`;
+  if (s.sure < 0.5 && !s.label) return 'A rough score, since the app can\'t read all of its text';
   return (s.v >= 0.62 ? `Does a lot for ${mana}` : s.v >= 0.38 ? `Fair for ${mana}` : `Not much for ${mana}`) + what;
 }
 const plural = (w: string) => {

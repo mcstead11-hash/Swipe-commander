@@ -4,7 +4,7 @@ import { strengthIn, strengthOf, strengthWords, playShareOf } from '../src/engin
 import { gradeCard } from '../src/engine/quality';
 import { cutOrder, cutsFor } from '../src/engine/cut';
 import { deckStats } from '../src/engine/stats';
-import { REAL_SAMPLE, HOLDOUT_STRONG, HOLDOUT_WEAK, cardsFrom } from './strengthCards';
+import { REAL_SAMPLE, HOLDOUT_STRONG, HOLDOUT_WEAK, GIVES_TYPES, cardsFrom } from './strengthCards';
 import { baseline, card, deck } from './fixtures';
 import type { Card, DeckCard } from '../src/data/types';
 
@@ -56,6 +56,19 @@ describe('what the deck gives a card to work with', () => {
   it('an Elf lord is worth more with Elves than without, and says so', () => {
     expect(strengthIn(lord, of(elves)).v).toBeGreaterThan(strengthIn(lord, of(bears)).v + 0.2);
     expect(strengthWords(lord, strengthIn(lord, of(bears)))).toBe('Needs Elves, and this deck has none');
+  });
+  it('a type the card gives is not one it needs', () => {
+    const [ultron] = cardsFrom(GIVES_TYPES);
+    const gear = Array.from({ length: 25 }, (_, i) => card(`Gear ${i}`, { typeLine: 'Artifact — Equipment' }));
+    seedCards([ultron, ...gear]);
+    const s = strengthIn(ultron, of([ultron, ...gear]));
+    expect(s.missing).toBeUndefined();
+    expect(s.v).toBeGreaterThan(0.62);
+    expect(strengthIn(ultron, of([ultron, ...bears])).missing?.label).toBe('artifact'); // what it does need
+    for (const oracle of ['Creatures you control are Elf in addition to their other types.', 'When this creature enters, target land becomes a 3/3 green Elf creature.', "You may have this creature enter as a copy of a creature, except it's an Elf."])
+      expect(strengthIn(card(oracle, { typeLine: 'Creature — Elf', oracle }), of(bears)).missing, oracle).toBeUndefined();
+    // Asking whether something is the type is still a need.
+    expect(strengthIn(card('Asker', { typeLine: 'Creature — Elf', oracle: 'Whenever a creature that is an Elf enters, draw a card.' }), of(bears)).missing?.label).toBe('Elf');
   });
 });
 
