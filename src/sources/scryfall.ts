@@ -1,8 +1,8 @@
 import { formatQuery } from '../engine/pauper';
 import { companionQuery } from '../engine/companion';
-import type { CardSource, Candidate, SourceContext } from './types';
+import type { CardSource, Candidate, Narrow, SourceContext } from './types';
 import { search, identityQuery } from '../data/cards';
-import { loadRoleIndex } from '../engine/roles';
+import { addRoleCards, loadRoleIndex, roleQuery } from '../engine/roles';
 import type { Card } from '../data/types';
 
 /**
@@ -30,9 +30,12 @@ export const scryfallSource: CardSource = {
     const cards = await search(q, page + 1);
     return cards.slice(page * PAGE).map(toCandidate);
   },
-  async moreOfType(ctx: SourceContext, type: string, page: number) {
-    const q = `t:${type.toLowerCase()} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`;
+  async moreOf(ctx: SourceContext, narrow: Narrow, page: number) {
+    const what = narrow.kind === 'type' ? `t:${narrow.type.toLowerCase()}` : roleQuery(narrow.role);
+    if (!what) return [];
+    const q = `${what} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`;
     const cards = await search(q, page + 1);
+    if (narrow.kind === 'role') addRoleCards(cards, narrow.role); // so the feed knows they have the role
     return cards.slice(page * PAGE).map(toCandidate);
   },
 };

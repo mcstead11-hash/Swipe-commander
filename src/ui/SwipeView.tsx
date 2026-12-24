@@ -36,19 +36,20 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const addSide = (answer: 'yes' | 'no' | 'timeout') => {
     if (deck && side) updateDeck(answerPrompt(deck, side.feature, answer));
   };
-  // A card-type feed running low (few battles in the pool, or you've swiped most creatures) searches for more of that
-  // type by itself. A search that finds nothing new stops it until Find More is tapped.
-  const cardType = filter.kind === 'type' ? filter.type : undefined;
+  // A card-type or role feed running low (few battles in the pool, or you've swiped most board wipes) searches for more
+  // of that kind by itself. A search that finds nothing new stops it until Find More is tapped.
+  const narrow = filter.kind === 'type' || filter.kind === 'role' ? filter : undefined;
+  const narrowKey = narrow && narrow.kind + ':' + (narrow.kind === 'type' ? narrow.type : narrow.role);
   const noMore = useRef<string>();
   const findMore = () => {
-    noMore.current = cardType;
-    void loadMore(cardType).then((n) => { if (n > 0 && noMore.current === cardType) noMore.current = undefined; });
+    noMore.current = narrowKey;
+    void loadMore(narrow).then((n) => { if (n > 0 && noMore.current === narrowKey) noMore.current = undefined; });
   };
   const left = feed.ranked.length;
   useEffect(() => {
-    if (cardType && !loading && online && noMore.current !== cardType && left < tuning.feed.typeFillBelow) findMore();
+    if (narrowKey && !loading && online && noMore.current !== narrowKey && left < tuning.feed.narrowFillBelow) findMore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardType, loading, online, left]);
+  }, [narrowKey, loading, online, left]);
   const [details, setDetails] = useState(false);
   const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
   // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).

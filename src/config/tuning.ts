@@ -1073,8 +1073,8 @@ export const tuning = {
     rerankSliceMs: 6, // ...in slices this long, handing the screen back in between so a drag never stutters
     rerankPatienceMs: 1500, // out of date this long (prices and tags still arriving after a deck opens), a newer change no longer restarts the re-rank: it finishes first (ui/rerank.ts)
     reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
-    typeFillBelow: 20, // a card-type feed (Stats > Card Types) with fewer cards left than this searches Scryfall for more of that type
-    typeFillPages: 4, // ...looking through at most this many result pages at a time (the first ones are often all in the pool already)
+    narrowFillBelow: 20, // a card-type or role feed (opened from Stats) with fewer cards left than this searches Scryfall for more of that kind
+    narrowFillPages: 4, // ...looking through at most this many result pages at a time (the first ones are often all in the pool already)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,

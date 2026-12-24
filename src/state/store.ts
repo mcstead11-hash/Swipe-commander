@@ -15,11 +15,11 @@ import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures, type FetchOpts } from '../data/http';
 import { earlyCards } from '../engine/fastStart';
 import { sources } from '../sources';
-import type { Candidate, SourceContext } from '../sources/types';
+import type { Candidate, Narrow, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
 import { comboPieces } from '../engine/combos';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
-import { featuresOf, otagsOf } from '../engine/roles';
+import { featuresOf, otagsOf, rolesOf } from '../engine/roles';
 import { excluded, learn } from '../engine/score';
 import { deckStats } from '../engine/stats';
 import { hasType } from '../engine/analytics';
@@ -113,7 +113,7 @@ interface Actions {
   rejectUpgrade(cut: string, add: string): void;
   /** More candidates for the feed; with a card type, only cards of that type (Stats > Card Types).
    *  Resolves to how many new cards of that type the feed can show (0 = none left, or Scryfall didn't answer). */
-  loadMore(type?: string): Promise<number>;
+  loadMore(narrow?: Narrow): Promise<number>;
   refreshCombos(): Promise<void>;
   addFavorite(f: Omit<FavoriteDeck, 'id'>): Promise<void>;
   removeFavorite(id: string): Promise<void>;
@@ -143,7 +143,7 @@ let comboTimer: ReturnType<typeof setTimeout> | undefined;
 /** Bumped by every openDeck: work started for an earlier open checks it and drops its results. */
 let loadGen = 0;
 /** How many pages each card-type feed has pulled, for the pool of load `gen`. */
-let typePages = { gen: 0, pages: new Map<string, number>() };
+let narrowPages = { gen: 0, pages: new Map<string, number>() };
 let loadWatchdog: ReturnType<typeof setTimeout> | undefined;
 const pulledTags = new Set<string>(); // otags whose cards were pulled into this deck's pool
 
@@ -769,31 +769,33 @@ export const useStore = create<Store>((set, get) => {
       mutateDeck((d) => ({ ...d, history: [...d.history, { kind: 'upgradePair', cut, add, accepted: false }] }));
     },
 
-    async loadMore(type) {
+    async loadMore(narrow) {
       const ctx = sourceCtx();
       if (!ctx || get().loading) return 0;
       const gen = loadGen;
-      if (type) {
-        if (typePages.gen !== gen) typePages = { gen, pages: new Map() };
-        const pages = typePages.pages;
+      if (narrow) {
+        const what = narrow.kind + ':' + (narrow.kind === 'type' ? narrow.type : narrow.role);
+        const fits = (c: Card) => (narrow.kind === 'type' ? hasType(c, narrow.type) : rolesOf(c).includes(narrow.role));
+        if (narrowPages.gen !== gen) narrowPages = { gen, pages: new Map() };
+        const pages = narrowPages.pages;
         let added = 0;
         set({ loading: 'Finding more cards…', loadProgress: 0.05 });
         try {
           // The most-played cards are often in the pool (and swiped) already, so keep turning pages until there's
           // a fair number of new ones to show.
-          const max = tuning.feed.typeFillPages;
-          for (let i = 0; i < max && added < tuning.feed.typeFillBelow; i++) {
-            const page = pages.get(type) ?? 0;
-            const found = (await tracked(gen, sources.filter((s) => s.moreOfType).map((s) => s.moreOfType!(ctx, type, page).catch(() => [])), 0.05 + (0.9 * i) / max, 0.05 + (0.9 * (i + 1)) / max)).flat();
+          const max = tuning.feed.narrowFillPages;
+          for (let i = 0; i < max && added < tuning.feed.narrowFillBelow; i++) {
+            const page = pages.get(what) ?? 0;
+            const found = (await tracked(gen, sources.filter((s) => s.moreOf).map((s) => s.moreOf!(ctx, narrow, page).catch(() => [])), 0.05 + (0.9 * i) / max, 0.05 + (0.9 * (i + 1)) / max)).flat();
             // Nothing back (the end, or Scryfall didn't answer): stay on this page so Find More can ask again.
             if (!found.length || gen !== loadGen) break;
             const have = new Set(get().poolCards.map((c) => c.name));
             await mergeCandidates(found, gen);
             const d = deck();
             if (gen !== loadGen || !d) break;
-            pages.set(type, page + 1);
+            pages.set(what, page + 1);
             const stats = deckStats(d);
-            added += get().poolCards.filter((c) => !have.has(c.name) && hasType(c, type) && !excluded(c, d, stats, get().identity)).length;
+            added += get().poolCards.filter((c) => !have.has(c.name) && fits(c) && !excluded(c, d, stats, get().identity)).length;
           }
         } finally {
           if (gen === loadGen) set({ loading: '', loadProgress: 1 });
