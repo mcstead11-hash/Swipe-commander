@@ -27,7 +27,8 @@ export function UpgradeView() {
   // Old decks already swapping stay on swaps; everything else starts with the cuts question.
   const step = deck.upgradeStep ?? (deck.history.some((h) => h.kind === 'upgradePair') ? 'swaps' : undefined);
   // Cuts made: the deck turns into a build deck under 100, so the Swipe feed refills it.
-  const refill = () => updateDeck({ mode: 'build', upgradeStep: undefined, cutKept: undefined });
+  // A finished deck being reworked has no use for the Halfway check-in.
+  const refill = () => updateDeck({ mode: 'build', upgradeStep: undefined, cutKept: undefined, halfwayCheck: true });
   if (step === 'cutSwipe') return <CutView onDone={refill} />;
   if (step === 'swaps') return <SwapView />;
   return <CutStart onRefill={refill} />;
