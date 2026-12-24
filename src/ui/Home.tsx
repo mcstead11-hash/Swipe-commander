@@ -14,7 +14,7 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { GetStarted } from './GetStarted';
 import { showGetStarted } from '../engine/intro';
-import { ReturnPills } from './Returns';
+import { NewCardsBar, NewCardsSheet } from './Returns';
 import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
@@ -38,21 +38,23 @@ function homeBracket(d: Deck): number {
 const tagTitle = (d: Deck) => (homeBracket(d) === d.bracket ? `Bracket ${d.bracket}` : `Cards fit bracket ${homeBracket(d)} (target ${d.bracket})`);
 
 function Pills({ d }: { d: Deck }) {
+  const stamps = useStore((s) => s.settings.cheaterStamps) !== false; // Profile toggle: off shows every Challenge deck plainly
+  const cheated = stamps && !!d.challenge?.cheated;
   return (
     <>
       {isPauper(d) ? <span className="deck-pill pauper" title="Pauper Commander: uncommon commander, commons in the 99">Pauper</span> : <span className="deck-pill" title={tagTitle(d)}>Bracket {homeBracket(d)}</span>}
       {d.mode === 'upgrade' && <span className="deck-pill">Upgrade</span>}
       {d.published && <span className="deck-pill public" title="Published: shows in Browse and on your profile"><Icon name="browse" size={12} />Public</span>}
       {d.challenge && (
-        <span className={'deck-pill flair' + (d.challenge.cheated ? ' cheater' : '')} title={d.challenge.cheated ? 'Challenge deck, not one clean spin of both wheels' : 'Made from a Challenge spin'}>
-          <Icon name="dice" size={12} />{d.challenge.cheated ? 'Cheater' : 'Challenge'}
+        <span className={'deck-pill flair' + (cheated ? ' cheater' : '')} title={cheated ? 'Challenge deck, not one clean spin of both wheels' : 'Made from a Challenge spin'}>
+          <Icon name="dice" size={12} />{cheated ? 'Cheater' : 'Challenge'}
         </span>
       )}
     </>
   );
 }
 
-export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview', swipeNew?: string[]) => void }) {
+export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, settings } = useStore();
   const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
@@ -62,6 +64,8 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
   useEffect(() => { if (status === 'signedIn') setSignInOpen(false); }, [status]);
   const [syncHint, setSyncHint] = useState(() => readFlag(SYNC_HINT_KEY, true));
   const [filter, setFilter] = useState<Filter>(() => readFilter());
+  const [review, setReview] = useState<string>(); // the deck whose new cards are open
+  const reviewing = decks.find((d) => d.id === review);
   const pickFilter = (f: Filter) => { setFilter(f); try { localStorage.setItem(FILTER_KEY, f); } catch { /* private mode */ } };
 
   const { resume, building, finished } = homeLists(decks);
@@ -75,19 +79,19 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
   const shown = !both || filter === 'all' ? [...building, ...finished].sort(byLastChange) : filter === 'building' ? building : finished;
 
   const row = ({ d, size }: Sized) => (
-    <li key={d.id} onClick={() => onOpen(d.id, size >= 100)}>
+    <li key={d.id} onClick={() => (size > 100 && d.mode !== 'upgrade' ? onCut(d.id) : onOpen(d.id, size >= 100))}>
       <Art d={d} className="hm-thumb" />
       <div className="hm-row-body">
         <b>{d.name}</b>
         {nicknameOf(d) && <span className="hm-cmdr">{commanderName(d.commanders)}</span>}
         <span className="deck-meta">
-          {size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
+          {size > 100 ? <span className="hm-done over">✂ {size - 100} to Cut</span> : size === 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
-          <ReturnPills deck={d} onOpen={(names) => onOpen(d.id, size >= 100, 'overview', names)} />
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
       {deleteX(d)}
+      <NewCardsBar deck={d} onReview={() => setReview(d.id)} />
     </li>
   );
 
@@ -117,8 +121,8 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
               <span className="deck-count">{resume.size}/100</span>
               <span className="deck-progress"><span style={{ width: `${resume.size}%` }} /></span>
               <Pills d={resume.d} />
-              <ReturnPills deck={resume.d} onOpen={(names) => onOpen(resume.d.id, false, 'overview', names)} />
             </span>
+            <NewCardsBar deck={resume.d} onReview={() => setReview(resume.d.id)} />
             <button className="btn hm-go" onClick={(e) => { e.stopPropagation(); onOpen(resume.d.id, false); }}>
               {resume.d.mode === 'upgrade' ? 'Keep Upgrading' : 'Keep Swiping'}<Icon name="chevron" size={18} />
             </button>
@@ -166,6 +170,11 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
           </div>
           <ul className="hm-rows">{shown.map(row)}</ul>
         </section>
+      )}
+
+      {reviewing && (
+        <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}
+          onOpenDeck={() => { setReview(undefined); onOpen(reviewing.id, false, 'overview'); }} />
       )}
 
       {signInOpen && (

@@ -1,13 +1,13 @@
 import { tuning } from '../config/tuning';
 import { TRIBE_TYPES, themeTuning } from '../config/themes';
 import { conceptFit, breaksConcept } from './concept';
-import { bracketPower } from './power';
+import { bracketPower, bracketHides } from './power';
 import type { Card, Deck, DeckVision } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { featuresOf } from './roles';
 import { themesOf, definingThemes, themeOfFeature, weakThemeScores, themeScores, isBroadTheme } from './themes';
 import { isMechanic, chipKey, chipLabel } from './score';
-import { popularity } from './quality';
+import { merit } from './quality';
 import { isGenericStaple } from './phase';
 import { steerFeatures } from './steer';
 
@@ -30,8 +30,8 @@ export function directionScore(c: Card, cand?: Candidate) {
   let v = (s['edhrec.synergy'] ?? 0) * 3 + (s['edhrec.inclusion'] ?? 0) + (s['spellbook.combo'] ?? 0) + (s['edhrec.theme'] ?? 0);
   v += Math.min(1, mech(c).size / 4) * 0.5;
   if (isGenericStaple(c, cand)) v -= 3;
-  // A theme's flag-bearer should be a card worth playing, not its least-played example.
-  if (tuning.quality.on) v += (popularity(c, s).v - 0.5) * tuning.quality.signpostWeight;
+  // A theme's flag-bearer should be a card worth playing, not its weakest example.
+  if (tuning.quality.on) v += (merit(c, s) - 0.5) * tuning.quality.signpostWeight;
   return v;
 }
 
@@ -347,7 +347,7 @@ export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
 export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = [], rejected: Map<string, number> = new Map()): Card[] {
   const D = tuning.direction;
   const eligible = pool
-    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept))
+    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept) && !bracketHides(c, deck))
     .map((c) => {
       const f = mech(c);
       const goalHits = seed.filter((x) => f.has(x)).length;

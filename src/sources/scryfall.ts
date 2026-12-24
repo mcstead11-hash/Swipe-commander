@@ -10,6 +10,8 @@ import type { Card } from '../data/types';
  * and paged searches by popularity make the feed endless.
  */
 
+const PAGE = 175; // cards in one Scryfall search page
+
 function toCandidate(c: Card): Candidate {
   const pop = c.edhrecRank ? Math.max(0, 1 - Math.log10(c.edhrecRank) / 4.5) : 0;
   return { name: c.name, signals: { 'scryfall.popularity': pop }, reasons: [] };
@@ -23,9 +25,14 @@ export const scryfallSource: CardSource = {
     return cards.filter((c) => !c.isLand).map(toCandidate);
   },
   async more(ctx: SourceContext, page: number) {
-    // Each "page" pulls the next 175 most-played nonland cards in your colors.
+    // Each "page" pulls the next most-played nonland cards in your colors.
     const q = `id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`;
     const cards = await search(q, page + 1);
-    return cards.slice(page * 175).map(toCandidate);
+    return cards.slice(page * PAGE).map(toCandidate);
+  },
+  async moreOfType(ctx: SourceContext, type: string, page: number) {
+    const q = `t:${type.toLowerCase()} id<=${identityQuery(ctx.identity)} ${formatQuery(ctx.deck)} -t:land${companionQuery(ctx.deck.companion)}`;
+    const cards = await search(q, page + 1);
+    return cards.slice(page * PAGE).map(toCandidate);
   },
 };

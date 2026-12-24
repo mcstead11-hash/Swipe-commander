@@ -1,11 +1,13 @@
 import { tuning } from '../config/tuning';
 import type { Board, Card, Color, Currency, Deck } from '../data/types';
 import type { PriceRow } from '../data/priceHistory';
-import { identityQuery, isBasic, norm } from '../data/cards';
+import { bracketHides } from './power';
+import { cached, identityQuery, isBasic, norm } from '../data/cards';
 import { formatQuery } from './pauper';
 import { companionQuery } from './companion';
 import { featuresOf } from './roles';
-import { isMechanic } from './score';
+import { excluded, isMechanic } from './score';
+import type { DeckStats } from './stats';
 import { isVisionTheme } from './direction';
 
 /**
@@ -18,8 +20,9 @@ export interface FreshCard { name: string; setName?: string; points: number; why
 export interface PriceDrop { name: string; board: Board; was: number; now: number; day: string }
 /** v: how new cards were judged (FIT_VERSION); results from an older rule are checked again and their new cards not shown. */
 export interface ReturnsResult { at: number; cur: Currency; fresh: FreshCard[]; drops: PriceDrop[]; v?: number }
-/** 2 (2026-12-15): role tags (removal, ramp, cantrips) stopped counting as themes a deck leans on. */
-export const FIT_VERSION = 2;
+/** 2 (2026-12-15): role tags (removal, ramp, cantrips) stopped counting as themes a deck leans on.
+ *  3 (2026-12-23): keeps every fit (freshKeep), not just the first 12, so the queue doesn't end early. */
+export const FIT_VERSION = 3;
 
 const DAY = 86400e3;
 export const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -79,7 +82,7 @@ export function freshFits(deck: Deck, cards: Card[], weights: Map<string, number
   const out: (FreshCard & { rank: number })[] = [];
   const seen = new Set<string>();
   for (const c of cards) {
-    if (seen.has(c.name) || skip.has(c.name) || isBasic(c.name)) continue;
+    if (seen.has(c.name) || skip.has(c.name) || isBasic(c.name) || bracketHides(c, deck)) continue;
     seen.add(c.name);
     // Over the deck's own per-card cap: not a reason to come back.
     const p = price?.(c);
@@ -89,7 +92,7 @@ export function freshFits(deck: Deck, cards: Card[], weights: Map<string, number
     if (!why.some((f) => f.startsWith('otag:')) && otagHits.has(norm(c.name))) points += 2;
     if (points >= tuning.returns.fitMin) out.push({ name: c.name, setName: c.setName, points, why, rank: c.edhrecRank ?? Infinity });
   }
-  return out.sort((a, b) => b.points - a.points || a.rank - b.rank).slice(0, tuning.returns.freshMax).map(({ rank: _r, ...f }) => f);
+  return out.sort((a, b) => b.points - a.points || a.rank - b.rank).slice(0, tuning.returns.freshKeep).map(({ rank: _r, ...f }) => f);
 }
 
 /** The deck's themes a card matches, strongest first (what "why it fits" shows). */
@@ -133,26 +136,30 @@ export function wantedCards(deck: Deck, collection: string[] | null): { name: st
 export const dropKey = (d: Pick<PriceDrop, 'name' | 'now'>) => `drop:${d.name}@${d.now}`;
 export const freshKey = (name: string) => `fresh:${name}`;
 
+/**
+ * Do the deck's own rules hide this new card (your per-card cap, bracket, companion, theme rules, a signpost you just
+ * passed)? Then it isn't counted either. A spent deck budget hides nothing here: a new card can replace a pricier one.
+ * Cards not loaded yet pass.
+ */
+export function feedHides(deck: Deck, name: string): boolean {
+  const c = cached(name);
+  const cmdrs = deck.commanders.map((n) => cached(n));
+  if (!c || !cmdrs.length || cmdrs.some((x) => !x)) return false;
+  return !!excluded(c, deck, {} as DeckStats, [...new Set(cmdrs.flatMap((x) => x!.identity))], Infinity);
+}
+
 /** What's still worth showing: new cards not decided on since, drops on cards still wanted; nothing dismissed. */
 export function pending(deck: Deck, r: ReturnsResult | undefined, dismissed: Set<string>, collection: string[] | null, cur: Currency): { fresh: FreshCard[]; drops: PriceDrop[] } {
   // A deck still near empty: its own feed is where new cards show up (and saved results from before this rule are hidden too).
   if (!r || deck.cards.filter((c) => c.board === 'main').length < tuning.returns.minCards) return { fresh: [], drops: [] };
   const skip = decided(deck);
-  const fresh = (r.v ?? 1) < FIT_VERSION ? [] : r.fresh.filter((f) => !skip.has(f.name) && !dismissed.has(freshKey(f.name)));
+  const fresh = (r.v ?? 1) < FIT_VERSION ? [] : r.fresh.filter((f) => !skip.has(f.name) && !dismissed.has(freshKey(f.name)) && !feedHides(deck, f.name));
   const wanted = new Map(wantedCards(deck, collection).map((w) => [w.name, w.board]));
   const drops = r.cur !== cur ? [] : r.drops
     .filter((d) => wanted.has(d.name) && !dismissed.has(dropKey(d)))
     .map((d) => ({ ...d, board: wanted.get(d.name)! }))
     .slice(0, tuning.returns.dropsMax);
   return { fresh, drops };
-}
-
-/** Short pill text for Home: "3 new cards", "2 cheaper". */
-export function pillText(p: { fresh: unknown[]; drops: unknown[] }): { fresh?: string; drops?: string } {
-  return {
-    fresh: p.fresh.length ? `${p.fresh.length} new ${p.fresh.length === 1 ? 'card' : 'cards'}` : undefined,
-    drops: p.drops.length ? `${p.drops.length} cheaper` : undefined,
-  };
 }
 
 /** Saved results are checked again after tuning.returns.checkHours, or right away if the currency changed. */

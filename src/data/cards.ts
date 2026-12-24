@@ -4,6 +4,7 @@ import { scryfallFetch, type FetchOpts } from './http';
 import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
 import { fromServerCache } from './serverCache';
 import { noteLowPrice } from '../engine/budget';
+import { gameChangerFlag } from '../engine/gameChangers';
 
 /** Card database backed by Scryfall with an IndexedDB cache. */
 
@@ -171,7 +172,7 @@ export function trimCard(c: any): Card {
     priceEur: eur,
     fetchedAt: Date.now(),
     edhrecRank: c.edhrec_rank ?? null,
-    gameChanger: !!c.game_changer,
+    gameChanger: gameChangerFlag(c.name, !!c.game_changer),
     keywords: c.keywords || [],
     isLand,
     isMdfcLand: c.layout === 'modal_dfc' && !isLand && /\bLand\b/.test(backType),
@@ -187,6 +188,7 @@ export function trimCard(c: any): Card {
     artist: c.artist ?? front.artist ?? undefined,
     power: c.power ?? front.power ?? undefined,
     toughness: c.toughness ?? front.toughness ?? undefined,
+    released: c.reprint === false ? c.released_at || undefined : undefined,
   };
 }
 
@@ -243,6 +245,7 @@ function remember(cards: Card[]) {
       c.lowPriceAt = prev.lowPriceAt;
       c.lowPriceCur = prev.lowPriceCur;
     }
+    c.gameChanger = gameChangerFlag(c.name, !!c.gameChanger); // saved cards pick up list changes
     mem.set(norm(c.name), c);
     mem.set(norm(frontFace(c.name)), c);
     if (c.lowPriceAt) noteLowPrice(c);

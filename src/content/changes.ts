@@ -7,6 +7,37 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-23', date: 'December 23, 2026', title: 'New Set Cards, Easier, and Swiping One Card Type',
+    items: [
+      'Tap the ✨ bar under a deck on Home and swipe through its new cards right there.',
+      'Over 100 after adding some? You go straight to choosing cuts: suggestions come first, and you keep or cut each one.',
+      'Cards are now judged by what they do for their mana and in your deck, not just by how many people play them.',
+      'Suggested cuts tell you why, and say so when nothing in your deck is clearly weaker.',
+      'Card type feeds keep finding more cards as you swipe.',
+      'On Stats, tap a card type like Creatures or Artifacts, then swipe a feed of just those.',
+      'The mana curve on Stats splits by card type: tap the types you want and the columns stack by color.',
+      'The finished-deck reveal has a real game plan: what your deck does, how it wins, and the cards behind each part.',
+      'Playtest is full screen now: see your whole hand, tap a card to read it, flick it up to play it, and undo anything.',
+      'Lands shows how many cards need basics, and how many name each type, like Plains or Island. Tap the count for the list.',
+    ],
+  },
+  {
+    id: '2026-12-20', date: 'December 20, 2026', title: 'Tribal Decks Pick Their Type',
+    items: [
+      'Choose Tribal in your goal and pick the creature type you want, like Advisors or Elves. Those cards lead the feed.',
+      'Keep picking one creature type and the feed leans into it, even when the cards never name their type.',
+      'A picked creature type leads the feed, with the best-played cards of that type first.',
+    ],
+  },
+  {
+    id: '2026-12-17', date: 'December 17, 2026', title: 'The New Commander Brackets',
+    items: [
+      'Brackets follow Wizards\' December 14 update: Exhibition, Battlecruiser, Clash, the new High-Power, and Unlimited.',
+      'The updated Game Changer list is in, including fast mana like Mox Opal and Ancient Tomb, which Clash decks leave out.',
+      'Decks you made at bracket 4 move to 5 Unlimited if their cards go past the new High-Power limits. Others stay at 4.',
+    ],
+  },
+  {
     id: '2026-12-16', date: 'December 16, 2026', title: 'Advanced Search in Free Swipe',
     items: [
       'Free Swipe has Advanced Search, laid out like Scryfall\'s: card name, text, type line, colors, commander, mana cost, stats, sets, rarity, criteria, prices, artist, flavor text, lore and sort order.',

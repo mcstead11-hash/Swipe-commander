@@ -4,7 +4,7 @@ import { MoneyInput } from './MoneyInput';
 import { BudgetTracker } from './Budget';
 import { money } from '../engine/budget';
 import { guidedOn } from '../engine/checks';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { spiceLevel } from '../engine/score';
@@ -19,7 +19,6 @@ import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
 import { HistorySheet } from './History';
 import { ForThisDeck } from './Returns';
-import { SwipeView } from './SwipeView';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -40,7 +39,7 @@ function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) =>
   );
 }
 
-export function OverviewView({ onEditVision, onOpenStats, onReveal, swipeNew, onSwipeNewTaken }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void; swipeNew?: string[]; onSwipeNewTaken?: () => void }) {
+export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void; onCut: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, updateDeck, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
@@ -50,25 +49,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, swipeNew, on
   const [why, setWhy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [history, setHistory] = useState(false);
-  const [fresh, setFresh] = useState<string[]>(); // swiping the new cards that fit (Overview > New for This Deck)
-  const poolAdd = useStore((s) => s.poolAdd);
-  const loading = useStore((s) => s.loading);
-  // Home's "✨ N new" sheet > Swipe Them: once the deck has loaded, go straight to swiping those cards.
-  useEffect(() => {
-    if (!swipeNew?.length || !deck || loading) return;
-    onSwipeNewTaken?.();
-    void poolAdd(swipeNew);
-    setFresh(swipeNew);
-  }, [swipeNew, deck?.id, loading]);
   if (!deck || !stats) return null;
-  if (fresh) {
-    return (
-      <SwipeView
-        filter={{ kind: 'fresh', names: fresh }}
-        header={<div className="subhead"><button className="link" onClick={() => setFresh(undefined)}>‹ Overview</button><span>New Cards</span></div>}
-      />
-    );
-  }
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
@@ -98,7 +79,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, swipeNew, on
       )}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
 
-      <ForThisDeck deck={deck} stats={stats} onSwipeFresh={(names) => { void poolAdd(names); setFresh(names); }} />
+      <ForThisDeck deck={deck} stats={stats} onCut={onCut} />
 
       {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 

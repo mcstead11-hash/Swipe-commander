@@ -13,7 +13,7 @@ const dwarves = card('Seven Dwarves', { oracle: 'A deck can have up to seven car
 const bolt = card('Lightning Bolt', { oracle: 'Lightning Bolt deals 3 damage to any target.' });
 const picks = tuning.feed.howMany.picks;
 
-describe('How Many? strip after adding a many-copies card', () => {
+describe('How Many? strip on a many-copies card', () => {
   it('asks only for cards a deck can run many of, never basics', () => {
     expect(asksHowMany(rats)).toBe(true);
     expect(asksHowMany(dwarves)).toBe(true);
@@ -35,7 +35,7 @@ describe('How Many? strip after adding a many-copies card', () => {
     useStore.setState({ currentDeckId: d.id, identity: ['B'] });
     const qty = () => useStore.getState().decks.find((x) => x.id === d.id)!.cards.find((c) => c.name === 'Relentless Rats')?.qty || 0;
     await s.addCard('Relentless Rats', 'search');
-    const strip = (c: typeof rats, n: number) => renderToStaticMarkup(<HowManyStrip card={c} qty={n} taps={0} onSet={() => undefined} onDone={() => undefined} />);
+    const strip = (c: typeof rats, n: number) => renderToStaticMarkup(<HowManyStrip card={c} qty={n} onSet={() => undefined} />);
     const html = strip(rats, qty());
     expect(html).toContain('How Many?');
     expect(html).toMatch(/class="how-many-pick on" aria-pressed="true">1</);
@@ -48,5 +48,21 @@ describe('How Many? strip after adding a many-copies card', () => {
     expect(qty()).toBe(20);
     s.undo();
     expect(qty()).toBe(1);
+  });
+
+  it('adds the chosen count with the card itself, and one undo takes them all back', () => {
+    seedCards([card('Rat Cmdr', { identity: ['B'] }), rats, dwarves]);
+    const s = useStore.getState();
+    const d = s.createDeck({ commanders: ['Rat Cmdr'] });
+    useStore.setState({ currentDeckId: d.id, identity: ['B'] });
+    const qty = (n: string) => useStore.getState().decks.find((x) => x.id === d.id)!.cards.find((c) => c.name === n && c.board === 'main')?.qty || 0;
+    s.swipe('Relentless Rats', 'right', false, 15);
+    expect(qty('Relentless Rats')).toBe(15);
+    s.undo();
+    expect(qty('Relentless Rats')).toBe(0);
+    s.swipe('Seven Dwarves', 'right', false, 20); // capped at seven
+    expect(qty('Seven Dwarves')).toBe(7);
+    s.swipe('Relentless Rats', 'right');
+    expect(qty('Relentless Rats')).toBe(1);
   });
 });

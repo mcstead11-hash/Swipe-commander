@@ -14,11 +14,12 @@ import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats'
 import { isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf, popularityOf } from './staples';
 import { failedChecks, checksOf } from './checks';
-import { bracketPower, bracketOf, POWER_LABELS } from './power';
+import { bracketPower, bracketOf, bracketHides, POWER_LABELS } from './power';
 import { conceptFit, breaksConcept, tutorTarget, conceptWords } from './concept';
 import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
+import { tribePlural, ownCreatureTypes } from './tribes';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
@@ -57,10 +58,23 @@ export interface ScoreContext {
  * Signals that say "you'd want this card" (theme, goal, steering, role gaps...). Their positive part only counts
  * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
  */
-export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
+export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
   'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
+
+/**
+ * One signal's real share of the score after the Quality and Fit gates: "want" signals count by the Quality gate,
+ * popularity by the Fit gate. The deep-cut (spice) bonus needs both: spice favors rarely played cards that fit the
+ * deck, never obscure cards in general (Matt 2026-12-22: an off-theme Axebane Guardian ranked 4th).
+ */
+export function gatedPart(k: string, c: number, grades: Grades | undefined, fGate: number): number {
+  if (!grades || c <= 0) return c;
+  if (k === 'spice.deepcut') return c * grades.qGate * grades.fGate;
+  if (WANT_SIGNALS.has(k)) return c * grades.qGate;
+  if (POPULAR_SIGNALS.has(k)) return c * fGate;
+  return c;
+}
 
 /** Overlap between two feature lists (0-1), ignoring role tags (those have their own logic). */
 export function featureSimilarity(a: string[], b: string[]) {
@@ -149,6 +163,21 @@ function onThemeTutor(card: Card, ctx: ScoreContext, signals: Record<string, num
     || ctx.deck.commanders.some((n) => (cached(n)?.typeLine || '').toLowerCase().includes(stem));
 }
 
+/** Main-deck creatures of the goal's creature types (cached per deck version). */
+const tribeCountCache = new WeakMap<Deck, number>();
+function tribeCount(deck: Deck, tribes: string[]): number {
+  const hit = tribeCountCache.get(deck);
+  if (hit !== undefined) return hit;
+  let n = 0;
+  for (const dc of deck.cards) {
+    if (dc.board !== 'main') continue;
+    const c = cached(dc.name);
+    if (c && ownCreatureTypes(c).some((f) => tribes.includes(f))) n += dc.qty;
+  }
+  tribeCountCache.set(deck, n);
+  return n;
+}
+
 /** How many cards in the deck hit one of the goal mechanics (cached per deck version). */
 const goalCountCache = new WeakMap<Deck, number>();
 function goalCardCount(deck: Deck, gf: string[]): number {
@@ -164,7 +193,7 @@ function goalCardCount(deck: Deck, gf: string[]): number {
   return n;
 }
 
-export const featureLabel = (f: string) => cap(rawFeatureLabel(f));
+export const featureLabel = (f: string) => (f.startsWith('sub:') ? tribePlural(f) : cap(rawFeatureLabel(f))); // "Advisors", not "Advisor cards"
 /** Labels for a list of features, each shown once (several otags share a label, e.g. three read as Lands Matter). */
 export const featureLabels = (fs: string[], max = Infinity): string[] => [...new Set(fs.map(featureLabel))].slice(0, max);
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
@@ -277,6 +306,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     const why = companionBlock(card, deck.companion, others);
     if (why) return 'companion';
   }
+  if (bracketHides(card, deck)) return 'bracket'; // fast-mana Game Changers at 1-3 (engine/power.ts)
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
   return overBudget(card, deck, stats, credit, credit > 0);
   return null;
@@ -417,6 +447,19 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
+  // Tribal: a creature type the goal picked (Advisors) is the deck's backbone. Its cards lead until the deck has plenty,
+  // whether or not their text names the type.
+  const tribes = (ctx.deck.vision?.goalFeatures || []).filter((f) => f.startsWith('sub:') && !(ctx.deck.vision?.offThemes || []).includes(f));
+  if (tribes.length && !card.isLand) {
+    const mine = ownCreatureTypes(card).filter((f) => tribes.includes(f));
+    if (mine.length) {
+      const T = tuning.goal.tribe;
+      const have = tribeCount(ctx.deck, tribes);
+      signals.tribe = have <= T.fadeFrom ? 1 : Math.max(T.fadeFloor, 1 - (1 - T.fadeFloor) * (have - T.fadeFrom) / Math.max(1, T.fadeTo - T.fadeFrom));
+      full && reasons.unshift(`Your tribe: ${mine.map(tribePlural).join(', ')}`);
+    }
+  }
+
   // Things the goal says no to ("no sacrifice", "stop their recursion").
   const avoid = ctx.deck.vision?.goalAvoid || [];
   if (avoid.length && !card.isLand) {
@@ -501,6 +544,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const rule = tuning.brackets[bracketOf(ctx.deck)];
   const power = card.isLand ? { value: 0 } : bracketPower(card, ctx.deck, {
     gameChangers: ctx.stats.gameChangers.length < rule.gameChangers, tutors: ctx.stats.tutors.length < rule.tutors,
+    fastManaGameChangers: (ctx.stats.fastManaGameChangers?.length ?? 0) < rule.fastManaGameChangers,
   }, onThemeTutor(card, ctx, signals));
   if (power.value) {
     signals.bracketPower = power.value;
@@ -590,18 +634,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
 
   // Quality and Fit: a card has to clear both (tuning.quality).
   const grades = card.isLand ? undefined : gradeCard(card, cand, ctx.deck, signals, ctx.peers);
+  if (grades && w.cardQuality) signals.cardQuality = grades.quality / 10;
   if (grades && similarTo && grades.fitLevel === 'similar') grades.similarTo = similarTo;
   const gated = tuning.quality.on && !!grades;
   const roleCard = roles.some((r) => tuning.phasing.stapleRoles.includes(r));
   const fGate = gated && !roleCard ? grades!.fGate : 1;
-  let score = 0, want = 0, popular = 0;
-  for (const [k, v] of Object.entries(signals)) {
-    const c = v * (w[k] ?? 0);
-    if (gated && c > 0 && WANT_SIGNALS.has(k)) want += c;
-    else if (gated && c > 0 && POPULAR_SIGNALS.has(k)) popular += c;
-    else score += c;
-  }
-  if (gated) score += want * grades!.qGate + popular * fGate;
+  let score = 0;
+  for (const [k, v] of Object.entries(signals)) score += gatedPart(k, v * (w[k] ?? 0), gated ? grades : undefined, fGate);
   // At higher spice, lead the "why" with synergy and put popularity last.
   if (!full) return { card, score, signals, reasons, roles, grades };
   // A source line that already names your 🎯 card ("Tagged … like your 🎯 X") makes "Like your 🎯 X" a repeat.
@@ -652,6 +691,9 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
   return ranked;
 }
 
+/** Which rule picked a feed card (for the admin steering log). */
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the
  * same order doesn't repeat), sometimes a wildcard from further down.
@@ -659,10 +701,11 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 export function pickNext(
   ranked: Scored[], rng = Math.random,
   explore = tuning.feed.explore, depth = tuning.feed.exploreDepth,
-  topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature,
+  topN = tuning.feed.sampleTopN, temperature = tuning.feed.temperature, why?: PickWhy,
 ): Scored | undefined {
   if (!ranked.length) return undefined;
-  if (rng() < explore) return ranked[Math.floor(rng() * Math.min(depth, ranked.length))];
+  if (rng() < explore) { if (why) why.reason = 'wildcard'; return ranked[Math.floor(rng() * Math.min(depth, ranked.length))]; }
+  if (why) why.reason = 'top';
   if (temperature <= 0 || topN <= 1) return ranked[0];
   const top = ranked.slice(0, topN);
   const weights = top.map((s) => Math.exp((s.score - top[0].score) / temperature));
@@ -676,7 +719,7 @@ export function pickNext(
  * card comes from the strongest theme you're picking outside your deck goal,
  * so a side theme isn't drowned out by the goal boost.
  */
-export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string, ahead = 0): Scored | undefined {
+export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string, ahead = 0, why?: PickWhy): Scored | undefined {
   const S = tuning.steering;
   const n = deck.swipeCount ?? 0;
   // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
@@ -684,18 +727,18 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
   const sideSlot = S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1;
   if (gapRole && B.every > 0 && n % B.every === B.every - 1 && !sideSlot) {
     const pick = ranked.find((r) => r.roles.includes(gapRole));
-    if (pick) return pick;
+    if (pick) { if (why) Object.assign(why, { reason: 'roleGap', detail: gapRole }); return pick; }
   }
   if (S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
     const side = sideTheme(deck, m, S.sideMinAccepts);
     if (side) {
       const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);
-      if (pick) return pick;
+      if (pick) { if (why) Object.assign(why, { reason: 'sideTheme', detail: side.feature }); return pick; }
     } else {
       // No side theme yet: this slot shows one of the best off-goal cards, so you get a chance to start one.
       const off = ranked.filter((r) => !r.signals.goal);
       const pick = pickNext(off, rng, 0, 1, tuning.feed.sampleTopN * 2);
-      if (pick) return pick;
+      if (pick) { if (why) why.reason = 'offGoal'; return pick; }
     }
   }
   // Split probe: after a pick with several themes, its themes take turns, then lean toward the one you take.
@@ -704,9 +747,9 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
   if (pt) {
     const pool = ranked.slice(0, tuning.steering.contrast.probe.reach).filter((r) => !r.card.isLand && hasTheme(r.card, pt));
     const pick = pickNext(pool, rng, 0, 1);
-    if (pick) return pick;
+    if (pick) { if (why) Object.assign(why, { reason: 'probe', detail: pt }); return pick; }
   }
-  return pickNext(ranked, rng, explore, depth);
+  return pickNext(ranked, rng, explore, depth, undefined, undefined, why);
 }
 
 /** Updates affinity maps after an action. Returns new maps. */

@@ -5,11 +5,14 @@ import { cached } from '../data/cards';
 import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, cardStamp } from './roles';
 import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag, isBroadTheme } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
+import { ownCreatureTypes } from './tribes';
+import { meritOf, strengthIn, strengthOf, strengthWords, type Strength } from './strength';
 
 /**
  * Two grades per card, 0-10 each (tuning.quality):
- *   Quality: is it a good card? Popularity (EDHREC rank, this commander's page, the theme page, your
- *            favorite decks), then compared with cards doing the same job at about the same mana value.
+ *   Quality: is it a good card? Mostly what its text does for its mana, and whether this deck has the cards it
+ *            needs (engine/strength.ts); play data (EDHREC, your favorite decks) is the smaller share. Then compared
+ *            with cards doing the same job at about the same mana value.
  *   Fit:     does it do what this deck is about? Its themes against your goal, vision, commander and
  *            the themes you keep picking. A payoff or engine scores high, a passing mention low.
  * The score needs both (see gates in score.ts), and a "no" is blamed on the weaker one (swipe.ts).
@@ -31,6 +34,7 @@ export interface Grades {
   fGate: number; // share of the popularity signals that count (0-1)
   pop: number; // popularity 0-1
   popWhy: PopWhy;
+  strength?: Strength; // what its text does for its mana, in this deck
   inclusion?: number; // share of decks behind popWhy (commander / theme / favorites)
   rel?: number; // percentile among peers 0-1
   peerJob?: string; // the job it was compared on (theme:landfall, role:removal, sub:elf)
@@ -60,6 +64,12 @@ export function popularity(card: Card, signals: Sig = {}): { v: number; why: Pop
   return { v, why, inclusion };
 }
 
+/** How good the card is on its own, 0-1: what it does for its mana plus how much it's played. Pass the deck to check it has what the card needs. */
+export function merit(card: Card, signals: Sig = {}, deck?: Deck): number {
+  const p = popularity(card, signals);
+  return meritOf(card, p.v, p.why !== 'none', deck ? strengthIn(card, deck) : strengthOf(card));
+}
+
 /** What the card does, for comparing it with peers: its defining themes, its roles, tribes it cares about. */
 const jobCache = new WeakMap<Card, { v: number; jobs: string[] }>();
 export function jobsOf(card: Card): string[] {
@@ -78,16 +88,17 @@ const bucket = (mv: number) => Math.min(8, Math.max(0, Math.round(mv)));
 export interface PeerIndex { byJob: Map<string, number[][]> }
 
 const peerCache = new WeakMap<Card[], { pool: Map<string, Candidate> | undefined; stamp: number; idx: PeerIndex }>();
-/** Popularity of every pool card, grouped by job and mana value (sorted), for percentiles. Cached per pool. */
+/** Merit of every pool card, grouped by job and mana value (sorted), for percentiles. Cached per pool. */
 export function peerIndex(cards: Card[], pool?: Map<string, Candidate>): PeerIndex {
   const hit = peerCache.get(cards);
   if (hit && hit.pool === pool && hit.stamp === indexStamp()) return hit.idx;
   const byJob = new Map<string, number[][]>();
   for (const c of cards) {
     if (c.isLand) continue;
-    const p = popularity(c, pool?.get(c.name)?.signals).v;
+    const p = merit(c, pool?.get(c.name)?.signals);
     const b = bucket(c.mv);
-    for (const j of jobsOf(c)) {
+    // Every creature type is a job too, so a tribal deck's Advisors are judged against other Advisors.
+    for (const j of new Set([...jobsOf(c), ...ownCreatureTypes(c)])) {
       let arr = byJob.get(j);
       if (!arr) byJob.set(j, (arr = Array.from({ length: 9 }, () => [])));
       arr[b].push(p);
@@ -107,14 +118,14 @@ function countBelow(a: number[], v: number): [number, number] {
   return [lo, eq - lo];
 }
 
-/** Percentile (0-1) of a popularity among cards with this job within the mana window, or undefined with too few peers. */
-function percentile(idx: PeerIndex, job: string, mv: number, pop: number): number | undefined {
+/** Percentile (0-1) of a merit among cards with this job within the mana window, or undefined with too few peers. */
+function percentile(idx: PeerIndex, job: string, mv: number, m: number): number | undefined {
   const arr = idx.byJob.get(job);
   if (!arr) return undefined;
   const b = bucket(mv), w = Q().mvWindow;
   let below = 0, eq = 0, n = 0;
   for (let i = Math.max(0, b - w); i <= Math.min(8, b + w); i++) {
-    const [lo, e] = countBelow(arr[i], pop);
+    const [lo, e] = countBelow(arr[i], m);
     below += lo; eq += e; n += arr[i].length;
   }
   if (n < Q().minPeers) return undefined;
@@ -272,17 +283,19 @@ export function gradeCard(card: Card, cand: Candidate | undefined, deck: Deck, s
   const sig = signals === cand?.signals || !cand ? signals : { ...cand.signals, ...signals };
   if (card.isLand) return { quality: 5, bar: 0, qGate: 1, fGate: 1, pop: 0.5, popWhy: 'none', fitLevel: 'none', themeKeys: [] };
   const p = popularity(card, sig);
+  const strength = strengthIn(card, deck);
+  const m = meritOf(card, p.v, p.why !== 'none', strength);
   const fit = fitOf(card, deck, sig);
   let rel: number | undefined, peerJob: string | undefined;
   if (peers) {
-    const jobs = jobsOf(card);
+    const jobs = [...new Set([...jobsOf(card), ...ownCreatureTypes(card).filter((f) => fit.matched.includes(f))])];
     const onTheme = jobs.filter((j) => fit.matched.includes(themeKey(j)));
     for (const j of onTheme.length ? onTheme : jobs) {
-      const x = percentile(peers, j, card.mv, p.v);
+      const x = percentile(peers, j, card.mv, m);
       if (x !== undefined && (rel === undefined || x > rel)) { rel = x; peerJob = j; }
     }
   }
-  let quality = 10 * ((1 - C.relativeShare) * p.v + C.relativeShare * (rel ?? p.v));
+  let quality = 10 * ((1 - C.relativeShare) * m + C.relativeShare * (rel ?? m));
   if (card.gameChanger) quality = Math.max(quality, C.gameChangerMin);
   const themeKeys = fit.matched.slice();
   for (const j of jobsOf(card)) if (j.startsWith('theme:') && !themeKeys.includes(j.slice(6))) themeKeys.push(j.slice(6));
@@ -291,7 +304,7 @@ export function gradeCard(card: Card, cand: Candidate | undefined, deck: Deck, s
   const F = C.fit;
   const fv = fit.v === undefined ? undefined : 10 * fit.v;
   const fGate = fv === undefined ? 1 : F.gateFloor + (1 - F.gateFloor) * sigmoid((fv - F.bar) / F.gateWidth);
-  return { quality, fit: fv, bar, qGate, fGate, pop: p.v, popWhy: p.why, inclusion: p.inclusion, rel, peerJob, fitKey: fit.key, fitLevel: fit.level, themeFitKey: fit.themeKey, themeFitLevel: fit.themeLevel, themeKeys };
+  return { quality, fit: fv, bar, qGate, fGate, pop: p.v, popWhy: p.why, strength, inclusion: p.inclusion, rel, peerJob, fitKey: fit.key, fitLevel: fit.level, themeFitKey: fit.themeKey, themeFitLevel: fit.themeLevel, themeKeys };
 }
 
 /* ---------- Learning: blame the weaker grade ---------- */
@@ -333,7 +346,7 @@ const jobLabel = (job?: string) => {
   if (kind === 'sub') return v.charAt(0).toUpperCase() + v.slice(1);
   return v;
 };
-const keyLabel = (k?: string) => {
+export const keyLabel = (k?: string) => {
   if (!k) return '';
   if (isThemeKey(k)) return themeLabel(k);
   const [kind, v] = k.split(':');
@@ -344,6 +357,7 @@ const keyLabel = (k?: string) => {
 /** One plain sentence per grade. */
 export function gradeWords(card: Card, g: Grades): { quality: string; fit: string } {
   const pct = (x?: number) => `${Math.round((x ?? 0) * 100)}%`;
+  const does = g.strength ? strengthWords(card, g.strength) + '. ' : '';
   let q = g.popWhy === 'commander' ? `In ${pct(g.inclusion)} of this commander's decks`
     : g.popWhy === 'theme' ? `In ${pct(g.inclusion)} of decks built on this theme`
       : g.popWhy === 'favorites' ? `In ${pct(g.inclusion)} of your favorite decks`
@@ -352,10 +366,11 @@ export function gradeWords(card: Card, g: Grades): { quality: string; fit: strin
   if (g.rel !== undefined && g.peerJob) {
     const mv = Math.round(card.mv);
     const job = jobLabel(g.peerJob);
-    if (g.rel >= 0.8) q += `, one of the most played ${mv}-mana ${job} cards`;
-    else if (g.rel <= 0.25) q += `, less played than most ${mv}-mana ${job} cards`;
+    if (g.rel >= 0.8) q += `. One of the best ${mv}-mana ${job} cards here`;
+    else if (g.rel <= 0.25) q += `. Weaker than most ${mv}-mana ${job} cards here`;
   }
   if (card.gameChanger) q += ' (Game Changer)';
+  q = does + q;
   const themeWords = (lvl: FitLevel | undefined, t: string) =>
     lvl === 'payoff' ? `A real ${t} card`
       : lvl === 'enabler' ? `Helps your ${t} cards happen`

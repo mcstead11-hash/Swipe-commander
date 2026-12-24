@@ -38,10 +38,14 @@ describe('a deck never hangs on its loader', () => {
 
   it('foreground requests jump ahead of queued background ones', async () => {
     const order: string[] = [];
-    globalThis.fetch = (async (u: unknown) => { order.push(String(u)); await sleep(2); return json({}); }) as typeof fetch;
+    // Replies are held until fg is queued, so a slow machine can't finish the background ones first.
+    let open = () => {};
+    const gate = new Promise<void>((done) => { open = done; });
+    globalThis.fetch = (async (u: unknown) => { order.push(String(u)); await gate; return json({}); }) as typeof fetch;
     const bg = Array.from({ length: 6 }, (_, i) => scryfallFetch(`bg${i}`, undefined, { background: true }));
-    await sleep(1); // the first background request is already running
+    await sleep(1); // the first background requests are already running
     const fg = scryfallFetch('fg');
+    open();
     await Promise.all([...bg, fg]);
     // Up to scryfallConcurrency background requests were already on their way; fg is next.
     expect(order.indexOf('fg')).toBeLessThanOrEqual(tuning.network.scryfallConcurrency);

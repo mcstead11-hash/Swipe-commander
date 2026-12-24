@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { targets, fmt } from '../engine/stats';
 import { ManaSymbol } from './Mana';
@@ -6,7 +6,9 @@ import { useStats, useFeed } from './hooks';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './SwipeView';
-import { isBasic } from '../data/cards';
+import { cached, isBasic } from '../data/cards';
+import { CardList } from './CardList';
+import { deckBasicNeeds, type NeedGroup } from '../engine/basicNeeds';
 import { autoFillBasics } from '../engine/basicFill';
 
 const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
@@ -16,7 +18,11 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   const { baseline, identity, swipe, undo, setQty } = useStore();
   const feed = useFeed({ kind: 'lands' });
   const [details, setDetails] = useState(false);
-  if (!deck || !stats) return null;
+  const [showNeeds, setShowNeeds] = useState(false);
+  const [needCard, setNeedCard] = useState<string | null>(null);
+  // `stats` too: it refreshes when card data finishes loading.
+  const needs = useMemo(() => (deck ? deckBasicNeeds(deck, identity) : null), [deck, stats, identity]);
+  if (!deck || !stats || !needs) return null;
   const want = targets(baseline, stats).lands;
   const ranked = feed.ranked.filter((s) => !isBasic(s.card.name));
   const cur = feed.current;
@@ -27,6 +33,15 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
     const fill = autoFillBasics(basics, identity, stats, want, Object.fromEntries(basics.map((b) => [b, qty(b)])));
     for (const b of basics) if (fill[b] !== qty(b)) setQty(b, fill[b]);
   };
+
+  const short = needs.any.short || identity.some((c) => needs.types[c]?.short);
+  const needGroup = (title: string, g: NeedGroup, found: string, basicOnly?: string[]) => (
+    <section key={title} className="need-group">
+      <h5>{title} <span className={'small ' + (g.short ? 'short' : 'muted')}>{g.cards.length} card{g.cards.length === 1 ? '' : 's'} · {g.lands} {found} in deck</span></h5>
+      <CardList cards={g.cards} onOpen={setNeedCard} tag={basicOnly && { names: basicOnly, label: 'Basic Only' }} />
+    </section>
+  );
+  const openNeed = needCard ? cached(needCard) : undefined;
 
   const toGo = Math.max(0, Math.ceil(want - stats.lands - 1e-9));
   return (
@@ -39,14 +54,21 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
         </div>
       )}
       <div className="pad tight">
-        <div className="land-summary">
-          <b>{fmt(stats.lands)}</b> / {want} lands
-          {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''}</div>}
+        <div className="land-top">
+          <div className="land-summary">
+            <b>{fmt(stats.lands)}</b> / {want} lands
+            {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''}</div>}
+          </div>
+          {needs.total > 0 && (
+            <button className={'chip small needs-basics' + (short ? ' short' : '')} onClick={() => setShowNeeds(true)}>
+              {needs.total} Need{needs.total === 1 ? 's' : ''} Basics ›
+            </button>
+          )}
         </div>
         <div className="basics">
-          {basics.map((b) => (
+          {basics.map((b, i) => (
             <div key={b} className="basic">
-              <span>{b}</span>
+              <span>{b}{!!needs.types[identity[i]] && <small className="muted">{needs.types[identity[i]]!.cards.length} need{needs.types[identity[i]]!.cards.length === 1 ? 's' : ''} it</small>}</span>
               <button onClick={() => setQty(b, qty(b) - 1)}>−</button>
               <b>{qty(b)}</b>
               <button onClick={() => setQty(b, qty(b) + 1)}>+</button>
@@ -54,8 +76,9 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           ))}
           <button className="btn ghost small" onClick={autoBasics}>Auto-Fill Basics</button>
         </div>
-        <div className="muted small">
-          Sources: {identity.length ? identity.map((c, i) => <span key={c} className="src-color">{i > 0 && ' · '}<ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : 'colorless'}
+        <div className="muted small land-sources">
+          <span>Sources:</span>
+          {identity.length ? identity.map((c) => <span key={c} className="src-color"><ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : <span>colorless</span>}
         </div>
       </div>
       <div className="swipe-view">
@@ -76,6 +99,14 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
         <KeyHint />
       </div>
       {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
+      {showNeeds && needs.total > 0 && (
+        <Sheet onClose={() => setShowNeeds(false)} title="Cards That Need Basics">
+          {identity.some((c) => needs.types[c]) && <p className="muted small">Duals with the type, like Hallowed Fountain, work too, except for Basic Only cards.</p>}
+          {identity.map((c) => needs.types[c] && needGroup(BASICS[c], needs.types[c]!, needs.types[c]!.lands === 1 ? 'land' : 'lands', needs.types[c]!.basicOnly))}
+          {needs.any.cards.length > 0 && needGroup('Any Basic', needs.any, needs.any.lands === 1 ? 'basic' : 'basics')}
+        </Sheet>
+      )}
+      {openNeed && <Sheet onClose={() => setNeedCard(null)}><CardDetails card={openNeed} /></Sheet>}
     </div>
   );
 }

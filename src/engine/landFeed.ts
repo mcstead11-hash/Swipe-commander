@@ -102,7 +102,9 @@ export function pickLandSlot(
 ): Scored | undefined {
   const L = tuning.landFeed;
   if (onTheme) lands = lands.filter(onTheme);
-  const mdfc = spells.slice(0, L.mdfcDepth).find((r) => r.card.isMdfcLand && valid(r.card.name));
+  // A spell // land card is a spell first, so it has to fit the deck like one: an off-theme one doesn't get in through
+  // the land slot (Matt 2026-12-20: Sink into Stupor, Fit 0/10, showed up in an Advisors deck).
+  const mdfc = spells.slice(0, L.mdfcDepth).find((r) => r.card.isMdfcLand && (r.grades?.fit ?? 10) >= L.mdfcMinFit && valid(r.card.name));
   const okLands = nonbasicRoom ? lands.filter((r) => r.card.isLand && !isBasic(r.card.name) && valid(r.card.name)) : [];
   // Spell // land cards are spells first, so they can take a land slot before spells are full too (Matt 2026-12-08),
   // but only mdfcShare of the time then, so they don't crowd the feed.

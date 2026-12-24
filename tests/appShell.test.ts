@@ -28,3 +28,13 @@ describe('app shell pinning', () => {
     }
   });
 });
+
+describe('no sideways panning', () => {
+  // Matt 2026-12-21: on phones the deck screens could be dragged off to the right (the hidden hammer and the
+  // 5-color pip line stuck out), and card swipes then got in the way of getting back.
+  it('.content never scrolls horizontally', () => {
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ sel: m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim(), body: m[2] }));
+    expect(rules.some((r) => r.sel === '.content' && /overflow-x:\s*hidden/.test(r.body))).toBe(true);
+    expect(rules.some((r) => /(^|,)\s*\.content\s*(,|$)/.test(r.sel) && /overflow(-x)?:\s*(auto|scroll|visible)/.test(r.body) && !/overflow-y/.test(r.body))).toBe(false);
+  });
+});

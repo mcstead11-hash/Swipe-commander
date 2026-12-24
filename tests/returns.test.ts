@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards, cached } from '../src/data/cards';
 import { tuning } from '../src/config/tuning';
-import { FIT_VERSION, dropKey, freshFits, freshKey, isFresh, newCardsQuery, otagThemes, pending, pillText, priceDrop, themeWeights, wantedCards, type ReturnsResult } from '../src/engine/returns';
+import { FIT_VERSION, dropKey, freshFits, freshKey, isFresh, newCardsQuery, otagThemes, pending, priceDrop, themeWeights, wantedCards, type ReturnsResult } from '../src/engine/returns';
 import type { PriceRow } from '../src/data/priceHistory';
 import type { DeckCard } from '../src/data/types';
 import { HELP } from '../src/content/help';
@@ -85,9 +85,9 @@ describe('New cards that fit', () => {
     expect(out.map((f) => f.name)).toEqual(['Fine Elf']);
   });
 
-  it('lists at most tuning.returns.freshMax', () => {
-    const many = Array.from({ length: 30 }, (_, i) => elf('Elf ' + i));
-    expect(freshFits(d, many, w, new Set()).length).toBe(tuning.returns.freshMax);
+  it('keeps up to tuning.returns.freshKeep, so the queue goes on past the 12 listed', () => {
+    const many = Array.from({ length: tuning.returns.freshKeep + 10 }, (_, i) => elf('Elf ' + i));
+    expect(freshFits(d, many, w, new Set()).length).toBe(tuning.returns.freshKeep);
   });
 
   it('asks Scryfall for first printings in the deck colors, format and window', () => {
@@ -150,6 +150,15 @@ describe('What still shows', () => {
     expect(p.fresh.length + p.drops.length).toBe(0);
   });
 
+  it('never counts a card its own rules hide, and a spent deck budget hides none', () => {
+    seedCards([elf('Cmdr'), elf('New C', { priceUsd: 9 })]);
+    const names = (p: object) => pending({ ...d, commanders: ['Cmdr'], ...p }, r, new Set(), null, 'usd').fresh.map((f) => f.name);
+    expect(names({})).toEqual(['New C']);
+    expect(names({ budgetDeck: 1 })).toEqual(['New C']);
+    expect(names({ budgetCard: 5 })).toEqual([]); // cap set after the last check
+    expect(names({ vision: { picks: [], features: [], passed: ['New C'], passedAt: 0 } })).toEqual([]);
+  });
+
   it('a dismissed drop comes back if the price falls again', () => {
     const lower = { ...r, drops: [{ ...r.drops[0], now: 4 }] };
     expect(pending(d, lower, new Set([dropKey(r.drops[0])]), null, 'usd').drops.length).toBe(1);
@@ -157,11 +166,6 @@ describe('What still shows', () => {
 
   it('price drops in another currency are not shown', () => {
     expect(pending(d, r, new Set(), null, 'eur').drops).toEqual([]);
-  });
-
-  it('Home pills say how many, quietly', () => {
-    expect(pillText(pending(d, r, new Set(), null, 'usd'))).toEqual({ fresh: '1 new card', drops: '1 cheaper' });
-    expect(pillText({ fresh: [], drops: [] })).toEqual({});
   });
 
   it('a deck is checked again after tuning.returns.checkHours, or when the currency changes', () => {
@@ -185,6 +189,6 @@ describe('Help and What\'s New explain it', () => {
     const qs = HELP.flatMap((s) => s.items.map((i) => i.q + ' ' + i.a)).join('\n');
     expect(qs).toMatch(/new cards for my decks/i);
     expect(qs).toMatch(/Cheaper Now/);
-    expect(CHANGES.flatMap((r) => r.items).join(' ')).toMatch(/Swipe Them/);
+    expect(CHANGES.flatMap((r) => r.items).join(' ')).toMatch(/new cards right there/);
   });
 });

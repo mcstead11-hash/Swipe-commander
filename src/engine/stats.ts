@@ -4,6 +4,7 @@ import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
 import { rolesOf, bracketFlagsOf, unconditionalWipe } from './roles';
+import { isFastManaGameChanger } from './gameChangers';
 import type { Combo } from '../sources/spellbook';
 import { relevantCombos } from './combos';
 import { bigManaOf, bigManaWords, type BigMana } from './ramp';
@@ -27,6 +28,8 @@ export interface DeckStats {
   price: number;
   avgMv: number;
   gameChangers: string[];
+  /** Permanent Fast Mana Game Changers (also in gameChangers). */
+  fastManaGameChangers: string[];
   massLandDenial: string[];
   extraTurns: string[];
   tutors: string[];
@@ -61,12 +64,14 @@ export function deckStats(deck: Deck): DeckStats {
   let realLands = 0, mdfcs = 0, price = 0, mvSum = 0, nonlandCount = 0;
   const nonland: Card[] = [];
   const conditional: Record<string, string[]> = {};
+  const fastManaGameChangers: string[] = [];
   const gameChangers: string[] = [], massLandDenial: string[] = [], extraTurns: string[] = [], tutors: string[] = [], cleanWipes: string[] = [];
   const all = [...cards, ...deck.commanders.map((n) => ({ card: cached(n)!, qty: 1 })).filter((x) => x.card)];
   const skipCmdr = deck.budgetSkipCommander ? new Set(deck.commanders) : null;
   for (const { card, qty } of all) {
     if (!skipCmdr?.has(card.name)) price += (isBasicLand(card) ? 0 : priceOf(card) || 0) * qty; // basics count as free
     if (card.gameChanger) gameChangers.push(card.name);
+    if (card.gameChanger && isFastManaGameChanger(card.name)) fastManaGameChangers.push(card.name);
     const flags = bracketFlagsOf(card);
     if (flags.includes('massLandDenial')) massLandDenial.push(card.name);
     if (flags.includes('extraTurn')) extraTurns.push(card.name);
@@ -106,7 +111,7 @@ export function deckStats(deck: Deck): DeckStats {
     size, nonland, roles, removalFromCounters, curve, realLands, mdfcs, tappedLands: tappedWeight(deck),
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
-    gameChangers, massLandDenial, extraTurns, tutors, cleanWipes, conditional,
+    gameChangers, fastManaGameChangers, massLandDenial, extraTurns, tutors, cleanWipes, conditional,
     bigMana: bigManaOf(nonland, deck.commanders.map((n) => cached(n)).filter((c): c is Card => !!c)),
   };
 }
@@ -195,6 +200,7 @@ export function bracketStatus(deck: Deck, stats: DeckStats, combos: Combo[]): Br
   const rule = tuning.brackets[deck.bracket];
   const problems: string[] = [];
   if (stats.gameChangers.length > rule.gameChangers) problems.push(`${stats.gameChangers.length} Game Changers (limit ${rule.gameChangers})`);
+  if (stats.fastManaGameChangers.length > rule.fastManaGameChangers) problems.push(`${stats.fastManaGameChangers.length} fast-mana Game Changers (limit ${rule.fastManaGameChangers})`);
   if (!rule.massLandDenial && stats.massLandDenial.length) problems.push(`Mass land denial: ${stats.massLandDenial.join(', ')}`);
   if (stats.extraTurns.length > rule.extraTurns) problems.push(`${stats.extraTurns.length} extra-turn cards`);
   if (stats.tutors.length > rule.tutors) problems.push(`${stats.tutors.length} tutors (limit ${rule.tutors})`);
@@ -209,6 +215,7 @@ export function bracketFlags(card: Card, deck: Deck, stats: DeckStats, status: B
   const rule = tuning.brackets[deck.bracket];
   const out: string[] = [];
   if (card.gameChanger && stats.gameChangers.length + 1 > rule.gameChangers) out.push('Game Changer');
+  else if (card.gameChanger && isFastManaGameChanger(card.name) && stats.fastManaGameChangers.length + 1 > rule.fastManaGameChangers) out.push('Fast-mana Game Changer');
   const flags = bracketFlagsOf(card);
   if (flags.includes('massLandDenial') && !rule.massLandDenial) out.push('Mass land denial');
   if (flags.includes('extraTurn') && stats.extraTurns.length + 1 > rule.extraTurns) out.push('Extra turns');

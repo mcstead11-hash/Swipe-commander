@@ -12,6 +12,7 @@ import { HELP } from '../content/help';
 import { CHANGES } from '../content/changes';
 import { FAN_CONTENT } from '../content/pages';
 import { hasNews } from '../engine/news';
+import { adminOn, setAdmin } from '../engine/steerLog';
 
 /**
  * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
@@ -29,6 +30,16 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   const signedIn = useAccount((a) => a.status === 'signedIn');
   // Favorite Decks, Packages and Collection live together in one folder, each on its own page (Matt 2026-12-12).
   const [page, setPage] = useState<Page>('profile');
+  // Hidden admin tools (steering log on the swipe screen): tap the version line tuning.steerLog.unlockTaps times.
+  const [admin, setAdminState] = useState(adminOn);
+  const [taps, setTaps] = useState(0);
+  const tapVersion = () => {
+    const n = taps + 1;
+    if (n < tuning.steerLog.unlockTaps) return setTaps(n);
+    setTaps(0);
+    setAdmin(!admin);
+    setAdminState(!admin);
+  };
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
 
   const head = (title: string, back: Page | null) => (
@@ -117,6 +128,13 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           <span>Guided mode</span>
         </label>
         <hr className="rule" />
+        <b>Cheater Stamps</b>
+        <p className="muted small">Calls out Challenge spins you nudged by hand.</p>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.cheaterStamps !== false} onChange={(e) => updateSettings({ cheaterStamps: e.target.checked })} />
+          <span>Show Cheater stamps</span>
+        </label>
+        <hr className="rule" />
         <b>Currency</b>
         <p className="muted small">Dollars use TCGplayer, euros use Cardmarket.</p>
         <div className="chips">
@@ -160,13 +178,24 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
         </>
       )}
 
+      {admin && (
+        <>
+          <h5>Admin</h5>
+          <div className="panel">
+            <b>Steering Log</b>
+            <p className="muted small">On for this device. The swipe screen shows a 🛠 Log button.</p>
+            <button className="btn ghost" onClick={() => { setAdmin(false); setAdminState(false); }}>Turn Off</button>
+          </div>
+        </>
+      )}
+
       <footer className="profile-foot">
         <nav className="foot-links">
           {[['about.html', 'About'], ['privacy.html', 'Privacy'], ['terms.html', 'Terms']].map(([f, l]) => (
             <a key={f} className="muted small" href={`./${f}`} target="_blank" rel="noopener">{l}</a>
           ))}
         </nav>
-        <p className="muted small">Version {buildLabel()}</p>
+        <p className="muted small" onClick={tapVersion}>Version {buildLabel()}{admin ? ' · Admin' : ''}</p>
         <p className="muted tiny">{FAN_CONTENT}</p>
       </footer>
     </div>

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
+import { cached } from '../data/cards';
 import type { Deck } from '../data/types';
 import type { DeckStats } from '../engine/stats';
-import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
+import { bracketWhy, taggedBracket, migrateBracket, BRACKET_RULES } from '../engine/bracketWhy';
 
 const canHover = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
 const MAX_NAMES = 6;
@@ -16,12 +17,13 @@ export function BracketWhyBody({ deck, stats }: { deck: Deck; stats: DeckStats }
   const tag = taggedBracket(w.picked, w.cards, stats.size);
   const name = (b: number) => tuning.brackets[b]?.label;
   const verdict = w.picked === w.cards ? 'Cards agree.'
-    : w.picked === 1 || w.picked === 5 ? `Cards say ${w.cards}. ${w.picked} is about intent, so your pick stands.`
+    : w.picked === 1 ? `Cards say ${w.cards}. 1 is about the idea, so your pick stands.`
     : tag === w.picked ? `Aiming for ${w.picked}. Cards say ${w.cards} so far.`
     : `Your target was ${w.picked}. Cards say ${w.cards}.`;
   return (
     <div className="bwhy">
       <div className="bwhy-title">Bracket {tag} <span className="muted">{name(tag)}</span></div>
+      {tuning.brackets[tag]?.turns && <div className="muted small">Games go about {tuning.brackets[tag].turns} turns.</div>}
       <div className={'bwhy-verdict ' + (w.picked === w.cards ? 'ok' : 'over')}>{verdict}</div>
       <ul className="bwhy-list">
         {w.factors.map((f) => (
@@ -96,10 +98,25 @@ export function useTaggedBracket(deck: Deck, stats: DeckStats): number {
   return taggedBracket(deck.bracket, bracketWhy(deck, stats, combos.included).cards, stats.size);
 }
 
-/** Saves the bracket the open deck's cards fit on the deck, so Home tags it the same way without combo data. */
+/**
+ * Saves the bracket the open deck's cards fit on the deck, so Home tags it the same way without combo data.
+ * Also moves decks made before the 2026-12-14 bracket update (no deck.bracketRules): old 4 (Optimized)
+ * became either 4 High-Power or 5 Unlimited, so it moves to 5 when the cards say 5 (Matt 2026-12-17).
+ */
 export function useSaveCardBracket(deck: Deck | undefined, stats: DeckStats | null) {
   const combos = useStore((s) => s.combos);
   const updateDeck = useStore((s) => s.updateDeck);
   const cards = deck && stats && deck.format !== 'pauper' ? bracketWhy(deck, stats, combos.included).cards : undefined;
-  useEffect(() => { if (cards !== undefined && deck?.cardBracket !== cards) updateDeck({ cardBracket: cards }); }, [cards, deck?.cardBracket, updateDeck]);
+  useEffect(() => {
+    if (cards === undefined || !deck) return;
+    const patch: Partial<Deck> = {};
+    if (deck.cardBracket !== cards) patch.cardBracket = cards;
+    // Only once every card is loaded: a half-loaded list reads low and would keep an old 4 that belongs at 5.
+    if (deck.bracketRules !== BRACKET_RULES && deck.cards.every((c) => c.board !== 'main' || cached(c.name))) {
+      patch.bracketRules = BRACKET_RULES;
+      const moved = migrateBracket(deck.bracket, cards);
+      if (moved !== deck.bracket) patch.bracket = moved;
+    }
+    if (Object.keys(patch).length) updateDeck(patch);
+  }, [cards, deck, updateDeck]);
 }

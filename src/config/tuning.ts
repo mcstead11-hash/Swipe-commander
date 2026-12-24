@@ -35,6 +35,7 @@ export const tuning = {
     noRole: -0.3, // card fills none of the tracked roles
     vision: 2.5, // matches the deck vision from the direction rounds
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
+    tribe: 5, // is one of the creature types your goal picked (Tribal > Advisors); fades as the deck fills with them (tuning.goal.tribe)
     rejected: -1.5, // per step: you've skipped this card in other decks too (rejected below); never hidden
     goalAvoid: -4, // has a mechanic the goal says no to ("no sacrifice", "stop their recursion")
     visionPerfect: 6, // matches a starred (perfect fit) theme
@@ -46,6 +47,7 @@ export const tuning = {
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
     'lookingFor.found': 0.5, // found by a text search built from a 🎯 card
     'lookingFor.otag': 3, // shares a Scryfall otag with a 🎯 card (found by an otag search)
+    cardQuality: 0, // the Quality grade itself (engine/quality.ts), used by Upgrade's power up / down
     'spice.deepcut': 0, // rarely played (EDHREC rank past spice.deepCutRank); raised by spice levels
     jitter: 0.25, // random exploration so the feed doesn't get stale
     extraCounter: -1.5, // not a control deck and it already has its counterspells: lean toward removal instead
@@ -155,9 +157,19 @@ export const tuning = {
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
     chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',
       'Blink & ETB', 'Lifegain & Drain', 'Theft', 'Group Hug', 'Donate', 'Wheels', 'Mill', 'Self-Mill', 'Stax', 'Extra Combats',
-      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort', 'Superfriends', 'Vehicles'],
+      'Ramp Into Big Creatures', 'Clones', 'Goad', 'Pillowfort', 'Superfriends', 'Vehicles', 'Tribal'],
     chipsShown: 10, // chips visible before "More"
     chipCommanderWeight: 25, // a chip the commander's own text fits counts as this many pool cards
+    // Tribal: once the goal says Tribal, a "Which creature type?" row offers types (engine/tribes.ts).
+    tribe: {
+      minPool: 3, // a type needs this many cards in the commander's pool to be offered (types the commander is or cares about always are)
+      deckWeight: 5, // each deck card of the type counts like this many pool cards when ordering
+      shown: 8, // types visible before "More"
+      // A picked type is the deck's backbone, so its cards get their own boost (weights.tribe) on top of the goal's...
+      fadeFrom: 25, // ...in full until the deck has this many of them...
+      fadeTo: 40, // ...fading to fadeFloor by this many
+      fadeFloor: 0.4,
+    },
     keywords: {
       removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
       'card draw': ['role:draw'], 'more cards': ['role:draw'], 'board wipe': ['role:wipe'], wipes: ['role:wipe'], wrath: ['role:wipe'],
@@ -186,7 +198,7 @@ export const tuning = {
       flash: ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'],
       'exile matters': ['theme:exile-matters'], multicolor: ['theme:multicolor'], 'gold cards': ['theme:multicolor'], colorless: ['theme:colorless'], eldrazi: ['theme:colorless'],
       exalted: ['theme:lone-attacker'], 'attack alone': ['theme:lone-attacker'], experience: ['theme:experience'], 'lands matter': ['theme:lands'], 'extra lands': ['theme:lands'],
-      'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
+      tribal: ['theme:tribal'], 'creature type': ['theme:tribal'], 'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
       proliferate: ['theme:proliferate'], 'counters of all kinds': ['theme:proliferate'], '-1/-1': ['theme:minus-counters'], wither: ['theme:minus-counters'],
      
       'group slug': ['theme:group-slug'], 'hurt everyone': ['theme:group-slug'], 'punish': ['theme:group-slug'], adventure: ['theme:adventure'], foretell: ['theme:adventure'],
@@ -254,7 +266,7 @@ export const tuning = {
       animate: ['manlands', 'into creatures', 'become creatures', 'turn my artifacts into', 'turn my lands into', 'animated'],
       aristocrat: ['aristocrats', 'death triggers', 'blood artist'],
       burn: ['direct damage', 'deal damage', 'damage to each opponent'],
-      tribal: ['typal'],
+      tribal: ['typal', 'kindred'],
     } as Record<string, string[]>,
     roundBoost: 1.5, // how much the direction rounds favor cards matching your goal
     // Phrases -> Scryfall otags, so free text finds mechanics ("give my opponents stuff" -> donate).
@@ -319,12 +331,12 @@ export const tuning = {
       roles: ['removal', 'wipe', 'draw', 'ramp', 'gyhate', 'counter'], // in this order; counterspells only in blue control decks
       options: 3, // cards per round
       minShort: 1, // a role needs at least this many more cards (vs its full target) to get a round
-      // Which cards a round shows: widely played staples first, fit with the deck as a tiebreak.
+      // Which cards a round shows: proven staples first (half play rate, half the Quality grade), fit with the deck as a tiebreak.
       // popularity = max(EDHREC inclusion for this commander / inclusionFull, overall EDHREC rank on a log scale to rankFloor).
       // minPopularityBySpice: the bar a card must clear to be offered (0.35 = about top 600 overall, or in 17%+ of this
       // commander's decks); mvOverMax: how far over mvFrom a card may go. Cards below the bar only fill a thin round.
       // themeFit: boost for staples that also fit your vision/goal/mechanics (only among cards that clear the bar).
-      staple: { conditional: 0.5, popularity: 2, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
+      staple: { conditional: 0.5, popularity: 1, quality: 1, themeFit: 0.8, inclusionFull: 0.5, rankFloor: 20000, fit: 0.35, synergy: 0.4, manaValue: 0.15,
         mvFrom: { ramp: 3, gyhate: 3, default: 4 } as Record<string, number>, mvOverMax: 2,
         // The popularity bar loosens as spice rises, so deep cuts can show at 4 and 5 (the mana bar stays).
         minPopularityBySpice: { 1: 0.35, 2: 0.35, 3: 0.25, 4: 0.15, 5: 0.08 } as Record<number, number> },
@@ -480,7 +492,10 @@ export const tuning = {
     on: true,
     roleKeep: 0.35, // added to a card's keep score for each role the deck is at or under its target on (cutting it opens a gap)
     starKeep: 2, // star picks (★ perfect fit) come last
-    noFit: 0.6, // Fit gate used when the deck has no themes yet
+    roleFit: 5, // ramp, removal, draw and the like count as at least this much Fit: they do their job in any deck
+    sameJob: 0.25, // swaps: when the deck has enough of the new card's job, cards doing that job move up this much
+    fillsGap: 0.15, // swaps: a new card that fills a role the deck is short on is worth this much more
+    clearGain: 0.06, // swaps: the new card has to beat the cut by this much (0-1) to call it an upgrade
     basicKeep: -0.5, // keep score of a basic land when the deck has more lands than it needs (extra basics are the easiest cut)
     nonbasicKeep: 0.25, // nonbasic land floor (plus its play rate) when there are extra lands
     landKeep: 1.7, // added to every land when the deck isn't over its land target, so spells come up first
@@ -497,7 +512,9 @@ export const tuning = {
     deckThemeShare: 0.08, // a theme the deck's own cards lean on: at least this share of its main cards...
     deckThemeMin: 3, // ...and at least this many cards
     deckOtags: 6, // most otag themes asked about per deck (one Scryfall search)
-    freshMax: 12, // new cards listed per deck at most
+    freshKeep: 60, // fitting new cards remembered per deck, so the queue doesn't end while more fit
+    freshMax: 12, // new cards pictured on Overview at most; the sheet goes through all of them
+    toCutsMs: 1200, // after the last new card, a deck over 100 moves on to its cut flow after this pause
     dropShare: 0.15, // a price drop is at least this share of the highest price seen...
     dropMin: 0.5, // ...and at least this much money (in your currency)
     dropWindowDays: 60, // the highest price is looked for this far back
@@ -521,11 +538,20 @@ export const tuning = {
     themes: 4, // theme chips shown
     stars: 5, // strongest cards shown
     combos: 3, // infinite combos listed
-    planSteps: 3, // goal steps listed
+    // The game plan (engine/gamePlan.ts): a few "Engine" lines, then how it wins.
+    plan: {
+      minCards: 3, // a theme needs this many cards to be part of the plan
+      winCards: 5, // ...and this many to be called the win when the goal doesn't name one
+      minEngine: 2, maxEngine: 3, // engine lines
+      sameCards: 0.7, // a theme sharing this much of its cards with a line above adds nothing new
+      examples: 2, // cards named per line
+      combatCreatures: 10, // creatures it takes to say it wins through combat when nothing else does
+      noNote: ['attack', 'big-creatures', 'lands', 'landfall'], // goal themes never flagged as light: decks do these without theme cards
+    },
     // Strongest cards: Quality + Fit (both must be good), plus EDHREC synergy, combo pieces and top-theme cards.
     synergyWeight: 3, comboBonus: 2, themeBonus: 1,
     signatureSynergy: 0.35, // EDHREC synergy at which a card reads "Signature card for X"
-    pace: { fastBelow: 2.6, bigAbove: 3.5 }, // avg MV words
+    fastBelow: 2.6, // avg MV under this = a fast deck
     interaction: { plentyAt: 1.1, lightBelow: 0.7 }, // interaction vs its typical count
     regularAt: 0.3, // in this share of the commander's EDHREC decks = a regular
     ownBelow: 0.05, // under this share (or not listed) = your own pick
@@ -556,6 +582,13 @@ export const tuning = {
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
     suggestAgainAfter: 12, // after ✕ or a timeout, it only comes back once this many more cards of that theme are in the deck; a second ✕/timeout ends it for the deck
     suggestAt: 3, // picks of an off-goal theme before offering "Add X to your goal?"
+    // Creature types steer when your picks keep sharing one (four Advisors), even if no card's text names the type.
+    // A type the goal names always does. Before this only cards that care about a type ("other Elves") steered.
+    tribe: {
+      minPicks: 2, // recent picks of the type before it steers...
+      minShare: 0.3, // ...and this share of recent picks
+      commonShare: 0.5, // types that are everywhere (tuning.direction.tribe.common: Human, Wizard...) need this share
+    },
     // Side themes are only ever taxonomy themes (config/themes.ts), never roles or raw tags.
     // Which part of your picks you want (engine/contrast.ts). Hydras have an {X} cost; skip a few {X} cards that
     // aren't Hydras and the feed learns it's the Hydra you're after, not the {X}. Works for any trait: creature
@@ -614,8 +647,9 @@ export const tuning = {
   },
 
   /* ---------- Two grades per card: Quality and Fit (engine/quality.ts) ----------
-   * Quality (0-10): is it a good card? How widely it's played (EDHREC rank overall, share of this
-   * commander's decks, share of the matching theme page's decks, your favorite decks), then compared
+   * Quality (0-10): is it a good card? Mostly what its text does for its mana and whether this deck has
+   * the cards it needs (config/strength.ts, Matt 2026-12-23), with how widely it's played (EDHREC, your
+   * favorite decks) as the smaller share (strength.playShare), then compared
    * with cards that do the same job (same theme or role) at about the same mana value.
    * Fit (0-10): does it do what this deck is about? Its themes against your goal, vision and the
    * themes you keep picking: a real payoff or engine scores high, a passing mention low.
@@ -634,8 +668,8 @@ export const tuning = {
     themeInclusionFull: 0.3, // same for the matching EDHREC theme page
     favoriteFull: 0.5, // same for your favorite decks
     // Compared with peers: cards in the pool that share a job (a defining theme, a role, a tribe it cares
-    // about) within mvWindow mana. Percentile of popularity among them, best job counts.
-    relativeShare: 0.35, // Quality = 10 × ((1 - relativeShare) × popularity + relativeShare × percentile)
+    // about) within mvWindow mana. Percentile of merit among them, best job counts.
+    relativeShare: 0.35, // Quality = 10 × ((1 - relativeShare) × merit + relativeShare × percentile)
     mvWindow: 1,
     minPeers: 6, // fewer peers than this: no comparison (percentile = its own popularity)
     gameChangerMin: 8, // a Game Changer is at least this good
@@ -664,7 +698,7 @@ export const tuning = {
     },
     // Swipe learning blames the weaker grade.
     learning: {
-      goodQuality: 7, // a no on a card at least this good that's on theme is a mild "not this theme right now"
+      goodQuality: 6, // a no on a card at least this good that's on theme is a mild "not this theme right now"
       onTheme: 5, // Fit at or above this = on one of your themes
       qualityNoThemeShare: 0.1, // a no blamed on quality pushes the card's themes down only this much (of a normal no)
       softNoThemeShare: 0.5, // a no on a good, on-theme card: half a push (a few in a row and the theme does drop)
@@ -674,7 +708,7 @@ export const tuning = {
       maxRaise: 3, // learned bar change per theme stays within [-maxLower, +maxRaise]
       maxLower: 1.5,
     },
-    signpostWeight: 1.5, // signpost rounds: (popularity - 0.5) × this, so a theme's flag-bearer is a good card
+    signpostWeight: 1.5, // signpost rounds: (merit - 0.5) × this, so a theme's flag-bearer is a good card
   },
 
   /* ---------- Payoffs vs enablers, per theme (engine/themeBalance.ts) ----------
@@ -884,6 +918,7 @@ export const tuning = {
     themedFeatures: ['otag:landfall', 'otag:lands-matter', 'otag:extra-land', 'theme:landfall', 'kw:landfall'],
     mdfcShare: 0.35,
     mdfcDepth: 120,
+    mdfcMinFit: 4, // a spell // land card needs at least this Fit (0-10) to take a land slot (no themes yet = always fits)
     // Spell // land cards (Matt 2026-12-08: "show more" of them): a bonus in their score as spells (weights scale,
     // curveFit is 1), and they can take a land slot before spells are full too (they're spells first).
     // The Lands tab shows one about lands.mdfcTabShare of the time when a decent one is around.
@@ -917,6 +952,7 @@ export const tuning = {
 
   /* ---------- Stats tab ---------- */
   analytics: {
+    stackLabelFrom: 0.13, // curve split by type: a color block at least this share of the chart height shows its count
     // Roles that count as interaction (a card in several counts once).
     interaction: ['removal', 'wipe', 'counter'],
     roleLight: 0.7, // count / target below this shows as "Light" (target pro-rated while the deck is unfinished)
@@ -1012,7 +1048,7 @@ export const tuning = {
 
   /* ---------- Feed ---------- */
   feed: {
-    howMany: { seconds: 5, picks: [1, 5, 10, 15, 20] }, // after adding a many-copies card (Relentless Rats) from a swipe feed: quick count strip; restarts on each tap, gone on the next swipe
+    howMany: { picks: [1, 5, 10, 15, 20] }, // many-copies card (Relentless Rats) on top of a swipe feed: count strip under it; Add puts in that many
     longPressMs: 450, // hold Add or Skip this long for "definitely yes" / "definitely not" (swipe up is also definitely yes)
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     resurfaceEvery: 10, // cards coming back (skipped or passed signposts) are spread out: at most 1 in any run of this many cards (Matt 2026-12-08)
@@ -1023,6 +1059,8 @@ export const tuning = {
     rerankSliceMs: 6, // ...in slices this long, handing the screen back in between so a drag never stutters
     rerankPatienceMs: 1500, // out of date this long (prices and tags still arriving after a deck opens), a newer change no longer restarts the re-rank: it finishes first (ui/rerank.ts)
     reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
+    typeFillBelow: 20, // a card-type feed (Stats > Card Types) with fewer cards left than this searches Scryfall for more of that type
+    typeFillPages: 4, // ...looking through at most this many result pages at a time (the first ones are often all in the pool already)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,
@@ -1038,15 +1076,18 @@ export const tuning = {
   },
 
   /* ---------- Commander Brackets (1-5) ----------
-   * A card is flagged if adding it would push the deck past these limits.
-   * Infinity = no limit.
+   * Wizards' update of 2026-12-14 (config/gameChangers.ts has the source). A card is flagged if
+   * adding it would push the deck past these limits. Infinity = no limit. Tutors have no limit of
+   * their own any more (the strong ones are Game Changers). "No intent to take multiple extra
+   * turns" at 1-3 reads as one extra-turn card at most. `turns` = about how many turns a game
+   * goes before you'd expect to lose (shown as a guide).
    */
   brackets: {
-    1: { label: 'Exhibition', gameChangers: 0, massLandDenial: false, extraTurns: 0, twoCardCombos: false, tutors: 2 },
-    2: { label: 'Core', gameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
-    3: { label: 'Upgraded', gameChangers: 3, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
-    4: { label: 'Optimized', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
-    5: { label: 'cEDH', gameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+    1: { label: 'Exhibition', turns: 9, gameChangers: 0, fastManaGameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    2: { label: 'Battlecruiser', turns: 8, gameChangers: 0, fastManaGameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    3: { label: 'Clash', turns: 7, gameChangers: 3, fastManaGameChangers: 0, massLandDenial: false, extraTurns: 1, twoCardCombos: false, tutors: Infinity },
+    4: { label: 'High-Power', turns: 5, gameChangers: 6, fastManaGameChangers: 3, massLandDenial: false, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
+    5: { label: 'Unlimited', gameChangers: Infinity, fastManaGameChangers: Infinity, massLandDenial: true, extraTurns: Infinity, twoCardCombos: true, tutors: Infinity },
   } as Record<number, BracketRule>,
   /* ---------- Bracket 1 concept ----------
    * At bracket 1 the goal box becomes "What's the idea behind this deck?": a flavor, story or art
@@ -1076,7 +1117,8 @@ export const tuning = {
       1: { tags: { gameChanger: -6, fastMana: -3, tutor: -4, freeSpell: -3, cheapInteraction: 0, clunky: 0 } },
       2: { tags: { gameChanger: -3, fastMana: -1, tutor: -1, freeSpell: -1, cheapInteraction: 0.25, clunky: 0 } },
       3: { tags: { gameChanger: 1, fastMana: 0.5, tutor: 0.25, freeSpell: 0.25, cheapInteraction: 0.5, clunky: -0.25 } },
-      4: { tags: { gameChanger: 2.5, fastMana: 3, tutor: 2.5, freeSpell: 2, cheapInteraction: 1.25, clunky: -0.75 } },
+      // 4 High-Power (new 2026-12-14): strong but capped (6 Game Changers, 3 of them fast mana). 5 Unlimited = old 4 + cEDH.
+      4: { tags: { gameChanger: 2, fastMana: 2.5, tutor: 2, freeSpell: 1.5, cheapInteraction: 1.25, clunky: -0.75 } },
       5: { tags: { gameChanger: 3.5, fastMana: 4.5, tutor: 4, freeSpell: 3.5, cheapInteraction: 2, clunky: -1.75 } },
     } as Record<number, { tags: Record<string, number> }>,
     maxBoost: 5, // total boost cap per card (a free, fast Game Changer tutor doesn't run away)
@@ -1147,9 +1189,9 @@ export const tuning = {
   upgradeGoals: {
     // Default: first fix roles Stats calls light (an add for that role, cutting from a heavy role or the weakest card),
     // then clear upgrades that fit the deck's own themes (read from the list on import).
-    best: { label: 'Best Swaps', blurb: 'Fixes what Stats flags, then better cards for your themes', weights: { 'edhrec.inclusion': 3, 'edhrec.synergy': 2.5, vision: 3, visionPerfect: 6, theme: 3, affinity: 1 }, cutBias: 'weakest' },
-    powerUp: { label: 'Stronger', blurb: 'More played, stronger cards', weights: { 'edhrec.inclusion': 4, 'scryfall.popularity': 2, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
-    powerDown: { label: 'Lower Power', blurb: 'Swaps the strongest cards for gentler ones', weights: { 'edhrec.inclusion': -1, 'scryfall.popularity': -1, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
+    best: { label: 'Best Swaps', blurb: 'Fixes what Stats flags, then better cards for your themes', weights: { cardQuality: 4, 'edhrec.inclusion': 1, 'edhrec.synergy': 2.5, vision: 3, visionPerfect: 6, theme: 3, affinity: 1 }, cutBias: 'weakest' },
+    powerUp: { label: 'Stronger', blurb: 'More played, stronger cards', weights: { cardQuality: 6, 'edhrec.inclusion': 1.5, 'scryfall.popularity': 0.5, curveFit: 1.5, bracketPower: 1.5 }, cutBias: 'weakest' },
+    powerDown: { label: 'Lower Power', blurb: 'Swaps the strongest cards for gentler ones', weights: { cardQuality: -2, 'edhrec.inclusion': -0.5, 'scryfall.popularity': -0.5, 'edhrec.synergy': 2.5, bracketPower: 0 }, cutBias: 'strongest' },
     budget: { label: 'Cheaper', blurb: 'Same jobs for less money', weights: { nearBudget: -4 }, cutBias: 'priciest' },
     theme: { label: 'More On Theme', blurb: 'Swaps off-theme cards for on-theme ones', weights: { theme: 5, 'edhrec.theme': 4, affinity: 0.5 }, cutBias: 'offTheme' },
     // Free text ("more removal", "lean into sacrifice"...): parsed like the deck goal, steers via vision features.
@@ -1217,11 +1259,24 @@ export const tuning = {
     pageDelayMs: 300, // pause between list pages
     deckDelayMs: 600, // pause between deck imports so neither site gets hammered
   },
+  /** Admin-only steering log on the swipe screen (engine/steerLog.ts); off for everyone, per device. */
+  steerLog: {
+    keep: 300, // entries kept on this device (all decks)
+    signals: 6, // signals / taste changes / pulls listed per entry
+    top: 5, // cards listed in "Top of the feed now"
+    fewLeft: 80, // under this many cards left to show, the log says so
+    minChange: 0.02, // smallest taste change worth listing (each swipe fades every taste a little)
+    unlockTaps: 7, // taps on Profile's version line to turn admin tools on or off
+  },
 };
 
 export interface BracketRule {
   label: string;
+  /** About how many turns before you'd expect to lose (no guide at 5). */
+  turns?: number;
   gameChangers: number;
+  /** Permanent Fast Mana Game Changers (Mox Opal, Ancient Tomb...), counted inside gameChangers too. */
+  fastManaGameChangers: number;
   massLandDenial: boolean;
   extraTurns: number;
   twoCardCombos: boolean;

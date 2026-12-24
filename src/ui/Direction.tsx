@@ -15,6 +15,7 @@ import { Icon } from './Icons';
 import { longPress } from './hooks';
 import { CONCEPT_RULES, conceptWords } from '../engine/concept';
 import type { DeckConcept } from '../data/types';
+import { wantsTribe, tribeOptions, tribeInGoal, toggleTribe } from '../engine/tribes';
 
 /**
  * Deck direction: a few rounds of "pick 1 of 3" right after choosing the
@@ -252,6 +253,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
             </>;
           })()}
         </div>
+        <TribePicker goal={goal} onChange={setGoal} commanders={commanders} />
         {goalFeats.length > 0 && (() => {
           const plan = goalPlan(goal, deck.commanders);
           const no = goalAvoid(goal, deck.commanders);
@@ -432,14 +434,18 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
               );
             })}
           </div>
-          <div className="muted small">Tap a card to ★ it, a theme to toggle it.</div>
+          {v.picks.length > 0 && <div className="muted small">Tap a card to ★ it.</div>}
           <GoalEditor />
           <ConceptEditor />
           {(() => {
-            const groups = visionThemeGroups(v);
+            // Creature types the goal names have their own row above, so they aren't repeated as theme chips.
+            const goal = v.goal || '';
+            const groups = visionThemeGroups(v).filter((g) => !(wantsTribe(goal) && g.features.every((f) => f.startsWith('sub:') && tribeInGoal(goal, f))));
             const byKey = new Map(groups.map((g) => [g.key, g]));
-            return <ThemeChips items={groups}
-              onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })} />;
+            return groups.length > 0 && <div className="vision-themes">
+              <span className="field-label">Themes <span className="muted small">· tap to turn off or on</span></span>
+              <ThemeChips items={groups} onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })} />
+            </div>;
           })()}
         </>
       ) : <><div className="muted small">No direction set yet.</div><GoalEditor /><ConceptEditor /></>}
@@ -473,21 +479,70 @@ function GoalEditor() {
   const deck = useDeck();
   const { updateDeck, poolCards, loadGoalCards } = useStore();
   const [text, setText] = useState(deck?.vision?.goal || '');
+  const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck?.commanders]);
   if (!deck) return null;
-  const save = () => {
-    if (text.trim() === (deck.vision?.goal || '')) return; // unchanged: keep themes you turned off
+  const save = (next = text) => {
+    if (next.trim() === (deck.vision?.goal || '')) return; // unchanged: keep themes you turned off
     const v = deck.vision || { picks: [], features: [] };
-    const gv = goalVision(text, poolCards, deck.commanders);
+    const gv = goalVision(next, poolCards, deck.commanders);
     const named = new Set(gv.goalFeatures.map(chipKey));
     updateDeck({ vision: { ...v, ...gv, offThemes: v.offThemes?.filter((f) => !named.has(chipKey(f))) } });
     // Fetch the new goal's cards now (in the background), so the swipes show them without reopening the deck.
     if (gv.goalFeatures.length) loadGoalCards(gv.goalFeatures).catch(() => undefined);
   };
   return (
-    <label className="field">What this deck should do
-      <input className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-      {(deck.vision?.goalFeatures?.length || 0) > 0 && <span className="muted small">{deck.vision?.goal?.trim() ? 'Looking for' : 'Added from your swipes'}: {featureLabels(deck.vision!.goalFeatures!).join(', ')}</span>}
-    </label>
+    <div className="field">
+      <label className="field-label" htmlFor="goal-edit">Goal</label>
+      <input id="goal-edit" className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={() => save()} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      <TribePicker goal={text} onChange={(g) => { setText(g); save(g); }} commanders={commanders} compact />
+    </div>
+  );
+}
+
+/**
+ * Tribal goals: "Which creature type?" chips under the goal, types your commander is or cares about first, then the
+ * ones your deck and pool have most of. A pick goes into the goal text as its plural ("Advisors").
+ */
+function TribePicker({ goal, onChange, commanders, compact = false }: { goal: string; onChange: (goal: string) => void; commanders: Card[]; compact?: boolean }) {
+  const deck = useDeck();
+  const poolCards = useStore((s) => s.poolCards);
+  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState('');
+  const show = wantsTribe(goal);
+  const deckKey = deck?.cards.map((c) => c.name).join('|') ?? '';
+  const opts = useMemo(() => (show ? tribeOptions(commanders, poolCards, (deck?.cards || []).map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [show, commanders, poolCards, deckKey]);
+  if (!show || !opts.length) return null;
+  const on = (sub: string) => tribeInGoal(goal, sub);
+  const picked = opts.filter((o) => on(o.sub));
+  // Overview: once a type is picked, show just that and a Change link, so the card stays tidy.
+  if (compact && picked.length && !open) {
+    return (
+      <div className="tribe-pick tribe-pick-compact">
+        <span className="field-label">Creature Type</span>
+        <div className="chips">
+          {picked.map((o) => <span key={o.sub} className="chip on">{o.label}</span>)}
+          <button className="link" onClick={() => setOpen(true)}>Change</button>
+        </div>
+      </div>
+    );
+  }
+  const f = find.trim().toLowerCase();
+  const shown = more
+    ? opts.filter((o) => on(o.sub) || !f || o.label.toLowerCase().includes(f) || o.sub.slice(4).includes(f))
+    : opts.filter((o, i) => i < tuning.goal.tribe.shown || on(o.sub));
+  return (
+    <div className="tribe-pick">
+      <div className={compact ? 'field-label' : 'muted small'}>{compact ? 'Creature Type' : 'Which creature type?'}</div>
+      {more && <input className="input" placeholder="Find a type" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a creature type" />}
+      <div className="chips goal-chips">
+        {shown.map((o) => <button key={o.sub} className={'chip' + (on(o.sub) ? ' on' : '')} aria-pressed={on(o.sub)} onClick={() => onChange(toggleTribe(goal, o.sub))}>{o.label}</button>)}
+        {!more && opts.length > shown.length && <button className="chip more" onClick={() => setMore(true)}>More…</button>}
+        {compact && open && picked.length > 0 && <button className="link" onClick={() => { setOpen(false); setMore(false); setFind(''); }}>Done</button>}
+      </div>
+    </div>
   );
 }
 

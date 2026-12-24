@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { draw, inZone, keep, move, mulligan, newGame, nextTurn, taxOf, toggleTap } from '../src/engine/playtest';
+import { draw, inZone, keep, move, mulligan, newGame, nextTurn, play, playZone, taxOf, toggleTap } from '../src/engine/playtest';
 
 const pool = Array.from({ length: 99 }, (_, i) => `Card ${i}`);
 let seed = 1;
@@ -24,7 +24,7 @@ describe('Playtester', () => {
     const pick = inZone(s, 'hand')[0];
     const k = keep(s, [pick.uid]);
     expect(k.turn).toBe(1);
-    expect(inZone(k, 'hand')).toHaveLength(6);
+    expect(inZone(k, 'hand')).toHaveLength(7); // kept 6, plus turn 1's draw
     expect(inZone(k, 'library').at(-1)?.uid).toBe(pick.uid);
   });
   it('plays, taps and untaps on the next turn, which also draws', () => {
@@ -37,6 +37,16 @@ describe('Playtester', () => {
     expect(s.turn).toBe(2);
     expect(inZone(s, 'battlefield')[0].tapped).toBe(false);
     expect(inZone(s, 'hand').at(-1)?.uid).toBe(top.uid);
+  });
+  it('sends instants and sorceries to the graveyard, and spell // land cards wherever you play them', () => {
+    expect(playZone('Instant')).toBe('graveyard');
+    expect(playZone('Creature — Elf // Sorcery')).toBe('battlefield');
+    let s = keep(newGame(pool, [], rand));
+    const [a, b] = inZone(s, 'hand');
+    s = play(play(s, a.uid, 'Sorcery // Land'), b.uid, 'Sorcery // Land', true);
+    expect(inZone(s, 'graveyard').map((c) => c.uid)).toEqual([a.uid]);
+    expect(inZone(s, 'battlefield')[0]).toMatchObject({ uid: b.uid, back: true });
+    expect(inZone(move(s, b.uid, 'hand'), 'hand').at(-1)?.back).toBe(false);
   });
   it('puts cards on top or bottom of the library', () => {
     let s = keep(newGame(pool, [], rand));
