@@ -106,7 +106,9 @@ export type DeckAction =
   | { kind: 'board'; name: string; from: Board; to?: Board; prevVision?: DeckVision }
   /** Cut mode: a card cut (to the Maybe Deck, or one copy of a basic) or kept. `before` is the deck entry as it was. */
   | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; prevVision?: DeckVision }
-  | { kind: 'keep'; name: string };
+  | { kind: 'keep'; name: string }
+  /** Several cards edited at once on the Deck tab (engine/bulk.ts). `before` = every entry it touched, `after` = where they ended up. */
+  | { kind: 'bulk'; what: 'move' | 'remove' | 'tag' | 'untag'; to?: Board; tag?: string; count: number; before: DeckCard[]; after: Pick<DeckCard, 'name' | 'board'>[]; prevVision?: DeckVision };
 
 /** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
 export interface CardPackage {

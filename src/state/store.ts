@@ -32,6 +32,7 @@ import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
 import { cutFrom } from '../engine/cut';
+import { applyBulk, undoBulk, type BulkOp, type CardRef } from '../engine/bulk';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
 import { reportError, cleanMessage } from '../engine/errorLog';
@@ -98,6 +99,8 @@ interface Actions {
   setTags(name: string, board: Board, tags: string[]): void;
   /** The printing to show and price for a card in this deck (null = default picture, cheapest price). Not on the undo list. */
   setPrinting(name: string, printing: Printing | null): void;
+  /** Tag, move or remove several cards as one undo step. */
+  bulkEdit(cards: CardRef[], op: BulkOp): void;
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
   cutCard(name: string): void;
   keepCard(name: string): void;
@@ -623,6 +626,15 @@ export const useStore = create<Store>((set, get) => {
       });
     },
 
+    bulkEdit(refs, op) {
+      const d = deck();
+      if (!d) return;
+      const next = applyBulk(d, refs, op);
+      if (next === d) return;
+      mutateDeck(() => next);
+      if (op.what === 'remove') for (const c of refs) logEvent('remove', next, { card: c.name, data: { by: 'bulk' } });
+    },
+
     cutCard(name) {
       logEvent('cut', deck(), { card: name });
       mutateDeck((d) => cutFrom(d, name));
@@ -718,6 +730,9 @@ export const useStore = create<Store>((set, get) => {
       } else if (last.kind === 'cut') {
         const i = cards.findIndex((c) => c.name === last.name && (c.board === 'main' || (last.toMaybe && c.board === 'maybe')));
         cards = i >= 0 ? cards.map((c, j) => (j === i ? last.before : c)).filter((c, j) => j === i || !(c.name === last.name && c.board === 'main')) : [...cards, last.before];
+        if (last.prevVision) vision = last.prevVision;
+      } else if (last.kind === 'bulk') {
+        cards = undoBulk(cards, last);
         if (last.prevVision) vision = last.prevVision;
       } else if (last.kind === 'keep') {
         cutKept = (cutKept || []).filter((n) => n !== last.name);
