@@ -1714,6 +1714,8 @@ button.combo-pill:active { transform: scale(.96); }
 .pub-by { min-width: 0; }
 .pub-by span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .pub-like { flex: none; }
+@media (max-width: 480px) { .pub-byline { flex-wrap: wrap; row-gap: 6px; } .pub-by { flex: 1 1 100%; } .pub-like { margin-left: auto; } }
+.cm-head .deck-pill { font-size: 12px; }
 .pub-to-comments { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pub-user-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 6px; }
 .browse .pub-sort { margin-left: 0; overflow-x: auto; scrollbar-width: none; }
