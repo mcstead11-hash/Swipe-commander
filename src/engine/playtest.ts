@@ -1,6 +1,6 @@
 /**
  * Goldfish playtester (Deck tab > More > Playtest): a pure game state with zones, London mulligan,
- * turns, tapping, life and commander tax. The UI (ui/Playtest.tsx) only calls these functions.
+ * turns, tapping, life, commander tax, tokens and counters. The UI (ui/Playtest.tsx) only calls these functions.
  */
 
 export type Zone = 'library' | 'hand' | 'battlefield' | 'graveyard' | 'exile' | 'command';
@@ -18,6 +18,14 @@ export interface PtCard {
   fresh?: boolean;
   /** Played as its back face (a spell // land card played as the land). */
   back?: boolean;
+  /** A token: it stops existing when it leaves the battlefield. */
+  token?: boolean;
+  /** Which token it is (data/tokens.ts). Left out on a copy of a card, which looks like that card. */
+  tokenId?: string;
+  /** +1/+1 counters; below zero they're -1/-1 counters (the two cancel out, rule 704.5q). */
+  plus?: number;
+  /** Loyalty, charge, lore and any other kind. */
+  counters?: number;
 }
 
 export interface PtState {
@@ -86,8 +94,9 @@ export function keep(s: PtState, bottom: number[] = []): PtState {
 export function move(s: PtState, uid: number, to: Zone, where: 'top' | 'bottom' = 'top'): PtState {
   const c = s.cards.find((x) => x.uid === uid);
   if (!c) return s;
-  const moved: PtCard = { ...c, zone: to, tapped: false, fresh: false, back: false };
   const rest = s.cards.filter((x) => x.uid !== uid);
+  if (c.token && to !== 'battlefield') return { ...s, cards: rest };
+  const moved: PtCard = { ...c, zone: to, tapped: false, fresh: false, back: false, plus: 0, counters: 0 };
   let cards: PtCard[];
   if (to === 'library') {
     const firstLib = rest.findIndex((x) => x.zone === 'library');
@@ -102,10 +111,11 @@ export function move(s: PtState, uid: number, to: Zone, where: 'top' | 'bottom' 
 /** Where a card goes when played: instants and sorceries resolve to the graveyard, everything else stays. */
 export const playZone = (typeLine = ''): Zone => (/\b(Instant|Sorcery)\b/.test(typeLine.split(' // ')[0]) ? 'graveyard' : 'battlefield');
 
-/** Play a card from anywhere. `asLand` plays a spell // land card as its land side. */
-export function play(s: PtState, uid: number, typeLine = '', asLand = false): PtState {
+/** Play a card from anywhere. `asLand` plays a spell // land card as its land side; `counters` is the loyalty or defense it enters with. */
+export function play(s: PtState, uid: number, typeLine = '', asLand = false, counters = 0): PtState {
   const out = move(s, uid, asLand ? 'battlefield' : playZone(typeLine));
-  return asLand ? { ...out, cards: out.cards.map((c) => (c.uid === uid ? { ...c, back: true } : c)) } : out;
+  if (!asLand && !counters) return out;
+  return { ...out, cards: out.cards.map((c) => (c.uid === uid && c.zone === 'battlefield' ? { ...c, back: asLand, counters: asLand ? 0 : counters } : c)) };
 }
 
 /** Commander tax in mana for the next cast. */
@@ -130,3 +140,49 @@ export function shuffleLibrary(s: PtState, rand: () => number = Math.random): Pt
 }
 
 export const setLife = (s: PtState, life: number): PtState => ({ ...s, life: Math.max(-99, Math.min(999, life)) });
+
+/* ---------- tokens and counters ---------- */
+
+/** Put n tokens on the battlefield: one the deck makes (`tokenId`), or a copy of a card (just its name). */
+export function addTokens(s: PtState, of: { name: string; tokenId?: string; back?: boolean }, n = 1, counters = 0): PtState {
+  const from = Math.max(-1, ...s.cards.map((c) => c.uid)) + 1;
+  const made: PtCard[] = Array.from({ length: n }, (_, i) => ({
+    uid: from + i, name: of.name, tokenId: of.tokenId, back: of.back, zone: 'battlefield' as const, token: true, counters,
+  }));
+  return { ...s, cards: [...s.cards, ...made] };
+}
+
+/** Add or take counters on these permanents. Other counters stop at zero; +1/+1 goes on into -1/-1. */
+export function addCounters(s: PtState, uids: number[], kind: 'plus' | 'counters', by: number): PtState {
+  const ids = new Set(uids);
+  let changed = false;
+  const cards = s.cards.map((c) => {
+    if (!ids.has(c.uid) || c.zone !== 'battlefield') return c;
+    const was = c[kind] ?? 0;
+    const next = kind === 'plus' ? was + by : Math.max(0, was + by);
+    if (next === was) return c;
+    changed = true;
+    return { ...c, [kind]: next };
+  });
+  return changed ? { ...s, cards } : s;
+}
+
+/** Tap or untap several at once. */
+export function tapAll(s: PtState, uids: number[], tapped: boolean): PtState {
+  const ids = new Set(uids);
+  return { ...s, cards: s.cards.map((c) => (ids.has(c.uid) && c.zone === 'battlefield' ? { ...c, tapped } : c)) };
+}
+
+/** Take tokens off the table (they died, or were spent). */
+export const removeTokens = (s: PtState, uids: number[]): PtState => ({ ...s, cards: s.cards.filter((c) => !(c.token && uids.includes(c.uid))) });
+
+/** Permanents as piles: tokens that are alike in every way (same token, tapped, counters) share one, everything else stands alone. */
+export function stacks(cards: PtCard[]): PtCard[][] {
+  const out = new Map<string, PtCard[]>();
+  for (const c of cards) {
+    const key = c.token ? [c.tokenId ?? c.name, !!c.back, !!c.tapped, c.plus ?? 0, c.counters ?? 0].join('|') : `#${c.uid}`;
+    const had = out.get(key);
+    if (had) had.push(c); else out.set(key, [c]);
+  }
+  return [...out.values()];
+}
