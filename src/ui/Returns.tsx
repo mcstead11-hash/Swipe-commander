@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Deck, SwipeDir } from '../data/types';
-import { deckStats, type DeckStats } from '../engine/stats';
+import type { DeckStats } from '../engine/stats';
 import { cached, getCards } from '../data/cards';
 import { useStore } from '../state/store';
 import { checkDeck, usePending, useReturns } from '../state/returns';
 import { tuning } from '../config/tuning';
 import { dropKey, fitWhy, freshKey, themeWeights, type FreshCard, type PriceDrop } from '../engine/returns';
-import { cutOrder, cutsFor } from '../engine/cut';
 import { chipLabel } from '../engine/score';
 import { CardImage, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { maxCardPrice, money } from '../engine/budget';
@@ -23,7 +22,7 @@ const count = (n: number, one = 'new card') => `${n} ${one}${n === 1 ? '' : 's'}
  * Overview: "New for This Deck" (new cards that fit; tap one to decide on it) and "Cheaper Now" (cards you want
  * that dropped in price). Renders nothing when there's neither.
  */
-export function ForThisDeck({ deck, stats }: { deck: Deck; stats: DeckStats }) {
+export function ForThisDeck({ deck, stats, onCut }: { deck: Deck; stats: DeckStats; onCut: () => void }) {
   const settings = useStore((s) => s.settings);
   const moveBoard = useStore((s) => s.moveBoard);
   const dismiss = useReturns((s) => s.dismiss);
@@ -63,7 +62,7 @@ export function ForThisDeck({ deck, stats }: { deck: Deck; stats: DeckStats }) {
           </div>
         </div>
       )}
-      {review && <NewCardsSheet deck={deck} first={review} onClose={() => setReview(undefined)} />}
+      {review && <NewCardsSheet deck={deck} first={review} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(); }} />}
       {drops.length > 0 && (
         <>
           <h5>Cheaper Now</h5>
@@ -117,46 +116,40 @@ function useCards(names: string[]) {
 
 /**
  * Home: a full-width bar under a deck ("3 new cards fit", with their pictures). Tapping it opens the cards right
- * there, ready to swipe. Only cheaper cards: the same bar opens that list.
+ * there, ready to swipe. Only cheaper cards: the same bar opens that list. Home itself holds the sheet: a deck's row
+ * moves (or leaves the list) as its card count changes, which would close a sheet living inside it.
  */
-export function NewCardsBar({ deck, onOpen }: { deck: Deck; onOpen: () => void }) {
+export function NewCardsBar({ deck, onReview }: { deck: Deck; onReview: () => void }) {
   const settings = useStore((s) => s.settings);
   const { fresh, drops } = usePending(deck, settings);
-  const [sheet, setSheet] = useState(false);
   const pictures = useCards(fresh.slice(0, 3).map((f) => f.name));
-  if (!fresh.length && !drops.length && !sheet) return null;
+  if (!fresh.length && !drops.length) return null;
   const cheaper = drops.length ? `${drops.length} cheaper` : '';
   return (
-    <>
-      {(fresh.length > 0 || drops.length > 0) && (
-        <button className="new-bar" onClick={(e) => { e.stopPropagation(); setSheet(true); }}>
-          {pictures.length > 0 && <span className="new-bar-cards" aria-hidden>{pictures.map((c) => <CardImage key={c.name} card={c} className="mini" />)}</span>}
-          <span className="new-bar-text">
-            {fresh.length > 0 && <b>✨ {count(fresh.length)} {fresh.length === 1 ? 'fits' : 'fit'}</b>}
-            {cheaper && <span className="muted">↓ {cheaper}</span>}
-          </span>
-          <Icon name="chevron" size={18} />
-        </button>
-      )}
-      {sheet && <NewCardsSheet deck={deck} onClose={() => setSheet(false)} onOpenDeck={() => { setSheet(false); onOpen(); }} />}
-    </>
+    <button className="new-bar" onClick={(e) => { e.stopPropagation(); onReview(); }}>
+      {pictures.length > 0 && <span className="new-bar-cards" aria-hidden>{pictures.map((c) => <CardImage key={c.name} card={c} className="mini" />)}</span>}
+      <span className="new-bar-text">
+        {fresh.length > 0 && <b>✨ {count(fresh.length)} {fresh.length === 1 ? 'fits' : 'fit'}</b>}
+        {cheaper && <span className="muted">↓ {cheaper}</span>}
+      </span>
+      <Icon name="chevron" size={18} />
+    </button>
   );
 }
 
 /**
  * The new cards, one at a time: swipe like anywhere else (right adds, left skips, down is Maybe), from Home or Overview,
- * without loading the whole deck first. When the deck is full, right swaps the card in for a suggested cut, which you
- * can change; the cut goes to the Maybe Deck.
+ * without loading the whole deck first. Nothing comes out here, even past 100: after the last new card, a deck that's
+ * over goes to its cut flow (`onCut`, ui/CutView.tsx), where you say keep or cut to each suggestion (Matt 2026-12-24).
  */
-function NewCardsSheet({ deck, first, onClose, onOpenDeck }: { deck: Deck; first?: string; onClose: () => void; onOpenDeck?: () => void }) {
-  const { settings, baseline, pool, currentDeckId, decideNew } = useStore();
+export function NewCardsSheet({ deck, first, onClose, onCut, onOpenDeck }: { deck: Deck; first?: string; onClose: () => void; onCut: () => void; onOpenDeck?: () => void }) {
+  const { settings, currentDeckId, decideNew, openDeck } = useStore();
   const dismiss = useReturns((s) => s.dismiss);
   const { fresh, drops } = usePending(deck, settings);
   const [at, setAt] = useState(first); // jumped to from the list, or brought back by Undo
-  const [view, setView] = useState<'swipe' | 'list' | 'cut'>('swipe');
+  const [view, setView] = useState<'swipe' | 'list'>('swipe');
   const [details, setDetails] = useState<string>();
-  const [out, setOut] = useState<{ card: string; cut: string | null }>(); // your own choice of cut for this card (null = none)
-  const [done, setDone] = useState<{ name: string; note: string; undo: () => void }[]>([]);
+  const [done, setDone] = useState<{ name: string; note: string; added: boolean; undo: () => void }[]>([]);
   const [load, setLoad] = useState<'busy' | 'ok'>('busy');
   const [tries, setTries] = useState(0);
   const names = fresh.map((f) => f.name);
@@ -174,19 +167,16 @@ function NewCardsSheet({ deck, first, onClose, onOpenDeck }: { deck: Deck; first
   const next = fresh.find((f) => f !== cur);
   const nextCard = next && cached(next.name);
   const weights = useMemo(() => (load === 'ok' ? themeWeights(deck, cached) : undefined), [deck, load]);
-  const stats = useMemo(() => deckStats(deck), [deck, load]);
   const size = deck.commanders.length + deck.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0);
-  const full = size >= 100;
-  const order = useMemo(() => (full && load === 'ok' ? cutOrder(deck, stats, baseline, currentDeckId === deck.id ? pool : new Map()) : []), [deck, stats, baseline, full, load]);
-  const cuts = card && full ? cutsFor(card, deck, order, { stats, baseline, pool: currentDeckId === deck.id ? pool : undefined }) : [];
-  const cut = card && out?.card === card.name ? cuts.find((c) => c.card.name === out.cut) : cuts[0];
-  // A full deck's cut is worked out from its own cards: wait for them rather than add a 101st card by surprise.
-  const waiting = full && load === 'busy';
+  const over = Math.max(0, size - 100);
+  const added = done.some((d) => d.added);
   const act = (dir: SwipeDir, strong?: boolean) => {
     if (!card) return;
-    const undo = decideNew(deck.id, card.name, dir, { strong, out: dir === 'right' ? cut?.card.name : undefined });
-    const note = dir === 'left' ? `Skipped ${card.name}` : dir === 'up' ? `${card.name} is in your Maybe pile` : cut ? `${card.name} in, ${cut.card.name} out` : `Added ${card.name}`;
-    setDone((d) => [...d, { name: card.name, note, undo }]);
+    const undo = decideNew(deck.id, card.name, dir, strong);
+    const note = dir === 'left' ? `Skipped ${card.name}` : dir === 'up' ? `${card.name} is in your Maybe pile` : `Added ${card.name}`;
+    setDone((d) => [...d, { name: card.name, note, added: dir === 'right', undo }]);
+    // The cut flow needs the deck's play data: start loading it now, so it's ready when the new cards are done.
+    if (dir === 'right' && size + names.length > 100 && currentDeckId !== deck.id) void openDeck(deck.id);
     setAt(undefined);
   };
   const undo = () => {
@@ -196,6 +186,14 @@ function NewCardsSheet({ deck, first, onClose, onOpenDeck }: { deck: Deck; first
     setDone(done.slice(0, -1));
     setAt(last.name);
   };
+  // Through them all with the deck over 100: on to the cuts, once the last swipe has played (Undo in between stays here).
+  const finished = !cur && added && over > 0;
+  useEffect(() => {
+    if (!finished) return;
+    const t = setTimeout(onCut, tuning.returns.toCutsMs);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
   const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left', true));
   const addPress = useLongPress(() => swipeVia('right'), () => swipeVia('right', true));
   const detailCard = details ? cached(details) : undefined;
@@ -219,56 +217,40 @@ function NewCardsSheet({ deck, first, onClose, onOpenDeck }: { deck: Deck; first
           })}
         </ul>
       </>
-    ) : view === 'cut' && card ? (
-      <>
-        {back}
-        <h5>Take Out for {card.name}</h5>
-        <ul className="returns-new">
-          {cuts.map((c) => (
-            <li key={c.card.name}>
-              <button className="returns-card" onClick={() => { setOut({ card: card.name, cut: c.card.name }); setView('swipe'); }}>
-                <CardImage card={c.card} className="thumb" />
-                <span className="returns-name"><b>{c.card.name}{c === cut ? ' ✓' : ''}</b><span className="muted small">{c.why}</span></span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button className="btn ghost wide" onClick={() => { setOut({ card: card.name, cut: null }); setView('swipe'); }}>Add Without a Cut</button>
-      </>
     ) : (
       <>
         {fresh.length > 0 && (
           <div className="new-head">
             <span className="muted small">{count(fresh.length)} left</span>
             {fresh.length > 1 && <button className="link small" onClick={() => setView('list')}>See All</button>}
-            <button className="link muted small" onClick={() => { dismiss(names.map(freshKey)); onClose(); }}>Not Now</button>
+            <button className="link muted small" onClick={() => { dismiss(names.map(freshKey)); if (added && over) onCut(); else onClose(); }}>Not Now</button>
           </div>
         )}
         {cur ? (
           <>
             {/* Dragging the card down is Maybe, so it mustn't pull the sheet down too. */}
             <div className="swap-stage new-stage" onTouchStart={(e) => e.stopPropagation()}>
-              <SwipeStack card={waiting ? undefined : card} upcoming={nextCard ? [nextCard] : []} upStrong labels={cut ? { right: 'Swap In' } : undefined}
+              <SwipeStack card={card} upcoming={nextCard ? [nextCard] : []} upStrong
                 onTap={() => setDetails(cur.name)} onUndo={undo} onSwipe={act}
                 overlay={load === 'busy' ? <Loader what="new cards" onRetry={() => setTries((n) => n + 1)} />
                   : <div className="empty-note">This card didn't load.<button className="btn ghost" onClick={() => setTries((n) => n + 1)}>Retry</button></div>} />
             </div>
             <div className="new-why">{whyText(cur, deck, weights)}{cur.setName && <span className="muted"> · {cur.setName}</span>}</div>
-            {full && card && !waiting && (
-              <button className="new-cut" onClick={() => setView('cut')}>
-                {cut ? <><CardImage card={cut.card} className="mini" /><span><span className="muted small">Takes out</span><b>{cut.card.name}</b><span className="muted small new-cut-why">{cut.why}</span></span></> : <span><b>No cut</b><span className="muted small">The deck goes to {size + 1} cards</span></span>}
-                <span className="accent small">Change</span>
-              </button>
-            )}
           </>
-        ) : <div className="empty-note">That's every new card for this deck.{onOpenDeck && <button className="btn" onClick={onOpenDeck}>Open Deck</button>}</div>}
+        ) : <div className="empty-note">That's every new card for this deck.{over > 0 ? <button className="btn" onClick={onCut}>Choose Cuts</button> : onOpenDeck && <button className="btn" onClick={onOpenDeck}>Open Deck</button>}</div>}
+        {cur && over > 0 && (
+          <button className="new-cut" onClick={onCut}>
+            <span><b>{size}/100 · {over} to cut</b><span className="muted small">You pick them after the new cards</span></span>
+            <span className="accent small">Cut Now</span>
+          </button>
+        )}
         {done.length > 0 && <div className="new-note muted small" role="status">{done[done.length - 1].note}</div>}
         {(cur || done.length > 0) && (
           <div className="swipe-buttons">
-            <div className="cap"><button className="round" {...skipPress} aria-label="Skip" disabled={!card || waiting}>✕</button><span>Skip</span></div>
+            <div className="cap"><button className="round" {...skipPress} aria-label="Skip" disabled={!card}>✕</button><span>Skip</span></div>
             <div className="cap"><button className="round small" onClick={undo} aria-label="Undo" disabled={!done.length}>↺</button><span>Undo</span></div>
-            <div className="cap"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!card || waiting}>?</button><span>Maybe</span></div>
-            <div className="cap"><button className="round yes" {...addPress} aria-label={cut ? 'Swap In' : 'Add'} disabled={!card || waiting}>✓</button><span>{cut ? 'Swap In' : 'Add'}</span></div>
+            <div className="cap"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!card}>?</button><span>Maybe</span></div>
+            <div className="cap"><button className="round yes" {...addPress} aria-label="Add" disabled={!card}>✓</button><span>Add</span></div>
           </div>
         )}
         {drops.length > 0 && (

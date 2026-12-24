@@ -39,7 +39,7 @@ function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) =>
   );
 }
 
-export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void }) {
+export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { onEditVision: () => void; onOpenStats: () => void; onReveal?: () => void; onCut: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, updateDeck, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
@@ -79,7 +79,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal }: { onEditVi
       )}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
 
-      <ForThisDeck deck={deck} stats={stats} />
+      <ForThisDeck deck={deck} stats={stats} onCut={onCut} />
 
       {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 

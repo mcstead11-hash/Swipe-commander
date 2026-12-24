@@ -514,6 +514,7 @@ export const tuning = {
     deckOtags: 6, // most otag themes asked about per deck (one Scryfall search)
     freshKeep: 60, // fitting new cards remembered per deck, so the queue doesn't end while more fit
     freshMax: 12, // new cards pictured on Overview at most; the sheet goes through all of them
+    toCutsMs: 1200, // after the last new card, a deck over 100 moves on to its cut flow after this pause
     dropShare: 0.15, // a price drop is at least this share of the highest price seen...
     dropMin: 0.5, // ...and at least this much money (in your currency)
     dropWindowDays: 60, // the highest price is looked for this far back
