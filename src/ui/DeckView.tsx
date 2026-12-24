@@ -10,6 +10,7 @@ import { Sheet, CardDetails, SwapSheet, SearchSheet } from './Sheets';
 import { GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
+import { TokenStrip } from './Tokens';
 import { useCopyDeck } from './CopyExport';
 import { BuyMissingItems } from './BuyMissing';
 import { LookingForSheet } from './LookingFor';
@@ -373,7 +374,7 @@ export function DeckView() {
         <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
           <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
           <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={copy} />
-          <MenuItem icon="🃏" title="Playtest" sub="Mulligan, play turns, track life" onClick={() => setSheet('playtest')} />
+          <MenuItem icon="🃏" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>
       </div>
@@ -399,6 +400,7 @@ export function DeckView() {
         {groups.map((g) => renderGroup(g))}
         {narrowed && !groups.length && !maybe.length && !side.length && <p className="muted small group-empty">{filter.trim() ? <>No cards match “{filter}”{typeOnly ? ` in ${typeOnly}` : ''}.</> : `No ${[ownOnly, typeOnly].filter(Boolean).join(' ')} cards.`}</p>}
         {side.length > 0 && renderGroup(sideGroup, 'side-deck')}
+        {!narrowed && <TokenStrip deck={deck} />}
         {(maybe.length > 0 || !narrowed) && renderGroup(maybeGroup, 'maybe-deck')}
       </div>
       <p className="muted small deck-hint">Hold a card to find a replacement.{deck.cards.some((c) => c.tags?.length) ? ' Type #tag to filter by tag.' : ''}{deck.vision?.perfect?.some((n) => deck.cards.some((c) => c.name === n)) ? ' ★ marks your star picks.' : ''}</p>
