@@ -1,6 +1,7 @@
 import { cached, pauperView, pdhPrintOf } from '../data/cards';
 import { tuning } from '../config/tuning';
-import type { Card, Currency, Deck } from '../data/types';
+import type { Card, Currency, Deck, Printing } from '../data/types';
+import { pickFor, shownPick } from '../data/printings';
 
 /**
  * Prices and budget caps.
@@ -16,6 +17,7 @@ import type { Card, Currency, Deck } from '../data/types';
  * printing Scryfall returns by name, which can be a pricier reprint or a digital-only one with no
  * price at all. Those prices live in an overlay keyed by exact card name, so card objects that
  * were picked up before the lookup finished (pool, deck, open sheets) still read the cheap price.
+ * The one exception: a printing you chose yourself for a deck shows that printing's own price there.
  */
 
 let current: Currency = 'usd';
@@ -29,10 +31,15 @@ export function noteLowPrice(card: Card) {
   lowPrices.set(card.name, { usd: card.priceUsd ?? null, eur: card.priceEur ?? null });
 }
 
-/** The card's price in the chosen currency, converting from the other one when that's all there is. */
-export function priceInfo(card: Card, c: Currency = current): { value: number | null; approx: boolean } {
+type PrintPrice = Pick<Printing, 'priceUsd' | 'priceEur'> | null;
+
+/**
+ * The card's price in the chosen currency, converting from the other one when that's all there is.
+ * `pick`: the printing to price; left out = the one chosen in the deck on screen, null = none (cheapest).
+ */
+export function priceInfo(card: Card, c: Currency = current, pick: PrintPrice = shownPick(card.name)): { value: number | null; approx: boolean } {
   // Pauper Commander decks price the printing they show: the cheapest paper common (uncommon for commanders).
-  const print = pauperView() ? pdhPrintOf(cached(card.name) || card) : null;
+  const print = pick ?? (pauperView() ? pdhPrintOf(cached(card.name) || card) : null);
   const low = print ? { usd: print.priceUsd, eur: print.priceEur ?? null } : lowPrices.get(card.name);
   const usd = low ? low.usd : card.priceUsd ?? null;
   const eur = low ? low.eur : card.priceEur ?? null;
@@ -45,13 +52,17 @@ export function priceInfo(card: Card, c: Currency = current): { value: number | 
   return eur != null ? { value: round2(eur / rate), approx: true } : { value: null, approx: false };
 }
 
-export const priceOf = (card: Card, c: Currency = current): number | null => priceInfo(card, c).value;
+export const priceOf = (card: Card, c: Currency = current, pick?: PrintPrice): number | null => priceInfo(card, c, pick).value;
+
+/** The price of a card in a given deck, on screen or not: its chosen printing there, else the cheapest. */
+export const priceIn = (deck: Pick<Deck, 'commanders' | 'cards' | 'companion' | 'printings'>, card: Card, c: Currency = current): number | null =>
+  priceOf(card, c, pickFor(deck, card.name));
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /** "$1.25", "≈€0.90", or "no price". */
-export function priceLabel(card: Card, c: Currency = current): string {
-  const p = priceInfo(card, c);
+export function priceLabel(card: Card, c: Currency = current, pick?: PrintPrice): string {
+  const p = priceInfo(card, c, pick);
   return p.value == null ? 'no price' : `${p.approx ? '≈' : ''}${money(p.value, c)}`;
 }
 
@@ -207,7 +218,7 @@ export function priciest(deck: Deck, cards: Card[], n = 3): { card: Card; price:
   const skip = deck.budgetSkipCommander ? new Set(deck.commanders) : null;
   return cards
     .filter((c) => !isBasicLand(c) && !skip?.has(c.name))
-    .map((card) => ({ card, price: priceOf(card) ?? 0 }))
+    .map((card) => ({ card, price: priceIn(deck, card) ?? 0 }))
     .filter((x) => x.price > 0)
     .sort((a, b) => b.price - a.price)
     .slice(0, n);

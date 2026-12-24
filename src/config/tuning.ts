@@ -1050,6 +1050,9 @@ export const tuning = {
     probeTries: 20,
   },
 
+  /** Tokens a deck makes (data/tokens.ts): how long a card's token list is kept before asking Scryfall again. */
+  tokens: { maxAgeDays: 30 },
+
   /* ---------- Version history (engine/versions.ts) ---------- */
   versions: {
     foldMs: 30 * 60_000, // card changes within 30 minutes of the last one fold into the same version (a swipe session = one entry)

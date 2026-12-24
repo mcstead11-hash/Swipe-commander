@@ -1684,6 +1684,32 @@ button.combo-pill:active { transform: scale(.96); }
 .pt-lib { list-style: none; margin: 0 0 8px; padding: 0; }
 .pt-lib button { width: 100%; min-height: 44px; text-align: left; padding: 8px 2px; border-bottom: 1px solid var(--hairline); }
 @media (prefers-reduced-motion: reduce) { .pt-screen, .pt-view { animation: none; } .pt-card { transition: none; } }
+/* Playtest tokens and counters */
+.pt-perms .pt-card, .pt-slot .pt-card, .pt-pile-cards .pt-card { position: relative; }
+.pt-card.stacked:not(.tapped) img { box-shadow: 3px -3px 0 -1px var(--panel-2), 3px -3px 0 0 var(--line); }
+.pt-count { position: absolute; top: 4px; right: 4px; min-width: 24px; padding: 2px 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; text-align: center; }
+.pt-marks { position: absolute; inset: auto 0 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.pt-marks b { padding: 2px 6px; border-radius: 999px; background: rgba(10,7,6,.88); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Tapped cards lie sideways; their badges stay upright. */
+.pt-card.tapped .pt-count, .pt-card.tapped .pt-marks b { transform: rotate(-90deg); }
+.pt-view-in.field .pt-view-card { width: min(78vw, 320px, calc((100dvh - 440px) * .717)); min-width: 160px; }
+.pt-steps { display: grid; gap: 6px; }
+.pt-step { display: flex; align-items: center; gap: 4px; padding-left: 12px; border-radius: 12px; background: var(--panel-2); }
+.pt-step span { flex: 1; font-size: 14px; }
+.pt-step b { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.pt-step button { width: 44px; height: 44px; font-size: 20px; touch-action: manipulation; }
+.pt-step button:disabled { opacity: .35; }
+.pt-moves .seg.full { min-height: 0; }
+.pt-tip { margin-bottom: 8px; }
+/* Deck tab: tokens the deck makes (ui/Tokens.tsx) */
+.token-group .group-head { margin: 0; cursor: default; }
+.token-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 6px 8px; overscroll-behavior-x: contain; }
+.token-tile { flex: 0 0 84px; padding: 0; border-radius: 6px; }
+.token-tile img, .token-tile .sc-fallback { display: block; width: 100%; aspect-ratio: 488 / 680; border-radius: 6px; }
+.token-tile .sc-fallback { background: var(--panel-2); border: 1px solid var(--line); padding: 6px; text-align: left; font-size: 12px; overflow: hidden; }
+.token-big { display: flex; justify-content: center; }
+.token-big img { width: min(100%, 300px); border-radius: 14px; }
+.token-by { text-align: center; margin: 12px 0 4px; }
 /* Public decks, Browse, profiles (ui/Public.tsx) */
 .hm-browse { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); text-align: left; font-weight: 600; }
 .hm-browse span { flex: 1; }
@@ -1935,6 +1961,20 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .cut-start-opt:active { transform: scale(.99); }
 .cut-start .link { align-self: flex-start; }
 .cut-done { margin-top: 8px; }
+
+/* Choosing a printing (PrintPicker) */
+.print-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; }
+.print-line .link { padding: 6px 0; }
+.print-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.print-tools .input { flex: 1; min-width: 0; margin: 0; }
+.print-tools .seg { flex: none; }
+.print-reset { margin-bottom: 10px; }
+.print-grid { list-style: none; margin: 0 0 12px; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 10px; }
+.print-tile { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.print-tile .gt { display: block; }
+.print-tile.on .gt { box-shadow: 0 0 0 3px var(--accent); }
+.print-name { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.print-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; }
 
 /* Deck tab select mode: pick several cards, act on them from the bar above the bottom menu */
 .deck-page.selecting { flex: 1 0 auto; display: flex; flex-direction: column; padding-bottom: 0; }

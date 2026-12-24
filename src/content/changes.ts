@@ -11,8 +11,11 @@ export const CHANGES: Release[] = [
     items: [
       'Signed in with a username? Decks you build here now go in Browse when they reach 100 cards. You\'re told first, and Keep Private is one tap.',
       'To keep a deck out from the start, turn on Private under Deck settings on Overview. Decks you already finished stay as they were.',
+      'Pick the art you want: open a card on the Deck tab and tap Choose Printing. Its price, your share image and your export follow.',
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
+      'The Deck tab shows every token your deck makes. Tap one to see which cards make it.',
+      'Playtest has tokens and counters: tap Token to make some, or hold a card on the table to add counters.',
       'Edit several cards at once: on the Deck tab, open ••• > Select Cards, then tag, move or remove them together.',
       'Stats shows your opening hand odds: average lands, how often you play on curve, and how often your commander lands on time.',
     ],

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { useStats, useOnline } from './hooks';
+import { setPrintDeck } from '../data/printings';
 import { notePoint } from '../engine/collection';
 import { currency } from '../engine/budget';
 import { loadWarningText } from '../engine/outage';
@@ -190,6 +191,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
   const [preset, setPreset] = useState<NewDeckPreset>();
   const openFeedback = () => { setFeedbackFrom(screen); setScreen('feedback'); };
+  // Chosen printings show on the open deck's own screens only. Set while rendering, so every card below reads the right deck.
+  setPrintDeck(screen === 'deck' || screen === 'direction' ? deck : undefined);
   const { stats } = useStats();
   useSaveCardBracket(deck, stats);
   // Deck value over time (Stats > Value): today's value, once prices have had a moment to settle.
