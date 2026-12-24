@@ -1933,3 +1933,8 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .cut-start-opt:active { transform: scale(.99); }
 .cut-start .link { align-self: flex-start; }
 .cut-done { margin-top: 8px; }
+
+/* Stats > Opening Hand */
+.hand-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.hand-tiles > div { background: var(--panel); border-radius: 12px; padding: 10px 12px; }
+.hand-tiles b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
