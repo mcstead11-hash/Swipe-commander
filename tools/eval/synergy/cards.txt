@@ -217,7 +217,7 @@ Hour of Revelation|{3}{W}{W}{W}|Sorcery||1100|This spell costs {3} less to cast 
 Spike Feeder|{1}{G}{G}|Creature — Spike|0/0|2400|This creature enters with two +1/+1 counters on it. / {2}, Remove a +1/+1 counter from this creature: Put a +1/+1 counter on target creature. / Remove a +1/+1 counter from this creature: You gain 2 life.
 Asceticism|{3}{G}{G}|Enchantment||650|Creatures you control have hexproof. / {1}{G}: Regenerate target creature.
 Hill Giant|{3}{R}|Creature — Giant|3/3|29000|
-Errant, Street Artist|{U}|Legendary Creature — Human Rogue|0/3|6000|Flash / Haste / {1}{U}, {T}: Copy target instant or sorcery spell you control that wasn't cast. You may choose new targets for the copy.
+Errant, Street Artist|{U}|Legendary Creature — Human Rogue|0/3|6000|Flash / Haste / {1}{U}, {T}: Copy target spell you control that wasn't cast. You may choose new targets for the copy.
 Narset's Reversal|{U}{U}|Instant||330|Copy target instant or sorcery spell, then return it to its owner's hand. You may choose new targets for the copy.
 Twinning Staff|{3}|Artifact||1200|If you would copy a spell one or more times, instead copy it that many times plus an additional time. You may choose new targets for the additional copy. / {7}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy.
 Swarm Intelligence|{6}{U}|Enchantment||1800|Whenever you cast an instant or sorcery spell, you may copy that spell. You may choose new targets for the copy.

@@ -52,14 +52,22 @@ export function read(c: Card, tribes: string[]): Links {
   if (/twice that many/i.test(o)) w('token', 2);
   // spells and copies
   if (spell) g('spell', 1);
-  if (/whenever you cast (?:or copy )?an instant or sorcery|instant and sorcery spells you cast|copy target instant or sorcery|instant or sorcery card|whenever you cast your second spell/i.test(o)) w('spell', 2);
-  if (/\bcopy (?:target|that|it|the exiled)|copies/i.test(o)) g('copy', /whenever/i.test(o) ? 2 : 1);
+  if (/whenever you cast (?:or copy )?an instant or sorcery|instant and sorcery spells you cast|copy target instant or sorcery|instant or sorcery card|whenever you cast your second spell|(?:cast|casts) an instant or sorcery|you cast a noncreature spell|instant and\/or sorcery cards/i.test(o)) w('spell', 2);
+  if (/\bcopy (?:target|that|it\b|the exiled|the spell)|copies/i.test(o)) g('copy', /whenever/i.test(o) ? 2 : 1);
   if (/would copy a spell|cast or copy|that wasn't cast/i.test(o)) w('copy', 2);
   // counters and life
   if (/put (?:a|x|two) \+1\/\+1 counter|additional \+1\/\+1 counter/i.test(o)) g('counter', /each creature/i.test(o) ? 2 : 1);
   if (/counters would be put|with a \+1\/\+1 counter|for each \+1\/\+1 counter/i.test(o)) w('counter', 2);
   if (/gains? (?:\d+|x) life|lifelink|gain life equal/i.test(o)) g('life', /whenever|lifelink|remove/i.test(o) ? 1.5 : 0.7);
   if (/whenever you gain life|if you gained|life more than/i.test(o)) w('life', 2);
+  // equipment and blinking (general patterns, added for this deck's themes)
+  if (/\bEquipment\b/.test(t)) g('equip', 1);
+  if (/search your library for an? (?:aura or )?equipment|equipment card from (?:among|your graveyard)|equipment cards? from/i.test(o)) g('equip', 1);
+  if (/equipment (?:you control enters|spells?|or vehicle)|(?:aura|dwarf)(?:,| or| and\/or| and) equipment|each (?:aura and )?equipment|all equipment|equip (?:cost|abilities)|two or more equipment|equipment you control/i.test(o.replace(/search your library[^.]*\./gi, ''))) w('equip', 2);
+  if (/exile [^.]*(?:target|another|other)[^.]*(?:(?:, |\. )?(?:then )?(?:at the beginning of [^,.]*, )?return (?:it|them|that card|those cards|the exiled cards)[^.]*battlefield|search[^.]*\. put both cards onto the battlefield)/i.test(o)) g('blink', /whenever|at the beginning of your end|\+1:/i.test(o) ? 2 : 1);
+  if (/when (?:this (?:creature|artifact|enchantment|equipment|saga)|~|[A-Z][\w-]+(?: \w+)?) enters|whenever this creature enters or attacks/i.test(o) && !spell) w('blink', c.typeLine.includes('Enchantment') ? 0.5 : 1.5);
+  if (/for each artifact|artifact spells you cast|affinity for artifacts|three or more artifacts|improvise|nontoken artifact|historic spell/i.test(o)) w('artifact', 1.5);
+  if (/\bArtifact\b/.test(t)) g('artifact', 1);
   // tap abilities
   if (creature && /\{T\}:/.test(o)) g('tapper', /add/i.test(o) ? 0.4 : 1);
   if (/untap target creature|untap this creature|untap all nonland|as though those creatures had haste|have haste|has haste/i.test(o)) w('tapper', /untap/i.test(o) ? 2 : 1);

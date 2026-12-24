@@ -1,4 +1,4 @@
-/** Synergy pressure test. Run from the repo root: npx vite-node tools/eval/synergy/run.ts */
+/** Synergy pressure test. Run from the repo root: npx vite-node tools/eval/synergy/run.ts (add -- --v2 for the second try) */
 import { readFileSync } from 'node:fs';
 import { cardsFrom } from '../../../tests/strengthCards';
 import { baseline, card, deck as mkDeck } from '../../../tests/fixtures';
@@ -11,12 +11,17 @@ import { rolesOf } from '../../../src/engine/roles';
 import type { Card, Deck, DeckCard } from '../../../src/data/types';
 import type { Candidate } from '../../../src/sources/types';
 import { DECKS, type TestDeck } from './decks';
-import { read, type Links } from './model';
+import { read as read1, type Links } from './model';
+import { read2, wipeOf, ownLoss, floorPower, oneTurnDraw, givesBack, type Links2 } from './model2';
+import { roleWeight } from '../../../src/engine/reliable';
+const V2 = process.argv.includes('--v2');
+const read = V2 ? read2 : read1;
 
+const LIFT: Record<string, Record<string, number>> = {}; // EDHREC lift by deck key, for decks run privately
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const all = cardsFrom(readFileSync(new URL('./cards.txt', import.meta.url), 'utf8')).map((c) => ({ ...c, edhrecRank: c.edhrecRank || undefined }) as Card);
 const basic = (n: string) => card(n, { typeLine: `Basic Land — ${n}`, isLand: true, mv: 0, oracle: '', manaCost: '' });
-seedCards([...all, ...['Mountain', 'Forest', 'Swamp', 'Plains', 'Island'].map(basic)]);
+seedCards([...all, ...['Mountain', 'Forest', 'Swamp', 'Plains', 'Island', 'Wastes'].map(basic)]);
 const get = (n: string) => { const c = cached(n); if (!c) throw new Error('No card data: ' + n); return c; };
 const COMBOS: string[][] = [['Thornbite Staff', 'Krenko, Mob Boss'], ['Mana Echoes', 'Krenko, Mob Boss'], ['Spike Feeder', 'Archangel of Thune'], ['Dramatic Reversal', 'Isochron Scepter']];
 
@@ -25,8 +30,8 @@ function load(t: TestDeck): L {
   const syn = new Map<string, number>(), pool = new Map<string, Candidate>(), names: string[] = [];
   for (const r of t.real.split('; ')) {
     const [n, inc, s] = r.split('|');
-    names.push(n); syn.set(n, Number(s) / 100);
-    pool.set(n, { name: n, signals: { 'edhrec.inclusion': Number(inc) / 100, 'edhrec.synergy': Number(s) / 100 } } as unknown as Candidate);
+    names.push(n); if (s) syn.set(n, Number(s) / 100);
+    if (inc) pool.set(n, { name: n, signals: { 'edhrec.inclusion': Number(inc) / 100, 'edhrec.synergy': Number(s) / 100 } } as unknown as Candidate);
   }
   for (const n of [...Object.keys(t.cut), ...Object.keys(t.keep), ...(t.extra || [])]) if (!names.includes(n)) names.push(n);
   const m = (name: string, qty = 1): DeckCard => ({ name, qty, board: 'main', addedBy: 'swipe' });
@@ -48,9 +53,12 @@ function totals(l: L, tribes: string[], skip?: Card) {
     const r = read(c, tribes);
     r.gives.forEach((v, k) => add(S, k, v * x)); r.wants.forEach((v, k) => add(D, k, v * x));
   }
+  // Directions the player picked for the deck count as demand, whatever the cards say.
+  for (const k of PICKED[l.t.key] || []) if (!skip || l.t.own) add(D, k, 20);
   return { S, D };
 }
-const NEED: Record<string, number> = { body: 80, dying: 14, fodder: 14, gyfill: 14, reuse: 12, landdrop: 18, spell: 28, copy: 10, tapper: 5, big: 10, token: 14, counter: 12, life: 8, landdies: 5 };
+const PICKED: Record<string, string[]> = {}; // directions the player picked, by deck key
+const NEED: Record<string, number> = { body: 80, equip: 14, blink: 10, artifact: 26, dying: 14, fodder: 14, gyfill: 14, reuse: 12, landdrop: 18, spell: 28, copy: 10, tapper: 5, big: 10, token: 14, counter: 12, life: 8, landdies: 5, noncreature: 30, colorless: 35, mana: 8 };
 const need = (k: string) => NEED[k] ?? 20;
 const sat = (x: number) => Math.min(1, x);
 
@@ -72,7 +80,7 @@ interface Opt { few?: boolean; strong?: boolean; combo?: boolean; member?: boole
 const ALL: Opt = { few: true, strong: true, combo: true, member: true };
 function liftSyn(c: Card, l: L, o: Opt): { v: number; pay: number; parts: string[] } {
   const me = read(c, l.tribes), here = totals(l, l.tribes, c);
-  const others = loaded.filter((o) => o !== l).map((o) => totals(o, l.tribes, c));
+  const others = loaded.filter((o) => o !== l && !o.t.own && o.t.cmd !== l.t.cmd).map((o) => totals(o, l.tribes, c));
   const avg = (m: 'S' | 'D', k: string) => others.reduce((a, o) => a + (o[m].get(k) || 0), 0) / others.length;
   const worth = (S: (k: string) => number, D: (k: string) => number) => {
     const p: [string, number][] = [];
@@ -87,6 +95,22 @@ function liftSyn(c: Card, l: L, o: Opt): { v: number; pay: number; parts: string
   };
   const a = worth((k) => here.S.get(k) || 0, (k) => here.D.get(k) || 0), b = worth((k) => avg('S', k), (k) => avg('D', k));
   const diff = a.map(([k, v], i) => [k, v - (b.find((x) => x[0] === k)?.[1] ?? 0) ] as const).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+  if (V2) {
+    // Feeding the commander's own ability counts on top: it is the one card always at hand.
+    const cw = read(get(l.t.cmd), l.tribes).wants;
+    me.gives.forEach((v, k) => { const w = cw.get(k); if (w && w >= 1.5 && !/^(tribe:|body|spell|token|colorless)/.test(k)) diff.push(['feeds commander ' + k, 0.25 * w * Math.min(2, v)]); });
+    // A copier is worth as much as the deck has things for it to copy.
+    const cp = (me as Links2).copies;
+    if (cp && cp !== 'all' && cp !== 'spells') {
+      const re = cp === 'creatures' ? /\bCreature\b/ : new RegExp(cp.type.replace('outlaw', 'Assassin|Mercenary|Pirate|Rogue|Warlock').replace(/ or /g, '|'), 'i');
+      const x = sat(l.spells.filter((s) => s !== c && re.test(s.typeLine)).length / 20);
+      for (let i = 0; i < diff.length; i++) if (/copy/.test(diff[i][0])) diff[i] = [diff[i][0] + ` (${Math.round(x * 100)}% of targets)`, diff[i][1] * x];
+    }
+    // A wipe: how much less of your own board it takes than in an average deck.
+    const w = wipeOf(c);
+    if (w) { const o2 = loaded.filter((o) => o !== l && !o.t.own && o.t.cmd !== l.t.cmd); diff.push(['wipe spares own board', 2.5 * (o2.reduce((a, o) => a + ownLoss(w, o.spells), 0) / o2.length - ownLoss(w, l.spells))]); }
+    diff.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+  }
   // Strong links beat many small ones: each next link counts half as much.
   let v = 0; diff.forEach(([, x], i) => { v += o.strong ? x * Math.pow(0.6, i) : x; });
   if (o.combo && COMBOS.some((s) => s.includes(c.name) && s.every((n) => n === l.t.cmd || l.spells.some((x) => x.name === n)))) { v += 2; diff.unshift(['combo', 2]); }
@@ -102,7 +126,7 @@ const wordsOf = (c: Card) => new Set(((c.typeLine.split(' // ')[0] + ' ' + c.ora
 function wordSyn(l: L): (c: Card) => number {
   const cmd = get(l.t.cmd), cw = wordsOf(cmd);
   const df = (cs: Card[]) => { const m = new Map<string, number>(); for (const c of cs) for (const w of wordsOf(c)) m.set(w, (m.get(w) || 0) + 1); return m; };
-  const here = df(l.spells), others = loaded.filter((o) => o !== l).flatMap((o) => o.spells), out = df(others);
+  const here = df(l.spells), others = loaded.filter((o) => o !== l && !o.t.own && o.t.cmd !== l.t.cmd).flatMap((o) => o.spells), out = df(others);
   return (c) => {
     const mine = wordsOf(c), xs: number[] = [];
     for (const w of mine) {
@@ -127,13 +151,20 @@ for (const l of loaded) {
   const today = cutOrder(l.d, stats, baseline, l.pool, peers).filter((x) => !x.card.isLand);
   const T = new Map(today.map((x) => [x.card.name, x.keep]));
   // The same job rule for A, B and C, so only the synergy part differs: under target is protected, over target gives way.
+  const wipers = l.spells.filter((x) => wipeOf(x)), reals = wipers.filter((x) => wipeOf(x)!.real);
   const job = (c: Card) => {
     let j = 0;
+    if (V2) {
+      for (const r of rolesOf(c)) if (want[r] && r !== 'wipe') { const have = stats.roles[r] ?? 0, k = (r === 'draw' && oneTurnDraw(c)) || (r === 'removal' && givesBack(c)) ? 0 : roleWeight(c, r); if (have <= want[r]) j = Math.max(j, 0.35 * k); else j = j || -0.1; }
+      const w = wipeOf(c), n = l.spells.filter((x) => wipeOf(x) || rolesOf(x).includes('wipe')).length;
+      if (w || rolesOf(c).includes('wipe')) j = Math.max(j, w?.real && reals.length <= 2 ? 0.6 * w.sure : n <= 4 ? 0.35 * (w?.sure ?? 1) : j || -0.1);
+      return j;
+    }
     for (const r of rolesOf(c)) if (want[r]) { const have = stats.roles[r] ?? 0; j = have <= want[r] ? Math.max(j, 0.35) : j || -0.1; }
     if (REAL_WIPE.test(c.oracle) && l.spells.filter((x) => REAL_WIPE.test(x.oracle)).length <= 2) j = 0.6;
     return j;
   };
-  const pw = (c: Card) => strengthIn(c, l.d).v;
+  const pw = (c: Card) => Math.max(strengthIn(c, l.d).v, V2 ? floorPower(c, read2(c, l.tribes)) : 0);
   const play = (c: Card) => Math.min(1, (l.pool.get(c.name)?.signals['edhrec.inclusion'] ?? 0) / 0.5);
   const top = Math.max(...l.spells.map((c) => countSyn(c, l)));
   const synA = (c: Card) => countSyn(c, l) / top;
@@ -165,6 +196,15 @@ for (const l of loaded) {
     ...Object.fromEntries([0.2, 0.4, 0.65, 0.85, 1].flatMap((w) => [[` A synergy ${w}`, (c: Card) => mix(synA(c), c, pw(c), true, w)], [` B synergy ${w}`, (c: Card) => mix(synB(c), c, pw(c), true, w)], [` B fairpow ${w}`, (c: Card) => mix(synB(c), c, power(c, bL(c)), false, w)]])),
     ' power only': (c) => pw(c) + job(c), ' play only': (c) => play(c),
   };
+  if (l.t.own) {
+  const val = (c: Card) => mix(synF(c), c, power(c, bL(c)), false);
+  console.log(`\n## ${l.t.key} tribes ${l.tribes} blind ${blind} roles ${Object.entries(want).filter(([, w]) => w).map(([r, w]) => `${r} ${stats.roles[r] ?? 0}/${w}`).join(' ')}`);
+  const lift2 = LIFT[l.t.key];
+  if (lift2) { const cs = l.spells.filter((c) => lift2[c.name]); const L = cs.map((c) => lift2[c.name]); console.log(`EDHREC lift agreement on ${cs.length} cards: today ${spearman(cs.map((c) => T.get(c.name)!), L).toFixed(2)}, new score ${spearman(cs.map(val), L).toFixed(2)}, new synergy part ${spearman(cs.map(synF), L).toFixed(2)}`); }
+  const todayPos = new Map(today.map((x, i) => [x.card.name, i + 1]));
+  [...l.spells].sort((a, b) => val(a) - val(b)).forEach((c, i) => console.log(`${String(i + 1).padStart(2)} ${c.name.padEnd(30)} ${val(c).toFixed(2)} syn ${synF(c).toFixed(2)} (B ${bL(c).v.toFixed(1)}) pow ${pw(c).toFixed(2)} job ${over(c, synF(c)).toFixed(2)} [${rolesOf(c)}] today ${todayPos.get(c.name)} real ${l.syn.has(c.name) ? Math.round(100 * l.syn.get(c.name)!) : '-'} | ${bL(c).parts.join(', ')}`));
+    continue;
+  }
   const real = l.spells.filter((c) => l.syn.has(c.name));
   const core = [...l.syn].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([n]) => n); // the deck's heart: its 15 highest real EDHREC synergies (a fixed cutoff left Shalai with none)
   const keep = [...new Set([...core, ...Object.keys(l.t.keep)])], cut = Object.keys(l.t.cut);
