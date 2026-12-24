@@ -13,6 +13,7 @@ export const CHANGES: Release[] = [
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
       'The Deck tab shows every token your deck makes. Tap one to see which cards make it.',
       'Playtest has tokens and counters: tap Token to make some, or hold a card on the table to add counters.',
+      'Stats shows your opening hand odds: average lands, how often you play on curve, and how often your commander lands on time.',
     ],
   },
   {

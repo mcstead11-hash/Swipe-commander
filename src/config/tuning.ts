@@ -968,6 +968,16 @@ export const tuning = {
     themeMinCards: 3, // a theme needs this many cards to show
   },
 
+  /* ---------- Opening hand odds on Stats (engine/openingHand.ts) ---------- */
+  openingHand: {
+    from: 90, // deck size (with commanders) before the odds show; a half-built deck's odds mean nothing
+    goodLands: [2, 4], // lands in the opening seven that count as a comfortable hand
+    turns: [2, 3, 4, 5], // turns shown under On Curve (few decks want a one-drop every game)
+    maxTurn: 10, // commanders costing more than this get no "on turn N" row
+    deals: 5000, // hands dealt; more is smoother but slower (5,000 is good to about 1 point)
+    seed: 20261224, // fixed, so the same deck always shows the same odds
+  },
+
   /* ---------- Guided mode checks (settings.guided, on by default; Matt 2026-11-29) ----------
    * With Guided mode on, Stats shows these checks, the Overview shows deck notes, and once the deck has
    * `fromSpells` spells the feed and Finish give cards that fix a failed check `weights.checkGap`.
