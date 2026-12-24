@@ -1933,3 +1933,17 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .cut-start-opt:active { transform: scale(.99); }
 .cut-start .link { align-self: flex-start; }
 .cut-done { margin-top: 8px; }
+
+/* Choosing a printing (PrintPicker) */
+.print-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; }
+.print-line .link { padding: 6px 0; }
+.print-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.print-tools .input { flex: 1; min-width: 0; margin: 0; }
+.print-tools .seg { flex: none; }
+.print-reset { margin-bottom: 10px; }
+.print-grid { list-style: none; margin: 0 0 12px; padding: 2px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 10px; }
+.print-tile { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.print-tile .gt { display: block; }
+.print-tile.on .gt { box-shadow: 0 0 0 3px var(--accent); }
+.print-name { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.print-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; }

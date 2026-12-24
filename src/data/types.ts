@@ -47,7 +47,7 @@ export interface Card {
   released?: string;
 }
 
-/** One printing of a card: what a Pauper Commander deck shows instead of Scryfall's default printing. */
+/** One printing of a card: one you chose (deck.printings), or what a Pauper Commander deck shows instead of Scryfall's default. */
 export interface Printing {
   id: string;
   images: string[];
@@ -60,6 +60,7 @@ export interface Printing {
   scryfallUri: string;
   priceUsd: number | null;
   priceEur?: number | null;
+  at?: number; // chosen printings: when the price was looked up
 }
 
 /** main = the 100; maybe = the Maybe Deck (a deck site's Considering / Maybeboard); side = Sideboard (swap-ins, not in the 100). */
@@ -149,6 +150,8 @@ export interface Deck {
   budgetSkipCommander?: boolean; // commander(s) don't count toward the deck budget (many budget challenges)
   theme: string;
   cards: DeckCard[];
+  /** Printings you chose, by card name (data/printings.ts): that card's picture, price and export line in this deck. */
+  printings?: Record<string, Printing>;
   skipped: string[]; // swiped left at least once
   /** Per skipped card: times swiped left and the swipe number of the last skip. */
   skips?: Record<string, { n: number; at: number }>;
