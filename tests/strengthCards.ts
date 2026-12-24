@@ -81,6 +81,16 @@ Goblin Piker|{1}{R}|Creature — Goblin Warrior|2/1|26500|
 Vampire Interloper|{1}{B}|Creature — Vampire Scout|2/1|19000|Flying / This creature can't block.
 `;
 
+/** Good cards whose text the rules can't read yet: unknown, so never treated as weak (tests/cut.test.ts). */
+export const UNREAD = `
+Balan, Wandering Knight|{2}{W}{W}|Legendary Creature — Cat Knight|3/3|7000|First strike / Balan, Wandering Knight has double strike as long as two or more Equipment are attached to it. / {1}{W}: Attach all Equipment you control to Balan.
+`;
+
+/** Names a type it gives, not one it needs. */
+export const GIVES_TYPES = `
+Ultron, Artificial Malevolence|{3}|Legendary Artifact Creature — Robot Villain|2/4|9000|Whenever another nontoken artifact you control enters, you may pay {2}. If you do, create a token that's a copy of it. If the token isn't a creature, it becomes a 2/2 Robot Villain creature in addition to its other types.
+`;
+
 const mvOf = (cost: string) => (cost.match(/\{([^}]+)\}/g) || []).reduce((a, s) => { const v = s.slice(1, -1); return a + (/^\d+$/.test(v) ? Number(v) : v === 'X' ? 0 : 1); }, 0);
 export const cardsFrom = (text: string): Card[] => text.trim().split('\n').map((line) => {
   const [name, cost, type, pt, rank, ...oracle] = line.split('|');

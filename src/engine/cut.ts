@@ -17,6 +17,7 @@ import { canHaveMany } from './copies';
  * Order (lowest keep score first):
  * - spells: worth(), Quality and Fit together with the weaker one counting extra, so a card has to be both good
  *   and on theme to stay late in the stack (ramp, removal and the like needn't be on theme);
+ *   a spell whose text the rules can't read counts as at least a typical card of this deck, never as a weak one;
  *   a card filling a role the deck is at or under its target on is pushed back (cutting it opens a gap);
  * - lands: when the deck has more lands than it needs, basics first, then the least played nonbasics;
  *   otherwise every land comes after the spells;
@@ -45,6 +46,21 @@ export function worth(card: Card, g: Grades): number {
   return (0.25 * (g.quality + fit) + 0.5 * Math.min(g.quality, fit)) / 10;
 }
 
+/** Too little of its text was understood to call it weak. A card short on what it needs ("Needs Elves") was understood enough. */
+const unread = (g: Grades) => !!g.strength && !g.strength.missing && g.strength.sure < tuning.cut.unreadBelow;
+
+/** Middle Quality of the deck's spells the rules can read (of all of them when there are none). */
+function typicalQuality(all: Grades[]): number {
+  const readable = all.filter((g) => !unread(g));
+  const q = (readable.length ? readable : all).map((g) => g.quality).sort((a, b) => a - b);
+  return q.length ? q[q.length >> 1] : 0;
+}
+/** Grades for cutting: the part of the text nobody could read counts as typical for this deck, not as bad. */
+function fairGrades(g: Grades, typical: number): Grades {
+  if (!g.strength || g.strength.missing || g.quality >= typical) return g;
+  return { ...g, quality: g.quality + (1 - g.strength.sure) * (typical - g.quality) };
+}
+
 const GENERIC = 'Good, but the weakest of the lot';
 /** The short reason a spell is up for a cut: what it's missing, that it's off theme, or that it does little for its mana. Undefined when it's just the weakest of good cards. */
 function weakness(card: Card, g: Grades): string | undefined {
@@ -52,8 +68,10 @@ function weakness(card: Card, g: Grades): string | undefined {
   const blame = g.fit === undefined ? 'quality' : blameFor(g);
   if (blame === 'soft') return undefined;
   if (blame === 'fit') return gradeWords(card, g).fit;
+  const rare = !!card.edhrecRank && card.edhrecRank > tuning.quality.rankMid;
+  if (unread(g)) return rare ? 'Rarely played in Commander' : 'No clear reason to cut this one';
   if (g.strength && g.strength.v < 0.62) return strengthWords(card, g.strength);
-  return card.edhrecRank && card.edhrecRank > tuning.quality.rankMid ? 'Rarely played, and weaker than your other cards' : undefined;
+  return rare ? 'Rarely played, and weaker than your other cards' : undefined;
 }
 
 export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached): CutPick[] {
@@ -63,6 +81,12 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
   const kept = new Set(deck.cutKept || []);
   const cmdrs = new Set(deck.commanders);
   const out: CutPick[] = [];
+  const graded = new Map<string, Grades>();
+  for (const dc of deck.cards) {
+    const card = dc.board === 'main' && !cmdrs.has(dc.name) ? lookup(dc.name) : undefined;
+    if (card && !card.isLand) graded.set(dc.name, gradeCard(card, pool.get(card.name), deck, undefined, peers));
+  }
+  const typical = typicalQuality([...graded.values()]);
   for (const dc of deck.cards) {
     if (dc.board !== 'main' || cmdrs.has(dc.name) || kept.has(dc.name)) continue;
     const card = lookup(dc.name);
@@ -78,7 +102,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
         why = 'Your lands are right on target, so cutting one leaves you short';
       }
     } else {
-      grades = gradeCard(card, pool.get(card.name), deck, signals, peers);
+      grades = fairGrades(graded.get(dc.name)!, typical);
       keep = base = worth(card, grades);
       short = rolesOf(card).filter((r) => want[r] > 0 && (stats.roles[r] ?? 0) <= want[r]);
       keep += short.length * C.roleKeep;
