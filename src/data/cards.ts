@@ -5,6 +5,7 @@ import { kvGetMany, kvSetMany, kvGet, kvSet } from './cache';
 import { fromServerCache } from './serverCache';
 import { noteLowPrice } from '../engine/budget';
 import { gameChangerFlag } from '../engine/gameChangers';
+import { shownPick } from './printings';
 
 /** Card database backed by Scryfall with an IndexedDB cache. */
 
@@ -74,14 +75,16 @@ export function pdhPrintKnown(c: Card): boolean {
   return pdhPrintFresh(latest, pauperCommanders.has(norm(c.name)));
 }
 
-/** The card as it should look right now: its PDH printing while a Pauper Commander deck is open, else as is. */
+/** The card as it should look right now: the printing you chose in the deck on screen, its PDH printing while a Pauper Commander deck is open, else as is. */
 export function shown(c: Card): Card {
+  const pick = shownPick(c.name);
+  if (pick) return withPrint(c, pick);
   if (!pauperLegality) return c;
   const latest = mem.get(norm(c.name)) || c; // feed cards may be older copies, from before the printing was found
   return withPrint(c, pdhPrintOf(latest));
 }
 
-const printOf = (t: Card, number?: string): Printing => ({
+export const printOf = (t: Card, number?: string): Printing => ({
   id: t.id, images: t.images, set: t.set || '', setName: t.setName, number, rarity: t.rarity || '', artist: t.artist,
   flavorText: t.flavorText, scryfallUri: t.scryfallUri, priceUsd: t.priceUsd, priceEur: t.priceEur ?? null,
 });

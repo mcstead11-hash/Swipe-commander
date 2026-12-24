@@ -1,4 +1,5 @@
 import type { Card, Deck } from '../data/types';
+import { pickFor } from '../data/printings';
 import { cached, frontFace, isBasic, isJunk, norm, pdhPrintOf, search } from '../data/cards';
 
 /**
@@ -49,10 +50,18 @@ export async function isPauperCommander(name: string): Promise<boolean | null> {
   }
 }
 
-/** For exports: each card's PDH printing (common, uncommon for commanders), or undefined for regular decks. */
-export function exportPrinting(deck?: Pick<Deck, 'format'> | null) {
-  if (!isPauper(deck)) return undefined;
-  return (name: string, asCommander: boolean) => { const c = cached(name); return c ? pdhPrintOf(c, asCommander) : undefined; };
+/**
+ * For exports: the printing you chose for each card, else its PDH printing in Pauper decks (common, uncommon
+ * for commanders). Undefined when there's nothing to say, so the deck site picks its own default.
+ */
+export function exportPrinting(deck?: Pick<Deck, 'format' | 'commanders' | 'cards' | 'companion' | 'printings'> | null) {
+  if (!deck || (!isPauper(deck) && !deck.printings)) return undefined;
+  return (name: string, asCommander: boolean) => {
+    const pick = pickFor(deck, name);
+    if (pick || !isPauper(deck)) return pick;
+    const c = cached(name);
+    return c ? pdhPrintOf(c, asCommander) : undefined;
+  };
 }
 
 /** Short label for pills and headers. */

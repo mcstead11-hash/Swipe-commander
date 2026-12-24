@@ -12,13 +12,14 @@ import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
 import { deckStats } from '../engine/stats';
 import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
+import { pickFor } from '../data/printings';
 import { GetStarted } from './GetStarted';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
 import { checkHome } from '../state/returns';
 
-/** Commander art crops for a deck (both partners); Pauper decks show the uncommon printing. */
-const deckArts = (d: Deck) => d.commanders.map((n) => { const c = cached(n); return (c && isPauper(d) ? withPrint(c, c.pdhCmdrPrint) : c)?.images[0]?.replace('/normal/', '/art_crop/'); }).filter(Boolean) as string[];
+/** Commander art crops for a deck (both partners): the printing you chose; else Pauper decks show the uncommon one. */
+const deckArts = (d: Deck) => d.commanders.map((n) => { const c = cached(n); return (c && withPrint(c, pickFor(d, c.name) ?? (isPauper(d) ? c.pdhCmdrPrint : null)))?.images[0]?.replace('/normal/', '/art_crop/'); }).filter(Boolean) as string[];
 
 function Art({ d, className }: { d: Deck; className: string }) {
   const arts = deckArts(d);

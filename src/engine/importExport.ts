@@ -56,7 +56,7 @@ function cleanName(raw: string) {
     .replace(/\s+\*[A-Z]+\*\s*$/i, '') // *F* foil markers
     .replace(/\s+\[[^\]]*\]\s*$/g, '') // [Category] tags (Archidekt)
     .replace(/\s+\^[^^]*\^\s*$/g, '') // ^tags^
-    .replace(/\s+\([A-Z0-9]{2,6}\)\s*[\w-]*\s*$/i, '') // (SET) 123
+    .replace(/\s+\([A-Z0-9]{2,6}\)\s*[\w★†-]*\s*$/i, '') // (SET) 123
     .replace(/\s+#.*$/, '')
     .trim();
 }
@@ -169,8 +169,8 @@ export const SITE_INFO = {
 } as const;
 
 /**
- * `printing`: a set and collector number per card, for Pauper Commander decks (the common printing,
- * uncommon for commanders), written the way Moxfield and Archidekt read them: "1 Opt (DMU) 60".
+ * `printing`: a set and collector number per card, for printings you chose and for Pauper Commander decks (the
+ * common printing, uncommon for commanders), written the way Moxfield and Archidekt read them: "1 Opt (DMU) 60".
  */
 export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string; tags?: string[] }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string,
   printing?: (name: string, asCommander: boolean) => { set: string; number?: string } | null | undefined): string {
@@ -185,7 +185,7 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
   if (style === 'archidekt') {
     return [
       ...commanders.map((n) => `1 ${at(n, true)} [Commander{top}]`),
-      ...(companion ? [`1 ${companion} [Companion]`] : []),
+      ...(companion ? [`1 ${at(companion)} [Companion]`] : []),
       // Archidekt reads "[Ramp,Draw]" as categories, the first being the card's main one.
       ...main.map((c) => (c.tags?.length ? `${line(c)} [${c.tags.map((t) => t.replace(/[[\],{}]/g, '')).join(',')}]` : line(c))),
       ...side.map((c) => `${line(c)} [Sideboard{noDeck}{noPrice}]`),
@@ -199,7 +199,7 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
       '',
       'COMMANDER:',
       ...commanders.map((n) => `1 ${at(n, true)}`),
-      ...(companion ? ['', 'COMPANION:', `1 ${companion}`] : []),
+      ...(companion ? ['', 'COMPANION:', `1 ${at(companion)}`] : []),
       ...(side.length ? ['', 'SIDEBOARD:', ...side.map(line)] : []),
       ...(maybe.length ? ['', 'MAYBEBOARD:', ...maybe.map(line)] : []),
     ].join('\n');

@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import { BRACKET_RULES } from '../engine/bracketWhy';
 import { recordVersion, cardsAt } from '../engine/versions';
+import { refreshPicks } from '../data/printSearch';
+import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { STARTER_PACKAGES } from '../engine/packages';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
@@ -95,6 +97,8 @@ interface Actions {
   moveBoard(name: string, board: Board, from?: Board): void;
   /** Sets a card's own tags (first = its category). Not on the undo list: tags are just labels. */
   setTags(name: string, board: Board, tags: string[]): void;
+  /** The printing to show and price for a card in this deck (null = default picture, cheapest price). Not on the undo list. */
+  setPrinting(name: string, printing: Printing | null): void;
   /** Tag, move or remove several cards as one undo step. */
   bulkEdit(cards: CardRef[], op: BulkOp): void;
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
@@ -410,6 +414,15 @@ export const useStore = create<Store>((set, get) => {
         const names = [...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)].filter((n) => !d.commanders.includes(n));
         refreshPdhPrints(names, [], currency(), Date.now(), bump).catch(() => undefined);
       } else lowPrices(d);
+      // Printings you chose keep their own prices fresh (not an edit, so the deck doesn't move up on Home).
+      refreshPicks(d.printings).then((fresh) => {
+        if (!fresh) return;
+        mutateDeck((x) => {
+          const printings = { ...x.printings };
+          for (const [n, p] of Object.entries(fresh)) if (printings[n]?.id === p.id) printings[n] = p; // not one changed meanwhile
+          return { ...x, printings };
+        }, false, d.id);
+      }).catch(() => undefined);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
       tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
@@ -603,6 +616,14 @@ export const useStore = create<Store>((set, get) => {
         ...d,
         cards: d.cards.map((c) => (c.name === name && c.board === board ? (clean.length ? { ...c, tags: clean } : (({ tags: _t, ...rest }) => rest)(c)) : c)),
       }));
+    },
+
+    setPrinting(name, printing) {
+      mutateDeck((d) => {
+        const { [name]: _old, ...rest } = d.printings || {};
+        const next = printing ? { ...rest, [name]: printing } : rest;
+        return { ...d, printings: Object.keys(next).length ? next : undefined };
+      });
     },
 
     bulkEdit(refs, op) {
