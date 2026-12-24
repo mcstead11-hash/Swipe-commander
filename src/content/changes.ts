@@ -12,6 +12,7 @@ export const CHANGES: Release[] = [
       'Pick the art you want: open a card on the Deck tab and tap Choose Printing. Its price, your share image and your export follow.',
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
+      'Stats shows your opening hand odds: average lands, how often you play on curve, and how often your commander lands on time.',
     ],
   },
   {

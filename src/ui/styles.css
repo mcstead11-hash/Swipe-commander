@@ -1947,3 +1947,7 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .print-tile.on .gt { box-shadow: 0 0 0 3px var(--accent); }
 .print-name { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; }
 .print-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; }
+/* Stats > Opening Hand */
+.hand-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.hand-tiles > div { background: var(--panel); border-radius: 12px; padding: 10px 12px; }
+.hand-tiles b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
