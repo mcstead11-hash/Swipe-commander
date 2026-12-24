@@ -6,6 +6,7 @@ import type { Candidate } from '../sources/types';
 import { scoreCard, excluded, type ScoreContext, type Scored } from './score';
 import { rolesOf } from './roles';
 import { isPowerCard } from './power';
+import { targets, roleFits } from './stats';
 
 /** Upgrade mode: cut/add pairs for a goal (power up/down, budget, theme). */
 
@@ -60,7 +61,10 @@ export function upgradePairs(
 
   const used = new Set<string>();
   const pairs: UpgradePair[] = [];
+  if (goal === 'best') pairs.push(...gapFixes(cuts, adds, ctx, identity, dismissed, used, limit));
+  const fixedCuts = new Set(pairs.map((p) => p.cut.card.name));
   for (const cut of cuts) {
+    if (fixedCuts.has(cut.card.name)) continue;
     if (pairs.length >= limit) break;
     const cutRoles = rolesOf(cut.card);
     const add = adds.find((a) => {
@@ -69,7 +73,7 @@ export function upgradePairs(
       const addPrice = priceOf(a.card), cutPrice = priceOf(cut.card) ?? 0;
       if (goal === 'budget' && (addPrice == null || addPrice >= cutPrice * tuning.upgrade.budgetMaxShare)) return false;
       if (overBudget(a.card, ctx.deck, ctx.stats, cutPrice, true)) return false;
-      if (goal === 'powerUp' && a.score < cut.score + tuning.upgrade.minGain) return false; // a clear upgrade, not a sidegrade
+      if ((goal === 'powerUp' || goal === 'best') && a.score < cut.score + tuning.upgrade.minGain) return false; // a clear upgrade, not a sidegrade
       if (goal === 'powerDown' && (a.grades?.quality ?? 5) >= (cut.grades?.quality ?? 5)) return false;
       if (goal === 'custom' && goalFit(a) <= goalFit(cut)) return false;
       if (goal === 'theme' && (a.signals.theme || 0) + (a.signals['edhrec.theme'] || 0) <= (cut.signals.theme || 0) + (cut.signals['edhrec.theme'] || 0)) return false;
@@ -92,6 +96,50 @@ export function upgradePairs(
     const sameRole = others.filter((c) => addRoles.length && c.roles.some((r) => addRoles.includes(r)));
     const alts = [...sameRole, ...others.filter((c) => !sameRole.includes(c))].slice(0, tuning.upgrade.cutOptions);
     pairs.push({ cut, add, note, alts });
+  }
+  return pairs;
+}
+
+/**
+ * Best Swaps, first step: roles the deck is light on (same bar as Stats' "Light on" notes) each get adds
+ * for that role, up to the shortfall. The cut comes from a role the deck is heavy on, else a card that
+ * does no tracked job, else the weakest card outside the light roles.
+ */
+function gapFixes(cuts: Scored[], adds: Scored[], ctx: ScoreContext, identity: string[], dismissed: Set<string>, used: Set<string>, limit: number): UpgradePair[] {
+  const t = targets(ctx.baseline, ctx.stats, identity);
+  const never = tuning.analytics.neverLight as readonly string[];
+  const short = tuning.roles
+    .filter((r) => roleFits(r.key, identity) && !never.includes(r.key) && t.roles[r.key] >= 1)
+    .map((r) => ({ key: r.key, label: r.label.toLowerCase(), want: t.roles[r.key], have: ctx.stats.roles[r.key] || 0 }))
+    .filter((r) => r.have / r.want < tuning.notes.lightBelow)
+    .sort((a, b) => a.have / a.want - b.have / b.want);
+  if (!short.length) return [];
+  const lightKeys = new Set(short.map((r) => r.key));
+  const heavy = new Set(tuning.roles.filter((r) => t.roles[r.key] > 0 && (ctx.stats.roles[r.key] || 0) > t.roles[r.key]).map((r) => r.key));
+  const freeCut = (c: Scored) => !c.roles.some((r) => lightKeys.has(r));
+  const cutOrder = [
+    ...cuts.filter((c) => freeCut(c) && c.roles.length && c.roles.every((r) => heavy.has(r))),
+    ...cuts.filter((c) => freeCut(c) && !c.roles.length),
+    ...cuts.filter(freeCut),
+  ];
+  const cutUsed = new Set<string>();
+  // Keeping your card means no to that add for this role, not "same add, different cut".
+  const passed = new Set([...dismissed].map((k) => k.slice(k.indexOf('>') + 1)));
+  const pairs: UpgradePair[] = [];
+  for (const r of short) {
+    let need = Math.ceil(r.want - r.have);
+    for (const add of adds) {
+      if (need <= 0 || pairs.length >= limit) break;
+      if (used.has(add.card.name) || passed.has(add.card.name) || !add.roles.includes(r.key)) continue;
+      const cut = cutOrder.find((c) => !cutUsed.has(c.card.name)
+        && !overBudget(add.card, ctx.deck, ctx.stats, priceOf(c.card) ?? 0, true));
+      if (!cut) return pairs;
+      used.add(add.card.name);
+      cutUsed.add(cut.card.name);
+      const alts = cutOrder.filter((c) => c !== cut && !cutUsed.has(c.card.name)).filter((c, i, a) => a.indexOf(c) === i).slice(0, tuning.upgrade.cutOptions);
+      pairs.push({ cut, add, alts, note: `Light on ${r.label} (${+r.have.toFixed(1)} of ${r.want})` });
+      need--;
+    }
   }
   return pairs;
 }

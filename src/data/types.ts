@@ -179,6 +179,11 @@ export interface Deck {
   themeSteer?: Record<string, 'enabler' | 'payoff'>;
   mode: 'build' | 'upgrade';
   upgradeGoal?: string;
+  /**
+   * Upgrade decks start with cuts (Matt 2026-12-17): unset = the "know what to cut?" choice; 'cutSwipe' = swiping
+   * through the deck's own cards; 'swaps' = one-at-a-time cut/add pairs. After cutting, the deck turns build mode to refill.
+   */
+  upgradeStep?: 'cutSwipe' | 'swaps';
   /** Made from the Challenge wheels; cheated = a wheel was dragged off its roll or spun alone (not one clean Both spin). Shown as a flair on the deck tile. */
   challenge?: { cheated?: boolean };
   /** Bracket 1 concept: the idea behind the deck (flavor, story, art) and self-imposed rules that limit the pool. */

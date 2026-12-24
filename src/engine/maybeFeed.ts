@@ -44,8 +44,10 @@ export function maybeResting(deck: Deck, name: string): boolean {
 export function maybeCandidates(deck: Deck, stats: DeckStats, identity: string[]): Card[] {
   const main = new Set(deck.cards.filter((c) => c.board === 'main').map((c) => c.name));
   const out: Card[] = [];
+  // Cards you cut (Cut mode, Upgrade cuts) went to the pile on purpose: don't offer them straight back.
+  const cut = new Set(deck.history.filter((a) => a.kind === 'cut').map((a) => a.name));
   for (const dc of deck.cards) {
-    if (dc.board !== 'maybe' || main.has(dc.name) || maybeReviewed(deck, dc.name) || maybeResting(deck, dc.name)) continue;
+    if (dc.board !== 'maybe' || main.has(dc.name) || cut.has(dc.name) || maybeReviewed(deck, dc.name) || maybeResting(deck, dc.name)) continue;
     const card = cached(dc.name);
     if (!card) continue;
     // Judge it as if it weren't in the pile (otherwise it's "in deck").

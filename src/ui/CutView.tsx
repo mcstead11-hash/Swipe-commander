@@ -13,7 +13,7 @@ import { Loader } from './Loader';
  * Cut mode: the deck is over 100, so the Swipe tab shows the deck's own cards, the ones most worth cutting
  * first (engine/cut.ts). Swipe left to cut (it goes to the Maybe Deck), right to keep. Back to normal at 100.
  */
-export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
+export function CutView({ onOpenDeck, onDone }: { onOpenDeck?: () => void; onDone?: () => void }) {
   const { deck, stats } = useStats();
   const { pool, poolCards, baseline, settings, identity, cutCard, keepCard, undo, updateDeck, loading, loadProgress } = useStore();
   const [details, setDetails] = useState(false);
@@ -29,6 +29,9 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
   useEffect(() => setDetails(false), [cur?.card.name]);
   if (!deck || !stats) return null;
   const over = overBy(stats);
+  // Upgrade's "Help Me Find Cuts": a full deck, no number to hit. Cut as many as you like, then refill.
+  const free = !!onDone;
+  const cutSoFar = Math.max(0, 100 - stats.size);
   const decide = (dir: string) => {
     if (!cur) return;
     pin.current = undefined;
@@ -45,7 +48,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
   return (
     <div className="swipe-view cut-view">
       <div className="swipe-top">
-        <span className="cut-count"><b>{over}</b> to cut</span>
+        {free ? <span className="cut-count"><b>{cutSoFar}</b> cut</span> : <span className="cut-count"><b>{over}</b> to cut</span>}
         {onOpenDeck && (
           <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
             <span>📚 Deck</span><b>{stats.size}/100</b><span className="muted">›</span>
@@ -53,7 +56,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         )}
       </div>
       <p className="cut-intro muted small">
-        You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.
+        {free ? 'Suggested cuts first. Left cuts to your Maybe Deck, right keeps.' : 'You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.'}
       </p>
       <SwipeStack
         key={cur ? `${cur.card.name}:${cur.qty}` : ''} // the same basic comes back with one fewer copy: a fresh card, not the one that flew off
@@ -66,9 +69,9 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         onUndo={back}
         overlay={loading ? <Loader progress={loadProgress} what="cut feed" onRetry={() => void useStore.getState().openDeck()} /> :
           <div className="empty-note">
-            {`You kept everything that was left. Still ${over} over.`}
+            {free ? 'That\'s the whole deck.' : `You kept everything that was left. Still ${over} over.`}
             <button className="btn ghost" onClick={() => updateDeck({ cutKept: undefined })}>Go Through Again</button>
-            {onOpenDeck && <button className="link" onClick={onOpenDeck}>Cut From the Deck List</button>}
+            {onOpenDeck && !free && <button className="link" onClick={onOpenDeck}>Cut From the Deck List</button>}
           </div>
         }
       />
@@ -83,6 +86,7 @@ export function CutView({ onOpenDeck }: { onOpenDeck?: () => void }) {
         <Cap label="Keep"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Keep" title="Keep it (swipe right)" disabled={!cur}>✓</button></Cap>
       </div>
       <KeyHint left="Cut" right="Keep" maybe={false} />
+      {free && <button className="btn wide cut-done" disabled={!cutSoFar} onClick={onDone}>{cutSoFar ? `Done Cutting · Find ${cutSoFar} Replacement${cutSoFar > 1 ? 's' : ''}` : 'Cut a Card to Continue'}</button>}
       {details && cur && (
         <Sheet onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={scored} actions={
