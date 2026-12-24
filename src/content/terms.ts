@@ -1,5 +1,5 @@
 /** Terms of Use, shown on terms.html. Plain language; update `TERMS_UPDATED` when it changes. */
-export const TERMS_UPDATED = 'December 13, 2026';
+export const TERMS_UPDATED = 'December 24, 2026';
 
 export const TERMS: { title: string; body: string[] }[] = [
   { title: 'The Short Version', body: ['SwipeForge is a free fan-made tool for building Magic: The Gathering Commander decks. Use it, enjoy it, be decent.'] },
@@ -10,6 +10,7 @@ export const TERMS: { title: string; body: string[] }[] = [
   ] },
   { title: 'Your Decks', body: [
     'Decks, collections and settings you make are yours. We store them to back them up and sync them, as the Privacy page explains.',
+    'Decks you finish while signed in with a username are listed in Browse unless you set them to Private. The Privacy page has the details.',
     'You can export your decks any time and delete your account from Profile.',
   ] },
   { title: 'Card Data and Prices', body: [

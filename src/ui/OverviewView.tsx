@@ -19,6 +19,10 @@ import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
 import { HistorySheet } from './History';
 import { ForThisDeck } from './Returns';
+import { accounts } from '../config/accounts';
+import { showsPrivate, waitingToPublish } from '../engine/autoPublish';
+import { publishNow, setPrivate, useBuilder } from './autoPublish';
+import { useAccount } from '../state/account';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -36,6 +40,38 @@ function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) =>
       <input className="input" value={draft} maxLength={NICKNAME_MAX} placeholder={commanderName(deck.commanders)}
         onChange={(e) => { setDraft(e.target.value); onSave(deckName(e.target.value, deck.commanders)); }} />
     </label>
+  );
+}
+
+/** Private: keeps a finished deck out of Browse. Turning it off on a deck that's already done publishes it. */
+function PrivateField({ deck, size, onShare }: { deck: Deck; size: number; onShare: () => void }) {
+  const builder = useBuilder();
+  const signedIn = useAccount((s) => s.status === 'signedIn');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!accounts.publicDecks || !accounts.autoPublish) return null;
+  const on = showsPrivate(deck, size, waitingToPublish(deck.id));
+  const change = async (next: boolean) => {
+    setFailed(false);
+    const later = !next && !showsPrivate({ ...deck, private: undefined }, size); // it'll publish when finished
+    if (!next && !later && !builder) { onShare(); return; } // sign in or pick a username there
+    setBusy(true);
+    try {
+      await setPrivate(deck, next);
+      if (!next && !later) await publishNow(deck.id);
+    } catch { setFailed(true); } finally { setBusy(false); }
+  };
+  const hint = failed ? 'Couldn’t reach the server. Try again.'
+    : deck.published ? `In Browse${builder ? ` as @${builder.username}` : ''}.`
+    : on ? 'Not in Browse. Share links still work.'
+    : builder ? `Goes in Browse as @${builder.username} at 100 cards.`
+    : signedIn ? 'Goes in Browse at 100 cards once you pick a username in Profile.'
+    : 'Goes in Browse at 100 cards if you’re signed in.';
+  return (
+    <div className="field">
+      <label className="toggle"><input type="checkbox" checked={on} disabled={busy} onChange={(e) => void change(e.target.checked)} />Private</label>
+      <div className="muted small" role="status">{hint}</div>
+    </div>
   );
 }
 
@@ -142,6 +178,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
 
       <h5>Deck settings</h5>
       <NicknameField key={deck.id} deck={deck} onSave={(name) => name !== deck.name && updateDeck({ name })} />
+      <PrivateField key={`private-${deck.id}`} deck={deck} size={stats.size} onShare={() => setSharing(true)} />
       <div className="field">Spice
         <div className="muted small">How adventurous your suggestions are</div>
         <SpiceSteps level={spiceLevel(deck)} onChange={(n) => updateDeck({ spice: n })} />

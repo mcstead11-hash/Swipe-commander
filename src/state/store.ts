@@ -1,3 +1,4 @@
+import { setWaiting } from '../engine/autoPublish';
 import { formatQuery, isPauper, legalInPauper } from '../engine/pauper';
 import { cleanVision, isVisionTheme } from '../engine/direction';
 import { create } from 'zustand';
@@ -72,7 +73,7 @@ interface Actions {
   createDeck(d: Partial<Deck> & { commanders: string[] }): Deck;
   deleteDeck(id: string): void;
   openDeck(id?: string): Promise<void>;
-  updateDeck(patch: Partial<Deck>): void;
+  updateDeck(patch: Partial<Deck>, deckId?: string): void; // deckId left out = the open deck
   /** Put the deck's cards back to how they were right after version `index` (engine/versions.ts). */
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
@@ -295,7 +296,15 @@ export const useStore = create<Store>((set, get) => {
     },
 
     deleteDeck(id) {
-      logEvent('deck_deleted', get().decks.find((d) => d.id === id));
+      const gone = get().decks.find((d) => d.id === id);
+      logEvent('deck_deleted', gone);
+      // A deleted deck leaves Browse too (now, or once the account server can be reached).
+      if (gone?.shareId || gone?.published) void import('./account').then(async ({ useAccount }) => {
+        const uid = useAccount.getState().user?.id;
+        if (!uid) return;
+        setWaiting(id, { uid, what: 'unlist' });
+        await (await import('../ui/autoPublish')).runWaiting();
+      }).catch(() => undefined);
       // Remember the delete so a sync from another device doesn't bring the deck back.
       const deletedDecks = { ...(get().settings.deletedDecks || {}), [id]: Date.now() };
       set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId, settings: { ...get().settings, deletedDecks } });
@@ -436,10 +445,10 @@ export const useStore = create<Store>((set, get) => {
       await mergeCandidates(await gatherConcept({ ...ctx, deck: { ...ctx.deck, concept } }), gen);
     },
 
-    updateDeck(patch) {
+    updateDeck(patch, deckId) {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
       const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
-      mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping);
+      mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping, deckId);
     },
 
     decideNew(deckId, name, dir, strong = false) {

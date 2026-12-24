@@ -7,8 +7,10 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-24', date: 'December 24, 2026', title: 'Your Maybe Pile Sticks Around',
+    id: '2026-12-24', date: 'December 24, 2026', title: 'Finished Decks Go in Browse',
     items: [
+      'Signed in with a username? Decks you build here now go in Browse when they reach 100 cards. You\'re told first, and Keep Private is one tap.',
+      'To keep a deck out from the start, turn on Private under Deck settings on Overview. Decks you already finished stay as they were.',
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
     ],

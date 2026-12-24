@@ -3,6 +3,7 @@ import type { Card, Deck } from '../data/types';
 import type { DeckStats } from '../engine/stats';
 import { cached, shown } from '../data/cards';
 import { useStore } from '../state/store';
+import { useAccount } from '../state/account';
 import { buildReveal, diffWord, shortName } from '../engine/reveal';
 import { gradeCard, peerIndex } from '../engine/quality';
 import { commanderAverage, type CommanderAverage } from '../sources/edhrec';
@@ -14,11 +15,33 @@ import { CardImage } from './SwipeStack';
 import { Icon } from './Icons';
 import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
+import { builtHere, setWaiting, waitingDecks, waitingToPublish } from '../engine/autoPublish';
+import { setPrivate, useBuilder } from './autoPublish';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
 const PlaytestSheet = lazyNamed(() => import('./Playtest'), 'PlaytestSheet');
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
+
+/** Says a finished deck is about to go into Browse, before it does, with the way out right there. */
+function PublishNote({ deck, onPublish }: { deck: Deck; onPublish: () => void }) {
+  const builder = useBuilder();
+  const signedIn = useAccount((s) => s.status === 'signedIn');
+  const [waiting] = useState(() => waitingToPublish(deck.id)); // for as long as this reveal is open
+  useEffect(() => {
+    const w = waitingDecks()[deck.id];
+    if (w?.what === 'publish' && !w.shown) setWaiting(deck.id, { ...w, shown: true });
+  }, [deck.id]);
+  if (!accounts.publicDecks || !accounts.autoPublish) return null;
+  if (deck.published) return <div className="reveal-publish"><span>In Browse{builder ? ` as @${builder.username}` : ''}.</span></div>;
+  if (waiting && builder) {
+    return deck.private
+      ? <div className="reveal-publish" role="status"><span>Private.</span><button className="btn ghost small" onClick={() => void setPrivate(deck, false)}>Publish Instead</button></div>
+      : <div className="reveal-publish"><span>Goes in Browse as @{builder.username} when you close this.</span><button className="btn ghost small" onClick={() => void setPrivate(deck, true).catch(() => undefined)}>Keep Private</button></div>;
+  }
+  if (builder || deck.private || !builtHere(deck)) return null;
+  return <div className="reveal-publish"><span>Want it in Browse?</span><button className="btn ghost small" onClick={onPublish}>{signedIn ? 'Pick a Username' : 'Sign In to Publish'}</button></div>;
+}
 
 /**
  * The finished-deck reveal (engine/reveal.ts): the payoff when a deck reaches 100. Full screen, one tap
@@ -75,6 +98,7 @@ export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: Deck
             </div>
           </div>
         </header>
+        <PublishNote deck={deck} onPublish={() => setSheet('share')} />
 
         <section className="reveal-sec reveal-plan">
           <h5>The Plan</h5>
@@ -140,7 +164,7 @@ export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: Deck
           <button className="btn wide reveal-share" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share Deck</button>
           <div className="row">
             <button className="btn ghost" onClick={() => setSheet('playtest')}>Playtest</button>
-            {accounts.publicDecks && <button className="btn ghost" onClick={() => setSheet('share')}>Publish</button>}
+            {accounts.publicDecks && !deck.published && !waitingToPublish(deck.id) && <button className="btn ghost" onClick={() => setSheet('share')}>Publish</button>}
           </div>
           <button className="link reveal-keep" onClick={onClose}>Keep Tweaking</button>
         </section>
