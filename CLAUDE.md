@@ -41,3 +41,7 @@
 
 ## Learning notes (2026-12-25)
 - The swipe screen sometimes says how your swipes changed the feed (`src/engine/learnNotes.ts`, `src/ui/LearnNote.tsx`, limits in `tuning.learnNotes`). A note may only state something the engine really did: tie any new kind to a signal strong enough to move the feed (mana value isn't, so there's no note about it), and test it.
+
+## Reporting and blocking (2026-12-25)
+- Published decks and builder pages have a ⋯ menu (`src/ui/Safety.tsx`, `src/engine/safety.ts`, `supabase/migrations/20261225b_report_block.sql`). It shows only when `deck_page` / `public_profile` return `safety`. Moderators (`public.moderators`) work through Browse > Reports.
+- Any new place that shows other people's content needs Report, and must leave out blocked builders, decks that are down (`deck_down`) and suspended builders. A new server function that lists decks filters like `browse_decks` does.

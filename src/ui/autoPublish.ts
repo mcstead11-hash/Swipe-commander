@@ -3,6 +3,7 @@ import type { Deck } from '../data/types';
 import { getCards } from '../data/cards';
 import { shareSnapshot } from '../engine/share';
 import { setWaiting, waitingDecks } from '../engine/autoPublish';
+import { readMyShare } from '../engine/publicDecks';
 import { useStore } from '../state/store';
 import { publishDeck, publishShare, useAccount } from '../state/account';
 import { noteShared } from './reshare';
@@ -36,9 +37,9 @@ export async function publishNow(id: string): Promise<void> {
   const shareId = await publishShare(id, shareSnapshot(cur, shareThemes(cur)));
   if (find(id)) patch(id, { shareId });
   if (gone()) return;
-  await publishDeck(id, true);
+  const got = readMyShare(await publishDeck(id, true));
   if (gone()) { await unlist(id); return; }
-  patch(id, { published: true });
+  patch(id, { published: got?.listed === false ? undefined : true }); // false: SwipeForge took it down
   noteShared(id);
 }
 

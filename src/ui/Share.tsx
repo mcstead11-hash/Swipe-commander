@@ -21,6 +21,7 @@ import { CardImage } from './SwipeStack';
 import { groupCards, LandsTitle } from './DeckView';
 import { tappedSplit } from '../engine/tapped';
 import { noteShared } from './reshare';
+import { SafetyMenu } from './Safety';
 import { PublishPanel, useDeckMeta, DeckByline, Primer } from './Public';
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
@@ -234,7 +235,10 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, ba
 
   return (
     <div className="deck-page shared-deck">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span></div>
+      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span>
+        {shareId && meta?.safety && !meta.mine && <SafetyMenu deckId={shareId} by={meta.by} blocked={meta.blocked} onBlocked={(blocked) => setMeta({ ...meta, blocked })}
+          mod={meta.mod ? { down: meta.down, onDown: (down) => setMeta({ ...meta, down }) } : undefined} />}
+      </div>
       <header className="deck-hero" role="button" aria-label={`Open ${deck.commanders[0]}`} onClick={() => setOpen(deck.commanders[0])}>
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">

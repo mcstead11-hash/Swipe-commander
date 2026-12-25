@@ -1755,6 +1755,15 @@ button.combo-pill:active { transform: scale(.96); }
 .pub-user-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 6px; }
 .pub-user-name { font-family: var(--display); font-size: 22px; }
 .btn-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Report, block, Reports (ui/Safety.tsx) */
+.safety-more { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -8px -4px -8px auto; color: var(--muted); }
+.report-form { display: grid; gap: 12px; }
+.report-form .toggle { min-height: 44px; }
+.reports .panel { margin-top: 10px; }
+.rep-open { display: block; width: 100%; padding: 0; text-align: left; color: var(--text); font: inherit; }
+.rep-open b, .rep-open span { display: block; overflow-wrap: anywhere; }
+.rep-text { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.rep-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 /* ---------- Add Card advanced search ---------- */
 .search-opts { gap: 8px; align-items: center; margin: 6px 0; }

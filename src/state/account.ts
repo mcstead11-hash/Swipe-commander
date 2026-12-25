@@ -234,15 +234,20 @@ export async function removeAvatar() {
 
 /* ---------- shared deck links (engine/share.ts) ---------- */
 
+/** Some server account to act as: a visitor without one gets a guest account first. */
+async function needSession() {
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (data.session) return;
+  if (!accounts.guests) throw new Error('signed out');
+  const { error } = await sb.auth.signInAnonymously();
+  if (error) throw new Error(error.message);
+}
+
 /** Publish (or refresh) a deck's share; returns its short id. Needs a server account, so a visitor without one gets a guest account first. */
 export async function publishShare(deckId: string, data: object): Promise<string> {
+  await needSession();
   const sb = await client();
-  const { data: sess } = await sb.auth.getSession();
-  if (!sess.session) {
-    if (!accounts.guests) throw new Error('signed out');
-    const { error } = await sb.auth.signInAnonymously();
-    if (error) throw new Error(error.message);
-  }
   const { data: id, error } = await sb.rpc('share_deck', { p_deck_id: deckId, p_data: data });
   if (error || typeof id !== 'string') throw new Error(error?.message || 'no id');
   return id;
@@ -288,6 +293,19 @@ export const browseDecks = (commander: string, sort: 'top' | 'new', offset = 0) 
 export const browseCommanders = () => rpc('browse_commanders', { p_limit: 24 });
 export const publicProfile = (username: string) => rpc('public_profile', { p_username: username });
 export const myLikedDecks = () => rpc('my_liked_decks');
+
+/* ---------- reporting, blocking, moderation (engine/safety.ts) ---------- */
+
+export const reportDeck = async (id: string, reason: string, note: string) => { await needSession(); return rpc('report_deck', { p_id: id, p_reason: reason, p_note: note }); };
+export const reportBuilder = async (username: string, reason: string, note: string) => { await needSession(); return rpc('report_builder', { p_username: username, p_reason: reason, p_note: note }); };
+export const blockBuilder = (username: string, on: boolean) => rpc('block_builder', { p_username: username, p_on: on });
+export const myBlocks = () => rpc('my_blocks');
+/** Moderators only; null for everyone else. */
+export const modOpen = () => rpc('mod_open');
+export const modReports = () => rpc('mod_reports');
+/** Take a deck down, or keep it (which also puts it back up). */
+export const modDeck = (id: string, down: boolean) => rpc('mod_deck', { p_id: id, p_down: down });
+export const modBuilder = (who: string, suspend: boolean) => rpc('mod_builder', { p_who: who, p_suspend: suspend });
 
 export async function signOut() {
   const sb = await client();
