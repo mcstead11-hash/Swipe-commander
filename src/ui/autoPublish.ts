@@ -68,6 +68,19 @@ export function runWaiting(): Promise<void> {
   return running;
 }
 
+/** A deck whose delete was undone: call off taking it out of Browse, or put it back if that already happened. */
+export async function relist(id: string) {
+  setWaiting(id, undefined);
+  await running;
+  const deck = find(id);
+  if (!deck?.published) return;
+  try { await publishNow(id); } catch {
+    const uid = useAccount.getState().user?.id;
+    patch(id, { published: undefined });
+    if (uid) setWaiting(id, { uid, what: 'publish', shown: true });
+  }
+}
+
 /** Runs the waiting list when the reveal closes, on start-up and when the connection returns; only once synced, so a Private set elsewhere counts. */
 export function useAutoPublish(hold: boolean, online: boolean) {
   const uid = useBuilder()?.id;

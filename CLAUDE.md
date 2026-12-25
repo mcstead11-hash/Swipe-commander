@@ -31,3 +31,6 @@
 ## How good a card is (2026-12-23)
 - "Good" and "bad" never rest on EDHREC alone (Matt: "I don't want this to become an EDHREC simulator"). Quality is mostly `src/engine/strength.ts` (what the text does for its mana, and whether the deck has the cards it needs; numbers in `src/config/strength.ts`), with play data as the smaller share (`playShare`). Anything that ranks best or worst cards uses `gradeCard` or `merit` (`src/engine/quality.ts`), not `edhrecRank` or inclusion.
 - When a card is misjudged, fix the general rule in `config/strength.ts`, never the named card, and add it to `tests/strengthCards.ts`.
+
+## The browser's Back (2026-12-25)
+- Back steps back inside the app (`src/ui/back.ts`, one history entry per open layer). `<Sheet>` handles itself; any other overlay, popover or sub-page calls `useBack`, and a new screen in App.tsx gets a line in `stepsIn` and `back`. Never call `history.pushState` elsewhere.

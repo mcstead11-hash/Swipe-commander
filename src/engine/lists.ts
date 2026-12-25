@@ -36,6 +36,31 @@ export function bringable(cards: Card[], commanders: Card[]): Card[] {
   return cards.filter((c) => c.legalCommander && !canBeCommander(c) && fitsIdentity(c, id));
 }
 
+/* ---------- Free Swipe's Saved, an ordinary list since 2026-12-25 (it was settings.freeSaved) ---------- */
+
+/** The same id on every device, so their copies meet as one list. */
+export const SAVED_ID = 'free-saved';
+export const SAVED_NAME = 'Saved';
+/** updatedAt of a Saved list just carried over: older than any real edit, so carrying over late never beats newer changes. */
+const CARRIED = 1;
+
+/** Moves cards from the old Saved pile onto the Saved list, making it if needed. Same array back when there's nothing to move. */
+export function carrySaved(packages: CardPackage[], old: string[] | undefined): CardPackage[] {
+  if (!old?.length) return packages;
+  const list = packages.find((p) => p.id === SAVED_ID);
+  if (!list) return [...packages, { id: SAVED_ID, name: SAVED_NAME, cards: [...new Set(old)], updatedAt: CARRIED, list: true }];
+  const more = old.filter((n) => !list.cards.includes(n));
+  return more.length ? packages.map((p) => (p === list ? { ...list, cards: [...list.cards, ...new Set(more)] } : p)) : packages;
+}
+
+/** Two devices' copies of one list or package: the newer wins. Saved piles that were just carried over are joined instead, so no card is lost. */
+export function newerPackage(a: CardPackage, b: CardPackage): CardPackage {
+  const [top, low] = b.updatedAt > a.updatedAt ? [b, a] : [a, b];
+  if (a.id !== SAVED_ID || low.updatedAt !== CARRIED) return top;
+  const more = low.cards.filter((n) => !top.cards.includes(n));
+  return more.length ? { ...top, cards: [...top.cards, ...more], updatedAt: top.updatedAt === CARRIED ? CARRIED : Date.now() } : top;
+}
+
 /** One-tap names for a first list. */
 export const STARTER_LISTS = { commanders: 'Commanders to Try', cards: 'Interesting Cards' };
 

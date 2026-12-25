@@ -300,8 +300,8 @@ export interface Settings {
   startedAt?: number; // first time any deck was made; once set, Home never shows Get Started again (engine/intro.ts)
   newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
-  freeSaved?: string[]; // Free Swipe's saved cards, newest first (ui/FreeSwipe.tsx), waiting to be sent to a deck
-  freeTarget?: { deckId: string; board: Board; listId?: string }; // Free Swipe right swipes go straight into this deck (or its Maybe pile), or this list; unset = Saved
+  freeSaved?: string[]; // old: Free Swipe's saved cards, now the Saved list (engine/lists.ts carrySaved moves them)
+  freeTarget?: { deckId: string; board: Board; listId?: string }; // Free Swipe right swipes go straight into this deck (or its Maybe pile), or this list; unset = the Saved list
   freeLast?: { q: string; colors: Color[]; order?: string; dir?: string }; // Free Swipe's last search, to pick up where you left off
 }
 

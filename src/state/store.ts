@@ -8,6 +8,7 @@ import { recordVersion, cardsAt } from '../engine/versions';
 import { refreshPicks } from '../data/printSearch';
 import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
+import { carrySaved } from '../engine/lists';
 import { isNewBuilder, TEMPLATE_LISTS } from '../config/templates';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
@@ -76,6 +77,12 @@ interface Actions {
   hydrate(): Promise<void>;
   createDeck(d: Partial<Deck> & { commanders: string[] }): Deck;
   deleteDeck(id: string): void;
+  /** Decks deleted since the app opened, newest last, so Home can offer Undo. Never saved. */
+  deletedNow: { deck: Deck; index: number }[];
+  /** Undo a delete: the deck comes back as it was, on every device, and to Browse if it was there. */
+  undeleteDeck(id: string): void;
+  /** Stop offering Undo. */
+  forgetDeleted(): void;
   openDeck(id?: string): Promise<void>;
   updateDeck(patch: Partial<Deck>, deckId?: string): void; // deckId left out = the open deck
   /** Give the open deck new commander(s) and reload its suggestions (engine/commander.ts). Returns its undo. */
@@ -263,6 +270,7 @@ export const useStore = create<Store>((set, get) => {
   };
 
   return {
+    deletedNow: [],
     decks: [], favorites: [], packages: TEMPLATE_LISTS, baseline: emptyBaseline, settings: defaultSettings,
     pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
@@ -274,6 +282,8 @@ export const useStore = create<Store>((set, get) => {
       // Anyone who already has decks has started (Get Started is only for people who never have).
       { const st = get(); if (!st.settings.startedAt && st.decks.length) set({ settings: { ...st.settings, startedAt: Date.now() } }); }
       { const st = get(); if (saved && isNewBuilder(st.decks.length, st.settings.startedAt, st.packages)) set({ packages: TEMPLATE_LISTS }); }
+      // Free Swipe's Saved pile is a list now: carry over what was in it.
+      { const st = get(); if (st.settings.freeSaved) { set({ packages: carrySaved(st.packages, st.settings.freeSaved), settings: { ...st.settings, freeSaved: undefined } }); persist(); } }
       // Role counting has changed since this baseline was learned: relearn it quietly.
       if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
         computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
@@ -321,12 +331,14 @@ export const useStore = create<Store>((set, get) => {
     },
 
     deleteDeck(id) {
-      const gone = get().decks.find((d) => d.id === id);
+      const index = get().decks.findIndex((d) => d.id === id);
+      const gone = get().decks[index];
+      if (gone) set({ deletedNow: [...get().deletedNow, { deck: gone, index }] });
       logEvent('deck_deleted', gone);
       // A deleted deck leaves Browse too (now, or once the account server can be reached).
       if (gone?.shareId || gone?.published) void import('./account').then(async ({ useAccount }) => {
         const uid = useAccount.getState().user?.id;
-        if (!uid) return;
+        if (!uid || get().decks.some((d) => d.id === id)) return; // undone already
         setWaiting(id, { uid, what: 'unlist' });
         await (await import('../ui/autoPublish')).runWaiting();
       }).catch(() => undefined);
@@ -335,6 +347,23 @@ export const useStore = create<Store>((set, get) => {
       set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId, settings: { ...get().settings, deletedDecks } });
       persist();
     },
+
+    undeleteDeck(id) {
+      const was = get().deletedNow.find((x) => x.deck.id === id);
+      if (!was) return;
+      const deletedNow = get().deletedNow.filter((x) => x !== was);
+      if (get().decks.some((d) => d.id === id)) return set({ deletedNow }); // a sync already brought it back
+      const { [id]: deletedAt = 0, ...deletedDecks } = get().settings.deletedDecks || {};
+      // Newer than the delete, so other devices take the deck over the delete they may already have.
+      const back = { ...was.deck, updatedAt: Math.max(Date.now(), deletedAt + 1) };
+      const decks = [...get().decks];
+      decks.splice(was.index, 0, back);
+      set({ decks, deletedNow, settings: { ...get().settings, deletedDecks } });
+      persist();
+      if (back.shareId || back.published) void import('../ui/autoPublish').then((m) => m.relist(id)).catch(() => undefined);
+    },
+
+    forgetDeleted() { set({ deletedNow: [] }); },
 
     async openDeck(id) {
       if (id) set({ currentDeckId: id });

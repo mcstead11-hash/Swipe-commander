@@ -1,3 +1,4 @@
+import { useBack } from './back';
 import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
@@ -36,6 +37,7 @@ export function SpiceControl() {
   const updateDeck = useStore((s) => s.updateDeck);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState(false);
+  useBack(open, () => setOpen(false));
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!deck) return null;

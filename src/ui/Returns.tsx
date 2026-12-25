@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useBack } from './back';
 import type { Deck, SwipeDir } from '../data/types';
 import type { DeckStats } from '../engine/stats';
 import { cached, getCards } from '../data/cards';
@@ -149,6 +150,8 @@ export function NewCardsSheet({ deck, first, onClose, onCut, onOpenDeck }: { dec
   const [at, setAt] = useState(first); // jumped to from the list, or brought back by Undo
   const [view, setView] = useState<'swipe' | 'list'>('swipe');
   const [details, setDetails] = useState<string>();
+  // Newest sheet part first: the card open on it, then its list.
+  useBack((view === 'list' ? 1 : 0) + (details ? 1 : 0), () => (details ? setDetails(undefined) : setView('swipe')));
   const [done, setDone] = useState<{ name: string; note: string; added: boolean; undo: () => void }[]>([]);
   const [load, setLoad] = useState<'busy' | 'ok'>('busy');
   const [tries, setTries] = useState(0);

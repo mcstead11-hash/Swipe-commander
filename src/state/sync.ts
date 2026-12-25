@@ -1,5 +1,6 @@
 import { useStore } from './store';
 import type { CardPackage, Deck, FavoriteDeck } from '../data/types';
+import { carrySaved, newerPackage, SAVED_ID } from '../engine/lists';
 import { untouched } from '../config/templates';
 import { mergeRejected } from '../engine/rejected';
 
@@ -29,6 +30,7 @@ function mergeById<T extends { id: string }>(a: T[], b: T[], newer: (x: T, y: T)
  * Merge another copy (gist, backup file or account) into this device.
  * how.settingsNewer: whether the remote settings win (default: remote saved after our last gist sync).
  * how.stamp: false leaves lastSync alone (account sync keeps its own bookkeeping).
+ * Returns true when this device's Saved list has cards the other copy's doesn't, so it needs a push.
  */
 export function mergeSnapshot(remote: Snap, how: { settingsNewer?: boolean; stamp?: boolean } = {}) {
   const s = useStore.getState();
@@ -42,8 +44,9 @@ export function mergeSnapshot(remote: Snap, how: { settingsNewer?: boolean; stam
   // A fresh device starts with the ready-made lists. Someone who already has an account keeps their own, not those.
   const theirs = new Set((remote.packages || []).map((p) => p.id));
   const mine = remote.savedAt ? s.packages.filter((p) => theirs.has(p.id) || !untouched(p)) : s.packages;
-  const packages = mergeById<CardPackage>(mine, remote.packages || [], (x, y) => (y.updatedAt > x.updatedAt ? y : x));
   const newerRemote = how.settingsNewer ?? remote.savedAt > (s.settings.lastSync || 0);
+  // A device that hasn't updated yet still keeps Free Swipe's saved cards in settings: they go on the Saved list.
+  const packages = carrySaved(mergeById<CardPackage>(mine, remote.packages || [], newerPackage), newerRemote ? remote.settings?.freeSaved : undefined);
   s.replaceAll({
     decks,
     favorites,
@@ -52,6 +55,7 @@ export function mergeSnapshot(remote: Snap, how: { settingsNewer?: boolean; stam
     settings: {
       ...s.settings,
       ...(newerRemote ? remote.settings : {}),
+      freeSaved: undefined,
       deletedDecks,
       rejected: mergeRejected(s.settings.rejected, remote.settings?.rejected),
       gistId: s.settings.gistId,
@@ -59,6 +63,8 @@ export function mergeSnapshot(remote: Snap, how: { settingsNewer?: boolean; stam
       lastSync: how.stamp === false ? s.settings.lastSync : Date.now(),
     },
   });
+  const onList = new Set(remote.packages?.find((p) => p.id === SAVED_ID)?.cards);
+  return !!packages.find((p) => p.id === SAVED_ID)?.cards.some((n) => !onList.has(n));
 }
 
 async function gh(path: string, token: string, init?: RequestInit) {

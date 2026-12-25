@@ -1,3 +1,4 @@
+import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
 import { commanderQueryFor, isPauperCommander, looksPauper } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
@@ -394,6 +395,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     await openDeck();
   };
 
+  useBack(profile !== null, () => setProfile(null), LEVEL.step);
   if (profile !== null) return <div className="pad setup"><ProfileImport initial={profile} onBack={() => setProfile(null)} onDone={onCancel} /></div>;
 
   return (

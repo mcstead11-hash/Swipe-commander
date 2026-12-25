@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
-import { bringable, bundlesOf, HOLD, holdRows, holdSpots, spotAt, listsOf, pairs, withCards } from '../src/engine/lists';
+import { carrySaved, newerPackage, SAVED_ID, bringable, bundlesOf, HOLD, holdRows, holdSpots, spotAt, listsOf, pairs, withCards } from '../src/engine/lists';
 import { isNewBuilder, TEMPLATE_LISTS } from '../src/config/templates';
 import { gameChangerGroups } from '../src/config/gameChangers';
 import { mergeSnapshot, type Snap } from '../src/state/sync';
@@ -37,6 +37,37 @@ describe('Ready-made lists', () => {
   });
   it('wait behind More Lists while swiping until you use one', () => {
     expect(holdRows(TEMPLATE_LISTS, cmdr('Lead')).map((r) => [r.name, r.id])).toEqual([['Commanders to Try', 'template-commanders'], ['Interesting Cards', undefined], ['More Lists', undefined]]);
+  });
+});
+
+describe("Free Swipe's Saved becomes a list", () => {
+  const at = (cards: string[], updatedAt: number) => ({ id: SAVED_ID, name: 'Saved', cards, updatedAt, list: true });
+  const snap = (over: object) => ({ version: 1, savedAt: Date.now(), decks: [], favorites: [], packages: [], settings: {}, ...over }) as unknown as Snap;
+  const saved = () => useStore.getState().packages.find((p) => p.id === SAVED_ID)?.cards;
+  beforeEach(() => useStore.setState({ packages: [], settings: { ...useStore.getState().settings, freeSaved: undefined } }));
+
+  it('carries every card over once, in order', () => {
+    const once = carrySaved([], ['B', 'A', 'B']);
+    expect(once).toMatchObject([{ id: SAVED_ID, name: 'Saved', cards: ['B', 'A'], list: true }]);
+    expect(carrySaved(once, ['A', 'C'])[0].cards).toEqual(['B', 'A', 'C']);
+    expect(carrySaved(once, undefined)).toBe(once);
+    expect(carrySaved([], [])).toEqual([]);
+  });
+  it('a device that carries over late loses nothing and overwrites nothing', () => {
+    const edited = at(['D', 'A'], 500), late = at(['A', 'B'], 1);
+    for (const m of [newerPackage(edited, late), newerPackage(late, edited)]) expect(m.cards).toEqual(['D', 'A', 'B']);
+    expect(newerPackage(at(['A'], 1), at(['B'], 1)).cards.sort()).toEqual(['A', 'B']);
+    expect(newerPackage(at(['A'], 500), at(['A', 'B'], 400)).cards).toEqual(['A']); // a removal still sticks
+  });
+  it('picks up cards from a device still on the old version, and asks for a push', () => {
+    useStore.setState({ packages: [at(['A'], 500)] });
+    expect(mergeSnapshot(snap({ settings: { freeSaved: ['Z'] } }), { settingsNewer: true, stamp: false })).toBe(true);
+    expect(saved()).toEqual(['A', 'Z']);
+    expect(useStore.getState().settings.freeSaved).toBeUndefined();
+  });
+  it('does not push when both copies already match', () => {
+    useStore.setState({ packages: [at(['A'], 500)] });
+    expect(mergeSnapshot(snap({ packages: [at(['A'], 500)] }), { settingsNewer: true, stamp: false })).toBe(false);
   });
 });
 
