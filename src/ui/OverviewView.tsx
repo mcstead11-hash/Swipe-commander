@@ -31,6 +31,7 @@ import { BracketWhyBody } from './BracketWhy';
 import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
 import { deckName, nicknameOf, NICKNAME_MAX, commanderName } from '../engine/deckName';
 import type { Deck } from '../data/types';
+import { CommanderRow, OffColorBox } from './ChangeCommander';
 
 /** Rename a deck; clearing it goes back to the commander's name. */
 function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) => void }) {
@@ -111,6 +112,8 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
         <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
         <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
       </div>
+      <CommanderRow key={`cmdr-${deck.id}`} deck={deck} />
+      <OffColorBox deck={deck} />
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
         <button className="finish-banner" onClick={() => setFinishing(true)}>✨ Finish My Deck</button>
       )}

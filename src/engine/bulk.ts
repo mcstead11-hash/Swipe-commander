@@ -1,4 +1,4 @@
-import { cached } from '../data/cards';
+import { cached, isBasic } from '../data/cards';
 import type { Board, Deck, DeckAction, DeckCard } from '../data/types';
 import { maxCopies } from './copies';
 import { unstarVision } from './swipe';
@@ -6,7 +6,8 @@ import { unstarVision } from './swipe';
 /** One deck entry: the same name can sit on two boards (a basic in the deck and in Maybe). */
 export type CardRef = Pick<DeckCard, 'name' | 'board'>;
 export type BulkOp =
-  | { what: 'move'; to: Board }
+  /** dropBasics: basic lands leave the deck instead of moving (they'd only clutter Maybe). */
+  | { what: 'move'; to: Board; dropBasics?: boolean }
   | { what: 'remove' }
   | { what: 'tag'; tag: string }
   | { what: 'untag'; tag: string };
@@ -31,12 +32,16 @@ export function applyBulk(d: Deck, refs: CardRef[], op: BulkOp): Deck {
   const hits = new Set(hit);
   const before = [...hit];
   const after: CardRef[] = [];
+  const dropped = (c: DeckCard) => op.what === 'move' && !!op.dropBasics && isBasic(c.name);
+  const copies = (list: DeckCard[]) => list.reduce((n, c) => n + c.qty, 0);
+  const basics = copies(hit.filter(dropped));
   let vision = d.vision;
   let cards: DeckCard[];
   if (op.what === 'remove') cards = d.cards.filter((c) => !hits.has(c));
   else if (op.what === 'move') {
     cards = d.cards.filter((c) => !hits.has(c));
     for (const c of hit) {
+      if (dropped(c)) continue;
       after.push({ name: c.name, board: op.to });
       if (op.to === 'maybe') vision = unstarVision(vision, c.name); // a maybe isn't a perfect fit
       const i = cards.findIndex((x) => x.name === c.name && x.board === op.to);
@@ -58,7 +63,7 @@ export function applyBulk(d: Deck, refs: CardRef[], op: BulkOp): Deck {
     });
   }
   const action: BulkAction = {
-    kind: 'bulk', what: op.what, count: hit.reduce((n, c) => n + c.qty, 0), before, after,
+    kind: 'bulk', what: op.what, count: copies(hit) - basics, before, after, ...(basics ? { basics } : {}),
     ...(op.what === 'move' ? { to: op.to } : {}), ...(tag ? { tag } : {}), ...(vision !== d.vision ? { prevVision: d.vision } : {}),
   };
   return { ...d, cards, vision, history: [...d.history, action] };
@@ -73,7 +78,7 @@ export function undoBulk(cards: DeckCard[], a: BulkAction): DeckCard[] {
 /** What a bulk step did, in a few words ("Moved 3 cards to Maybe"). */
 export function bulkLabel(a: BulkAction): string {
   const n = `${a.count} card${a.count === 1 ? '' : 's'}`;
-  if (a.what === 'move') return `Moved ${n} to ${a.to === 'main' ? 'the deck' : a.to === 'side' ? 'the Sideboard' : 'Maybe'}`;
+  if (a.what === 'move') return `Moved ${n} to ${a.to === 'main' ? 'the deck' : a.to === 'side' ? 'the Sideboard' : 'Maybe'}${a.basics ? `, removed ${a.basics} basic${a.basics === 1 ? '' : 's'}` : ''}`;
   if (a.what === 'remove') return `Removed ${n}`;
   return a.what === 'tag' ? `Tagged ${n} ${a.tag}` : `Took ${a.tag} off ${n}`;
 }
