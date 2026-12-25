@@ -37,6 +37,7 @@ export const tuning = {
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
     tribe: 5, // is one of the creature types your goal picked (Tribal > Advisors); fades as the deck fills with them (tuning.goal.tribe)
     rejected: -1.5, // per step: you've skipped this card in other decks too (rejected below); never hidden
+    rule: 5, // your own Show More (+) / Show Less (-) rules, in every deck (engine/rules.ts)
     goalAvoid: -4, // has a mechanic the goal says no to ("no sacrifice", "stop their recursion")
     visionPerfect: 6, // matches a starred (perfect fit) theme
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
@@ -1272,6 +1273,16 @@ export const tuning = {
     maxPages: 10, // safety stop: the newest 1,000 decks
     pageDelayMs: 300, // pause between list pages
     deckDelayMs: 600, // pause between deck imports so neither site gets hammered
+  },
+  /** Your own rules for every deck (Profile > My Rules, engine/rules.ts and state/rules.ts). */
+  rules: {
+    refreshDays: 7, // how old a rule's saved card list gets before it's fetched again (new sets)
+    maxCards: 8000, // widest card list a rule may keep on the device
+    nameRun: 4, // pieces between commas and "and" tried together as one card name
+    maxNames: 60, // card names looked up while reading one rule
+    preview: 10, // cards shown before a rule is saved
+    roundLean: 2, // Show More / Less in the direction rounds
+    commanderRolls: 5, // Challenge rolls again up to this often when a rule rules the commander out
   },
   /** Admin-only steering log on the swipe screen (engine/steerLog.ts); off for everyone, per device. */
   steerLog: {

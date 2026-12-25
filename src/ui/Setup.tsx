@@ -18,6 +18,7 @@ import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
 import { popularCommanders } from '../data/popular';
+import { ruleHides } from '../engine/rules';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
 export const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
@@ -33,7 +34,7 @@ export function CardPicker({ label, value, onPick, query, keep, popular }: { lab
   useEffect(() => {
     if (!popular) return setPop([]);
     let live = true;
-    void popularCommanders().then((cs) => { if (live) setPop(cs); });
+    void popularCommanders().then((cs) => { if (live) setPop(cs.filter((c) => !ruleHides(c))); });
     return () => { live = false; };
   }, [popular]);
   const [hits, setHits] = useState<string[]>([]);

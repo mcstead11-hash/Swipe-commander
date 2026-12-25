@@ -6,6 +6,7 @@ import { CollectionImport } from './CollectionImport';
 import { Icon } from './Icons';
 import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
+import { RulesPanel } from './Rules';
 import { AccountCard, DeleteAccount } from './Account';
 import { useAccount } from '../state/account';
 import { HELP } from '../content/help';
@@ -18,7 +19,7 @@ import { adminOn, setAdmin } from '../engine/steerLog';
  * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
  * then the app-wide settings grouped by what they're for.
  */
-type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection' | 'help' | 'news';
+type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection' | 'rules' | 'help' | 'news';
 const MINE = 'My Cards & Decks';
 
 declare const __BUILD_LABEL__: string;
@@ -71,6 +72,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   if (page === 'favorites') return <div className="pad profile">{head('Favorite Decks', 'mine')}<FavoriteDecksPanel /></div>;
   if (page === 'packages') return <div className="pad profile">{head('My Packages', 'mine')}<PackagesPanel /></div>;
   if (page === 'collection') return <div className="pad profile">{head('Collection', 'mine')}<CollectionPanel /></div>;
+  if (page === 'rules') return <div className="pad profile">{head('My Rules', 'profile')}<RulesPanel /></div>;
   if (page === 'help') return (
     <div className="pad profile">
       {head('Help & FAQ', 'profile')}
@@ -109,6 +111,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
 
       <div className="panel">
         {row('mine', MINE, 'Favorite decks, packages and collection')}
+        {row('rules', 'My Rules', settings.rules?.length ? plural(settings.rules.length, 'rule') + ' for every deck' : 'Cards you never want to see, in every deck')}
       </div>
 
       <h5>Preferences</h5>

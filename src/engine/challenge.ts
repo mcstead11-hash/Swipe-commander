@@ -1,5 +1,6 @@
 import { commanderQueryFor } from './pauper';
 import { currency } from './budget';
+import { ruleHides } from './rules';
 import { definingThemes, themeLabel } from './themes';
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
@@ -30,7 +31,9 @@ export async function rollCommanders(f: ChallengeFilters): Promise<{ pick?: Card
   const q = commanderQuery(f);
   const rolls: Card[] = [];
   for (let i = 0; i < Math.max(1, tuning.challenge.rollsPerPick); i++) {
-    const c = await randomCard(q);
+    let c = await randomCard(q);
+    // Your own rules cover rolled commanders too; if they rule everything out, the last roll stands.
+    for (let tries = 1; c && ruleHides(c) && tries < tuning.rules.commanderRolls; tries++) c = (await randomCard(q)) ?? c;
     if (c) rolls.push(c);
   }
   return { pick: pickLeastPlayed(rolls), rolls };
@@ -72,6 +75,8 @@ export async function partnerPool(c: Card, f: ChallengeFilters): Promise<Card[]>
   const q = partnerQuery(c, f);
   if (!q) return [];
   const pool = await search(q);
+  const allowed = pool.filter((x) => !ruleHides(x));
+  if (allowed.length) return allowed;
   if (pool.length) return pool;
   return search(partnerQuery(c, f, false)!);
 }

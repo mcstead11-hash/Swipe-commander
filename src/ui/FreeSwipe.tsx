@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { syntaxSearch, cached, getCards, isSyntaxQuery } from '../data/cards';
 import { plainToScryfall, colorScope, saveCard, emptyAdvanced, type AdvancedForm, advancedSearch } from '../engine/freeSwipe';
+import { ruleHides } from '../engine/rules';
 import { AdvancedSearch } from './AdvancedSearch';
 import type { Board, Card, Color, Deck } from '../data/types';
 import { SwipeStack, KeyHint, swipeVia, useLongPress } from './SwipeStack';
@@ -79,7 +80,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     const have = new Set(useStore.getState().settings.freeSaved || []);
     setCards((prev) => {
       const seen = new Set(prev.map((c) => c.name));
-      return [...prev, ...r.cards.filter((c) => !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
+      return [...prev, ...r.cards.filter((c) => !ruleHides(c) && !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
     });
   };
 
@@ -217,7 +218,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
                 onSwipe={(dir) => swipe(dir === 'right' ? 'right' : 'left')}
                 overlay={
                   <div className="empty-note">
-                    {busy ? 'Searching…' : found?.error ? 'Try another search.' : found && !found.total ? 'Try fewer words, or other colors.' : "That's every card for this search."}
+                    {busy ? 'Searching…' : found?.error ? 'Try another search.' : found && !found.total ? 'Try fewer words, or other colors.' : found && !cards.length ? 'Your rules or saved cards cover every match.' : "That's every card for this search."}
                     {!busy && saved.length > 0 && <button className="btn ghost" onClick={() => setSavedOpen(true)}>See Saved ({saved.length})</button>}
                   </div>
                 }

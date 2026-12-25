@@ -248,7 +248,28 @@ export interface RejectEntry {
   at: number; // last touched (ms), so the oldest drop off first
 }
 
+/** hide = never suggest, only = suggest nothing else, less / more = lower or higher in every feed. */
+export type RuleMode = 'hide' | 'only' | 'less' | 'more';
+/** One test in a rule. `q` = a Scryfall search whose card names are saved on the device; the rest are read off the card. */
+export type RuleCond = { label?: string } & (
+  | { k: 'name'; v: string[] }
+  | { k: 'q'; q: string }
+  | { k: 'color'; v: string } // w u b r g, c = colorless, m = multicolor
+  | { k: 'type'; v: string; not?: boolean }
+  | { k: 'kw'; v: string }
+  | { k: 'rarity'; v: string }
+  | { k: 'mv'; op: '>' | '>=' | '<' | '<=' | '='; n: number }
+  | { k: 'price'; op: '>' | '>=' | '<' | '<='; n: number; cur: Currency }
+  | { k: 'text'; v: string }
+  | { k: 'owned'; not?: boolean }
+  | { k: 'gc' } | { k: 'tapped' });
+/** All of its tests must pass. */
+export interface RulePart { conds: RuleCond[] }
+/** One of your own rules (Profile > My Rules, engine/rules.ts): covers a card any of `any` matches and none of `except` does. */
+export interface CardRule { id: string; text: string; mode: RuleMode; any: RulePart[]; except?: RulePart[]; off?: boolean; at: number }
+
 export interface Settings {
+  rules?: CardRule[]; // your own rules, for every deck
   collectionOn: boolean;
   collection: string[]; // owned card names
   globalAffinity: Record<string, number>;

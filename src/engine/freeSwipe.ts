@@ -10,7 +10,7 @@ import { THEMES } from '../config/themes';
  */
 
 /** Phrases that mean a Scryfall tag or filter. Longest phrases first, so "spot removal" wins over "removal". */
-const PHRASES: [RegExp, string][] = [
+export const PHRASES: [RegExp, string][] = [
   [/\bmana (?:rocks?|artifacts?)\b/, 'otag:mana-rock'],
   [/\bmana (?:dorks?|creatures?|elves)\b/, 'otag:mana-dork'],
   [/\b(?:land ramp|ramp lands?)\b/, 'otag:land-ramp'],
@@ -69,7 +69,7 @@ const TYPES: [RegExp, string][] = [
   [/\blands?\b/, 't:land'],
 ];
 
-const COLOR_WORDS: Record<string, string> = {
+export const COLOR_WORDS: Record<string, string> = {
   white: 'w', blue: 'u', black: 'b', red: 'r', green: 'g', colorless: 'c',
   azorius: 'wu', dimir: 'ub', rakdos: 'br', gruul: 'rg', selesnya: 'gw', orzhov: 'wb', izzet: 'ur', golgari: 'bg', boros: 'rw', simic: 'gu',
   esper: 'wub', grixis: 'ubr', jund: 'brg', naya: 'rgw', bant: 'gwu', abzan: 'wbg', jeskai: 'urw', sultai: 'bgu', mardu: 'rwb', temur: 'gur',
@@ -79,7 +79,7 @@ const STOP = new Set(('a an the and or of for to in on with that which who i im 
   'cards card deck decks fit fits fitting into color colors colour identity mono only just like similar stuff things ones type types spells spell mana commander edh').split(' '));
 
 const IRREGULAR: Record<string, string> = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', werewolves: 'werewolf', mice: 'mouse', fungi: 'fungus', sphinxes: 'sphinx', foxes: 'fox', allies: 'ally', harpies: 'harpy', dryads: 'dryad', octopuses: 'octopus', thopters: 'thopter' };
-const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') ? w.slice(0, -1) : w);
+export const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') ? w.slice(0, -1) : w);
 
 /**
  * Deck themes by name ("lifegain", "spellslinger", "aristocrats", "goad"): their curated Scryfall
@@ -88,7 +88,7 @@ const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s')
  * one-word names after them, so "lands" stays a card type.
  */
 const THEME_SKIP = new Set(['big', 'cheat', 'attack', 'copy', 'chaos', 'lands', 'spells', 'flash', 'untap', 'party']);
-const THEME_ALIASES: [string, string][] = (() => {
+export const THEME_ALIASES: [string, string][] = (() => {
   const out = new Map<string, string>();
   const put = (name: string, query: string) => {
     const n = name.toLowerCase().replace(/[^a-z0-9+/ -]+/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
@@ -101,7 +101,7 @@ const THEME_ALIASES: [string, string][] = (() => {
   put('life gain', THEMES.find((t) => t.key === 'lifegain')?.query || '');
   return [...out.entries()].filter(([, q]) => q).sort((a, b) => b[0].length - a[0].length);
 })();
-const themeRe = (name: string) => new RegExp(`(?<![\\w+/-])${name.replace(/[+/]/g, (c) => `\\${c}`)}(?:s|es)?(?![\\w+/-])`);
+export const themeRe = (name: string) => new RegExp(`(?<![\\w+/-])${name.replace(/[+/]/g, (c) => `\\${c}`)}(?:s|es)?(?![\\w+/-])`);
 
 /** WUBRG order, so "id<=ub" reads the way Scryfall prints it. */
 const WUBRG = 'wubrgc';
