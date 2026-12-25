@@ -1,5 +1,5 @@
 import { formatBlock, isPauper } from '../engine/pauper';
-import { priceLabel, priceOf, budgetWarning, currency, money } from '../engine/budget';
+import { priceLabel, budgetWarning, currency, money } from '../engine/budget';
 import { priceHistory, priceMove } from '../data/priceHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
@@ -9,8 +9,9 @@ import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, fold, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
 import { rolesOf } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
-import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
+import { gradeLines, type Scored } from '../engine/score';
 import type { Side } from '../engine/themeBalance';
+import { replacements } from '../engine/replace';
 import { useStore } from '../state/store';
 import { listsOf } from '../engine/lists';
 import { useStats } from './hooks';
@@ -316,22 +317,10 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
   const [i, setI] = useState(0);
   const [detail, setDetail] = useState(false);
   const original = cached(name);
-  const stack = useMemo(() => {
-    if (!deck || !stats || !original) return [];
-    const roles = rolesOf(original);
-    const was = priceOf(original);
-    const maxPrice = (priceOf(original, undefined, null) ?? 1) * tuning.swap.priceFactor + tuning.swap.priceSlack;
-    const src = original.isLand ? landCards : poolCards;
-    return src
-      .filter((c) => c.name !== original.name && !excluded(c, deck, stats, identity, was ?? 0)) // the swapped-out card's price is freed
-      .filter((c) => original.isLand || Math.abs(c.mv - original.mv) <= tuning.swap.mvRange)
-      .filter((c) => (priceOf(c) ?? 0) <= maxPrice)
-      .filter((c) => !roles.length || rolesOf(c).some((r) => roles.includes(r)))
-      .map((c) => scoreCard(c, pool.get(c.name), { deck, stats, baseline, settings }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, tuning.swap.size);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
+  const stack = useMemo(
+    () => (deck && stats && original ? replacements(original, { deck, stats, baseline, settings, identity, pool, poolCards, landCards }) : []),
+    [name], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   if (!original) return null;
   const cur = stack[i];
   return (

@@ -32,5 +32,9 @@
 - "Good" and "bad" never rest on EDHREC alone (Matt: "I don't want this to become an EDHREC simulator"). Quality is mostly `src/engine/strength.ts` (what the text does for its mana, and whether the deck has the cards it needs; numbers in `src/config/strength.ts`), with play data as the smaller share (`playShare`). Anything that ranks best or worst cards uses `gradeCard` or `merit` (`src/engine/quality.ts`), not `edhrecRank` or inclusion.
 - When a card is misjudged, fix the general rule in `config/strength.ts`, never the named card, and add it to `tests/strengthCards.ts`.
 
+## How did it play? (2026-12-25)
+- Finished decks log games from the Deck tab (never Home, per Matt). Marks live on `deck.games`; every effect on suggestions, swaps and Cut mode is worked out from them in `src/engine/games.ts` (numbers in `tuning.games`), never written into `affinity`, so removing a game removes its effect. Swaps only happen on a swipe.
+- Find Replacement and the after-game swaps share `src/engine/replace.ts`.
+
 ## The browser's Back (2026-12-25)
 - Back steps back inside the app (`src/ui/back.ts`, one history entry per open layer). `<Sheet>` handles itself; any other overlay, popover or sub-page calls `useBack`, and a new screen in App.tsx gets a line in `stepsIn` and `back`. Never call `history.pushState` elsewhere.

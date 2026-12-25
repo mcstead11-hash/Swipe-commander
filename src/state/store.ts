@@ -117,6 +117,8 @@ interface Actions {
   /** Takes the ★ off a star pick (no longer a perfect fit). */
   unstar(name: string): void;
   swapCard(outName: string, inName: string): void;
+  /** Takes back one swap, even when other changes came after it. */
+  undoSwap(outName: string, inName: string): void;
   undo(): void;
   acceptUpgrade(cut: string, add: string): void;
   rejectUpgrade(cut: string, add: string): void;
@@ -716,6 +718,16 @@ export const useStore = create<Store>((set, get) => {
         const cards = d.cards.map((c) => (c === out ? { name: inName, qty: 1, board: out.board, addedBy: 'swap' as const } : c));
         return { ...d, cards, affinity, history: [...d.history, { kind: 'swap', out, inName, features, outFeatures }] };
       });
+    },
+
+    undoSwap(outName, inName) {
+      const d = deck();
+      const i = d ? d.history.map((h) => h.kind === 'swap' && h.out.name === outName && h.inName === inName).lastIndexOf(true) : -1;
+      const h = d?.history[i];
+      if (!d || h?.kind !== 'swap' || !d.cards.some((c) => c.name === inName && c.board === h.out.board)) return;
+      const { affinity, global } = applyLearning(h.features, -tuning.learning.swapIn);
+      set({ settings: { ...get().settings, globalAffinity: global } });
+      mutateDeck((x) => ({ ...x, affinity, cards: x.cards.map((c) => (c.name === inName && c.board === h.out.board ? h.out : c)), history: x.history.filter((_, j) => j !== i) }));
     },
 
     undo() {
