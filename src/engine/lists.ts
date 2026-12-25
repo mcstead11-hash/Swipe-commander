@@ -1,5 +1,5 @@
 import type { Card, CardPackage } from '../data/types';
-import { untouched } from '../config/templates';
+import { CARDS_LIST, COMMANDERS_LIST } from '../config/listIdeas';
 import { canBeCommander, fitsIdentity, partnerKind } from '../data/cards';
 
 /**
@@ -61,8 +61,8 @@ export function newerPackage(a: CardPackage, b: CardPackage): CardPackage {
   return more.length ? { ...top, cards: [...top.cards, ...more], updatedAt: top.updatedAt === CARRIED ? CARRIED : Date.now() } : top;
 }
 
-/** One-tap names for a first list. */
-export const STARTER_LISTS = { commanders: 'Commanders to Try', cards: 'Interesting Cards' };
+/** Filled lists and the sample package the app used to hand out, never changed since. Nobody gets new ones (Matt 2026-12-25). */
+export const untouched = (p: CardPackage) => !p.updatedAt && (p.id === 'starter-rocks' || p.id.startsWith('template-'));
 
 /* ---------- Hold a swipe card: the menu of lists (ui/HoldMenu.tsx) ---------- */
 
@@ -73,14 +73,14 @@ const HOLD_LISTS = 5;
 
 /**
  * The lists you used last, by name so each keeps its place, then New List (or More Lists). None used yet: ones to start with.
- * Ready-made lists you haven't changed wait behind More Lists.
+ * Lists the app filled for you that you haven't changed wait behind More Lists.
  */
 export function holdRows(packages: CardPackage[], card: Card): HoldRow[] {
   const lists = listsOf(packages);
   const used = lists.filter((l) => !untouched(l));
   const row = (l: CardPackage): HoldRow => ({ kind: 'list', name: l.name, id: l.id, on: l.cards.includes(card.name) });
   if (!used.length) {
-    const start = [...(leads(card) ? [STARTER_LISTS.commanders] : []), STARTER_LISTS.cards];
+    const start = [...(leads(card) ? [COMMANDERS_LIST] : []), CARDS_LIST];
     return [...start.map((name): HoldRow => { const l = lists.find((x) => x.name === name); return l ? row(l) : { kind: 'list', name }; }), { kind: 'more', name: lists.length ? 'More Lists' : 'New List' }];
   }
   const shown = used.slice(0, HOLD_LISTS).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));

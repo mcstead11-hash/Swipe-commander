@@ -2,32 +2,26 @@ import { beforeEach, describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
 import { carrySaved, newerPackage, SAVED_ID, bringable, bundlesOf, HOLD, holdRows, holdSpots, spotAt, listsOf, pairs, withCards } from '../src/engine/lists';
-import { isNewBuilder, TEMPLATE_LISTS } from '../src/config/templates';
-import { gameChangerGroups } from '../src/config/gameChangers';
+import { ideaSearch, ideasLeft, LIST_IDEAS } from '../src/config/listIdeas';
+import { plainToScryfall } from '../src/engine/freeSwipe';
 import { mergeSnapshot, type Snap } from '../src/state/sync';
 import { card } from './fixtures';
 
 const cmdr = (n: string, over = {}) => card(n, { typeLine: 'Legendary Creature — Elf', identity: ['G'], ...over });
 
-describe('Ready-made lists', () => {
+const [rocks, gems, cmdrs] = ['template-mana-rocks', 'template-hidden-treasures', 'template-commanders'].map((id, i) => ({ id, name: ['Mana Rocks', 'Hidden Treasures', 'Commanders to Try'][i], cards: ['Sol Ring'], updatedAt: 0, list: true }));
+describe('List ideas', () => {
   const snap = (over: object) => ({ version: 1, savedAt: 5, decks: [], favorites: [], packages: [], settings: {}, ...over }) as unknown as Snap;
-  it('start a new builder off, have no repeats, and never move a bracket', () => {
-    expect(listsOf(useStore.getInitialState().packages).map((l) => l.name)).toEqual(['Mana Rocks', 'Hidden Treasures', 'Card Draw', 'Removal', 'Commanders to Try']);
-    for (const t of TEMPLATE_LISTS) {
-      expect(new Set(t.cards).size).toBe(t.cards.length);
-      expect(t.cards.filter((c) => Object.values(gameChangerGroups).flat().includes(c))).toEqual([]);
-    }
+  it('are only names: a new builder starts with no lists, and each idea goes once you have it', () => {
+    expect(useStore.getInitialState().packages).toEqual([]);
+    expect(ideasLeft([]).map((i) => i.name)).toEqual(['Mana Rocks', 'Card Draw', 'Removal', 'Commanders to Try', 'Hidden Treasures', 'Interesting Cards']);
+    expect(ideasLeft(['mana rocks', 'Hidden Treasures']).map((i) => i.name)).not.toContain('Mana Rocks');
   });
-  it('go only to people who have not started', () => {
-    const old = [{ id: 'starter-rocks', name: 'Mana rocks', cards: [], updatedAt: 0 }];
-    expect(isNewBuilder(0, undefined, old)).toBe(true);
-    expect(isNewBuilder(1, undefined, old)).toBe(false);
-    expect(isNewBuilder(0, 123, old)).toBe(false);
-    expect(isNewBuilder(0, undefined, [])).toBe(false); // deleted them all
-    expect(isNewBuilder(0, undefined, [{ ...old[0], updatedAt: 9 }])).toBe(false);
+  it('start on a search that knows what they mean', () => {
+    expect(LIST_IDEAS.filter((i) => i.q).map((i) => plainToScryfall(i.q!))).toEqual(['otag:mana-rock', 'otag:draw', 'otag:removal', 'is:commander']);
+    expect(ideaSearch('Hidden Treasures')).toBeUndefined();
   });
-  it('stay out of an account that already has its own, but a changed one is kept', () => {
-    const [rocks, gems] = TEMPLATE_LISTS;
+  it('filled lists handed out before stay out of an account with its own, but a changed one is kept', () => {
     useStore.setState({ packages: [rocks, { ...gems, updatedAt: 9 }] });
     mergeSnapshot(snap({ packages: [{ id: 'own', name: 'Mine', cards: [], updatedAt: 1, list: true }] }));
     expect(useStore.getState().packages.map((p) => p.id).sort()).toEqual(['own', gems.id]);
@@ -35,8 +29,8 @@ describe('Ready-made lists', () => {
     mergeSnapshot(snap({ savedAt: 0 })); // no account copy yet
     expect(useStore.getState().packages.map((p) => p.id)).toEqual([rocks.id]);
   });
-  it('wait behind More Lists while swiping until you use one', () => {
-    expect(holdRows(TEMPLATE_LISTS, cmdr('Lead')).map((r) => [r.name, r.id])).toEqual([['Commanders to Try', 'template-commanders'], ['Interesting Cards', undefined], ['More Lists', undefined]]);
+  it('those filled lists wait behind More Lists while swiping until you use one', () => {
+    expect(holdRows([rocks, gems, cmdrs], cmdr('Lead')).map((r) => [r.name, r.id])).toEqual([['Commanders to Try', 'template-commanders'], ['Interesting Cards', undefined], ['More Lists', undefined]]);
   });
 });
 

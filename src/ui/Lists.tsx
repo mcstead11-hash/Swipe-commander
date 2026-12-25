@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card } from '../data/types';
 import { cached, getCards } from '../data/cards';
-import { TEMPLATE_LISTS } from '../config/templates';
-import { cardCount, leads, listsOf, STARTER_LISTS, withCards, withoutCards } from '../engine/lists';
+import { ideasLeft, ideaSearch, type ListIdea } from '../config/listIdeas';
+import { cardCount, leads, listsOf, withCards, withoutCards } from '../engine/lists';
 import { CardPicker } from './Setup';
 import { CardDetails, Sheet } from './Sheets';
 import { DeckTargets, sentNote } from './SendToDeck';
@@ -35,7 +35,9 @@ function useCards(names: string[]) {
 export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
   back?: string; /** What a list's back button goes to, when that isn't Lists. */
   open?: string; onOpen: (id?: string) => void; onHome: () => void;
-  onBuild: (commander: string, listId: string) => void; onSwipe: (listId: string, commanders: boolean) => void;
+  onBuild: (commander: string, listId: string) => void;
+  /** Free Swipe saving to this list, starting on `q` (none: on the search form). */
+  onSwipe: (listId: string, q?: string) => void;
 }) {
   const packages = useStore((s) => s.packages);
   const savePackage = useStore((s) => s.savePackage);
@@ -43,12 +45,11 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
   const cur = lists.find((l) => l.id === open);
   useCards(cur ? cur.cards : lists.flatMap((l) => l.cards.slice(0, 3)));
   useEffect(() => { window.scrollTo(0, 0); }, [cur?.id]);
-  const create = (name: string) => { savePackage({ name, cards: [], list: true }); onOpen(useStore.getState().packages[0].id); };
+  const create = (name: string) => { savePackage({ name, cards: [], list: true }); const { id } = useStore.getState().packages[0]; onOpen(id); return id; };
+  const start = (idea: ListIdea) => onSwipe(create(idea.name), idea.q); // straight to filling it; Back lands on the list
 
   if (cur) return <OneList key={cur.id} id={cur.id} back={back} onBack={() => onOpen(undefined)} onBuild={onBuild} onSwipe={onSwipe} />;
-  const free = (n: string) => !lists.some((l) => l.name.toLowerCase() === n.toLowerCase());
-  const readyMade = TEMPLATE_LISTS.filter((t) => free(t.name) && !lists.some((l) => l.id === t.id));
-  const addReady = (t: typeof TEMPLATE_LISTS[number]) => { savePackage({ id: t.id, name: t.name, cards: t.cards, list: true }); onOpen(t.id); };
+  const ideas = ideasLeft(lists.map((l) => l.name));
   return (
     <div className="pad lists">
       <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Lists</span></div>
@@ -65,20 +66,14 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
         </ul>
       )}
       <NewListForm onCreate={create} />
-      {free(STARTER_LISTS.cards) && <div className="row wrap"><button className="chip small" onClick={() => create(STARTER_LISTS.cards)}>+ {STARTER_LISTS.cards}</button></div>}
-      {readyMade.length > 0 && (
-        <div className="list-ready">
-          <h3>Ready-Made Lists</h3>
-          <div className="row wrap">{readyMade.map((t) => <button key={t.id} className="chip small" aria-label={`Add ${t.name}, ${cardCount(t.cards.length)}`} onClick={() => addReady(t)}>+ {t.name} <span className="muted">{t.cards.length}</span></button>)}</div>
-        </div>
-      )}
+      {ideas.length > 0 && <div className="row wrap" role="group" aria-label="List ideas">{ideas.map((x) => <button key={x.name} className="chip small" onClick={() => start(x)}>+ {x.name}</button>)}</div>}
     </div>
   );
 }
 
 type Show = 'all' | 'commanders' | 'cards';
 
-function OneList({ id, back = 'Lists', onBack, onBuild, onSwipe }: { id: string; back?: string; onBack: () => void; onBuild: (commander: string, listId: string) => void; onSwipe: (listId: string, commanders: boolean) => void }) {
+function OneList({ id, back = 'Lists', onBack, onBuild, onSwipe }: { id: string; back?: string; onBack: () => void; onBuild: (commander: string, listId: string) => void; onSwipe: (listId: string, q?: string) => void }) {
   const list = useStore((s) => s.packages.find((p) => p.id === id))!;
   const { savePackage, deletePackage, sendCards } = useStore();
   const [name, setName] = useState(list.name);
@@ -95,7 +90,8 @@ function OneList({ id, back = 'Lists', onBack, onBuild, onSwipe }: { id: string;
   const cmdrs = list.cards.filter(isCmdr);
   const mixed = cmdrs.length > 0 && cmdrs.length < list.cards.length;
   const shown = !mixed || show === 'all' ? list.cards : show === 'commanders' ? cmdrs : list.cards.filter((n) => !isCmdr(n));
-  const forCommanders = list.cards.length ? cmdrs.length > list.cards.length / 2 : /commander/i.test(list.name);
+  const idea = ideaSearch(list.name); // a list made from an idea keeps swiping what it's for
+  const forCommanders = idea ? idea === 'is:commander' : list.cards.length ? cmdrs.length > list.cards.length / 2 : /commander/i.test(list.name);
 
   return (
     <div className="pad lists">
@@ -103,7 +99,7 @@ function OneList({ id, back = 'Lists', onBack, onBuild, onSwipe }: { id: string;
       <input className="input list-name" value={name} maxLength={LIST_NAME_MAX} aria-label="List name" onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       {note && <div className="free-note" role="status">{note}</div>}
       <CardPicker label="Add a Card" onPick={(c) => { if (c) { setNote(''); set(withCards(list.cards, [c.name])); } }} />
-      <button className="btn ghost wide" onClick={() => onSwipe(id, forCommanders)}>{forCommanders ? 'Swipe for Commanders' : 'Swipe for Cards'}</button>
+      <button className="btn ghost wide" onClick={() => onSwipe(id, idea ?? (forCommanders ? 'is:commander' : undefined))}>{forCommanders ? 'Swipe for Commanders' : 'Swipe for Cards'}</button>
       {list.cards.filter((n) => cached(n) && !isCmdr(n)).length >= PACKAGE_TIP_AT && (
         <OnceTip id="list-package" action="Save to a Package" onAction={() => { setNote(''); setPacking(true); }}>Want these in more than one deck? As a package they go into any deck in one tap.</OnceTip>
       )}

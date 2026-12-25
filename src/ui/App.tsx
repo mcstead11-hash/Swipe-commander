@@ -386,7 +386,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   if (screen === 'lists')
     return <>{fab}<Lazy><ListsScreen open={listId} onOpen={setListId} onHome={() => { setListId(undefined); setScreen('home'); }}
       onBuild={(commander, list) => { setPreset({ commanders: [commander], list }); setScreen('new'); }}
-      onSwipe={(list, commanders) => { updateSettingsFn({ freeTarget: { deckId: '', board: 'main', listId: list } }); setFreeStart({ q: commanders ? 'is:commander' : undefined, list: true }); setScreen('free'); }} /></Lazy></>;
+      onSwipe={(list, q) => { updateSettingsFn({ freeTarget: { deckId: '', board: 'main', listId: list } }); setFreeStart({ q, list: true }); setScreen('free'); }} /></Lazy></>;
 
   if (screen === 'challenge')
     return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { enter('swipe'); setRedo(false); setScreen('direction'); }} /></Lazy>;

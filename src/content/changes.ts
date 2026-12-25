@@ -16,7 +16,7 @@ export const CHANGES: Release[] = [
       'Start a deck from a list: tap a commander and Build a Deck, or pick it on the New Deck screen. Send the other cards to any deck.',
       'Change the commander of a deck you\'ve started: tap Change at the top of Overview. Cards outside the new colors are flagged, and one tap moves them to Maybe.',
       'Cards you save in Free Swipe now go on a list called Saved, with your other lists. Everything you had saved is there.',
-      'Ready-made lists: Mana Rocks, Hidden Treasures, Card Draw, Removal and Commanders to Try. Add one from Lists and make it yours.',
+      'List ideas: tap Mana Rocks, Card Draw, Removal or another on Lists and swipe to fill it.',
       'Lists and packages work together: add either to a deck in one tap, save a list as a package, or save a package\'s cards to a list.',
       'Tell SwipeForge what you never want to see. In Profile > My Rules, type it in plain words, like never show original dual lands or no cards over $20. It covers every deck.',
       'A rule can be for some decks only: name a color, bracket, commander or theme, like no counterspells in my blue decks.',
