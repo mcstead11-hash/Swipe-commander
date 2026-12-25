@@ -13,6 +13,7 @@ describe('public decks', () => {
   });
 
   it('only shows avatars from our own bucket and well-formed usernames', () => {
+    for (const bad of [AV.replace('dedbpjqrmpbtzoggmtdp', 'someoneelse'), AV.replace('avatars/u', 'avatars/../other')]) expect(readMeta({ listed: true, avatar: bad })?.avatar).toBeUndefined();
     const m = readMeta({ listed: true, by: 'Not A Name', avatar: 'https://evil.example/x.png', likes: 2, liked: true });
     expect(m).toMatchObject({ listed: true, by: undefined, avatar: undefined, likes: 2, liked: true, mine: false });
     expect(readProfile({ username: 'ok_name', decks: [{ id: 'abcDEF12', commanders: ['X'] }] })?.decks).toHaveLength(1);

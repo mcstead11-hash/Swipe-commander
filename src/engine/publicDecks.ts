@@ -3,6 +3,7 @@
  * @username profile, with a primer, likes, views and forks. Server side: supabase/migrations/20261213b_public_decks.sql.
  * Everything here comes from other people, so it is checked field by field before use.
  */
+import { accounts } from '../config/accounts';
 
 /** A published deck as Browse and profiles list it. */
 export interface DeckTile {
@@ -47,8 +48,9 @@ const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
 const ID = /^[A-Za-z0-9_-]{8}$/;
 const USER = /^[a-z0-9_]{3,20}$/;
-/** Only our own avatars bucket (the server already filters; this keeps a bad row from loading any URL). */
-const avatarOk = (x: unknown) => { const s = str(x, 400); return s && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\//.test(s) ? s : undefined; };
+/** Pictures load only from this project's own avatars bucket. */
+const AVATARS = `${accounts.url}/storage/v1/object/public/avatars/`;
+const avatarOk = (x: unknown) => { const s = str(x, 400); return s?.startsWith(AVATARS) && !s.includes('..') ? s : undefined; };
 const username = (x: unknown) => { const s = str(x, 20); return s && USER.test(s) ? s : undefined; };
 
 export function readTile(raw: unknown): DeckTile | undefined {
