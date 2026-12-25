@@ -21,7 +21,7 @@ export const COPY: Record<IntroTile, { title: string; body: string }> = {
   },
   strong: {
     title: 'A few more moves',
-    body: 'Tap a card to read it. Undo takes back a swipe.',
+    body: 'Tap a card to read it, hold it to save it to a list. Undo takes back a swipe.',
   },
   spice: {
     title: 'Pick your spice',

@@ -335,7 +335,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
   return (
     <Sheet onClose={onClose} title={`Replace ${original.name}`}>
       <div className="muted small center">Same job, similar cost. Swipe right to swap in for {original.name}.</div>
-      <div className="swap-stage">
+      <div className="swap-stage" onTouchStart={(e) => e.stopPropagation()}>
         {cur ? (
           <SwipeStack
             card={cur.card}

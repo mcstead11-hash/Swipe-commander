@@ -2030,3 +2030,23 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .list-check.on { background: var(--gold); color: var(--accent-ink); box-shadow: none; }
 .picker-lists { gap: 6px; margin-top: 8px; }
 .picker-lists .chip.on { color: var(--accent-ink); }
+
+/* Hold a swipe card to save it to a list (ui/HoldMenu.tsx; sizes match HOLD in engine/lists.ts) */
+.stack { -webkit-user-select: none; -webkit-touch-callout: none; }
+.stack .card-img, .stack .face-img { -webkit-touch-callout: none; }
+.stack-card.top img { pointer-events: none; } /* no "Save Image" menu from the phone while holding */
+.hold-ring { position: fixed; z-index: 60; width: 104px; height: 104px; margin: -52px 0 0 -52px; pointer-events: none; transform: rotate(-90deg); fill: none; stroke: rgba(0,0,0,.55); stroke-width: 9; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); animation: fade .12s; }
+.hold-ring .fill { stroke: var(--accent); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: hold-fill var(--hold) linear forwards; }
+@keyframes hold-fill { to { stroke-dashoffset: 0; } }
+.hold-back { position: fixed; inset: 0; z-index: 60; background: rgba(8,5,4,.55); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: fade .12s; }
+.hold-dot { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--accent); opacity: .55; }
+.hold-menu { position: absolute; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--panel); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-2); animation: enter .14s var(--ease); }
+.hold-menu.above { flex-direction: column-reverse; }
+.hold-menu.above .hold-title { order: 1; }
+.hold-title { flex: none; height: 30px; padding: 9px 16px 0; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
+.hold-row { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: none; border: 0; border-radius: 0; color: var(--text); font: inherit; font-weight: 600; text-align: left; }
+.hold-row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hold-row b { color: var(--accent); }
+.hold-row.over { background: var(--gold); color: var(--accent-ink); }
+.hold-row.over b { color: inherit; }
+.hold-note { position: absolute; left: 50%; bottom: 14px; z-index: 5; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 9px 16px; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-2); font-weight: 600; font-size: 14px; pointer-events: none; animation: fade .15s; }
