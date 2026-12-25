@@ -251,6 +251,7 @@ export function FreeSwipeScreen({ onHome, onList, start }: { onHome: () => void;
                 card={cur}
                 upcoming={cards.slice(i + 1, i + 4)}
                 allowUp={false}
+                holdLists={false}
                 labels={{ right: addWord, left: 'Skip' }}
                 onTap={() => setDetails(true)}
                 onUndo={undo}
