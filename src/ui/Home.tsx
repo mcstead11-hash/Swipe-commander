@@ -16,6 +16,8 @@ import { SignInSheet } from './Account';
 import { pickFor } from '../data/printings';
 import { GetStarted } from './GetStarted';
 import { listsOf } from '../engine/lists';
+import { styleProgress } from '../engine/style';
+import { StylePips } from './StylePips';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
 import { useOpenReports } from './Safety';
@@ -59,9 +61,10 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onLists?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
+export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onLists?: () => void; onStyle?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, deletedNow, undeleteDeck, forgetDeleted, settings, packages } = useStore();
   const lists = listsOf(packages).length;
+  const style = styleProgress(decks, settings);
   const status = useAccount((s) => s.status);
   const [reports] = useOpenReports(); // moderators only
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
@@ -158,6 +161,15 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
       {onLists && (
         <button className="hm-browse" onClick={onLists}>
           <Icon name="list" size={18} /><span>Lists</span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} />
+        </button>
+      )}
+
+      {onStyle && decks.length > 0 && (
+        <button className={'hm-browse' + (style.fresh ? ' hm-fresh' : '')} onClick={onStyle}>
+          <Icon name="stats" size={18} />
+          <span>Your Style{!style.open && <small className="muted">{style.left === 1 ? 'Finish 1 more deck to unlock' : `Finish ${style.left}${style.have ? ' more' : ''} decks to unlock`}</small>}</span>
+          {style.fresh ? <b className="news-pill">Unlocked</b> : !style.open && <StylePips have={style.have} need={style.need} />}
+          <Icon name="chevron" size={16} />
         </button>
       )}
 

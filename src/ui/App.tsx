@@ -66,7 +66,10 @@ const FreeSwipeScreen = lazyNamed(loadFree, 'FreeSwipeScreen');
 const loadLists = () => import('./Lists');
 const ListsScreen = lazyNamed(loadLists, 'ListsScreen');
 
-type Screen = 'home' | 'lists' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared' | 'browse' | 'user' | 'free';
+const loadStyle = () => import('./Style');
+const StyleScreen = lazyNamed(loadStyle, 'StyleScreen');
+
+type Screen = 'home' | 'style' | 'lists' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared' | 'browse' | 'user' | 'free';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
@@ -157,7 +160,7 @@ export function App() {
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
-  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal, loadFree, loadLists]), []);
+  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal, loadFree, loadLists, loadStyle]), []);
   // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
   useEffect(() => keepPagePinned(), []);
@@ -363,6 +366,12 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const quiet = (screen === 'deck' && !!deck && tab === 'swipe') || screen === 'free';
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
+  const openFromHome = (id: string, finished: boolean, to?: Tab) => {
+    enter(to ?? (finished ? 'deck' : 'swipe')); setRedo(false);
+    const d = useStore.getState().decks.find((x) => x.id === id);
+    openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck');
+  };
+
   if (!ready) return <BootLoading />;
   const fab = intro ? <Lazy quiet><Intro onDone={closeIntro} replay={screen === 'profile'} /></Lazy> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
@@ -393,6 +402,9 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       onBuild={(commander, list) => { setPreset({ commanders: [commander], list }); setScreen('new'); }}
       onSwipe={(list, q) => { updateSettingsFn({ freeTarget: { deckId: '', board: 'main', listId: list } }); setFreeStart({ q, list: true }); setScreen('free'); }} /></Lazy></>;
 
+  if (screen === 'style')
+    return <Lazy><StyleScreen onHome={() => setScreen('home')} onNew={() => setScreen('new')} onOpen={openFromHome} /></Lazy>;
+
   if (screen === 'challenge')
     return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { enter('swipe'); setRedo(false); setScreen('direction'); }} /></Lazy>;
 
@@ -406,7 +418,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { enter('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={(id, finished, to) => { enter(to ?? (finished ? 'deck' : 'swipe')); setRedo(false); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
+    return <>{fab}<Home onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onStyle={() => setScreen('style')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={openFromHome} /></>;
 
   const feedTab = tab === 'swipe' && !cutting && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
@@ -439,7 +451,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}
-      {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} /></Lazy>}
+      {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onStyle={() => setScreen('style')} /></Lazy>}
       {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} />}
     </div>
   );

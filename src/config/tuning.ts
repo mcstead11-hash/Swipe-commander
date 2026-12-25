@@ -987,6 +987,27 @@ export const tuning = {
     themeMinCards: 3, // a theme needs this many cards to show
   },
 
+  /* ---------- Your Style: what your finished decks have in common (engine/style.ts) ----------
+   * Typical counts are starting guesses, to calibrate on real decks. */
+  style: {
+    decks: 3, // finished decks it takes to unlock (Matt 2026-12-25)
+    minDecks: 2, // a habit, theme or card has to show in at least this many decks
+    agree: 0.6, // ...and this share of them has to lean the same way
+    share: 0.3, minDiff: 1.5, // a count stands out this far from typical (whichever is more)
+    lands: 2, mv: 0.45, bracket: 0.75, spice: 1, // the same for lands, average mana value, bracket and spice
+    typicalMv: 3.05,
+    mdfcs: 2,
+    // Roles whose target is only a floor for Finish: most decks run more.
+    typicalRoles: { protection: 3, gyhate: 2 } as Record<string, number>,
+    types: { Creature: 28, Instant: 10, Sorcery: 8, Artifact: 10, Enchantment: 7, Planeswalker: 1 } as Record<string, number>,
+    traits: 6, // habits listed
+    headline: 3, // ...and named in the headline
+    themesPerDeck: 3, // a deck's top themes that count
+    themes: 5, regulars: 8, // shown
+    tagWaitMs: 5000, // show the page after this even if card tags are still loading; the counts settle when they land
+    stapleRank: 100, // cards in EDHREC's top this many are in everyone's decks, so never "yours"
+  },
+
   /* ---------- Opening hand odds on Stats (engine/openingHand.ts) ---------- */
   openingHand: {
     from: 90, // deck size (with commanders) before the odds show; a half-built deck's odds mean nothing

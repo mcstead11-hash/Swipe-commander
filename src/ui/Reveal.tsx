@@ -17,6 +17,8 @@ import { Icon } from './Icons';
 import { ComboSheet } from './ComboSheet';
 import { lazyNamed, Lazy } from './lazy';
 import { builtHere, setWaiting, waitingDecks, waitingToPublish } from '../engine/autoPublish';
+import { styleProgress } from '../engine/style';
+import { StylePips } from './StylePips';
 import { setPrivate, useBuilder } from './autoPublish';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -46,11 +48,21 @@ function PublishNote({ deck, onPublish }: { deck: Deck; onPublish: () => void })
   return <div className="reveal-publish"><span>Want it in Browse?</span><button className="btn ghost small" onClick={onPublish}>{signedIn ? 'Pick a Username' : 'Sign In to Publish'}</button></div>;
 }
 
+/** How close this deck brings Your Style, and the way in once it unlocks. Quiet after it's been opened. */
+function StyleNote({ onStyle }: { onStyle: () => void }) {
+  const decks = useStore((s) => s.decks);
+  const settings = useStore((s) => s.settings);
+  const p = styleProgress(decks, settings);
+  if (p.fresh) return <div className="reveal-publish"><span><b>Your Style unlocked.</b> See what your decks have in common.</span><button className="btn small" onClick={onStyle}>See It</button></div>;
+  if (p.open || !p.have) return null;
+  return <div className="reveal-publish"><span>{p.left === 1 ? 'One more finished deck unlocks' : `${p.left} more finished decks unlock`} <b>Your Style</b>.</span><StylePips have={p.have} need={p.need} /></div>;
+}
+
 /**
  * The finished-deck reveal (engine/reveal.ts): the payoff when a deck reaches 100. Full screen, one tap
  * (✕, Keep Tweaking or Escape) closes it. Next steps: Share Deck, Playtest, Publish.
  */
-export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: DeckStats; onClose: () => void }) {
+export function RevealScreen({ deck, stats, onClose, onStyle }: { deck: Deck; stats: DeckStats; onClose: () => void; onStyle: () => void }) {
   useBack(true, onClose);
   const { baseline, identity, combos, pool, poolCards } = useStore();
   const [avg, setAvg] = useState<CommanderAverage | null>();
@@ -103,6 +115,7 @@ export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: Deck
           </div>
         </header>
         <PublishNote deck={deck} onPublish={() => setSheet('share')} />
+        <StyleNote onStyle={onStyle} />
 
         <section className="reveal-sec reveal-plan">
           <h5>The Plan</h5>
