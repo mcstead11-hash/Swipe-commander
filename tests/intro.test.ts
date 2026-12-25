@@ -36,6 +36,8 @@ describe('intro copy matches the app', () => {
     expect(how.yes).toMatch(/hold add/i);
     expect(how.maybe).toMatch(/swipe down/i);
     expect(how.no).toMatch(/hold skip/i);
+    const { COPY } = await import('../src/ui/Intro');
+    expect(COPY.strong.body).toMatch(/hold it to save it to a list/i); // hold the card (ui/HoldMenu.tsx)
   });
   it('uses the same stamp names as the swipe screen', async () => {
     const { MARKS } = await import('../src/ui/SwipeStack');

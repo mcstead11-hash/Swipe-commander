@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card } from '../data/types';
 import { cached, getCards } from '../data/cards';
-import { leads, listsOf, withCards, withoutCards } from '../engine/lists';
+import { leads, listsOf, STARTER_LISTS, withCards, withoutCards } from '../engine/lists';
 import { CardPicker } from './Setup';
 import { CardDetails, Sheet } from './Sheets';
 import { DeckTargets, sentNote } from './SendToDeck';
@@ -10,8 +10,7 @@ import { LIST_NAME_MAX, NewListForm } from './ListPicker';
 import { Pic } from './picture';
 import { Icon } from './Icons';
 
-/** One-tap names for a first list. */
-const STARTERS = ['Commanders to Try', 'Interesting Cards'];
+const STARTERS = Object.values(STARTER_LISTS);
 const artOf = (n: string) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/');
 
 /** Look up cards a list names, and redraw once they're in. */

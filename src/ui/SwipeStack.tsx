@@ -8,10 +8,12 @@ import { ManaCost, ManaText } from './Mana';
 import { releaseImage, warm } from './imageMemory';
 import { useEmbersOff } from './ForgeEmbers';
 import { usePicture } from './picture';
+import { useCardHold } from './HoldMenu';
 
 /**
  * The swipe card. Shows only the card image (plus a tiny bracket flag
  * when relevant). Tap opens details; swipe right/left/up, and down for Maybe where there is one.
+ * Hold it to save it to a list (HoldMenu.tsx).
  */
 export function CardImage({ card: raw, face = 0, className = '', zoom }: { card: Card; face?: number; className?: string; zoom?: boolean }) {
   const card = shown(raw); // Pauper Commander decks show a common (or, for commanders, uncommon) printing
@@ -344,6 +346,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const dragging = useRef(false);
+  const touched = useRef(false);
   const dirRef = useRef<DragWay | null>(null);
   const endDrag = () => {
     dragging.current = false;
@@ -354,6 +357,9 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
     setDir(null);
     setActive(false);
   };
+
+  // The hold's menu opened: the card lets go of the finger and settles back.
+  const hold = useCardHold(card, () => { setMode('idle'); struck.current = false; endDrag(); });
 
   // Hammer pose. While dragging right it lowers with the card, slowly at first, and touches down at the Add point (painted per frame).
   const hammerStyle: React.CSSProperties =
@@ -377,7 +383,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
     </div>
   );
 
-  if (!card) return <div className="stack empty" ref={stackRef}>{overlay}{strikeFx}</div>;
+  if (!card) return <div className="stack empty" ref={stackRef}>{overlay}{strikeFx}{hold.ui}</div>;
 
 
   const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : fly === 'down' ? 'translate(0, 130vh)' : null;
@@ -391,6 +397,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   return (
     <div className="stack" ref={stackRef}>
       {strikeFx}
+      {hold.ui}
       <div ref={glowL} className="edge-glow left" style={{ opacity: glow(-1) }} aria-hidden />
       <div ref={glowR} className="edge-glow right" style={{ opacity: glow(1) }} aria-hidden />
       {/* The buffered next card: already laid out and decoded under this one, but never visible (no preview). Same key, so it becomes the top card without reloading. */}
@@ -405,7 +412,10 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
         ref={cardRef}
         className={'stack-card top' + (active ? ' dragging' : '')}
         style={{ transform }}
+        onContextMenu={(e) => { if (touched.current) e.preventDefault(); }} // Android's long-press menu; a mouse keeps its right click
         onPointerDown={(e) => {
+          touched.current = e.pointerType !== 'mouse';
+          if (e.button === 0 && e.isPrimary && !pending.current) hold.down(e.clientX, e.clientY); else hold.cancel();
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
           start.current = { x: e.clientX, y: e.clientY, t: Date.now() };
           struck.current = false;
@@ -416,6 +426,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
           setActive(true);
         }}
         onPointerMove={(e) => {
+          if (hold.move(e.clientX, e.clientY)) return;
           if (!dragging.current) return;
           const dx = e.clientX - start.current.x;
           if (modeRef.current === 'drag') {
@@ -431,6 +442,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
           schedule();
         }}
         onPointerUp={(e) => {
+          if (hold.up(e.clientX, e.clientY) || !dragging.current) return;
           const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y;
           const moved = Math.abs(dx) + Math.abs(dy);
           endDrag();
@@ -445,7 +457,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
             else if (d === 'down') commit('up', true, true); // swipe down = Maybe, never the swipe-up "definitely yes"
           }
         }}
-        onPointerCancel={() => { setMode('idle'); struck.current = false; endDrag(); }}
+        onPointerCancel={() => { hold.cancel(); setMode('idle'); struck.current = false; endDrag(); }}
       >
         <div className="card-frame">
           <CardImage card={card} />
