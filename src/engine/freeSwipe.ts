@@ -191,6 +191,8 @@ export interface AdvancedForm {
   name: string;
   text: string;
   types: Chip[];
+  /** A type typed but not added as a chip yet. It still counts. */
+  typing: string;
   colors: string[]; // w u b r g c
   colorMatch: ColorMatch;
   identity: string[]; // w u b r g c
@@ -209,7 +211,7 @@ export interface AdvancedForm {
 }
 
 export const emptyAdvanced = (): AdvancedForm => ({
-  name: '', text: '', types: [], colors: [], colorMatch: '>=', identity: [], mana: '',
+  name: '', text: '', types: [], typing: '', colors: [], colorMatch: '>=', identity: [], mana: '',
   stats: [{ key: 'mv', cmp: '=', value: '' }], sets: '', block: '', rarity: [], criteria: [],
   prices: [{ key: 'usd', cmp: '<', value: '' }], artist: '', flavor: '', lore: '', order: 'edhrec', dir: 'auto',
 });
@@ -249,6 +251,8 @@ export function advancedQuery(f: AdvancedForm): string {
   for (const w of words(f.name)) parts.push(`name:${quote(w)}`);
   if (f.text.trim()) parts.push(`o:${quote(f.text.trim())}`);
   for (const t of f.types) if (t.value.trim()) parts.push(`${t.not ? '-' : ''}t:${quote(t.value.trim().toLowerCase())}`);
+  const typing = f.typing.trim().toLowerCase();
+  if (typing && !f.types.some((t) => t.value.trim().toLowerCase() === typing)) parts.push(`t:${quote(typing)}`);
   const cc = colorCode(f.colors);
   if (cc) parts.push(`c${f.colorMatch}${cc}`);
   const id = colorCode(f.identity);
@@ -277,4 +281,24 @@ export function advancedSearch(f: AdvancedForm): { q: string; colors: Color[]; o
   const q = advancedQuery({ ...f, identity: onlyC ? ['c'] : [] });
   const colors = (['W', 'U', 'B', 'R', 'G'] as Color[]).filter((c) => f.identity.includes(c.toLowerCase()));
   return { q, colors, ...(f.order !== 'edhrec' ? { order: f.order } : {}), ...(f.dir !== 'auto' ? { dir: f.dir } : {}) };
+}
+
+/** An "or" outside quotes and brackets, which would swallow whatever is joined after it. */
+const looseOr = (q: string) => {
+  let s = q.replace(/"[^"]*"/g, ' ');
+  for (let prev = ''; prev !== s;) { prev = s; s = s.replace(/\([^()]*\)/g, ' '); }
+  return /\bor\b/i.test(s);
+};
+
+/**
+ * The search box and the form as one search: cards must match both. The box alone runs as typed.
+ * Commander colors alone search every card that fits them (the color row does the capping).
+ * Empty q = nothing filled in.
+ */
+export function boxAndForm(box: string, f: AdvancedForm): ReturnType<typeof advancedSearch> {
+  const form = advancedSearch(f);
+  const typed = plainToScryfall(box);
+  if (!form.q) return { ...form, q: typed ? box.trim() : form.colors.length ? 'f:commander' : '' };
+  if (!typed) return form;
+  return { ...form, q: `${looseOr(typed) ? `(${typed})` : typed} ${form.q}` };
 }
