@@ -109,7 +109,10 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
 
       {showGetStarted(settings, decks.length) ? (
         // Never started anything: Get Started instead of the usual hero (Matt 2026-12-12).
-        <GetStarted onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
+        <>
+          <GetStarted onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
+          {onFree && <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>}
+        </>
       ) : (
         <>
       {resume ? (
@@ -140,16 +143,17 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
 
       <div className="hm-actions">
         <button className={'hm-act primary' + (resume ? '' : ' gold')} onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
+        {onFree && <button className="hm-act" onClick={onFree}><Icon name="swipe" /><b>Free Swipe{freeSaved > 0 && <small>{freeSaved} saved</small>}</b></button>}
         <button className="hm-act" onClick={onUpgrade}><Icon name="upgrade" /><b>Upgrade / Finish</b></button>
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Challenge</b></button>
       </div>
         </>
       )}
-      {onFree && (
-        <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>
+      {onLists && (
+        <button className="hm-browse" onClick={onLists}>
+          <Icon name="list" size={18} /><span>Lists<small>Cards and commanders for later</small></span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} />
+        </button>
       )}
-      {onLists && <button className="hm-browse" onClick={onLists}><Icon name="list" size={18} /><span>Lists</span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} /></button>}
-      {onBrowse && <button className="hm-browse" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
 
       {signedOut && syncHint && decks.length > 0 && (
         <div className="hm-sync">
@@ -175,6 +179,8 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
           <ul className="hm-rows">{shown.map(row)}</ul>
         </section>
       )}
+
+      {onBrowse && <button className="hm-browse hm-last" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
 
       {reviewing && (
         <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}

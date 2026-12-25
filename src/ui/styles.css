@@ -1389,7 +1389,10 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 .hm-resume .deck-meta { font-size: 13px; }
 .hm-resume .deck-progress { flex: 1; width: auto; margin: 0 4px; height: 4px; }
 .hm-go { margin-top: 8px; height: 46px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 16px; font-weight: 800; border-radius: 13px; }
-.hm-actions { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.hm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.hm-actions .hm-act { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 58px; }
+.hm-actions .hm-act .icon { flex: none; }
+.hm-act small, .hm-browse small { display: block; margin-top: 2px; font-family: var(--font, inherit); font-size: 12.5px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .hm-act { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 68px; padding: 10px 12px; border-radius: 14px; text-align: left; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform .15s; }
 .hm-act .icon { color: var(--accent); }
 .hm-act b { font-family: var(--display); font-size: 14.5px; line-height: 1.15; letter-spacing: -.01em; }
@@ -1715,6 +1718,7 @@ button.combo-pill:active { transform: scale(.96); }
 /* Public decks, Browse, profiles (ui/Public.tsx) */
 .hm-browse { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); text-align: left; font-weight: 600; }
 .hm-browse span { flex: 1; }
+.hm-browse.hm-last { margin-top: 16px; }
 .hm-browse .icon:first-child { color: var(--accent); }
 .publish { margin-top: 12px; }
 .publish .toggle { margin: 6px 0; }
