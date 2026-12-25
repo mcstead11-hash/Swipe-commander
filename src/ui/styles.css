@@ -101,7 +101,9 @@ textarea.input { resize: vertical; }
 .stack-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .stack-card.top { transition: transform .18s ease-out; cursor: grab; }
 .stack-card.top.dragging { transition: none; }
-.card-img { max-width: 100%; max-height: 100%; aspect-ratio: 488 / 680; border-radius: 4.5% / 3.3%; box-shadow: 0 10px 30px rgba(0,0,0,.5); object-fit: contain; pointer-events: none; }
+/* height: auto matters: the <img> carries height="680", so without it any view that only sets a width gets a 680px tall
+   box with the card floating in the middle (Matt's iPhone, 2026-12-25). Views that size by height override it below. */
+.card-img { height: auto; max-width: 100%; max-height: 100%; aspect-ratio: 488 / 680; border-radius: 4.5% / 3.3%; box-shadow: 0 10px 30px rgba(0,0,0,.5); object-fit: contain; pointer-events: none; }
 .stack-card .card-img { height: 100%; width: auto; }
 /* The text version of a card, shown when its picture won't load. Keeps the card's shape and scales its text to
    whatever size the picture would have been: thumbnails show just the name. */
