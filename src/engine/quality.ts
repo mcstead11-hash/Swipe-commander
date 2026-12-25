@@ -88,12 +88,23 @@ const bucket = (mv: number) => Math.min(8, Math.max(0, Math.round(mv)));
 export interface PeerIndex { byJob: Map<string, number[][]> }
 
 const peerCache = new WeakMap<Card[], { pool: Map<string, Candidate> | undefined; stamp: number; idx: PeerIndex }>();
+/** The last index worked out, whatever has changed since (see peerIndexNow). */
+let latest: { cards: Card[]; idx: PeerIndex } | undefined;
 /** Merit of every pool card, grouped by job and mana value (sorted), for percentiles. Cached per pool. */
 export function peerIndex(cards: Card[], pool?: Map<string, Candidate>): PeerIndex {
+  const g = peerSteps(cards, pool);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** peerIndex in slices: yields every `sliceMs`, like rankSteps in score.ts. On a phone a new pool takes long enough to freeze a swipe. */
+export function* peerSteps(cards: Card[], pool?: Map<string, Candidate>, sliceMs = Infinity): Generator<void, PeerIndex> {
+  const stamp = indexStamp();
   const hit = peerCache.get(cards);
-  if (hit && hit.pool === pool && hit.stamp === indexStamp()) return hit.idx;
+  if (hit && hit.pool === pool && hit.stamp === stamp) return hit.idx;
   const byJob = new Map<string, number[][]>();
-  for (const c of cards) {
+  let t = sliceMs < Infinity ? performance.now() : 0;
+  for (let i = 0; i < cards.length; i++) {
+    if (sliceMs < Infinity && (i & 15) === 15 && performance.now() - t > sliceMs) { yield; t = performance.now(); }
+    const c = cards[i];
     if (c.isLand) continue;
     const p = merit(c, pool?.get(c.name)?.signals);
     const b = bucket(c.mv);
@@ -106,8 +117,17 @@ export function peerIndex(cards: Card[], pool?: Map<string, Candidate>): PeerInd
   }
   for (const arr of byJob.values()) for (const a of arr) a.sort((x, y) => x - y);
   const idx = { byJob };
-  peerCache.set(cards, { pool, stamp: indexStamp(), idx });
+  peerCache.set(cards, { pool, stamp, idx }); // the stamp it started from: tags that arrived meanwhile mean another pass
+  latest = { cards, idx };
   return idx;
+}
+/**
+ * The index the feed last ranked with, for work on the swipe itself: never rebuilt there, even if cards or tags have
+ * arrived since (the background re-rank catches up). Only a pool that isn't a grown version of that one is worked out anew.
+ */
+export function peerIndexNow(cards: Card[], pool?: Map<string, Candidate>): PeerIndex {
+  if (latest && cards.length && latest.cards[0] === cards[0] && latest.cards.length <= cards.length) return latest.idx;
+  return peerIndex(cards, pool);
 }
 
 function countBelow(a: number[], v: number): [number, number] {

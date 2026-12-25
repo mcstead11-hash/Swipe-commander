@@ -59,7 +59,7 @@ export function CutView({ onOpenDeck, onDone }: { onOpenDeck?: () => void; onDon
         {free ? 'Suggested cuts first. Left cuts to your Maybe Deck, right keeps.' : 'You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.'}
       </p>
       <SwipeStack
-        key={cur ? `${cur.card.name}:${cur.qty}` : ''} // the same basic comes back with one fewer copy: a fresh card, not the one that flew off
+        idOf={(c) => `${c.name}:${order.find((p) => p.card.name === c.name)?.qty ?? 0}`} // the same basic comes back with one fewer copy: a fresh card, not the one that flew off
         card={cur?.card}
         upcoming={cur ? order.filter((p) => p !== cur).slice(0, 2).map((p) => p.card) : []}
         allowUp={false}
