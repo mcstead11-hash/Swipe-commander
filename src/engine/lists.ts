@@ -39,32 +39,57 @@ export const STARTER_LISTS = { commanders: 'Commanders to Try', cards: 'Interest
 
 export interface HoldRow { kind: 'list' | 'more'; name: string; id?: string; /** The card is already on it. */ on?: boolean }
 
-/** Your lists, latest used first, nearest the finger. No lists yet: ones to start with. Last row makes a new one. */
+/** How many lists get a bubble; the rest are behind More Lists. */
+const HOLD_LISTS = 5;
+
+/** The lists you used last, by name so each keeps its place, then New List (or More Lists). No lists yet: ones to start with. */
 export function holdRows(packages: CardPackage[], card: Card): HoldRow[] {
-  const lists: HoldRow[] = listsOf(packages).map((l) => ({ kind: 'list', name: l.name, id: l.id, on: l.cards.includes(card.name) }));
-  if (!lists.length) for (const name of [...(leads(card) ? [STARTER_LISTS.commanders] : []), STARTER_LISTS.cards]) lists.push({ kind: 'list', name });
-  return [...lists, { kind: 'more', name: 'New List' }];
+  const lists = listsOf(packages);
+  if (!lists.length) return [...(leads(card) ? [STARTER_LISTS.commanders] : []), STARTER_LISTS.cards].map((name): HoldRow => ({ kind: 'list', name })).concat({ kind: 'more', name: 'New List' });
+  const shown = lists.slice(0, HOLD_LISTS).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+  return [...shown.map((l): HoldRow => ({ kind: 'list', name: l.name, id: l.id, on: l.cards.includes(card.name) })), { kind: 'more', name: lists.length > shown.length ? 'More Lists' : 'New List' }];
 }
 
-export const HOLD = { row: 52, title: 30, gap: 40, edge: 8, width: 270, side: 28 };
-export interface HoldLayout { left: number; top: number; width: number; above: boolean; rows: number }
+/** Bubble sizes in px: radius, how far out the two rings sit, closest two centers get, screen margin, and how near counts as on it. */
+export const HOLD = { r: 44, rings: [124, 218], step: 45, apart: 94, edge: 6, reach: 56 };
+export interface Spot { x: number; y: number }
 
-/** Where the menu goes: beside the finger (never under it), above unless more of it fits below. Shows only as many rows as fit. */
-export function holdLayout(x: number, y: number, count: number, vw: number, vh: number): HoldLayout {
-  const fit = (room: number) => Math.min(count, Math.max(2, Math.floor((room - HOLD.gap - HOLD.edge - HOLD.title) / HOLD.row)));
-  const up = fit(y), down = fit(vh - y);
-  const above = up >= down;
-  const rows = above ? up : down;
-  const height = rows * HOLD.row + HOLD.title;
-  const width = Math.min(HOLD.width, vw - 2 * HOLD.edge);
-  const left = Math.max(HOLD.edge, Math.min(vw - width - HOLD.edge, x - width / 2));
-  return { left, width, above, rows, top: above ? y - HOLD.gap - height : y + HOLD.gap };
+/**
+ * Where the bubbles go: an even fan above the finger, leaned away from the screen's edge. When a whole fan won't fit:
+ * straight up first, then the sides, then a second ring out, and below (under your hand) last. Always fully on screen,
+ * read left to right. A tight corner of a tiny screen can return fewer than asked.
+ */
+export function holdSpots(x: number, y: number, count: number, vw: number, vh: number): Spot[] {
+  const pad = HOLD.r + HOLD.edge;
+  const on = (s: Spot) => s.x >= pad && s.x <= vw - pad && s.y >= pad && s.y <= vh - pad;
+  const point = (R: number, a: number): Spot => ({ x: x + R * Math.sin((a * Math.PI) / 180), y: y - R * Math.cos((a * Math.PI) / 180) });
+  for (let lean = 0; lean <= 90; lean += 5) for (const side of [-1, 1]) {
+    const fan = Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * HOLD.step + lean * side);
+    if (fan.some((a) => Math.abs(a) > 115)) continue;
+    const spots = fan.map((a) => point(HOLD.rings[0], a));
+    if (spots.every(on)) return spots;
+  }
+  const tries: (Spot & { a: number; cost: number })[] = [];
+  HOLD.rings.forEach((R, ring) => {
+    for (let a = -180; a < 180; a += 5) {
+      const s = point(R, a);
+      if (!on(s)) continue;
+      const off = Math.abs(a);
+      tries.push({ ...s, a, cost: (off > 110 ? 400 : ring ? 120 : 0) + ring + off });
+    }
+  });
+  tries.sort((p, q) => p.cost - q.cost || p.a - q.a);
+  const out: typeof tries = [];
+  for (const t of tries) {
+    if (out.length >= count) break;
+    if (out.every((o) => Math.hypot(o.x - t.x, o.y - t.y) >= HOLD.apart)) out.push(t);
+  }
+  return out.sort((p, q) => p.x - q.x || p.y - q.y).map((t) => ({ x: t.x, y: t.y }));
 }
 
-/** The row under the finger (0 = nearest where it was held), or -1. A little slack at the sides. */
-export function rowAt(l: HoldLayout, x: number, y: number): number {
-  if (x < l.left - HOLD.side || x > l.left + l.width + HOLD.side) return -1;
-  const from = l.above ? l.top + HOLD.title + l.rows * HOLD.row - y : y - l.top - HOLD.title;
-  const i = Math.floor(from / HOLD.row);
-  return from >= 0 && i < l.rows ? i : -1;
+/** The bubble the finger is on (the nearest one in reach), or -1. */
+export function spotAt(spots: Spot[], x: number, y: number): number {
+  let best = -1, near = HOLD.reach;
+  spots.forEach((s, i) => { const d = Math.hypot(s.x - x, s.y - y); if (d <= near) { near = d; best = i; } });
+  return best;
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
-import { bringable, bundlesOf, HOLD, holdLayout, holdRows, rowAt, listsOf, pairs, withCards } from '../src/engine/lists';
+import { bringable, bundlesOf, HOLD, holdRows, holdSpots, spotAt, listsOf, pairs, withCards } from '../src/engine/lists';
 import { card } from './fixtures';
 
 const cmdr = (n: string, over = {}) => card(n, { typeLine: 'Legendary Creature — Elf', identity: ['G'], ...over });
@@ -51,23 +51,25 @@ describe('holding a swipe card', () => {
     expect(holdRows([], cmdr('Lead')).map((r) => r.name)).toEqual(['Commanders to Try', 'Interesting Cards', 'New List']);
     expect(holdRows([l('a', ['Bolt']), { ...l('pkg'), list: undefined }, l('b')], c).map((r) => [r.name, !!r.on])).toEqual([['a', true], ['b', false], ['New List', false]]);
   });
-  it('opens beside the finger, on screen, with no row under it', () => {
-    for (const vh of [548, 664, 844]) for (let y = 120; y < vh - 100; y += 40) for (const x of [20, 195, 375]) {
-      const m = holdLayout(x, y, 9, 390, vh);
-      expect(rowAt(m, x, y)).toBe(-1);
-      expect(m.top).toBeGreaterThanOrEqual(0);
-      expect(m.top + HOLD.title + m.rows * HOLD.row).toBeLessThanOrEqual(vh);
-      expect(m.left).toBeGreaterThanOrEqual(0);
-      expect(m.left + m.width).toBeLessThanOrEqual(390);
+  it('keeps each list in the same place after a save moves it to the front', () => {
+    const c = card('Bolt'), l = (id: string) => ({ id, name: id, cards: [], updatedAt: 0, list: true });
+    const names = (ids: string[]) => holdRows(ids.map(l), c).map((r) => r.name);
+    expect(names(['b', 'a', 'c'])).toEqual(names(['c', 'b', 'a']));
+    expect(names(['f', 'e', 'd', 'c', 'b', 'a'])).toEqual(['b', 'c', 'd', 'e', 'f', 'More Lists']); // the 5 used last
+  });
+  it('bubbles never start under the finger, overlap, or leave the screen, and there is room for all of them on a phone', () => {
+    for (const [vw, vh] of [[320, 548], [375, 548], [390, 664], [430, 844]]) for (let y = 100; y < vh - 100; y += 30) for (let x = 30; x < vw; x += 30) for (const n of [2, 3, 6]) {
+      const spots = holdSpots(x, y, n, vw, vh);
+      if (vw >= 375) expect(spots).toHaveLength(n); else expect(spots.length).toBeGreaterThanOrEqual(Math.min(n, 4));
+      expect(spotAt(spots, x, y)).toBe(-1);
+      spots.forEach((s, i) => {
+        expect(Math.min(s.x, s.y, vw - s.x, vh - s.y)).toBeGreaterThanOrEqual(HOLD.r);
+        expect(spotAt(spots, s.x, s.y)).toBe(i);
+        for (const o of spots.slice(i + 1)) expect(Math.hypot(o.x - s.x, o.y - s.y)).toBeGreaterThan(HOLD.r * 2);
+      });
     }
   });
-  it('row 0 is the one nearest the finger, above or below it', () => {
-    const up = holdLayout(195, 600, 3, 390, 664), down = holdLayout(195, 80, 3, 390, 664);
-    expect(up.above).toBe(true);
-    expect(down.above).toBe(false);
-    expect(rowAt(up, 195, 600 - HOLD.gap - 5)).toBe(0);
-    expect(rowAt(up, 195, 600 - HOLD.gap - HOLD.row * 2 - 5)).toBe(2);
-    expect(rowAt(down, 195, 80 + HOLD.gap + HOLD.title + 5)).toBe(0);
-    expect(rowAt(up, 195, 100)).toBe(-1);
+  it('fans up and to the sides, clear of your hand, when there is room', () => {
+    for (const s of holdSpots(195, 420, 3, 390, 664)) expect(s.y).toBeLessThan(420);
   });
 });

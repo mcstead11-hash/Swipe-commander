@@ -1065,7 +1065,7 @@ export const tuning = {
   feed: {
     howMany: { picks: [1, 5, 10, 15, 20] }, // many-copies card (Relentless Rats) on top of a swipe feed: count strip under it; Add puts in that many
     longPressMs: 450, // hold Add or Skip this long for "definitely yes" / "definitely not" (swipe up is also definitely yes)
-    cardHold: { ringMs: 200, openMs: 650, slack: 10, stay: 16 }, // hold the swipe card to save it to a list: ring shows, menu opens (ms); px of movement that makes it a swipe; px within which lifting keeps the menu open
+    cardHold: { ringMs: 200, openMs: 685, slack: 10, stay: 16 }, // hold the swipe card to save it to a list: ring shows, lists bubble out (ms; 5% slower since Matt 2026-12-25); px of movement that makes it a swipe; px within which lifting keeps the menu open
     resurfaceAfter: 100, // a card you skipped can come back once after this many swipes; skip it again and it's gone for this deck
     resurfaceEvery: 10, // cards coming back (skipped or passed signposts) are spread out: at most 1 in any run of this many cards (Matt 2026-12-08)
     lookahead: 3, // images to preload
