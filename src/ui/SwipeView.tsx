@@ -23,6 +23,9 @@ import { adminOn, addEntry, describeShown } from '../engine/steerLog';
 import { momentum } from '../engine/steer';
 import { cached } from '../data/cards';
 import { SteerLogSheet } from './SteerLog';
+import { lazyNamed, Lazy } from './lazy';
+
+const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 
 export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
@@ -54,6 +57,7 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
   // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).
   const [halfway, setHalfway] = useState(false);
+  const [finishing, setFinishing] = useState(false); // opened from the Halfway sheet only, never a button on this screen
   const halfwayNow = filter.kind === 'main' && !!deck && !!stats && !details && !comboOpen && !loading && halfwayDue(deck, stats);
   useEffect(() => {
     if (!halfwayNow) return;
@@ -166,7 +170,8 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
       </div>
       <KeyHint up="Love It" />
       {logOpen && deck && <SteerLogSheet deckId={deck.id} onClose={() => setLogOpen(false)} />}
-      {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} />}
+      {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} onFinish={() => setFinishing(true)} />}
+      {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {comboOpen && deck && cur?.card.name === comboOpen && (
         <ComboSheet combos={feed.combosFor(cur.card)} card={comboOpen} onClose={() => setComboOpen(undefined)}
           have={new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)])} />

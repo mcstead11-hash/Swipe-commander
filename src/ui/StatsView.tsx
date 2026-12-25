@@ -104,8 +104,6 @@ export function StatsView() {
         </>
       ) : null}
 
-      {stats && <ValueSection deck={deck} stats={stats} onOpenCard={setCard} />}
-
       <h5>Roles</h5>
       {a.roles.map((r) => (
         <div key={r.key}>
@@ -155,6 +153,8 @@ export function StatsView() {
           <CardList cards={a.types.find((x) => x.label === openType)?.cards ?? []} onOpen={setCard} />
         </div>
       )}
+
+      {stats && <ValueSection deck={deck} stats={stats} onOpenCard={setCard} />}
 
       {checks.length > 0 && (
         <>
