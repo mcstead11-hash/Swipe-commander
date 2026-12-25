@@ -25,7 +25,7 @@ import { deckStats } from '../engine/stats';
 import { hasType } from '../engine/analytics';
 import { swipeDeck, swipeSignal, starVision, unstarVision } from '../engine/swipe';
 import { adminOn, addEntry, describeSwipe } from '../engine/steerLog';
-import { gradeCard, peerIndex } from '../engine/quality';
+import { gradeCard, peerIndexNow } from '../engine/quality';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion, momentum } from '../engine/steer';
@@ -536,7 +536,7 @@ export const useStore = create<Store>((set, get) => {
     swipe(name, dir, strong = false, copies = 1) {
       // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
       const sc = cached(name), { pool, poolCards } = get();
-      const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
+      const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndexNow(poolCards, pool)) : undefined;
       const settingsBefore = get().settings;
       const r = swipeDeck(deck()!, settingsBefore, name, dir, strong, grades);
       if (adminOn()) addEntry(describeSwipe(sc, name, dir, strong, deck()!, r.deck, settingsBefore, r.settings, momentum(r.deck, poolCards)));

@@ -99,7 +99,7 @@ textarea.input { resize: vertical; }
 .stack { flex: 1; position: relative; min-height: 300px; margin: 10px 16px 0; touch-action: none; user-select: none; }
 .stack.empty { display: grid; place-items: center; }
 .stack-card { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.stack-card.top { transition: transform .18s ease-out; cursor: grab; }
+.stack-card.top { transition: transform .26s cubic-bezier(.22, 1, .36, 1); cursor: grab; }
 .stack-card.top.dragging { transition: none; }
 /* height: auto matters: the <img> carries height="680", so without it any view that only sets a width gets a 680px tall
    box with the card floating in the middle (Matt's iPhone, 2026-12-25). Views that size by height override it below. */
@@ -1095,6 +1095,11 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 /* While a card's picture downloads, show a card-shaped panel instead of nothing. */
 .stack-card img { background: var(--panel-2); }
 .stack-card.under { opacity: 0; pointer-events: none; z-index: 0; }
+/* A sent-off card is out of the way at once: touches go to the next card, which settles in while this one leaves. */
+.stack-card.leaving { pointer-events: none; will-change: transform; }
+.stack-card.top:not(.leaving) > .card-frame { animation: card-arrive .18s ease-out; }
+@keyframes card-arrive { from { opacity: 0; transform: scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .stack-card.top > .card-frame { animation: none; } }
 .edge-glow { will-change: opacity; }
 
 /* Sheet top: drag handle + an always-visible close button (pinned while the sheet scrolls) */

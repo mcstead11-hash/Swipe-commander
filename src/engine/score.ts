@@ -22,7 +22,7 @@ import { comboMode } from './combos';
 import { tribePlural, ownCreatureTypes } from './tribes';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
-import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
+import { gradeCard, gradeWords, peerSteps, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
 import { bigRampSignal, bigManaWords } from './ramp';
 import { conditionalRoles, roleWeight } from './reliable';
@@ -679,7 +679,7 @@ export function finish<T>(g: Generator<void, T>): T {
  */
 export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[], sliceMs = Infinity): Generator<void, Scored[]> {
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
-  if (!ctx.peers) ctx = { ...ctx, peers: peerIndex(cards, pool) };
+  if (!ctx.peers) ctx = { ...ctx, peers: yield* peerSteps(cards, pool, sliceMs) };
   if (!ctx.identity) ctx = { ...ctx, identity };
   if (!ctx.goalRarity && ctx.deck.vision?.goalFeatures?.length) ctx = { ...ctx, goalRarity: featureRarity(cards, tuning.goal.feed.rareShare, tuning.goal.feed.commonFloor) };
   // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
