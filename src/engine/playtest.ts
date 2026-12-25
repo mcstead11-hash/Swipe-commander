@@ -1,5 +1,5 @@
 /**
- * Goldfish playtester (Deck tab > More > Playtest): a pure game state with zones, London mulligan,
+ * Goldfish playtester (Deck tab > More > Playtest): a pure game state with zones, opening hand,
  * turns, tapping, life, commander tax, tokens and counters. The UI (ui/Playtest.tsx) only calls these functions.
  */
 
@@ -33,12 +33,8 @@ export interface PtState {
   cards: PtCard[];
   turn: number; // 0 = still choosing a hand
   life: number;
-  mulligans: number;
-  /** Cards still to put on the bottom after a mulligan (London: one per mulligan). */
-  toBottom: number;
   /** Times each commander went back to the command zone: +2 mana each cast. */
   tax: Record<string, number>;
-  log: string[];
 }
 
 export const START_LIFE = 40;
@@ -56,7 +52,7 @@ export function newGame(pool: string[], commanders: string[], rand: () => number
   let uid = 0;
   const cmd: PtCard[] = commanders.map((name) => ({ uid: uid++, name, zone: 'command', commander: true }));
   const lib: PtCard[] = shuffle(pool, rand).map((name) => ({ uid: uid++, name, zone: 'library' }));
-  const s: PtState = { cards: [...cmd, ...lib], turn: 0, life: START_LIFE, mulligans: 0, toBottom: 0, tax: {}, log: [] };
+  const s: PtState = { cards: [...cmd, ...lib], turn: 0, life: START_LIFE, tax: {} };
   return draw(s, 7, false);
 }
 
@@ -71,24 +67,8 @@ export function draw(s: PtState, n = 1, mark = true): PtState {
   return { ...s, cards: [...rest, ...drawn] };
 }
 
-/** London mulligan: shuffle the hand back, draw seven, then bottom one card per mulligan, the first one free (multiplayer rule 103.5c). */
-export function mulligan(s: PtState, rand: () => number = Math.random): PtState {
-  if (s.turn > 0) return s;
-  const back = s.cards.map((c) => (c.zone === 'hand' ? { ...c, zone: 'library' as const, fresh: false } : c));
-  const lib = shuffle(back.filter((c) => c.zone === 'library'), rand);
-  const others = back.filter((c) => c.zone !== 'library');
-  const m = Math.min(6, s.mulligans + 1);
-  return { ...draw({ ...s, cards: [...others, ...lib] }, 7, false), mulligans: m, toBottom: Math.max(0, m - 1) };
-}
-
-/** Keep the hand: the picked cards go to the bottom (as many as mulligans taken), and turn 1 starts with its draw
- *  (in multiplayer nobody skips the first draw, rule 103.8c). */
-export function keep(s: PtState, bottom: number[] = []): PtState {
-  if (s.turn > 0 || bottom.length !== s.toBottom) return s;
-  let out = s;
-  for (const uid of bottom) out = move(out, uid, 'library', 'bottom');
-  return draw({ ...out, turn: 1, toBottom: 0, log: [`Kept ${7 - s.toBottom}`] });
-}
+/** Play this hand: turn 1 starts with its draw (in multiplayer nobody skips the first draw, rule 103.8c). */
+export const startGame = (s: PtState): PtState => (s.turn > 0 ? s : draw({ ...s, turn: 1 }));
 
 /** Move a card. Library moves go to the top unless `bottom`. A commander sent home raises its tax. */
 export function move(s: PtState, uid: number, to: Zone, where: 'top' | 'bottom' = 'top'): PtState {
