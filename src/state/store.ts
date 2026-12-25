@@ -9,7 +9,6 @@ import { refreshPicks } from '../data/printSearch';
 import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { carrySaved } from '../engine/lists';
-import { isNewBuilder, TEMPLATE_LISTS } from '../config/templates';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
@@ -271,7 +270,7 @@ export const useStore = create<Store>((set, get) => {
 
   return {
     deletedNow: [],
-    decks: [], favorites: [], packages: TEMPLATE_LISTS, baseline: emptyBaseline, settings: defaultSettings,
+    decks: [], favorites: [], packages: [], baseline: emptyBaseline, settings: defaultSettings,
     pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
@@ -281,7 +280,6 @@ export const useStore = create<Store>((set, get) => {
       if (saved) set({ ...saved, decks: (saved.decks || []).map((d) => (d.vision ? { ...d, vision: cleanVision(d.vision) } : d)), packages: saved.packages ?? [], settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
       // Anyone who already has decks has started (Get Started is only for people who never have).
       { const st = get(); if (!st.settings.startedAt && st.decks.length) set({ settings: { ...st.settings, startedAt: Date.now() } }); }
-      { const st = get(); if (saved && isNewBuilder(st.decks.length, st.settings.startedAt, st.packages)) set({ packages: TEMPLATE_LISTS }); }
       // Free Swipe's Saved pile is a list now: carry over what was in it.
       { const st = get(); if (st.settings.freeSaved) { set({ packages: carrySaved(st.packages, st.settings.freeSaved), settings: { ...st.settings, freeSaved: undefined } }); persist(); } }
       // Role counting has changed since this baseline was learned: relearn it quietly.

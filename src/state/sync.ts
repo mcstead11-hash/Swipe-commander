@@ -1,7 +1,6 @@
 import { useStore } from './store';
 import type { CardPackage, Deck, FavoriteDeck } from '../data/types';
-import { carrySaved, newerPackage, SAVED_ID } from '../engine/lists';
-import { untouched } from '../config/templates';
+import { carrySaved, newerPackage, SAVED_ID, untouched } from '../engine/lists';
 import { mergeRejected } from '../engine/rejected';
 
 /**
@@ -41,7 +40,7 @@ export function mergeSnapshot(remote: Snap, how: { settingsNewer?: boolean; stam
     .filter((d) => !(deletedDecks[d.id] && d.updatedAt <= deletedDecks[d.id]))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   const favorites = mergeById<FavoriteDeck>(s.favorites, remote.favorites || [], (x) => x);
-  // A fresh device starts with the ready-made lists. Someone who already has an account keeps their own, not those.
+  // Lists and samples the app handed out don't follow someone into an account that has its own.
   const theirs = new Set((remote.packages || []).map((p) => p.id));
   const mine = remote.savedAt ? s.packages.filter((p) => theirs.has(p.id) || !untouched(p)) : s.packages;
   const newerRemote = how.settingsNewer ?? remote.savedAt > (s.settings.lastSync || 0);
