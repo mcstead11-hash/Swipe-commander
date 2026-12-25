@@ -1,6 +1,7 @@
 import { isPauper, exportPrinting } from '../engine/pauper';
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
+import { LandTarget } from './LandTarget';
 import { BudgetTracker } from './Budget';
 import { money } from '../engine/budget';
 import { guidedOn } from '../engine/checks';
@@ -9,7 +10,7 @@ import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { spiceLevel } from '../engine/score';
 import { useStore } from '../state/store';
-import { deckNotes, bracketStatus } from '../engine/stats';
+import { deckNotes, bracketStatus, suggestedLands } from '../engine/stats';
 import { exportText, SITE_INFO } from '../engine/importExport';
 import { cached } from '../data/cards';
 import { useStats } from './hooks';
@@ -189,6 +190,9 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
       <div className="field">Spice
         <div className="muted small">How adventurous your suggestions are</div>
         <SpiceSteps level={spiceLevel(deck)} onChange={(n) => updateDeck({ spice: n })} />
+      </div>
+      <div className="field">Land target
+        <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} />
       </div>
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />

@@ -191,6 +191,12 @@ textarea.input { resize: vertical; }
 .lands { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .land-summary { font-size: 15px; }
 .land-summary b { font-size: 22px; }
+.land-target { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--text); font-size: 15px; }
+.lt-step { display: inline-flex; align-items: center; gap: 4px; }
+.lt-step button { width: 36px; height: 36px; border-radius: 10px; background: var(--panel-2); color: var(--text); font-size: 18px; }
+.lt-step button:disabled { opacity: .35; }
+.land-target .lt-step b { min-width: 28px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.land-target .lt-reset { font-size: 13px; padding: 8px 0; }
 .land-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .needs-basics { flex: none; margin-top: 2px; }
 .chip.needs-basics.short, .need-group .short { color: var(--accent); }

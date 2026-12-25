@@ -88,13 +88,13 @@ export function parseMoney(s: string | number | undefined | null): number | unde
 }
 
 /** What the budget rules need from deck stats (DeckStats has all of it). */
-export interface BudgetView { price: number; size: number; lands: number }
+export interface BudgetView { price: number; size: number; lands: number; pickedLands?: number }
 
 /**
  * Nonland slots still empty. The lands still to come (up to the land target) are mostly basics,
  * which count as free, so no money is kept back for them.
  */
-export const openSpellSlots = (st: BudgetView) => Math.max(0, 100 - st.size - Math.max(0, tuning.lands.target - st.lands));
+export const openSpellSlots = (st: BudgetView) => Math.max(0, 100 - st.size - Math.max(0, (st.pickedLands ?? tuning.lands.target) - st.lands));
 
 /** What's left of the deck budget for each open nonland slot. */
 export const evenShare = (deck: Deck, st: BudgetView) =>

@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-25', date: 'December 25, 2026', title: 'Lists and Your Own Rules',
     items: [
+      'Set how many lands a deck should have: tap − or + beside the count on the Lands tab, or set it when you start a deck.',
       'Your phone\'s Back button now closes the open card or steps back a screen. It used to leave SwipeForge.',
       'Deleted the wrong deck? Tap Undo. Delete now lives under ••• on each deck on Home.',
       'Lists on Home: keep commanders to try or cards you like, no deck needed. Tap Save to a List on any card, or swipe to fill one.',

@@ -14,13 +14,13 @@ import { chipKey } from './score';
  */
 
 /** Spells in the deck and the spell slots it has (100 minus commanders minus the land target). */
-export function spellProgress(deck: Deck, stats: Pick<DeckStats, 'nonland' | 'avgMv'>): { spells: number; slots: number } {
+export function spellProgress(deck: Deck, stats: Pick<DeckStats, 'nonland' | 'avgMv' | 'pickedLands'>): { spells: number; slots: number } {
   const slots = Math.max(1, 100 - deck.commanders.length - landTarget(stats));
   return { spells: stats.nonland.length, slots };
 }
 
 /** Is the check-in due now? Building decks only, not shown before, between `at` and `skipPast` of the spells. */
-export function halfwayDue(deck: Deck, stats: Pick<DeckStats, 'nonland' | 'avgMv'>): boolean {
+export function halfwayDue(deck: Deck, stats: Pick<DeckStats, 'nonland' | 'avgMv' | 'pickedLands'>): boolean {
   const H = tuning.halfway;
   if (!H.on || deck.halfwayCheck || deck.mode !== 'build') return false;
   const { spells, slots } = spellProgress(deck, stats);

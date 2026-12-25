@@ -151,6 +151,7 @@ export interface Deck {
   budgetCard?: number; // in settings.currency
   budgetDeck?: number; // in settings.currency
   budgetSkipCommander?: boolean; // commander(s) don't count toward the deck budget (many budget challenges)
+  landTarget?: number; // lands you want in this deck; left out = the suggested number (engine/stats.ts landTarget)
   theme: string;
   cards: DeckCard[];
   /** Printings you chose, by card name (data/printings.ts): that card's picture, price and export line in this deck. */
