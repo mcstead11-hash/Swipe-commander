@@ -59,8 +59,10 @@ const BrowseScreen = lazyNamed(loadPublic, 'BrowseScreen');
 const UserScreen = lazyNamed(loadPublic, 'UserScreen');
 const loadFree = () => import('./FreeSwipe');
 const FreeSwipeScreen = lazyNamed(loadFree, 'FreeSwipeScreen');
+const loadLists = () => import('./Lists');
+const ListsScreen = lazyNamed(loadLists, 'ListsScreen');
 
-type Screen = 'home' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared' | 'browse' | 'user' | 'free';
+type Screen = 'home' | 'lists' | 'new' | 'upgrade' | 'deck' | 'direction' | 'challenge' | 'profile' | 'feedback' | 'shared' | 'browse' | 'user' | 'free';
 type Tab = 'swipe' | 'stats' | 'lands' | 'deck' | 'overview';
 
 /** Card sources failed while opening a deck: say so and offer a retry, instead of a quietly thin feed. */
@@ -151,7 +153,7 @@ export function App() {
   // screen, "start again" clears its saved draft so it reopens at the goal box.
   const [saveOk, setSaveOk] = useState(true);
   useEffect(() => onSave(setSaveOk), []);
-  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal, loadFree]), []);
+  useEffect(() => warmScreens([loadShare, loadPublic, loadStats, loadUpgrade, loadChallenge, loadProfile, loadCut, loadFinish, loadIntro, loadReveal, loadFree, loadLists]), []);
   // Each screen starts at the top, so a deck opened from far down the Home list isn't left scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [screen]);
   useEffect(() => keepPagePinned(), []);
@@ -190,6 +192,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [showCmdr, setShowCmdr] = useState(false);
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
   const [preset, setPreset] = useState<NewDeckPreset>();
+  const [listId, setListId] = useState<string>(); // the list open on Lists
+  const [freeStart, setFreeStart] = useState<{ q?: string; list: boolean }>(); // Free Swipe opened from a list
   const openFeedback = () => { setFeedbackFrom(screen); setScreen('feedback'); };
   // Chosen printings show on the open deck's own screens only. Set while rendering, so every card below reads the right deck.
   setPrintDeck(screen === 'deck' || screen === 'direction' ? deck : undefined);
@@ -305,7 +309,12 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
 
   // Free Swipe: a swipe screen, so no Feedback button (menu screens only).
   if (screen === 'free')
-    return <Lazy><FreeSwipeScreen onHome={() => setScreen('home')} /></Lazy>;
+    return <Lazy><FreeSwipeScreen start={freeStart?.q} onHome={() => { setFreeStart(undefined); setScreen('home'); }} onList={freeStart?.list ? () => { setFreeStart(undefined); setScreen('lists'); } : undefined} /></Lazy>;
+
+  if (screen === 'lists')
+    return <>{fab}<Lazy><ListsScreen open={listId} onOpen={setListId} onHome={() => { setListId(undefined); setScreen('home'); }}
+      onBuild={(commander, list) => { setPreset({ commanders: [commander], list }); setScreen('new'); }}
+      onSwipe={(list, commanders) => { updateSettingsFn({ freeTarget: { deckId: '', board: 'main', listId: list } }); setFreeStart({ q: commanders ? 'is:commander' : undefined, list: true }); setScreen('free'); }} /></Lazy></>;
 
   if (screen === 'challenge')
     return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { setTab('swipe'); setScreen('direction'); }} /></Lazy>;
@@ -320,7 +329,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { setTab('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onFree={() => setScreen('free')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={(id, finished, to) => { setTab(to ?? (finished ? 'deck' : 'swipe')); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
+    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={(id, finished, to) => { setTab(to ?? (finished ? 'deck' : 'swipe')); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
 
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (

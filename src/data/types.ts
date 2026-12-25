@@ -116,6 +116,7 @@ export interface CardPackage {
   name: string;
   cards: string[];
   updatedAt: number;
+  list?: boolean; // a loose list (engine/lists.ts) rather than a package
 }
 
 /** The idea behind a deck: cards picked in the direction rounds plus the mechanics inferred from them. */
@@ -290,7 +291,7 @@ export interface Settings {
   newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
   freeSaved?: string[]; // Free Swipe's saved cards, newest first (ui/FreeSwipe.tsx), waiting to be sent to a deck
-  freeTarget?: { deckId: string; board: Board }; // Free Swipe right swipes go straight into this deck (or its Maybe pile); unset = Saved
+  freeTarget?: { deckId: string; board: Board; listId?: string }; // Free Swipe right swipes go straight into this deck (or its Maybe pile), or this list; unset = Saved
   freeLast?: { q: string; colors: Color[]; order?: string; dir?: string }; // Free Swipe's last search, to pick up where you left off
 }
 

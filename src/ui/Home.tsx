@@ -14,6 +14,7 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { pickFor } from '../data/printings';
 import { GetStarted } from './GetStarted';
+import { listsOf } from '../engine/lists';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
 import { checkHome } from '../state/returns';
@@ -55,8 +56,9 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
-  const { decks, deleteDeck, settings } = useStore();
+export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onLists?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
+  const { decks, deleteDeck, settings, packages } = useStore();
+  const lists = listsOf(packages).length;
   const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
@@ -146,6 +148,7 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
       {onFree && (
         <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>
       )}
+      {onLists && <button className="hm-browse" onClick={onLists}><Icon name="list" size={18} /><span>Lists</span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} /></button>}
       {onBrowse && <button className="hm-browse" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
 
       {signedOut && syncHint && decks.length > 0 && (

@@ -5,6 +5,7 @@ import { SITE_INFO } from '../engine/importExport';
 import { CollectionImport } from './CollectionImport';
 import { Icon } from './Icons';
 import { DeckImport } from './Setup';
+import { bundlesOf } from '../engine/lists';
 import { PackagesPanel } from './Packages';
 import { RulesPanel } from './Rules';
 import { AccountCard, DeleteAccount } from './Account';
@@ -64,7 +65,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
       {head(MINE, 'profile')}
       <div className="panel">
         {row('favorites', 'Favorite Decks', plural(favorites.length, 'deck'))}
-        {row('packages', 'My Packages', plural(packages.length, 'package'))}
+        {row('packages', 'My Packages', plural(bundlesOf(packages).length, 'package'))}
         {row('collection', 'Collection', plural(settings.collection.length, 'card'))}
       </div>
     </div>

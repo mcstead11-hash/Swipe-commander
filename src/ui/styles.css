@@ -2012,3 +2012,21 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .rule-row .toggle { flex: 1; min-width: 0; align-items: flex-start; }
 .rule-row.off b { opacity: .55; }
 .rule-row .link { flex: none; }
+
+/* Lists (ui/Lists.tsx, ui/ListPicker.tsx) */
+.lists .hm-rows { margin: 8px 0 12px; }
+.lists .hm-rows li { flex-wrap: nowrap; padding-right: 12px; }
+.lists .hm-rows .icon { color: var(--muted); flex: none; }
+.list-open { padding: 0; background: none; border: 0; color: inherit; text-align: left; }
+.list-new { display: flex; gap: 8px; margin: 10px 0; }
+.list-new .input { flex: 1; min-width: 0; }
+.list-name { font-family: var(--display); font-weight: 700; font-size: 20px; margin-bottom: 10px; }
+.list-show { margin: 12px 0 0; }
+.list-foot { gap: 8px; margin-top: 16px; }
+.list-picks li { padding: 0; }
+.list-picks li > button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.list-picks .sr-name { flex: 1; min-width: 0; }
+.list-check { flex: none; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.list-check.on { background: var(--gold); color: var(--accent-ink); box-shadow: none; }
+.picker-lists { gap: 6px; margin-top: 8px; }
+.picker-lists .chip.on { color: var(--accent-ink); }
