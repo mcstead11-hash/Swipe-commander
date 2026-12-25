@@ -1598,7 +1598,9 @@ button.combo-pill:active { transform: scale(.96); }
 .shared-cta .row .btn { flex: 1; }
 .shared-deck .group-head { cursor: default; }
 .shared-card { display: flex; justify-content: center; padding: 8px 0 16px; }
-.shared-card .card-img, .shared-card img { max-width: min(100%, 340px); }
+/* The magnify wrapper sets the size (it would otherwise be as wide as the full picture and run off the screen). */
+.shared-card .zoomable { width: min(100%, 340px, calc((100dvh - 150px) * .717)); }
+.shared-card .card-img { display: block; width: 100%; height: auto; }
 /* Version history (ui/History.tsx) */
 .history { list-style: none; margin: 8px 0 0; padding: 0; }
 .history li { border-bottom: 1px solid var(--line); }
