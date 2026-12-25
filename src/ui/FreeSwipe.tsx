@@ -10,7 +10,9 @@ import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './SwipeView';
 import { ManaCost, ManaSymbol } from './Mana';
 import { Icon } from './Icons';
-import { deckSize } from './Home';
+import { DeckTargets, sentNote } from './SendToDeck';
+import { ListPicker } from './ListPicker';
+import { listsOf, withCards, withoutCards } from '../engine/lists';
 
 /** Plain-word searches to try (tap one). */
 export const FREE_EXAMPLES = ['Blue mana rocks', 'Cheap green removal', 'Black sacrifice outlets', 'Elves', 'Red token makers under $2', 'Instant card draw'];
@@ -19,24 +21,25 @@ const COLOR_NAME: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R
 /** Fetch the next page when this many cards are left. */
 const REFILL_AT = 8;
 
-type Step = { name: string; dir: 'right' | 'left'; into?: { deckId: string; board: Board } };
+type Step = { name: string; dir: 'right' | 'left'; into?: { deckId: string; board: Board }; listId?: string };
 type Run = { q: string; colors: Color[]; order?: string; dir?: string };
 const SORT_NAME: Record<string, string> = { name: 'name', cmc: 'mana value', usd: 'price', released: 'release date', rarity: 'rarity', color: 'color', power: 'power', toughness: 'toughness', artist: 'artist' };
 
 /**
  * Free Swipe: swipe through any search without a deck. Right saves a card, left skips it. Saved cards
- * wait in Saved until you send them to a deck or its Maybe pile.
+ * wait in Saved until you send them to a deck or its Maybe pile. Right swipes can also go straight to a deck or a list.
+ * `start`: a search to open on (from a list's Swipe button) instead of the Advanced Search form.
  */
-export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
+export function FreeSwipeScreen({ onHome, onList, start }: { onHome: () => void; onList?: () => void; start?: string }) {
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
   const saved = settings.freeSaved || [];
-  const [text, setText] = useState(settings.freeLast?.q || '');
-  const [colors, setColors] = useState<Color[]>(settings.freeLast?.colors || []);
-  const [run, setRun] = useState<Run | undefined>(settings.freeLast);
+  const [text, setText] = useState(start ?? settings.freeLast?.q ?? '');
+  const [colors, setColors] = useState<Color[]>(start ? [] : settings.freeLast?.colors || []);
+  const [run, setRun] = useState<Run | undefined>(start ? { q: start, colors: [] } : settings.freeLast);
   // Opens on Advanced Search, like Scryfall's page (Matt 2026-12-16); a search swaps it for the cards.
-  const [adv, setAdv] = useState(true);
-  const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: (settings.freeLast?.colors || []).map((c) => c.toLowerCase()) }));
+  const [adv, setAdv] = useState(!start);
+  const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: colors.map((c) => c.toLowerCase()) }));
   const [cards, setCards] = useState<Card[]>([]);
   const [i, setI] = useState(0);
   const [found, setFound] = useState<{ total: number; more: boolean; page: number; error?: string; warning?: string }>();
@@ -50,12 +53,18 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
   const takeBack = useStore((s) => s.takeBack);
   const [toast, setToast] = useState('');
   const target = settings.freeTarget;
-  const targetDeck = target ? decks.find((d) => d.id === target.deckId) : undefined;
+  const packages = useStore((s) => s.packages);
+  const savePackage = useStore((s) => s.savePackage);
+  const lists = useMemo(() => listsOf(packages), [packages]);
+  const targetList = target?.listId ? lists.find((l) => l.id === target.listId) : undefined;
+  const listNow = (id: string) => useStore.getState().packages.find((l) => l.id === id);
+  const targetDeck = target && !target.listId ? decks.find((d) => d.id === target.deckId) : undefined;
   const deckList = useMemo(() => [...decks].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)), [decks]);
   const addWord = targetDeck ? 'Add' : 'Save';
   /** Pick where right swipes go. A deck also sets the color row to its colors, so only cards that fit show up. */
   const pickTarget = (deckId: string, board: Board = target?.board || 'main') => {
     if (!deckId) return updateSettings({ freeTarget: undefined });
+    if (deckId.startsWith('list:')) return updateSettings({ freeTarget: { deckId: '', board: 'main', listId: deckId.slice(5) } });
     updateSettings({ freeTarget: { deckId, board } });
     const d = decks.find((x) => x.id === deckId);
     if (!d || deckId === target?.deckId) return;
@@ -79,7 +88,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     if (g !== gen.current) return;
     setBusy(false);
     setFound({ total: r.total, more: !!r.more, page, error: r.error, warning: r.warning });
-    const have = new Set(useStore.getState().settings.freeSaved || []);
+    const have = new Set([...(useStore.getState().settings.freeSaved || []), ...((targetList && listNow(targetList.id)?.cards) || [])]);
     setCards((prev) => {
       const seen = new Set(prev.map((c) => c.name));
       return [...prev, ...r.cards.filter((c) => !ruleHides(c, targetDeck) && !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
@@ -119,6 +128,12 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     const name = cur.name;
     setI((x) => x + 1);
     if (dir === 'left') { setSteps((s) => [...s, { name, dir }]); return; }
+    if (targetList) {
+      const l = listNow(targetList.id);
+      if (l && !l.cards.includes(name)) { savePackage({ ...l, cards: withCards(l.cards, [name]) }); setSteps((s) => [...s, { name, dir, listId: l.id }]); }
+      else setSteps((s) => [...s, { name, dir: 'left' }]); // already on it: undo has nothing to take off
+      return;
+    }
     if (!targetDeck || !target) { save(name); setSteps((s) => [...s, { name, dir }]); return; }
     // Straight into the picked deck. A card that can't go in (off-color, not Pauper-legal) is saved instead.
     const into = { deckId: target.deckId, board: target.board };
@@ -134,6 +149,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     const last = steps[steps.length - 1];
     if (!last) return;
     if (last.dir === 'right' && last.into) takeBack(last.into.deckId, last.name, last.into.board);
+    else if (last.listId) { const l = listNow(last.listId); if (l) savePackage({ ...l, cards: withoutCards(l.cards, [last.name]) }); }
     else if (last.dir === 'right') updateSettings({ freeSaved: (useStore.getState().settings.freeSaved || []).filter((n) => n !== last.name) });
     setToast('');
     setSteps((s) => s.slice(0, -1));
@@ -154,9 +170,13 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
       <header className="topbar">
         <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home"><Icon name="home" /></button>
         <div className="title"><span className="deck-name">Free Swipe</span></div>
-        <button className="free-saved-btn" onClick={() => setSavedOpen(true)} aria-label={`Saved cards: ${saved.length}`}>
-          Saved <b>{saved.length}</b>
-        </button>
+        {onList && targetList ? (
+          <button className="free-saved-btn" onClick={onList} aria-label={`Back to ${targetList.name}: ${targetList.cards.length} cards`}>List <b>{targetList.cards.length}</b></button>
+        ) : (
+          <button className="free-saved-btn" onClick={() => setSavedOpen(true)} aria-label={`Saved cards: ${saved.length}`}>
+            Saved <b>{saved.length}</b>
+          </button>
+        )}
       </header>
       <main className="content">
         <div className="swipe-view">
@@ -177,9 +197,10 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
           </div>
           <div className="free-target">
             <label className="muted small" htmlFor="free-target">Swipe Right To</label>
-            <select id="free-target" className="input" value={targetDeck ? targetDeck.id : ''} onChange={(e) => pickTarget(e.target.value)}>
+            <select id="free-target" className="input" value={targetList ? `list:${targetList.id}` : targetDeck ? targetDeck.id : ''} onChange={(e) => pickTarget(e.target.value)}>
               <option value="">Saved</option>
-              {deckList.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              {lists.length > 0 && <optgroup label="Lists">{lists.map((l) => <option key={l.id} value={`list:${l.id}`}>{l.name}</option>)}</optgroup>}
+              {deckList.length > 0 && <optgroup label="Decks">{deckList.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
             </select>
             {targetDeck && (
               <select className="input" value={target!.board} onChange={(e) => pickTarget(targetDeck.id, e.target.value as Board)} aria-label="Deck or Maybe pile">
@@ -228,7 +249,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
               <div className="swipe-buttons">
                 <Cap label="Skip"><button className="round" {...skipPress} aria-label="Skip" disabled={!cur}>✕</button></Cap>
                 <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo last swipe" disabled={!steps.length}>↺</button></Cap>
-                <Cap label={addWord}><button className="round yes" {...savePress} aria-label={targetDeck ? `Add to ${targetDeck.name}` : 'Save'} disabled={!cur}>✓</button></Cap>
+                <Cap label={addWord}><button className="round yes" {...savePress} aria-label={targetDeck ? `Add to ${targetDeck.name}` : targetList ? `Save to ${targetList.name}` : 'Save'} disabled={!cur}>✓</button></Cap>
               </div>
               <KeyHint maybe={false} right={addWord} />
             </>
@@ -255,21 +276,19 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
 /** Saved cards: remove any, or send them all to a deck or its Maybe pile. */
 export function SavedSheet({ onClose }: { onClose: () => void }) {
   const saved = useStore((s) => s.settings.freeSaved || []);
-  const decks = useStore((s) => s.decks);
   const updateSettings = useStore((s) => s.updateSettings);
   const sendCards = useStore((s) => s.sendCards);
   const [picking, setPicking] = useState(false);
-  const [board, setBoard] = useState<Board>('main');
+  const [listing, setListing] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState<Card>();
-  const list = useMemo(() => [...decks].sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)), [decks]);
   const setSaved = (names: string[]) => updateSettings({ freeSaved: names });
   // Saved cards from an earlier visit: look them up so their mana costs show and a tap opens them.
   const [, loaded] = useState(0);
   useEffect(() => { if (saved.some((n) => !cached(n))) void getCards(saved).then(() => loaded((x) => x + 1)); }, [saved.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = async (d: Deck) => {
+  const send = async (d: Deck, board: Board) => {
     setBusy(true);
     const r = await sendCards(d.id, saved, board);
     setBusy(false);
@@ -284,20 +303,7 @@ export function SavedSheet({ onClose }: { onClose: () => void }) {
       {note && <div className="free-note" role="status">{note}</div>}
       {picking ? (
         <>
-          <div className="row free-board" role="radiogroup" aria-label="Where they go">
-            <button className={'chip' + (board === 'main' ? ' on' : '')} role="radio" aria-checked={board === 'main'} onClick={() => setBoard('main')}>Deck</button>
-            <button className={'chip' + (board === 'maybe' ? ' on' : '')} role="radio" aria-checked={board === 'maybe'} onClick={() => setBoard('maybe')}>Maybe Pile</button>
-          </div>
-          {list.length ? (
-            <ul className="list free-decks">
-              {list.map((d) => (
-                <li key={d.id} onClick={() => !busy && void send(d)}>
-                  <span className="sr-name">{d.name}</span>
-                  <span className="muted small">{deckSize(d)}/100</span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="muted">No decks yet. Start one from Home, then send these to it.</p>}
+          <DeckTargets busy={busy} onPick={(d, board) => void send(d, board)} />
           <button className="btn ghost" onClick={() => setPicking(false)}>Back</button>
         </>
       ) : saved.length ? (
@@ -315,21 +321,14 @@ export function SavedSheet({ onClose }: { onClose: () => void }) {
             })}
           </ul>
           <button className="btn" onClick={() => { setNote(''); setPicking(true); }}>Send to a Deck</button>
+          <button className="btn ghost" onClick={() => { setNote(''); setListing(true); }}>Move to a List</button>
           <button className="btn ghost" onClick={() => { if (confirm('Clear all saved cards?')) setSaved([]); }}>Clear All</button>
         </>
       ) : (
         <p className="muted">Nothing saved yet. Swipe right on a card to save it.</p>
       )}
+      {listing && <ListPicker names={saved} onClose={() => setListing(false)} onMoved={(l) => { setNote(`Moved ${saved.length} to ${l}.`); setSaved([]); setListing(false); }} />}
       {zoom && <Sheet onClose={() => setZoom(undefined)}><CardDetails card={zoom} /></Sheet>}
     </Sheet>
   );
-}
-
-/** What Send to a Deck did, in one line. */
-export function sentNote(deck: string, board: Board, added: number, offColor: number, had: number): string {
-  const where = board === 'maybe' ? `${deck}'s Maybe pile` : deck;
-  const bits = [added ? `Added ${added} to ${where}.` : `Nothing new for ${where}.`];
-  if (offColor) bits.push(`${offColor} ${offColor === 1 ? "isn't" : "aren't"} in its colors, so ${offColor === 1 ? 'it stays' : 'they stay'} saved.`);
-  if (had) bits.push(`${had} ${had === 1 ? 'was' : 'were'} already there.`);
-  return bits.join(' ');
 }

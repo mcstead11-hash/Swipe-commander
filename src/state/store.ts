@@ -119,7 +119,8 @@ interface Actions {
   removeFavorite(id: string): Promise<void>;
   updateSettings(patch: Partial<Settings>): void;
   replaceAll(p: Partial<Persisted>): void;
-  savePackage(p: { id?: string; name: string; cards: string[] }): void;
+  /** `list`: a loose list (engine/lists.ts) instead of a package. The newest change goes first. */
+  savePackage(p: { id?: string; name: string; cards: string[]; list?: boolean }): void;
   deletePackage(id: string): void;
   applyPackage(pkgName: string, names: string[]): Promise<void>;
   applyFinish(adds: { name: string; qty: number }[], cuts?: string[]): void;
@@ -858,7 +859,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     savePackage(p) {
-      const pkg: CardPackage = { id: p.id || uid(), name: p.name.trim() || 'Untitled package', cards: [...new Set(p.cards)], updatedAt: Date.now() };
+      const pkg: CardPackage = { id: p.id || uid(), name: p.name.trim() || (p.list ? 'Untitled list' : 'Untitled package'), cards: [...new Set(p.cards)], updatedAt: Date.now(), ...(p.list ? { list: true } : {}) };
       const rest = get().packages.filter((x) => x.id !== pkg.id);
       set({ packages: [pkg, ...rest] });
       persist();

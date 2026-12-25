@@ -11,6 +11,7 @@ import { definingThemes, themeLabel } from '../engine/themes';
 import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
 import type { Side } from '../engine/themeBalance';
 import { useStore } from '../state/store';
+import { listsOf } from '../engine/lists';
 import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
 import { canPick, printLabel, shownPick } from '../data/printings';
@@ -90,6 +91,20 @@ function OwnedNote({ name }: { name: string }) {
 
 const PrintPicker = lazyNamed(() => import('./PrintPicker'), 'PrintPicker');
 
+const ListPicker = lazyNamed(() => import('./ListPicker'), 'ListPicker');
+
+/** Any card, anywhere: keep it on one of your lists. */
+function SaveToList({ name }: { name: string }) {
+  const [open, setOpen] = useState(false);
+  const on = useStore((s) => listsOf(s.packages).filter((l) => l.cards.includes(name)).length);
+  return (
+    <>
+      <button className="btn ghost" onClick={() => setOpen(true)}>{on ? `✓ On ${on === 1 ? 'a List' : `${on} Lists`}` : 'Save to a List'}</button>
+      {open && <Lazy quiet><ListPicker names={[name]} onClose={() => setOpen(false)} /></Lazy>}
+    </>
+  );
+}
+
 /** For cards in the open deck: which printing it shows, and a button to choose another. */
 function PrintingLine({ card }: { card: Card }) {
   const [open, setOpen] = useState(false);
@@ -165,6 +180,7 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
       )}
       <div className="sheet-actions">
         {actions}
+        <SaveToList name={raw.name} />
         {card.scryfallUri && <a className="btn ghost" href={card.scryfallUri} target="_blank" rel="noreferrer">Scryfall</a>}
       </div>
     </div>

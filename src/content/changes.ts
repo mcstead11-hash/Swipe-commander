@@ -7,8 +7,10 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-25', date: 'December 25, 2026', title: 'Your Own Rules',
+    id: '2026-12-25', date: 'December 25, 2026', title: 'Lists and Your Own Rules',
     items: [
+      'Lists on Home: keep commanders to try or cards you like, no deck needed. Tap Save to a List on any card, or swipe to fill one.',
+      'Start a deck from a list: tap a commander and Build a Deck, or pick it on the New Deck screen. Send the other cards to any deck.',
       'Tell SwipeForge what you never want to see. In Profile > My Rules, type it in plain words, like never show original dual lands or no cards over $20. It covers every deck.',
       'A rule can be for some decks only: name a color, bracket, commander or theme, like no counterspells in my blue decks.',
       'Rules can also show more or less of something, like more Dragons or fewer counterspells. You see which cards a rule means before you add it.',

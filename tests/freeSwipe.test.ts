@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { plainToScryfall, colorScope, saveCard, placeCards, advancedQuery, advancedSearch, emptyAdvanced } from '../src/engine/freeSwipe';
-import { sentNote } from '../src/ui/FreeSwipe';
+import { sentNote } from '../src/ui/SendToDeck';
 import { HELP } from '../src/content/help';
 import { CHANGES } from '../src/content/changes';
 import { card, deck } from './fixtures';

@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import type { CardPackage, Deck } from '../data/types';
 import { cached, getCards, isBasic } from '../data/cards';
 import { parseText } from '../engine/importExport';
+import { bundlesOf, listsOf } from '../engine/lists';
 import { planPackage, type PackagePlan } from '../engine/packages';
 import { deckStats, bracketStatus, bracketFlags } from '../engine/stats';
 import { Sheet } from './Sheets';
@@ -49,7 +50,7 @@ export function PackagesPanel() {
   return (
     <div className="panel">
       <p className="muted small">Card bundles, like a ramp core, added in one tap from the Deck tab.</p>
-      {packages.map((p) => (
+      {bundlesOf(packages).map((p) => (
         <button key={p.id} className="fav" onClick={() => setEditing(p)}>
           <span>{p.name}</span><span className="muted small">{p.cards.length} cards ›</span>
         </button>
@@ -63,7 +64,9 @@ export function PackagesPanel() {
 /** Deck tab: pick a package, preview what fits, add it. */
 export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
   const { deck } = useStats();
-  const { packages, identity, applyPackage, combos } = useStore();
+  const { packages: all, identity, applyPackage, combos } = useStore();
+  // Lists can go in too, after the packages; empty ones have nothing to add.
+  const packages = useMemo(() => [...bundlesOf(all), ...listsOf(all).filter((l) => l.cards.length)], [all]);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [editor, setEditor] = useState<'new' | 'fromDeck' | null>(null);
@@ -82,7 +85,7 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
   const status = bracketStatus(deck, stats, combos.included);
 
   return (
-    <Sheet onClose={onClose} title="Add a package">
+    <Sheet onClose={onClose} title="Add a Package or List">
       {!ready && <div className="muted small">Loading cards…</div>}
       {done && <div className="flag-box ok-box">{done}</div>}
       {packages.map((p) => {
@@ -91,7 +94,7 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
         return (
           <div key={p.id} className="pkg">
             <button className="pkg-head" onClick={() => setOpen(isOpen ? null : p.id)}>
-              <b>{p.name}</b>
+              <b>{p.name}{p.list && <span className="muted small"> · List</span>}</b>
               <span className="muted small">
                 {plan ? `${plan.add.length} fit · ${plan.inDeck.length} already in · ${plan.offColor.length} off-color` : `${p.cards.length} cards`}
               </span>
