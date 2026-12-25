@@ -4,10 +4,12 @@ import { App } from './ui/App';
 import { ForgeEmbers } from './ui/ForgeEmbers';
 import './ui/styles.css';
 import { startUpdateChecks } from './update';
+import { startRules } from './state/rules';
 import { noteError } from './engine/feedback';
 import { reportError } from './engine/errorLog';
 
 startUpdateChecks();
+startRules(); // your own rules for every deck (state/rules.ts)
 // Remember the last few errors so a bug report can include them (engine/feedback.ts).
 // They also go to the error log (engine/errorLog.ts), sent once there's an account (guest or real).
 window.addEventListener('error', (e) => { noteError(e.error ?? e.message); reportError('error', e.error ?? e.message); });

@@ -27,6 +27,7 @@ import { balanceBoost } from './themeBalance';
 import { bigRampSignal, bigManaWords } from './ramp';
 import { conditionalRoles, roleWeight } from './reliable';
 import { rejectSteps, rejectCount } from './rejected';
+import { ruleHides, ruleLean } from './rules';
 
 export interface Scored {
   card: Card;
@@ -306,6 +307,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     const why = companionBlock(card, deck.companion, others);
     if (why) return 'companion';
   }
+  if (ruleHides(card)) return 'your rule'; // Profile > My Rules (engine/rules.ts)
   if (bracketHides(card, deck)) return 'bracket'; // fast-mana Game Changers at 1-3 (engine/power.ts)
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
   return overBudget(card, deck, stats, credit, credit > 0);
@@ -467,6 +469,9 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${themeNames(hits, card, 1)[0] ?? featureLabel(hits[0])}`); }
   }
 
+  // Your own Show More / Show Less rules.
+  const lean = ruleLean(card);
+  if (lean) { signals.rule = lean; full && reasons.push(lean > 0 ? 'You asked for more of these' : 'You asked for fewer of these'); }
   // You've said no to it in other decks too: a little lower for each one (never hidden).
   const rej = rejectSteps(ctx.settings, card.name);
   if (rej) { signals.rejected = rej; full && reasons.push(`You've passed on it in ${rejectCount(ctx.settings.rejected?.[card.name])} decks`); }

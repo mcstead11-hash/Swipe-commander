@@ -7,6 +7,13 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-25', date: 'December 25, 2026', title: 'Your Own Rules',
+    items: [
+      'Tell SwipeForge what you never want to see. In Profile > My Rules, type it in plain words, like never show original dual lands or no cards over $20. It covers every deck.',
+      'Rules can also show more or less of something, like more Dragons or fewer counterspells. You see which cards a rule means before you add it.',
+    ],
+  },
+  {
     id: '2026-12-24', date: 'December 24, 2026', title: 'Finished Decks Go in Browse',
     items: [
       'Feeds for one role, like Mass Interaction or Removal on Stats, no longer run out early: they load fully each time you open a deck and keep finding more.',
