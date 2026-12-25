@@ -15,8 +15,8 @@ vi.mock('../src/state/account', () => ({
 vi.mock('../src/ui/Share', () => ({ shareThemes: () => ['Tokens'] }));
 vi.mock('../src/data/cards', async (orig) => ({ ...(await orig<object>()), getCards: async () => new Map() }));
 
-const { builtHere, publishesOnFinish, setWaiting, showsPrivate, waitingDecks } = await import('../src/engine/autoPublish');
-const { runWaiting, setPrivate } = await import('../src/ui/autoPublish');
+const { builtHere, publishesOnFinish, setWaiting, headedToBrowse, waitingDecks } = await import('../src/engine/autoPublish');
+const { publishAll, runWaiting, setPrivate } = await import('../src/ui/autoPublish');
 const { useStore } = await import('../src/state/store');
 
 const main = (qty: number, addedBy: DeckCard['addedBy'], name = addedBy as string): DeckCard => ({ name, qty, board: 'main', addedBy });
@@ -40,11 +40,14 @@ describe('which decks publish', () => {
     expect(publishesOnFinish(done({ private: true }))).toBe(false);
     expect(publishesOnFinish(done({ published: true }))).toBe(false);
   });
-  it('the Private switch tells the truth about decks finished before this', () => {
-    expect(showsPrivate(done(), 100)).toBe(true);
-    expect(showsPrivate(done(), 60)).toBe(false);
-    expect(showsPrivate(done({ published: true }), 100)).toBe(false);
-    expect(showsPrivate(done({ revealSeen: 1 }), 100, true)).toBe(false);
+  it('decks head to Browse by default; ones already finished, imported or private do not', () => {
+    expect(headedToBrowse(done(), 60)).toBe(true);
+    expect(headedToBrowse(done({ private: true }), 60)).toBe(false);
+    expect(headedToBrowse(done(), 100)).toBe(false);
+    expect(headedToBrowse(done({ revealSeen: 1 }), 100)).toBe(false);
+    expect(headedToBrowse(done({ revealSeen: 1 }), 100, true)).toBe(true);
+    expect(headedToBrowse(done({ mode: 'upgrade' }), 60)).toBe(false);
+    expect(headedToBrowse(done({ cards: [main(60, 'import')] }), 61)).toBe(false);
   });
 });
 
@@ -82,6 +85,11 @@ describe('publishing', () => {
     expect(cur()?.private).toBeFalsy();
     failing = false; await setPrivate(cur()!, true);
     expect(cur()?.published).toBeFalsy();
+  });
+  it('Publish All sends every finished deck, except Private and unfinished ones', async () => {
+    useStore.setState({ decks: [done(), done({ id: 'd2', cards: [main(99, 'import')], mode: 'upgrade' }), done({ id: 'd3', private: true }), done({ id: 'd4', cards: [main(50, 'swipe')] })] });
+    await publishAll();
+    expect(useStore.getState().decks.filter((d) => d.published).map((d) => d.id)).toEqual(['d1', 'd2']);
   });
   it('a deleted deck leaves Browse', async () => {
     useStore.setState({ decks: [done({ published: true, shareId: 'abcDEF12' })] });

@@ -22,9 +22,9 @@ export function builtHere(deck: Pick<Deck, 'cards'>): boolean {
 export const publishesOnFinish = (deck: Deck): boolean =>
   accounts.publicDecks && accounts.autoPublish && !deck.private && !deck.published && builtHere(deck);
 
-/** What the Private switch shows: on whenever the deck isn't in Browse and isn't on its way there. */
-export const showsPrivate = (deck: Deck, size: number, waiting = false): boolean =>
-  !deck.published && !waiting && (!!deck.revealSeen || size >= 100 || !publishesOnFinish(deck));
+/** On its way to Browse without its owner doing anything: waiting to be sent, or it will be once finished. */
+export const headedToBrowse = (deck: Deck, size: number, waiting = false): boolean =>
+  !deck.private && !deck.published && (waiting || (deck.mode === 'build' && !deck.revealSeen && size < 100 && publishesOnFinish(deck)));
 
 /* ---------- waiting list: on this device only, so another device can't act on an old copy ---------- */
 
