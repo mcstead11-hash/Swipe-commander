@@ -13,7 +13,7 @@ export const CHANGES: Release[] = [
       'Challenge no longer rolls the obvious pairing: a commander never lands with its most popular theme. You can still drag to it.',
       'Accept a Challenge and go straight to picking cards. The wheel already chose the theme.',
       'Skipping a lot late in a build? You\'re offered Finish My Deck, once.',
-      'Your Style on Home: finish 3 decks and see what they have in common, like heavy on ramp or light on draw, the themes you return to and the cards you keep picking.',
+      'Your Style on Home: finish 3 decks and see what they have in common, like heavy on ramp or light on draw, the themes you return to, the cards you keep picking and which deck is the odd one out.',
       'See the feed learn: now and then a short note under the deck name says what your swipes changed. Tap it for the reason, or turn notes off in Profile.',
       'Bigger cards on the swipe screen. Spice is now the pepper at the top, and your budget sits beside the card count.',
       'Played a game with a finished deck? Tap How Did It Play? on its Deck tab, mark the cards that felt dead or carried, and swipe in replacements. Stats remembers every game.',

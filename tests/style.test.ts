@@ -51,10 +51,13 @@ describe('habits', () => {
     expect(by.wipe.label).toBe('Heavy on Mass Interaction');
     expect(by.wipe.mine).toBe(9);
     expect(by.wipe.per).toHaveLength(3);
+    expect(by.wipe.say).toBe('Mass interaction pieces per deck');
+    expect(by.wipe.cards[0]).toMatchObject({ decks: 3, card: { name: expect.stringMatching(/^Wipe/) } });
     expect(by.ramp.label).toBe('Light on Ramp');
     expect(by.draw).toBeUndefined(); // 10 is typical
     expect(by.lands).toBeUndefined();
     expect(by.counter).toBeUndefined(); // not blue
+    expect(by.protection).toBeUndefined(); // the app itself only aims for one
     expect(s.average.some((r) => r.key === 'counter')).toBe(false);
     expect(s.headline).toMatch(/mass interaction/);
   });
@@ -75,10 +78,27 @@ describe('habits', () => {
     expect(names).not.toContain('Sol Ring');
     expect(names).not.toContain('Plains');
   });
+  it('says what the mana value number is', () => {
+    const big = make(50, 'Titan', { typeLine: 'Creature — Giant', mv: 6 });
+    seedCards(big);
+    const s = buildStyle(['a', 'b', 'c'].map((id) => build(id, big)));
+    const t = s.traits.find((x) => x.key === 'mv')!;
+    expect(t.label).toBe('Expensive Spells');
+    expect(t.say).toMatch(/^Your average spell costs \d\.\d mana\. Typical is 3\.\d\.$/);
+    expect(t.cards[0].card.mv).toBe(6);
+    expect(s.curve.mine[6]).toBe(50);
+  });
+  it('points out the deck that breaks the pattern, and stays quiet when none does', () => {
+    const same = [...draw, ...wipes.slice(0, 4)];
+    const s = buildStyle([build('a', same), build('b', same), build('c', same), build('x', [...draw, ...wipes, ...mdfc])]);
+    expect(s.odd).toMatchObject({ id: 'x', why: '15 sorceries, your others average 4.' });
+    expect(s.most!.id).not.toBe('x');
+    expect(buildStyle(many(3)).odd).toBeUndefined();
+  });
   it('writes the headline', () => {
     expect(styleHeadline([])).toMatch(/^Balanced/);
-    expect(styleHeadline(['light on card draw'])).toBe('Light on card draw.');
-    expect(styleHeadline(['heavy on ramp', 'light on card draw', 'loves MDFCs', 'goes big'])).toBe('Heavy on ramp, light on card draw and loves MDFCs.');
-    expect(styleHeadline(['heavy on ramp', 'light on card draw', 'heavy on removal'])).toBe('Heavy on ramp and removal, light on card draw.');
+    expect(styleHeadline(['go light on card draw'])).toBe('You go light on card draw.');
+    expect(styleHeadline(['love artifacts', 'run heavy on recursion', 'play expensive spells', 'x'])).toBe('You love artifacts, run heavy on recursion and play expensive spells.');
+    expect(styleHeadline(['run heavy on ramp', 'go light on card draw', 'run heavy on removal'])).toBe('You run heavy on ramp and removal, go light on card draw.');
   });
 });
