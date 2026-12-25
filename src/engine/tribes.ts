@@ -13,7 +13,7 @@ export const wantsTribe = (goal: string) => /\b(?:tribal|typal|kindred|one creat
 const IRREGULAR: Record<string, string> = { elf: 'Elves', dwarf: 'Dwarves', wolf: 'Wolves', werewolf: 'Werewolves', fungus: 'Fungi', homunculus: 'Homunculi',
   merfolk: 'Merfolk', kithkin: 'Kithkin', moonfolk: 'Moonfolk', sheep: 'Sheep', ox: 'Oxen', mouse: 'Mice', octopus: 'Octopuses', fish: 'Fish', djinn: 'Djinn',
   efreet: 'Efreet', samurai: 'Samurai', ninja: 'Ninjas', azra: 'Azra', aetherborn: 'Aetherborn', phyrexian: 'Phyrexians', faerie: 'Faeries', zombie: 'Zombies', lich: 'Liches',
-  dryad: 'Dryads', man: 'Men' };
+  dryad: 'Dryads', man: 'Men', hero: 'Heroes' };
 
 /** "advisor" -> "Advisors", "elf" -> "Elves", "sphinx" -> "Sphinxes". */
 export function tribePlural(type: string): string {
