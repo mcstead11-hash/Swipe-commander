@@ -18,6 +18,8 @@ import { GetStarted } from './GetStarted';
 import { listsOf } from '../engine/lists';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
+import { useOpenReports } from './Safety';
+import type { BrowseTab } from '../engine/publicDecks';
 import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners): the printing you chose; else Pauper decks show the uncommon one. */
@@ -57,10 +59,11 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onLists?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
+export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onLists?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, deletedNow, undeleteDeck, forgetDeleted, settings, packages } = useStore();
   const lists = listsOf(packages).length;
   const status = useAccount((s) => s.status);
+  const [reports] = useOpenReports(); // moderators only
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
   const closeSignIn = useCallback(() => setSignInOpen(false), []);
@@ -183,7 +186,7 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
         </section>
       )}
 
-      {onBrowse && <button className="hm-browse hm-last" onClick={onBrowse}><Icon name="browse" size={18} /><span>Browse Decks</span><Icon name="chevron" size={16} /></button>}
+      {onBrowse && <button className="hm-browse hm-last" onClick={() => onBrowse(reports ? 'reports' : undefined)}><Icon name="browse" size={18} /><span>Browse Decks</span>{!!reports && <b className="hm-free-count">{reports} {reports === 1 ? 'report' : 'reports'}</b>}<Icon name="chevron" size={16} /></button>}
 
       {reviewing && (
         <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}

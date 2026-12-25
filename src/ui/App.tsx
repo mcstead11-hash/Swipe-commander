@@ -33,7 +33,7 @@ import { revealDue } from '../engine/reveal';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
 import { shareRefOf, withoutShare, siteRoot, shortLink, type ShareRef } from '../engine/share';
-import { publicRefOf, withoutPublic, profileLink, type PublicRef } from '../engine/publicDecks';
+import { publicRefOf, withoutPublic, profileLink, type BrowseTab, type PublicRef } from '../engine/publicDecks';
 import { useReshareOnLeave } from './reshare';
 import { useAutoPublish, useMember } from './autoPublish';
 import { publishesOnFinish, setWaiting } from '../engine/autoPublish';
@@ -205,6 +205,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     setCrumbs(here()); nav.setShare({ id }); url(shortLink(siteRoot(location), id)); setScreen('shared');
   };
   const openUser = (user: string) => { setCrumbs(here()); nav.setPub({ user }); url(profileLink(siteRoot(location), user)); setScreen('user'); };
+  const [browseTab, setBrowseTab] = useState<BrowseTab>('top');
   const openBrowse = () => { setCrumbs(here()); nav.setPub({ browse: '' }); url(siteRoot(location) + '?browse'); setScreen('browse'); };
   const showCrumb = (c: Crumb) => {
     nav.setShare(c.share); nav.setPub(c.pub);
@@ -373,7 +374,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       onCopy={(imported, fork) => { setPreset({ imported, fork }); setScreen('upgrade'); }} /></Lazy>;
 
   if (screen === 'browse')
-    return <Lazy><BrowseScreen initial={nav.pub && 'browse' in nav.pub ? nav.pub.browse : ''} onHome={() => setScreen('home')} onOpen={openShared} /></Lazy>;
+    return <Lazy><BrowseScreen initial={nav.pub && 'browse' in nav.pub ? nav.pub.browse : ''} tab={browseTab} onTab={setBrowseTab} onHome={() => setScreen('home')} onOpen={openShared} onUser={openUser} /></Lazy>;
 
   if (screen === 'user' && nav.pub && 'user' in nav.pub)
     return <Lazy><UserScreen username={nav.pub.user} onHome={() => setScreen('home')} onOpen={openShared} /></Lazy>;
@@ -405,7 +406,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { enter('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? openBrowse : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={(id, finished, to) => { enter(to ?? (finished ? 'deck' : 'swipe')); setRedo(false); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
+    return <>{fab}<Home onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={(id, finished, to) => { enter(to ?? (finished ? 'deck' : 'swipe')); setRedo(false); const d = useStore.getState().decks.find((x) => x.id === id); openDeck(id); setScreen(d?.directionDraft ? 'direction' : 'deck'); }} /></>;
 
   const feedTab = tab === 'swipe' && !cutting && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];

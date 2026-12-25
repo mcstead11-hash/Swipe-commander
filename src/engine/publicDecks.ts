@@ -34,24 +34,30 @@ export interface DeckMeta {
   liked: boolean;
   by?: string;
   avatar?: string;
+  /** The server takes reports and blocks (engine/safety.ts). */
+  safety: boolean;
+  blocked: boolean;
+  /** You're a moderator, and whether this deck is taken down (only moderators are told). */
+  mod: boolean;
+  down: boolean;
 }
 
 /** My own share of one deck (my_share). */
-export interface MyShare { id: string; listed: boolean; primer?: string; likes: number; views: number; forks: number }
+export interface MyShare { id: string; listed: boolean; primer?: string; likes: number; views: number; forks: number; /** Taken out of Browse by SwipeForge. */ down: boolean }
 
-export interface PublicProfile { username: string; avatar?: string; joined: number; mine: boolean; likes: number; decks: DeckTile[] }
+export interface PublicProfile { username: string; avatar?: string; joined: number; mine: boolean; safety: boolean; blocked: boolean; likes: number; decks: DeckTile[] }
 
 export const PRIMER_MAX = 6000;
-export type BrowseSort = 'top' | 'new' | 'liked';
+export type BrowseTab = 'top' | 'new' | 'liked' | 'reports'; // reports: moderators only (ui/Safety.tsx)
 
-const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined);
+export const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined);
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
-const ID = /^[A-Za-z0-9_-]{8}$/;
+export const ID = /^[A-Za-z0-9_-]{8}$/;
 const USER = /^[a-z0-9_]{3,20}$/;
 /** Pictures load only from this project's own avatars bucket. */
 const AVATARS = `${accounts.url}/storage/v1/object/public/avatars/`;
-const avatarOk = (x: unknown) => { const s = str(x, 400); return s?.startsWith(AVATARS) && !s.includes('..') ? s : undefined; };
-const username = (x: unknown) => { const s = str(x, 20); return s && USER.test(s) ? s : undefined; };
+export const avatarOk = (x: unknown) => { const s = str(x, 400); return s?.startsWith(AVATARS) && !s.includes('..') ? s : undefined; };
+export const username = (x: unknown) => { const s = str(x, 20); return s && USER.test(s) ? s : undefined; };
 
 export function readTile(raw: unknown): DeckTile | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -81,6 +87,7 @@ export function readMeta(raw: unknown): DeckMeta | undefined {
     listed: r.listed === true, mine: r.mine === true,
     primer: str(r.primer, PRIMER_MAX), likes: num(r.likes), views: num(r.views), forks: num(r.forks),
     liked: r.liked === true, by: username(r.by), avatar: avatarOk(r.avatar),
+    safety: r.safety === true, blocked: r.blocked === true, mod: r.mod === true, down: r.down === true,
   };
 }
 
@@ -88,7 +95,7 @@ export function readMyShare(raw: unknown): MyShare | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== 'string' || !ID.test(r.id)) return undefined;
-  return { id: r.id, listed: r.listed === true, primer: str(r.primer, PRIMER_MAX), likes: num(r.likes), views: num(r.views), forks: num(r.forks) };
+  return { id: r.id, listed: r.listed === true, primer: str(r.primer, PRIMER_MAX), likes: num(r.likes), views: num(r.views), forks: num(r.forks), down: r.down === true };
 }
 
 export function readProfile(raw: unknown): PublicProfile | undefined {
@@ -96,7 +103,7 @@ export function readProfile(raw: unknown): PublicProfile | undefined {
   const r = raw as Record<string, unknown>;
   const u = username(r.username);
   if (!u) return undefined;
-  return { username: u, avatar: avatarOk(r.avatar), joined: num(r.joined), mine: r.mine === true, likes: num(r.likes), decks: readTiles(r.decks) };
+  return { username: u, avatar: avatarOk(r.avatar), joined: num(r.joined), mine: r.mine === true, safety: r.safety === true, blocked: r.blocked === true, likes: num(r.likes), decks: readTiles(r.decks) };
 }
 
 /** A primer as paragraphs (blank lines split them); plain text only, never HTML. */

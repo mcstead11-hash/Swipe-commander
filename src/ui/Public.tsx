@@ -6,10 +6,11 @@ import { tuning } from '../config/tuning';
 import { accounts } from '../config/accounts';
 import {
   PRIMER_MAX, primerParagraphs, readMeta, readMyShare, readProfile, readTiles, shortCount,
-  type BrowseSort, type DeckMeta, type DeckTile, type MyShare, type PublicProfile,
+  type BrowseTab, type DeckMeta, type DeckTile, type MyShare, type PublicProfile,
 } from '../engine/publicDecks';
 import { setWaiting } from '../engine/autoPublish';
 import { Icon } from './Icons';
+import { Reports, SafetyMenu, useOpenReports } from './Safety';
 import { SignInSheet, UsernameEditor } from './Account';
 import { useStore } from '../state/store';
 import { CardPicker, regularCommander } from './Setup';
@@ -98,10 +99,10 @@ export function PublishPanel({ deck }: { deck: Deck }) {
         </>
       ) : (
         <>
-          <label className="toggle">
+          {mine.down ? <p className="muted small">SwipeForge took this deck out of Browse. Think that’s a mistake? Send Feedback from Profile.</p> : <label className="toggle">
             <input type="checkbox" checked={mine.listed} disabled={busy} onChange={(e) => void save(e.target.checked)} />
             Show in Browse and on @{username}
-          </label>
+          </label>}
           {mine.listed && <div className="muted small publish-counts"><Counts likes={mine.likes} views={mine.views} forks={mine.forks} /></div>}
           <label className="field">Primer
             <textarea className="input primer-input" rows={5} maxLength={PRIMER_MAX} value={primer} placeholder="How it plays, how it wins, cards to watch for"
@@ -211,11 +212,13 @@ function TileList({ tiles, onOpen, showBy = true }: { tiles: DeckTile[]; onOpen:
 
 type BrowseLoad = { state: 'loading' } | { state: 'offline' } | { state: 'ok'; tiles: DeckTile[]; more: boolean };
 
-export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: string; onHome: () => void; onOpen: (id: string) => void }) {
+export function BrowseScreen({ initial = '', tab: sort, onTab: setSort, onHome, onOpen, onUser }: {
+  initial?: string; tab: BrowseTab; onTab: (t: BrowseTab) => void; onHome: () => void; onOpen: (id: string) => void; onUser: (username: string) => void;
+}) {
+  const [reports, setReports] = useOpenReports(); // moderators only
   const member = useAccount((s) => s.status === 'signedIn');
   const [commander, setCommander] = useState(initial);
   const [picked, setPicked] = useState<Card>();
-  const [sort, setSort] = useState<BrowseSort>('top');
   const [load, setLoad] = useState<BrowseLoad>({ state: 'loading' });
   const [tries, setTries] = useState(0);
   const [top, setTop] = useState<{ name: string; decks: number }[]>([]);
@@ -230,6 +233,7 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
   useEffect(() => { if (initial) void getCards([initial]).then((db) => setPicked([...db.values()][0])); }, [initial]);
 
   const fetchPage = useCallback(async (offset: number) => {
+    if (sort === 'reports') return []; // its own list (ui/Safety.tsx)
     const m = await acct();
     const raw = sort === 'liked' ? await m.myLikedDecks() : await m.browseDecks(commander, sort, offset);
     return readTiles(raw);
@@ -257,20 +261,21 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
   return (
     <div className="pad browse">
       <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Browse Decks</span></div>
-      <CardPicker label="Commander" value={picked} onPick={(c) => pickCommander(c?.name ?? '', c)} query="is:commander" keep={regularCommander} />
-      {!commander && top.length > 0 && (
+      {sort !== 'reports' && <CardPicker label="Commander" value={picked} onPick={(c) => pickCommander(c?.name ?? '', c)} query="is:commander" keep={regularCommander} />}
+      {sort !== 'reports' && !commander && top.length > 0 && (
         <div className="chips pub-top">{top.slice(0, 12).map((c) => (
           <button key={c.name} className="chip" onClick={() => { pickCommander(c.name); void getCards([c.name]).then((db) => setPicked([...db.values()][0])); }}>{c.name} <span className="muted">{c.decks}</span></button>
         ))}</div>
       )}
       <div className="hm-chips pub-sort" role="tablist">
-        {([['top', 'Top'], ['new', 'New'], ['liked', 'Liked']] as const).map(([k, label]) => (
+        {([['top', 'Top'], ['new', 'New'], ['liked', 'Liked'], ...(reports !== undefined ? [['reports', reports ? `Reports ${reports}` : 'Reports']] : [])] as [BrowseTab, string][]).map(([k, label]) => (
           <button key={k} role="tab" aria-selected={sort === k} className={'hm-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{label}</button>
         ))}
       </div>
+      {sort === 'reports' && <Reports onOpen={onOpen} onUser={onUser} onCount={setReports} />}
       {load.state === 'loading' && <p className="muted">Loading decks…</p>}
       {load.state === 'offline' && <><p className="muted">Couldn’t load decks. Check your connection.</p><button className="btn small" onClick={() => setTries((n) => n + 1)}>Try Again</button></>}
-      {load.state === 'ok' && !tiles.length && (
+      {load.state === 'ok' && sort !== 'reports' && !tiles.length && (
         sort === 'liked' && !member
           ? <p className="muted">Sign in to like decks and find them here. <button className="link" onClick={() => setSignIn(true)}>Sign In</button></p>
           : <p className="muted">{sort === 'liked' ? 'Decks you like show up here.' : commander ? `No published ${commander} decks yet. Publish yours from Share Deck.` : 'No published decks yet. Publish yours from Share Deck.'}</p>
@@ -302,7 +307,9 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
   const p = load.state === 'ok' ? load.p : undefined;
   return (
     <div className="pad pub-user">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Builder</span></div>
+      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Builder</span>
+        {p?.safety && !p.mine && <SafetyMenu by={p.username} blocked={p.blocked} onBlocked={(blocked) => setLoad({ state: 'ok', p: { ...p, blocked } })} />}
+      </div>
       {load.state === 'loading' && <p className="muted">Loading…</p>}
       {load.state === 'missing' && <p className="muted">No builder called @{username}.</p>}
       {load.state === 'offline' && <><p className="muted">Couldn’t load this profile. Check your connection.</p><button className="btn small" onClick={() => setTries((n) => n + 1)}>Try Again</button></>}
@@ -315,8 +322,9 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
               <div className="muted small">{p.decks.length} {p.decks.length === 1 ? 'deck' : 'decks'} · {shortCount(p.likes)} likes{p.joined ? ` · Since ${joinedText(p.joined)}` : ''}</div>
             </div>
           </header>
-          {!p.decks.length && <p className="muted">{p.mine ? 'Publish a deck from Share Deck and it shows up here.' : 'No published decks yet.'}</p>}
-          <TileList tiles={p.decks} onOpen={onOpen} showBy={false} />
+          {p.blocked && <p className="muted">You blocked @{p.username}. Unblock from ⋯ to see their decks.</p>}
+          {!p.blocked && !p.decks.length && <p className="muted">{p.mine ? 'Publish a deck from Share Deck and it shows up here.' : 'No published decks yet.'}</p>}
+          {!p.blocked && <TileList tiles={p.decks} onOpen={onOpen} showBy={false} />}
         </>
       )}
     </div>
