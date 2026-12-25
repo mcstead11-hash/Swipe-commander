@@ -10,7 +10,7 @@ import { ThemeChips } from './Direction';
  * Halfway check-in (tuning.halfway): what the deck is about so far, with the same theme chips as the
  * deck vision so you can lean into a theme or ease off one. Shown once per deck; any close is final.
  */
-export function HalfwayCheck({ stats, onClose, onRedo }: { stats: DeckStats; onClose: () => void; onRedo?: () => void }) {
+export function HalfwayCheck({ stats, onClose, onRedo, onFinish }: { stats: DeckStats; onClose: () => void; onRedo?: () => void; onFinish?: () => void }) {
   const deck = useDeck();
   const updateDeck = useStore((s) => s.updateDeck);
   if (!deck) return null;
@@ -28,8 +28,9 @@ export function HalfwayCheck({ stats, onClose, onRedo }: { stats: DeckStats; onC
         {thin.length > 0 && (
           <p className="muted small">Still light: {thin.map((t) => `${t.label} (${t.count})`).join(', ')}.</p>
         )}
-                <div className="halfway-actions">
+        <div className="halfway-actions">
           <button className="btn" onClick={onClose}>Looks Right</button>
+          {onFinish && stats.size < 100 && <button className="btn ghost" onClick={() => { onClose(); onFinish(); }}>✨ Finish My Deck</button>}
           {onRedo && <button className="btn ghost" onClick={() => { onClose(); onRedo(); }}>Redo Direction</button>}
         </div>
       </div>
