@@ -112,7 +112,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
 
       <div className="panel">
         {row('mine', MINE, 'Favorite decks, packages and collection')}
-        {row('rules', 'My Rules', settings.rules?.length ? plural(settings.rules.length, 'rule') + ' for every deck' : 'Cards you never want to see, in every deck')}
+        {row('rules', 'My Rules', settings.rules?.length ? plural(settings.rules.length, 'rule') : 'Cards you never want to see, in every deck or some')}
       </div>
 
       <h5>Preferences</h5>

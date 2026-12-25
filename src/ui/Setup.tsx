@@ -174,7 +174,7 @@ function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; va
     search(`keyword:companion id<=${ids}`, 1, 'edhrec').then((res) => {
       if (!live) return;
       // Yorion needs 20 extra cards, which Commander doesn't allow.
-      setOptions(res.filter((co) => co.name !== 'Yorion, Sky Nomad' && commanders.every((c) => !companionBlock(c, co.name))));
+      setOptions(res.filter((co) => co.name !== 'Yorion, Sky Nomad' && !ruleHides(co) && commanders.every((c) => !companionBlock(c, co.name))));
     });
     return () => { live = false; };
   }, [key, ids]); // eslint-disable-line react-hooks/exhaustive-deps
