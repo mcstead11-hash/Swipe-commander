@@ -378,6 +378,9 @@ select.input { appearance: none; }
 .fav { width: 100%; text-align: left; padding: 6px 0; }
 .pkg { border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; overflow: hidden; }
 .pkg-head { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; }
+.pkg-row { display: flex; align-items: center; gap: 8px; }
+.pkg-row .pkg-head { flex: 1; min-width: 0; }
+.pkg-row .btn { flex: none; margin-right: 10px; }
 .pkg-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .pkg-list { margin: 0; padding-left: 18px; font-size: 14px; }
 .flag-inline { color: var(--accent); font-size: 12px; }
@@ -2061,3 +2064,8 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .hold-say.bottom { bottom: 22px; }
 .hold-say.on { color: var(--text); }
 .hold-note { position: absolute; left: 50%; bottom: 14px; z-index: 5; transform: translateX(-50%); width: max-content; max-width: 90%; padding: 9px 16px; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 1px var(--hairline), var(--shadow-2); font-weight: 600; font-size: 14px; pointer-events: none; animation: fade .15s; }
+
+/* A one-time tip (OnceTip.tsx) */
+.once-tip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative; margin: 10px 0; padding: 10px 40px 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+.once-tip > span { flex: 1 1 100%; }
+.once-tip-x { position: absolute; top: 0; right: 0; width: 40px; height: 40px; font-size: 18px; color: var(--muted); }

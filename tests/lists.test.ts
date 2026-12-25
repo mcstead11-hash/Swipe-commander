@@ -19,6 +19,15 @@ describe('Lists', () => {
     expect(bundlesOf(after)).toHaveLength(before);
   });
 
+  it('copy to a package and back without either one changing', () => {
+    const s = useStore.getState();
+    s.savePackage({ name: 'Ideas', cards: ['X', 'Y'], list: true });
+    s.savePackage({ name: 'Ideas', cards: ['X', 'Y'], list: false });
+    const { packages } = useStore.getState();
+    expect(listsOf(packages).find((l) => l.name === 'Ideas')?.cards).toEqual(['X', 'Y']);
+    expect(bundlesOf(packages).find((l) => l.name === 'Ideas')?.cards).toEqual(['X', 'Y']);
+  });
+
   it('only pairs commanders that are legal together', () => {
     const p1 = cmdr('P1', { oracle: 'Partner' }), p2 = cmdr('P2', { oracle: 'Partner' });
     const w1 = cmdr('Pir', { oracle: 'Partner with Toothy' }), w2 = cmdr('Toothy', { oracle: 'Partner with Pir' });

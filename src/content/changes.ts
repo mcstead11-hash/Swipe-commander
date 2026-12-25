@@ -12,6 +12,7 @@ export const CHANGES: Release[] = [
       'Lists on Home: keep commanders to try or cards you like, no deck needed. Tap Save to a List on any card, or swipe to fill one.',
       'Found a card for another day? Hold it while swiping for a deck, then slide onto a list. It stays up so you can still add or skip it.',
       'Start a deck from a list: tap a commander and Build a Deck, or pick it on the New Deck screen. Send the other cards to any deck.',
+      'Lists and packages work together: add either to a deck in one tap, save a list as a package, or save a package\'s cards to a list.',
       'Tell SwipeForge what you never want to see. In Profile > My Rules, type it in plain words, like never show original dual lands or no cards over $20. It covers every deck.',
       'A rule can be for some decks only: name a color, bracket, commander or theme, like no counterspells in my blue decks.',
       'Rules can also show more or less of something, like more Dragons or fewer counterspells. You see which cards a rule means before you add it.',

@@ -2,14 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card } from '../data/types';
 import { cached, getCards } from '../data/cards';
-import { leads, listsOf, STARTER_LISTS, withCards, withoutCards } from '../engine/lists';
+import { cardCount, leads, listsOf, STARTER_LISTS, withCards, withoutCards } from '../engine/lists';
 import { CardPicker } from './Setup';
 import { CardDetails, Sheet } from './Sheets';
 import { DeckTargets, sentNote } from './SendToDeck';
-import { LIST_NAME_MAX, NewListForm } from './ListPicker';
+import { LIST_NAME_MAX, ListPicker, NewListForm } from './ListPicker';
+import { OnceTip, tipDone } from './OnceTip';
 import { Pic } from './picture';
 import { Icon } from './Icons';
 
+/** Enough loose cards that using them as a package makes sense. */
+const PACKAGE_TIP_AT = 5;
 const STARTERS = Object.values(STARTER_LISTS);
 const artOf = (n: string) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/');
 
@@ -52,7 +55,7 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe }: {
           {lists.map((l) => (
             <li key={l.id} onClick={() => onOpen(l.id)}>
               <div className="hm-thumb" aria-hidden>{l.cards.slice(0, 3).map(artOf).filter(Boolean).map((a) => <span key={a} style={{ backgroundImage: `url(${a})` }} />)}</div>
-              <button className="hm-row-body list-open"><b>{l.name}</b><span className="muted small">{l.cards.length} card{l.cards.length === 1 ? '' : 's'}</span></button>
+              <button className="hm-row-body list-open"><b>{l.name}</b><span className="muted small">{cardCount(l.cards.length)}</span></button>
               <Icon name="chevron" size={16} />
             </li>
           ))}
@@ -73,6 +76,7 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
   const [show, setShow] = useState<Show>('all');
   const [card, setCard] = useState<Card>();
   const [sending, setSending] = useState<string[]>();
+  const [packing, setPacking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const set = (cards: string[]) => savePackage({ ...list, cards });
@@ -91,6 +95,9 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
       {note && <div className="free-note" role="status">{note}</div>}
       <CardPicker label="Add a Card" onPick={(c) => { if (c) { setNote(''); set(withCards(list.cards, [c.name])); } }} />
       <button className="btn ghost wide" onClick={() => onSwipe(id, forCommanders)}>{forCommanders ? 'Swipe for Commanders' : 'Swipe for Cards'}</button>
+      {list.cards.length - cmdrs.length >= PACKAGE_TIP_AT && (
+        <OnceTip id="list-package" action="Save to a Package" onAction={() => { setNote(''); setPacking(true); }}>Want these in more than one deck? As a package they go into any deck in one tap.</OnceTip>
+      )}
       {mixed && (
         <div className="hm-chips list-show" role="tablist">
           {([['all', 'All', list.cards.length], ['commanders', 'Commanders', cmdrs.length], ['cards', 'Other Cards', list.cards.length - cmdrs.length]] as const).map(([k, label, n]) => (
@@ -112,6 +119,7 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
       ) : <p className="muted">Nothing here yet.</p>}
       <div className="row wrap list-foot">
         {list.cards.length > 0 && <button className="btn ghost" onClick={() => { setNote(''); setSending(shown); }}>Send {shown.length === 1 ? '1 Card' : `${shown.length} Cards`} to a Deck</button>}
+        {list.cards.length > 0 && <button className="btn ghost" onClick={() => { setNote(''); setPacking(true); }}>Save to a Package</button>}
         <button className="btn danger" onClick={() => { if (!list.cards.length || confirm(`Delete ${list.name}?`)) { onBack(); deletePackage(id); } }}>Delete List</button>
       </div>
       {card && !sending && (
@@ -124,6 +132,11 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
             </>
           } />
         </Sheet>
+      )}
+      {packing && (
+        <ListPicker into="package" title="Save to a Package" suggest={list.name} hint="A package drops into any deck in one tap. Only cards that fit the deck go in, and your list stays as it is." names={shown} onClose={() => setPacking(false)} onMoved={(p) => {
+          setPacking(false); tipDone('list-package'); setNote(`${cardCount(shown.length)} saved to ${p}. To use it, open a deck and tap Add > Add a Package or List.`); window.scrollTo(0, 0);
+        }} />
       )}
       {sending && (
         <Sheet onClose={() => setSending(undefined)} title="Send to a Deck">

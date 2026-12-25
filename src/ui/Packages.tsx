@@ -3,32 +3,47 @@ import { useStore } from '../state/store';
 import type { CardPackage, Deck } from '../data/types';
 import { cached, getCards, isBasic } from '../data/cards';
 import { parseText } from '../engine/importExport';
-import { bundlesOf, listsOf } from '../engine/lists';
+import { bundlesOf, cardCount, leads, listsOf } from '../engine/lists';
 import { planPackage, type PackagePlan } from '../engine/packages';
 import { deckStats, bracketStatus, bracketFlags } from '../engine/stats';
 import { Sheet } from './Sheets';
+import { ListPicker } from './ListPicker';
+import { OnceTip, tipDone } from './OnceTip';
 import { useStats } from './hooks';
 
 const deckSpells = (d: Deck) =>
   d.cards.filter((c) => c.board === 'main' && !isBasic(c.name) && !cached(c.name)?.isLand).map((c) => c.name);
 
-/** Create or edit a package: paste a list, or start from one of your decks. */
+/** Create or edit a package: paste cards, or start from one of your decks or lists. Its cards can be saved to a list too. */
 export function PackageEditor({ pkg, initial, onClose }: { pkg?: CardPackage; initial?: string[]; onClose: () => void }) {
-  const { decks, savePackage, deletePackage } = useStore();
+  const { decks, packages, savePackage, deletePackage } = useStore();
+  const lists = listsOf(packages).filter((l) => l.cards.length);
+  const [toList, setToList] = useState<string[]>();
+  const [note, setNote] = useState('');
   const [name, setName] = useState(pkg?.name || '');
   const [text, setText] = useState((pkg?.cards || initial || []).join('\n'));
-  const count = parseText(text).cards.length;
+  const names = parseText(text).cards.map((c) => c.name);
+  const count = names.length;
+  /** Pasted names can be spelled loosely; a list keeps the real ones, so nothing lands on it twice. */
+  const openLists = async () => {
+    setNote('');
+    await getCards(names).catch(() => undefined);
+    setToList(names.map((n) => cached(n)?.name || n));
+  };
   return (
-    <Sheet onClose={onClose} title={pkg ? 'Edit package' : 'New package'}>
+    <Sheet onClose={onClose} title={pkg ? 'Edit Package' : 'New Package'}>
+      {note && <div className="flag-box ok-box" role="status">{note}</div>}
       <label className="field">Name<input className="input" placeholder="e.g. Simic ramp core" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      {decks.length > 0 && (
-        <label className="field">Start from a deck
+      {decks.length + lists.length > 0 && (
+        <label className="field">{lists.length ? 'Start from a deck or list' : 'Start from a deck'}
           <select className="input" value="" onChange={(e) => {
             const d = decks.find((x) => x.id === e.target.value);
-            if (d) setText([...new Set([...parseText(text).cards.map((c) => c.name), ...deckSpells(d)])].join('\n'));
+            const more = d ? deckSpells(d) : lists.find((l) => l.id === e.target.value)?.cards;
+            if (more) setText([...new Set([...names, ...more])].join('\n'));
           }}>
-            <option value="">Choose a deck…</option>
-            {decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            <option value="">Choose…</option>
+            {lists.length > 0 && <optgroup label="Lists">{lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>}
+            {decks.length > 0 && <optgroup label="Decks">{decks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
           </select>
         </label>
       )}
@@ -36,9 +51,11 @@ export function PackageEditor({ pkg, initial, onClose }: { pkg?: CardPackage; in
         <textarea className="input" rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Sol Ring\nArcane Signet\nCultivate\n…'} />
       </label>
       <div className="row wrap">
-        <button className="btn" disabled={!count} onClick={() => { savePackage({ id: pkg?.id, name, cards: parseText(text).cards.map((c) => c.name) }); onClose(); }}>Save Package</button>
+        <button className="btn" disabled={!count} onClick={() => { savePackage({ id: pkg?.id, name, cards: names }); onClose(); }}>Save Package</button>
+        {pkg && <button className="btn ghost" disabled={!count} onClick={openLists}>Save to a List</button>}
         {pkg && <button className="btn danger" onClick={() => { if (confirm(`Delete ${pkg.name}?`)) { deletePackage(pkg.id); onClose(); } }}>Delete</button>}
       </div>
+      {toList && <ListPicker title="Save to a List" names={toList} onClose={() => setToList(undefined)} onMoved={(l) => { setToList(undefined); setNote(`${cardCount(toList.length)} saved to ${l}.`); }} />}
     </Sheet>
   );
 }
@@ -81,32 +98,44 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
     [deck, ready, packages, identity],
   );
   if (!deck) return null;
+  const add = async (p: CardPackage, plan: PackagePlan) => {
+    await applyPackage(p.name, plan.add.map((c) => c.name));
+    setDone(`Added ${cardCount(plan.add.length)} from ${p.name}.`);
+    setOpen(null);
+    tipDone('add-package');
+  };
   const stats = deckStats(deck);
   const status = bracketStatus(deck, stats, combos.included);
 
   return (
     <Sheet onClose={onClose} title="Add a Package or List">
       {!ready && <div className="muted small">Loading cards…</div>}
+      {packages.length > 0 && <OnceTip id="add-package">Add puts in every card that fits this deck. Tap a name to see them first.</OnceTip>}
       {done && <div className="flag-box ok-box">{done}</div>}
       {packages.map((p) => {
         const plan = plans.get(p.id);
         const isOpen = open === p.id;
+        const flags = new Map((plan?.add || []).map((c) => [c.name, bracketFlags(c, deck, stats, status, combos.almost)[0]]));
+        // One tap adds it, unless something in it needs a look first (bracket, budget, or a list's commanders, often meant for other decks): then the tap opens the preview.
+        const look = !!plan?.overDeckBudget || (!!p.list && !!plan?.add.some(leads)) || [...flags.values()].some(Boolean);
         return (
           <div key={p.id} className="pkg">
-            <button className="pkg-head" onClick={() => setOpen(isOpen ? null : p.id)}>
+            <div className="pkg-row">
+            <button className="pkg-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : p.id)}>
               <b>{p.name}{p.list && <span className="muted small"> · List</span>}</b>
               <span className="muted small">
                 {plan ? `${plan.add.length} fit · ${plan.inDeck.length} already in · ${plan.offColor.length} off-color` : `${p.cards.length} cards`}
               </span>
             </button>
+            {!isOpen && !!plan?.add.length && (
+              <button className="btn small" aria-label={`${look ? 'Review' : 'Add'} ${cardCount(plan.add.length)} from ${p.name}`} onClick={() => (look ? setOpen(p.id) : void add(p, plan))}>{look ? 'Review' : `Add ${plan.add.length}`}</button>
+            )}
+            </div>
             {isOpen && plan && (
               <div className="pkg-body">
                 {plan.add.length ? (
                   <ul className="pkg-list">
-                    {plan.add.map((c) => {
-                      const f = bracketFlags(c, deck, stats, status, combos.almost);
-                      return <li key={c.name}>{c.name}{f.length > 0 && <span className="flag-inline"> ⚠ {f[0]}</span>}</li>;
-                    })}
+                    {plan.add.map((c) => <li key={c.name}>{c.name}{flags.get(c.name) && <span className="flag-inline"> ⚠ {flags.get(c.name)}</span>}</li>)}
                   </ul>
                 ) : <div className="muted small">Nothing new to add for these colors.</div>}
                 {(plan.notCommon?.length || 0) > 0 && <div className="muted small">Not commons, left out: {plan.notCommon!.join(', ')}</div>}
@@ -115,11 +144,7 @@ export function ApplyPackageSheet({ onClose }: { onClose: () => void }) {
                 {plan.overDeckBudget && <div className="muted small">{plan.overDeckBudget}</div>}
                 {plan.unknown.length > 0 && <div className="muted small">Not found: {plan.unknown.join(', ')}</div>}
                 <div className="row wrap">
-                  <button className="btn" disabled={!plan.add.length} onClick={async () => {
-                    await applyPackage(p.name, plan.add.map((c) => c.name));
-                    setDone(`Added ${plan.add.length} cards from ${p.name}.`);
-                    setOpen(null);
-                  }}>Add {plan.add.length} cards</button>
+                  <button className="btn" disabled={!plan.add.length} onClick={() => void add(p, plan)}>Add {cardCount(plan.add.length)}</button>
                 </div>
               </div>
             )}
