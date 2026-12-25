@@ -344,7 +344,10 @@ async function syncOnce() {
     const remoteStateNewer = !!state && state.saved_at > book.statePushedAt;
     if (rows.length || remoteStateNewer) {
       applying = true;
-      try { mergeSnapshot(rowsToSnapshot(rows, remoteStateNewer ? state : null) as unknown as Snap, { settingsNewer: remoteStateNewer, stamp: false }); } finally { applying = false; }
+      try {
+        const ahead = mergeSnapshot(rowsToSnapshot(rows, remoteStateNewer ? state : null) as unknown as Snap, { settingsNewer: remoteStateNewer, stamp: false });
+        if (remoteStateNewer && ahead) stateDirty = true;
+      } finally { applying = false; }
     }
     book.pulledAt = latestStamp(rows, book.pulledAt);
     if (remoteStateNewer) book.statePushedAt = state!.saved_at;

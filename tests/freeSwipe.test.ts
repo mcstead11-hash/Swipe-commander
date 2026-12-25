@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { plainToScryfall, colorScope, saveCard, placeCards, advancedQuery, advancedSearch, emptyAdvanced, boxAndForm } from '../src/engine/freeSwipe';
+import { plainToScryfall, colorScope, placeCards, advancedQuery, advancedSearch, emptyAdvanced, boxAndForm } from '../src/engine/freeSwipe';
 import { sentNote } from '../src/ui/SendToDeck';
 import { HELP } from '../src/content/help';
 import { CHANGES } from '../src/content/changes';
@@ -46,9 +46,6 @@ describe('Free Swipe plain words', () => {
 });
 
 describe('Free Swipe saved list and Send to Deck', () => {
-  test('saving puts the card first, once', () => {
-    expect(saveCard(['A', 'B'], 'B')).toEqual(['B', 'A']);
-  });
   test('cards go in, off-color and repeats stay out, deck takes them off Maybe', () => {
     const d = deck({ commanders: ['Cmdr'], cards: [{ name: 'Had', qty: 1, board: 'main', addedBy: 'swipe' }, { name: 'Maybe', qty: 1, board: 'maybe', addedBy: 'swipe' }] });
     const cards = [card('Rock'), card('Red', { identity: ['R'] }), card('Had'), card('Maybe', { identity: ['U'] })];
@@ -66,7 +63,7 @@ describe('Free Swipe saved list and Send to Deck', () => {
     expect(r.had).toEqual(['Had']);
   });
   test('one plain line after sending', () => {
-    expect(sentNote('Urza', 'main', 3, 1, 0)).toBe("Added 3 to Urza. 1 isn't in its colors, so it stays saved.");
+    expect(sentNote('Urza', 'main', 3, 1, 0)).toBe("Added 3 to Urza. 1 isn't in its colors.");
     expect(sentNote('Urza', 'maybe', 0, 0, 2)).toBe("Nothing new for Urza's Maybe pile. 2 were already there.");
   });
 });

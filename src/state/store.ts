@@ -8,6 +8,7 @@ import { recordVersion, cardsAt } from '../engine/versions';
 import { refreshPicks } from '../data/printSearch';
 import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
+import { carrySaved } from '../engine/lists';
 import { isNewBuilder, TEMPLATE_LISTS } from '../config/templates';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
@@ -271,6 +272,8 @@ export const useStore = create<Store>((set, get) => {
       // Anyone who already has decks has started (Get Started is only for people who never have).
       { const st = get(); if (!st.settings.startedAt && st.decks.length) set({ settings: { ...st.settings, startedAt: Date.now() } }); }
       { const st = get(); if (saved && isNewBuilder(st.decks.length, st.settings.startedAt, st.packages)) set({ packages: TEMPLATE_LISTS }); }
+      // Free Swipe's Saved pile is a list now: carry over what was in it.
+      { const st = get(); if (st.settings.freeSaved) { set({ packages: carrySaved(st.packages, st.settings.freeSaved), settings: { ...st.settings, freeSaved: undefined } }); persist(); } }
       // Role counting has changed since this baseline was learned: relearn it quietly.
       if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
         computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
