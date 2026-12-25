@@ -2069,3 +2069,5 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .once-tip { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative; margin: 10px 0; padding: 10px 40px 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
 .once-tip > span { flex: 1 1 100%; }
 .once-tip-x { position: absolute; top: 0; right: 0; width: 40px; height: 40px; font-size: 18px; color: var(--muted); }
+.list-ready { margin-top: 18px; }
+.list-ready h3 { font-size: 14px; margin: 0 0 8px; }

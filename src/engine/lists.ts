@@ -1,4 +1,5 @@
 import type { Card, CardPackage } from '../data/types';
+import { untouched } from '../config/templates';
 import { canBeCommander, fitsIdentity, partnerKind } from '../data/cards';
 
 /**
@@ -45,12 +46,20 @@ export interface HoldRow { kind: 'list' | 'more'; name: string; id?: string; /**
 /** How many lists get a bubble; the rest are behind More Lists. */
 const HOLD_LISTS = 5;
 
-/** The lists you used last, by name so each keeps its place, then New List (or More Lists). No lists yet: ones to start with. */
+/**
+ * The lists you used last, by name so each keeps its place, then New List (or More Lists). None used yet: ones to start with.
+ * Ready-made lists you haven't changed wait behind More Lists.
+ */
 export function holdRows(packages: CardPackage[], card: Card): HoldRow[] {
   const lists = listsOf(packages);
-  if (!lists.length) return [...(leads(card) ? [STARTER_LISTS.commanders] : []), STARTER_LISTS.cards].map((name): HoldRow => ({ kind: 'list', name })).concat({ kind: 'more', name: 'New List' });
-  const shown = lists.slice(0, HOLD_LISTS).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
-  return [...shown.map((l): HoldRow => ({ kind: 'list', name: l.name, id: l.id, on: l.cards.includes(card.name) })), { kind: 'more', name: lists.length > shown.length ? 'More Lists' : 'New List' }];
+  const used = lists.filter((l) => !untouched(l));
+  const row = (l: CardPackage): HoldRow => ({ kind: 'list', name: l.name, id: l.id, on: l.cards.includes(card.name) });
+  if (!used.length) {
+    const start = [...(leads(card) ? [STARTER_LISTS.commanders] : []), STARTER_LISTS.cards];
+    return [...start.map((name): HoldRow => { const l = lists.find((x) => x.name === name); return l ? row(l) : { kind: 'list', name }; }), { kind: 'more', name: lists.length ? 'More Lists' : 'New List' }];
+  }
+  const shown = used.slice(0, HOLD_LISTS).sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+  return [...shown.map(row), { kind: 'more', name: lists.length > shown.length ? 'More Lists' : 'New List' }];
 }
 
 /** Bubble sizes in px: radius, how far out the two rings sit, closest two centers get, screen margin, and how near counts as on it. */
