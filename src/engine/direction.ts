@@ -11,6 +11,7 @@ import { isMechanic, chipKey, chipLabel } from './score';
 import { merit } from './quality';
 import { isGenericStaple } from './phase';
 import { steerFeatures } from './steer';
+import { wantsTribe } from './tribes';
 
 /** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
 
@@ -460,3 +461,16 @@ export function chipPickCounts(options: { key: string; features: string[] }[], p
   }
   return out;
 }
+
+/** Nothing in it yet: still being set up. */
+const untouched = (d: Deck) => !d.cards.length && !d.swipeCount;
+
+/** The only deck someone has, still being set up. Its direction stops after the first round with a pick (Matt 2026-12-25). */
+export const isFirstDeck = (deck: Deck, decks: Deck[]) => untouched(deck) && decks.every((d) => d.id === deck.id);
+
+/**
+ * A fresh Challenge deck skips the goal question: the wheel picked the theme (Matt 2026-12-25). Tribal still asks,
+ * because the goal step is where you say which creature type, and so does bracket 1, which asks for a concept.
+ */
+export const challengeSkipsGoal = (deck: Deck) =>
+  !!deck.challenge && !!deck.vision?.goal && !wantsTribe(deck.vision.goal) && deck.bracket !== 1 && untouched(deck) && !deck.directionDraft;

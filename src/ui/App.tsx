@@ -19,6 +19,7 @@ import { SearchSheet, CommanderSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { FeedbackButton, FeedbackScreen } from './Feedback';
+import { logStep } from '../engine/events';
 import { notePlace } from '../engine/feedback';
 import { setErrorPlace } from '../engine/errorLog';
 import { Icon } from './Icons';
@@ -361,7 +362,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       void import('../state/account').then((m) => m.initAccount());
     });
   }, [hydrate]);
-  const closeIntro = () => { setIntro(false); updateSettingsFn({ introSeen: Date.now() }); };
+  const closeIntro = () => { setIntro(false); if (!useStore.getState().settings.introSeen) logStep('intro'); updateSettingsFn({ introSeen: Date.now() }); };
   // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
   const quiet = (screen === 'deck' && !!deck && tab === 'swipe') || screen === 'free';
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);

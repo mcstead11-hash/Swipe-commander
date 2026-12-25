@@ -86,7 +86,7 @@ function Picture({ tile }: { tile: IntroTile }) {
  * last button closes it for good (onDone marks settings.introSeen).
  */
 export function Intro({ onDone, replay = false }: { onDone: () => void; /** Opened from Profile, so Back on the first tile closes it. */ replay?: boolean }) {
-  const [tiles] = useState(() => introTiles(introEnv()));
+  const [tiles] = useState(() => introTiles(introEnv(), replay));
   const [i, setI] = useState(0);
   const start = useRef<number | null>(null);
   const tile = tiles[i];

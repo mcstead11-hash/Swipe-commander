@@ -12,6 +12,16 @@ create table if not exists insights.viewers (
 alter table insights.viewers enable row level security; -- no policies: only the functions below read it
 revoke all on insights.viewers from public, anon, authenticated;
 
+-- Accounts that were us testing in the Claude app's browser, not people. The app stopped logging those on 2026-12-25;
+-- this leaves out the ones from before. Guests only, so a real account can never end up here.
+create table if not exists insights.testers (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table insights.testers enable row level security;
+revoke all on insights.testers from public, anon, authenticated;
+insert into insights.testers select distinct s.user_id from auth.sessions s join auth.users u on u.id = s.user_id
+  where u.is_anonymous and s.user_agent ~ '\mClaude/[0-9]' on conflict do nothing;
+
 create or replace function public.can_see_stats() returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.is_member() and exists (select 1 from insights.viewers where user_id = auth.uid())
@@ -38,6 +48,7 @@ begin
         case when data->>'size' ~ '^[0-9]{1,3}$' then (data->>'size')::int else 0 end as size
       from public.events
       where at >= since and at <= now() and not (coalesce(p_without_me, false) and user_id = me)
+        and not exists (select 1 from insights.testers t where t.user_id = events.user_id)
     ),
     -- Swipes that counted: one taken back with Undo doesn't.
     sw as materialized (

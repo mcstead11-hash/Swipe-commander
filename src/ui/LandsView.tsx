@@ -6,6 +6,7 @@ import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
+import { FinishOffer } from './FinishOffer';
 import { Cap } from './Cap';
 import { cached, isBasic } from '../data/cards';
 import { CardList } from './CardList';
@@ -99,6 +100,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
         </div>
         <KeyHint />
       </div>
+      <FinishOffer paused={details || showNeeds} />
       {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
       {showNeeds && needs.total > 0 && (
         <Sheet onClose={() => setShowNeeds(false)} title="Cards That Need Basics">

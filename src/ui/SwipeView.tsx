@@ -16,6 +16,7 @@ import { emptyFeedText } from '../engine/outage';
 import { landsNeeded } from '../engine/landFeed';
 import { halfwayDue } from '../engine/halfway';
 import { HalfwayCheck } from './Halfway';
+import { FinishOffer } from './FinishOffer';
 import { ComboSheet } from './ComboSheet';
 import { asksHowMany, maxCopies, quickCounts } from '../engine/copies';
 import type { Card } from '../data/types';
@@ -161,6 +162,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
       </div>
       <KeyHint up="Love It" />
       {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} onFinish={() => setFinishing(true)} />}
+      {filter.kind === 'main' && <FinishOffer paused={halfway || finishing || details || !!comboOpen} />}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {comboOpen && deck && cur?.card.name === comboOpen && (
         <ComboSheet combos={feed.combosFor(cur.card)} card={comboOpen} onClose={() => setComboOpen(undefined)}

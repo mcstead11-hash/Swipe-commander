@@ -5,7 +5,8 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
+import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
+import { logStep } from '../engine/events';
 import { ruleHides } from '../engine/rules';
 import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
@@ -36,7 +37,10 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [options, setOptions] = useState<Card[]>([]);
   const [q, setQ] = useState('');
   const [goal, setGoal] = useState(deck?.vision?.goal || '');
-  const [goalDone, setGoalDone] = useState(false);
+  // A Challenge already picked the theme, so it starts at the cards; ‹ Goal still opens the goal box.
+  const [fromWheel] = useState(() => !!deck && challengeSkipsGoal(deck));
+  const [goalDone, setGoalDone] = useState(fromWheel);
+  const [wheelCards, setWheelCards] = useState<'wait' | 'busy' | 'in'>(fromWheel ? 'wait' : 'in'); // its theme's cards, for round 1
   const cmdNames = deck?.commanders || [];
   const goalFeats = useMemo(() => goalFeatures(goal, poolCards, undefined, cmdNames), [goal, poolCards, cmdNames.join('|')]);
   const [hits, setHits] = useState<string[]>([]);
@@ -50,9 +54,21 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [done, setDone] = useState(false);
   const finished = done || round >= D.rounds;
   const [selected, setSelected] = useState<Set<string>>(new Set()); // this round's picks so far
+  // On a first deck one round with a pick is enough; the summary offers the others.
+  const [first] = useState(() => !!deck && isFirstDeck(deck, useStore.getState().decks));
+  const [moreRounds, setMoreRounds] = useState(false);
   // Round 1 starts once the commander's EDHREC cards are in; the rest of the pool keeps loading behind it
   // and later rounds (worked out after your picks) see whatever has arrived by then.
-  const ready = (signpostsReady || !loading) && poolCards.length > 0;
+  const ready = (signpostsReady || !loading) && poolCards.length > 0 && wheelCards === 'in';
+  // The goal step's Next button normally fetches the goal's cards. Without it, fetch them once the deck's colors are known.
+  const colorsKnown = signpostProgress >= 0.15;
+  useEffect(() => {
+    if (wheelCards !== 'wait' || !colorsKnown) return;
+    setWheelCards('busy');
+    const late = new Promise<void>((done) => setTimeout(done, tuning.network.stuckAfterMs));
+    void Promise.race([loadGoalCards(goalFeats).catch(() => undefined), late]).then(() => setWheelCards('in'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wheelCards, colorsKnown]);
 
   // Resume a half-finished set of rounds saved on the deck.
   const [restored, setRestored] = useState(!deck?.directionDraft);
@@ -150,7 +166,11 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }, [optKey]);
 
   // Back walks the rounds the way ‹ Back and ‹ Goal do.
-  useBack(goalDone && restored ? round + (done ? 1 : 0) + 1 : 0, () => (done || round ? back() : setGoalDone(false)), LEVEL.step);
+  useBack(goalDone && restored ? round + 1 : 0, () => (round ? back() : setGoalDone(false)), LEVEL.step);
+
+  // How far through setup people get (insights.setup_steps).
+  const step = !restored ? undefined : !goalDone ? 'goal' : finished ? 'vision' : optKey && imgsReady === optKey ? `round${round + 1}` : undefined;
+  useEffect(() => { if (step && deck && !deck.swipeCount) logStep(step, deck); }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [extra, setExtra] = useState<Card[]>([]); // your own signpost cards added this round
   useEffect(() => {
@@ -185,9 +205,10 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     setPicks((p) => [...p, ...chosen]);
     setLog((l) => [...l, { shown: options, picks: chosen }]);
     setSelected(new Set()); setExtra([]);
+    if (first && !moreRounds && chosen.length) setDone(true);
   };
   const back = () => {
-    if (done) return setDone(false);
+    setDone(false);
     const last = log[log.length - 1];
     if (!last) return;
     const names = new Set(last.picks.map((c) => c.name));
@@ -337,6 +358,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         </div>
         {picks.length === 0 && <div className="muted">No picks yet. That's fine.</div>}
         <button className="btn wide" onClick={finish}>Start Swiping</button>
+        {round < D.rounds && <button className="btn ghost wide more-rounds" onClick={() => { setMoreRounds(true); setDone(false); }}>Pick From More Cards</button>}
       </div>
     );
   }
@@ -353,7 +375,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     <div className="direction-screen">
       <div className="subhead">
         <span className="subhead-left">{home}{round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}</span>
-        <span>Round {round + 1} of {D.rounds}</span>
+        <span>Round {round + 1}{first && !moreRounds ? '' : ` of ${D.rounds}`}</span>
         <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
       </div>
       <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
@@ -366,6 +388,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
                 <CardImage card={c} />
                 {c.gameChanger && <GcStamp />}
               </button>
+              <b className="direction-name">{c.name}</b>
               <CardTags card={c} pool={poolCards} />
               <button className={'perfect-btn' + (perfect.has(c.name) && selected.has(c.name) ? ' on' : '')} onClick={() => toggle(c, true)}>★ Perfect Fit</button>
             </div>
@@ -382,7 +405,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         )}
         <div className="row center">
           <button className={selected.size ? 'btn' : 'link'} onClick={next}>{selected.size ? `Next (${selected.size} picked)` : 'None of These'}</button>
-          {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && <button className="link" onClick={() => { next(); setDone(true); }}>Skip Other Rounds</button>}
+          {(picks.length > 0 || selected.size > 0) && round < D.rounds - 1 && !(first && !moreRounds && selected.size) && <button className="link" onClick={() => { next(); setDone(true); }}>Skip Other Rounds</button>}
         </div>
         {extra.length > 0 && <div className="muted small center">Your own: {extra.map((c) => c.name).join(' · ')}</div>}
                 {picks.length > 0 && <div className="muted small center">So far: {picks.map((p) => (perfect.has(p.name) ? '★ ' : '') + p.name).join(' · ')}</div>}

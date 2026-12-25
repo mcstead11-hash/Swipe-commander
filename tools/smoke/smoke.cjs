@@ -79,7 +79,7 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
     await page.locator('input').first().fill(COMMANDER);
     await until('commander search results', async () => (await page.locator('.pick-card').count()) > 0, 30_000);
     await tap('the commander', () => page.locator('.pick-card'));
-    await tap('Start Swiping (setup)', () => page.getByRole('button', { name: 'Start Swiping' }));
+    await tap('Next (setup)', () => page.getByRole('button', { name: 'Next', exact: true }));
     mark('commander picked');
 
     await until('goal step', async () => (await page.getByRole('button', { name: /^Next$/ }).count()) > 0, 30_000);
@@ -89,8 +89,10 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
     await shot('1-signposts');
 
     await tap('a signpost card', () => page.locator('.direction-hit'));
+    // On a first deck, Next goes straight to the summary; later decks have Skip Other Rounds.
     const skipRounds = page.getByRole('button', { name: /Skip Other Rounds/ });
     if (await skipRounds.count()) await skipRounds.click();
+    else await tap('Next (round 1)', () => page.getByRole('button', { name: /^Next \(/ }));
     await until('deck vision', async () => (await page.getByRole('button', { name: /Start Swiping/ }).count()) > 0, 30_000);
     await tap('Start Swiping (vision)', () => page.getByRole('button', { name: /Start Swiping/ }));
 
