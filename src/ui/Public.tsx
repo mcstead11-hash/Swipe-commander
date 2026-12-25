@@ -26,7 +26,7 @@ const joinedText = (t: number) => (t ? new Date(t).toLocaleDateString(undefined,
 
 function Avatar({ name, src, size = 28 }: { name: string; src?: string; size?: number }) {
   return src
-    ? <img className="pub-avatar" src={src} alt="" width={size} height={size} />
+    ? <img className="pub-avatar" src={src} alt="" referrerPolicy="no-referrer" width={size} height={size} />
     : <span className="pub-avatar pub-avatar-letter" style={{ width: size, height: size, fontSize: size * 0.45 }} aria-hidden>{name[0]?.toUpperCase()}</span>;
 }
 
