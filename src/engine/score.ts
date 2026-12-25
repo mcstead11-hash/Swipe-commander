@@ -307,7 +307,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     const why = companionBlock(card, deck.companion, others);
     if (why) return 'companion';
   }
-  if (ruleHides(card)) return 'your rule'; // Profile > My Rules (engine/rules.ts)
+  if (ruleHides(card, deck)) return 'your rule'; // Profile > My Rules (engine/rules.ts)
   if (bracketHides(card, deck)) return 'bracket'; // fast-mana Game Changers at 1-3 (engine/power.ts)
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
   return overBudget(card, deck, stats, credit, credit > 0);
@@ -470,7 +470,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Your own Show More / Show Less rules.
-  const lean = ruleLean(card);
+  const lean = ruleLean(card, ctx.deck);
   if (lean) { signals.rule = lean; full && reasons.push(lean > 0 ? 'You asked for more of these' : 'You asked for fewer of these'); }
   // You've said no to it in other decks too: a little lower for each one (never hidden).
   const rej = rejectSteps(ctx.settings, card.name);

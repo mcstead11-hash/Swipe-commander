@@ -1281,6 +1281,7 @@ export const tuning = {
     nameRun: 4, // pieces between commas and "and" tried together as one card name
     maxNames: 60, // card names looked up while reading one rule
     preview: 10, // cards shown before a rule is saved
+    deckNames: 3, // your decks named under a rule for some decks
     roundLean: 2, // Show More / Less in the direction rounds
     commanderRolls: 5, // Challenge rolls again up to this often when a rule rules the commander out
   },

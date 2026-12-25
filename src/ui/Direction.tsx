@@ -5,6 +5,7 @@ import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
+import { ruleHides } from '../engine/rules';
 import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
 import { featureLabel, featureLabels, chipLabel, chipKey } from '../engine/score';
@@ -56,7 +57,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [restored, setRestored] = useState(!deck?.directionDraft);
   const [optRound, setOptRound] = useState(-1);
   useEffect(() => {
-    const d = deck?.directionDraft;
+    const d = deck?.directionDraft, forDeck = deck;
     if (!d) return;
     const roundPicks = (r: (typeof d.log)[number]) => r.picks ?? (r.pick ? [r.pick] : []);
     const names = [...new Set([...d.options, ...d.log.flatMap((r) => [...r.shown, ...roundPicks(r)])])];
@@ -66,7 +67,9 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       const lg: DirectionRound[] = d.log.map((r) => ({ shown: all(r.shown), picks: all(roundPicks(r)) }));
       setGoal(d.goal); setGoalDone(d.goalDone); setLog(lg);
       setPicks(lg.flatMap((r) => r.picks));
-      setOptions(all(d.options)); setOptRound(d.options.length ? d.log.length : -1);
+      // A rule you added since then can rule out a card of the open round: deal that round again.
+      const open = all(d.options), stale = open.some((c) => ruleHides(c, forDeck));
+      setOptions(stale ? [] : open); setOptRound(open.length && !stale ? d.log.length : -1);
       setShown(new Set(d.shown)); setPerfect(new Set(d.perfect)); setAddPicks(new Set(d.addPicks)); setAddOff(new Set(d.addOff ?? [])); setDeckOnly(new Set(d.deckOnly ?? [])); setDone(d.done);
       setRestored(true);
     });

@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import type { Card, CardRule, Settings } from '../data/types';
-import { fold, frontFace, getCards, norm, refreshLowPrices, searchChecked, syntaxSearch } from '../data/cards';
+import { fold, frontFace, nameQuery, getCards, norm, refreshLowPrices, searchChecked, syntaxSearch } from '../data/cards';
 import { kvGet, kvSet } from '../data/cache';
 import { scryfallFetch } from '../data/http';
 import { currency } from '../engine/budget';
-import { covers, hasRuleList, listsOf, parseRule, previewQuery, setRuleList, setRules, type ParsedRule, type RuleLookups } from '../engine/rules';
+import { TRIBE_TYPES } from '../config/themes';
+import { covers, hasRuleList, listsOf, parseRule, previewQuery, ruleKey, setRuleList, setRules, type ParsedRule, type RuleLookups } from '../engine/rules';
 import { useStore } from './store';
 
 /**
@@ -35,6 +36,14 @@ const lookups: RuleLookups = {
     const re = new RegExp(`\\b${word}\\b`, 'i'); // Scryfall also matches parts of words ("art" finds Artifact)
     return cards.some((c) => re.test(c.typeLine));
   },
+  decks: () => useStore.getState().decks,
+  async commanders(phrase) {
+    const want = fold(phrase);
+    if (want.length < 3) return [];
+    const { cards, ok } = await searchChecked(`is:commander f:commander ${nameQuery(phrase)}`, 1);
+    if (!ok && !cards.length) throw new Error('Scryfall unreachable');
+    return cards.map((c) => c.name).filter((n) => `${fold(n)} `.startsWith(want + ' '));
+  },
   async fuzzy(phrase) {
     if (phrase.length < 4) return undefined;
     try {
@@ -43,6 +52,9 @@ const lookups: RuleLookups = {
     } catch { return undefined; }
   },
 };
+/** Reads an example without Scryfall, to tell whether you already have it. */
+const offline: RuleLookups = { names: async () => new Map(), isType: async (w) => TRIBE_TYPES.includes(w.toLowerCase()), fuzzy: async () => undefined };
+export const exampleKey = async (text: string): Promise<string> => { const r = (await parseRule(text, offline)).readings[0]; return r ? ruleKey(r.rule) : ''; };
 export const readRule = (text: string): Promise<ParsedRule> => parseRule(text, lookups);
 
 export interface RulePreview { total?: number; cards: Card[]; error?: string }
