@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import {
-  buildContext, checkMessage, feedbackReady, reportText, sendFeedback, KIND_LABEL,
+  buildContext, checkMessage, feedbackStatus, reportText, sendFeedback, KIND_LABEL,
   type FeedbackContext, type FeedbackKind, type FeedbackPicture,
 } from '../engine/feedback';
 import { Icon } from './Icons';
@@ -54,12 +54,13 @@ export function FeedbackForm({ initialKind = 'bug', onSent, withDeck = false }: 
   const [message, setMessage] = useState('');
   const [pics, setPics] = useState<{ pic: FeedbackPicture; preview: string }[]>([]);
   const [ready, setReady] = useState<boolean | undefined>();
+  const [isPrivate, setPrivate] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [note, setNote] = useState('');
   const [website, setWebsite] = useState(''); // hidden from people; bots fill it in
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { let live = true; feedbackReady().then((r) => { if (live) setReady(r); }); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; feedbackStatus().then((r) => { if (live) { setReady(r.ready); setPrivate(r.private); } }); return () => { live = false; }; }, []);
 
   const context: FeedbackContext = buildContext(deck, {
     version: appVersion(),
@@ -134,7 +135,7 @@ export function FeedbackForm({ initialKind = 'bug', onSent, withDeck = false }: 
       )}
 
 
-      {!offline && <p className="muted small">{PROMPTS[kind].hint && `${PROMPTS[kind].hint} `}Reports are public, so skip anything private.</p>}
+      {!offline && (PROMPTS[kind].hint || !isPrivate) && <p className="muted small">{PROMPTS[kind].hint && `${PROMPTS[kind].hint} `}{!isPrivate && 'Reports are public, so skip anything private.'}</p>}
       {offline && <p className="muted small">Sending isn't on yet. Copy it and text it over.</p>}
 
       <div className="row wrap">
