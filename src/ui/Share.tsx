@@ -18,7 +18,8 @@ import { Sheet } from './Sheets';
 import { Icon } from './Icons';
 import { ManaCost } from './Mana';
 import { CardImage } from './SwipeStack';
-import { groupCards } from './DeckView';
+import { groupCards, LandsTitle } from './DeckView';
+import { tappedSplit } from '../engine/tapped';
 import { noteShared } from './reshare';
 import { PublishPanel, useDeckMeta, DeckByline, Primer } from './Public';
 
@@ -213,6 +214,7 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, ba
 
   const main: DeckCard[] = deck.cards.map(([name, qty]) => ({ name, qty, board: 'main', addedBy: 'import' }));
   const groups = groupCards(main, 'type', 'mv');
+  const landSplit = tappedSplit({ commanders: deck.commanders, cards: main });
   // The builder's chosen printings: pictures only (App clears this when another screen shows).
   setPrintDeck(deck.prints && {
     commanders: deck.commanders, companion: deck.companion, cards: main,
@@ -264,7 +266,9 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, ba
       <div className="deck-groups layout-list">
         {groups.map((g) => (
           <section key={g.key} className="deck-group">
-            <div className="group-head"><span>{g.key}</span><span className="group-count">{g.count}</span></div>
+            <div className="group-head">{g.key === 'Lands'
+              ? <LandsTitle count={g.count} split={landSplit} lands={g.count + landSplit.mdfc * tuning.lands.mdfcLandValue} />
+              : <><span>{g.key}</span><span className="group-count">{g.count}</span></>}</div>
             <ul className="deck-list">{g.cards.map((dc) => {
               const c = cached(dc.name);
               return (
