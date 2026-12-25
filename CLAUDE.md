@@ -45,3 +45,7 @@
 ## Reporting and blocking (2026-12-25)
 - Published decks and builder pages have a ⋯ menu (`src/ui/Safety.tsx`, `src/engine/safety.ts`, `supabase/migrations/20261225b_report_block.sql`). It shows only when `deck_page` / `public_profile` return `safety`. Moderators (`public.moderators`) work through Browse > Reports.
 - Any new place that shows other people's content needs Report, and must leave out blocked builders, decks that are down (`deck_down`) and suspended builders. A new server function that lists decks filters like `browse_decks` does.
+
+## App Stats (2026-12-25)
+- Profile > App Stats shows totals across everyone, for Matt only (`src/ui/AppStats.tsx`, `src/engine/appStats.ts`, `supabase/migrations/20261225c_app_stats.sql`). Who may see it is decided in the database (`insights.viewers`), never only in the app. The row shows only when `can_see_stats()` says yes.
+- Show how many people are behind each figure. Totals only: never account ids, emails or deck names. Event rows come from people's devices, so never cast their `data` without checking it.

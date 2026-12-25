@@ -2224,3 +2224,19 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .style-page button.reveal-star { padding: 0; text-align: left; }
 .style-colors { display: flex; flex-wrap: wrap; gap: 16px; }
 .style-colors > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* App Stats (ui/AppStats.tsx) */
+.as-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.as-tiles b { display: block; font-size: 20px; line-height: 1.2; }
+.as-mix { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; }
+.as-mix span { min-width: 2px; }
+.as-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.as-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.as-yes { background: var(--yes); } .as-no { background: var(--no); } .as-maybe { background: var(--maybe); }
+.as-days { display: flex; height: 120px; border-bottom: 1px solid var(--line); }
+.as-days button { flex: 1 1 0; min-width: 0; height: 100%; padding: 0 1px; display: flex; align-items: flex-end; justify-content: center; }
+.as-days span { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); opacity: .55; }
+.as-days button.on span { opacity: 1; }
+.as-ends { display: flex; justify-content: space-between; }
+.as-card { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 5px 0; }
+.as-card span:last-child { flex: none; }
