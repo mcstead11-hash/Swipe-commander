@@ -6,7 +6,7 @@ import { peerIndex } from '../engine/quality';
 import { scoreCard } from '../engine/score';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
-import { Cap } from './SwipeView';
+import { Cap } from './Cap';
 import { Loader } from './Loader';
 
 /**

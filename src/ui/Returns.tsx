@@ -1,3 +1,4 @@
+import { Cap } from './Cap';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useBack } from './back';
@@ -250,10 +251,10 @@ export function NewCardsSheet({ deck, first, onClose, onCut, onOpenDeck }: { dec
         {done.length > 0 && <div className="new-note muted small" role="status">{done[done.length - 1].note}</div>}
         {(cur || done.length > 0) && (
           <div className="swipe-buttons">
-            <div className="cap"><button className="round" {...skipPress} aria-label="Skip" disabled={!card}>✕</button><span>Skip</span></div>
-            <div className="cap"><button className="round small" onClick={undo} aria-label="Undo" disabled={!done.length}>↺</button><span>Undo</span></div>
-            <div className="cap"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!card}>?</button><span>Maybe</span></div>
-            <div className="cap"><button className="round yes" {...addPress} aria-label="Add" disabled={!card}>✓</button><span>Add</span></div>
+            <Cap label="Skip"><button className="round" {...skipPress} aria-label="Skip" disabled={!card}>✕</button></Cap>
+            <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo" disabled={!done.length}>↺</button></Cap>
+            <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" disabled={!card}>?</button></Cap>
+            <Cap label="Add"><button className="round yes" {...addPress} aria-label="Add" disabled={!card}>✓</button></Cap>
           </div>
         )}
         {drops.length > 0 && (

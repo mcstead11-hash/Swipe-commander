@@ -1,3 +1,4 @@
+import { Cap } from './Cap';
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { cached, fold } from '../data/cards';
@@ -185,8 +186,8 @@ function SwapOne({ name, at, of, why, onWhy, onKeep, onSwap }: { name: string; a
       </div>
       {cur && (
         <div className="swipe-buttons">
-          <div className="cap"><button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button><span>Next</span></div>
-          <div className="cap"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Swap In">✓</button><span>Swap In</span></div>
+          <Cap label="Next"><button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button></Cap>
+          <Cap label="Swap In"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Swap In">✓</button></Cap>
         </div>
       )}
       {cur && <KeyHint left="Next" right="Swap In" maybe={false} undo={false} />}

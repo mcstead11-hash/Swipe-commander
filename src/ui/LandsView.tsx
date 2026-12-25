@@ -6,7 +6,7 @@ import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
-import { Cap } from './SwipeView';
+import { Cap } from './Cap';
 import { cached, isBasic } from '../data/cards';
 import { CardList } from './CardList';
 import { deckBasicNeeds, type NeedGroup } from '../engine/basicNeeds';

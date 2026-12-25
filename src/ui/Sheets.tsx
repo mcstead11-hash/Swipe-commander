@@ -1,3 +1,4 @@
+import { Cap } from './Cap';
 import { formatBlock, isPauper } from '../engine/pauper';
 import { priceLabel, budgetWarning, currency, money } from '../engine/budget';
 import { priceHistory, priceMove } from '../data/priceHistory';
@@ -344,8 +345,8 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
       </div>
       {cur && (
         <div className="swipe-buttons">
-          <button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button>
-          <button className="round yes" onClick={() => swipeVia('right')} aria-label="Replace">✓</button>
+          <Cap label="Next"><button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button></Cap>
+          <Cap label="Replace"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Replace">✓</button></Cap>
         </div>
       )}
       {cur && <KeyHint left="Next" right="Replace" maybe={false} undo={false} />}

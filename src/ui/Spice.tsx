@@ -1,8 +1,13 @@
 import { useBack } from './back';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { spiceLevel } from '../engine/score';
+import { adminOn } from '../engine/steerLog';
+import { useStats } from './hooks';
+import { BudgetTracker } from './Budget';
+import { SteerLogSheet } from './SteerLog';
 
 const LEVELS = [1, 2, 3, 4, 5];
 /** Flaming (5) gets a flame; the rest are chilies. */
@@ -31,13 +36,21 @@ export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: n
   );
 }
 
-/** Small chili pill at the top of the swipe screen; tap to pick how adventurous the suggestions are. */
+/**
+ * The pepper at the top of the swipe screen; tap to pick how adventurous the suggestions are. Its popover also holds the
+ * budget tracker (budget decks) and the admin steering log. It hangs off the page, not the top bar: the bar's blur would
+ * trap anything fixed inside it.
+ */
 export function SpiceControl() {
   const deck = useDeck();
+  const { stats } = useStats();
   const updateDeck = useStore((s) => s.updateDeck);
-  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<{ top: number; right: number }>();
+  const [log, setLog] = useState(false);
   const [note, setNote] = useState(false);
-  useBack(open, () => setOpen(false));
+  const open = !!at;
+  const close = () => setAt(undefined);
+  useBack(open, close);
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!deck) return null;
@@ -49,23 +62,29 @@ export function SpiceControl() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setNote(false), 2200);
   };
+  const toggle = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setAt(open ? undefined : { top: r.bottom + 6, right: Math.max(8, document.documentElement.clientWidth - r.right) });
+  };
   return (
-    <div className="spice">
-      <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`}>
+    <>
+      <button className={'link spice-icon' + (open ? ' on' : '')} onClick={(e) => toggle(e.currentTarget)} aria-expanded={open}
+        aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`} title={`Spice: ${tuning.spice.levels[level].label}`}>
         <span aria-hidden className={'spice-ico heat-' + level}>{icon(level)}</span>
-        <span>{tuning.spice.levels[level].label}</span>
       </button>
-      {open && (
+      {at && createPortal(
         <>
-          <div className="spice-scrim" onClick={() => setOpen(false)} />
-          <div className="spice-pop">
+          <div className="spice-scrim" onClick={close} />
+          <div className="spice-pop hung" style={at}>
             <div className="spice-title">Spice</div>
             <div className="muted small">How adventurous your suggestions are</div>
             <SpiceSteps level={level} onChange={pick} />
             <div className={'spice-note' + (note ? ' show' : '')} aria-live="polite">{note ? 'Feed reshuffled' : ''}</div>
+            {deck.budgetDeck && stats ? <div className="spice-more budget-pop"><div className="spice-title">Budget</div><BudgetTracker deck={deck} stats={stats} /></div> : null}
+            {adminOn() && <button className="log-pill" onClick={() => { close(); setLog(true); }} title="Steering log (admin)">🛠 Log</button>}
           </div>
-        </>
-      )}
-    </div>
+        </>, document.body)}
+      {log && createPortal(<SteerLogSheet deckId={deck.id} onClose={() => setLog(false)} />, document.body)}
+    </>
   );
 }

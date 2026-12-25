@@ -1,7 +1,7 @@
 import { useBack } from './back';
 import { useMemo, useState } from 'react';
 import { Loader } from './Loader';
-import { Cap } from './SwipeView';
+import { Cap } from './Cap';
 import { cached, fold } from '../data/cards';
 import type { Card } from '../data/types';
 import { rolesOf } from '../engine/roles';
