@@ -147,11 +147,6 @@ export function colorScope(colors: Color[]): string {
   return colors.length ? `id<=${colors.join('').toLowerCase()}` : '';
 }
 
-/** Free Swipe's saved cards, newest first, no repeats. */
-export function saveCard(saved: string[], name: string): string[] {
-  return [name, ...saved.filter((n) => n !== name)];
-}
-
 export interface Placed { cards: DeckCard[]; added: string[]; offColor: string[]; had: string[] }
 
 /**

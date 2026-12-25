@@ -1880,9 +1880,12 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .free-read code { font-size: 12px; background: var(--panel-2); padding: 1px 5px; border-radius: 6px; }
 .free-error { margin: 8px 16px 0; }
 .free-start { margin: 16px; display: flex; flex-direction: column; gap: 12px; }
-.free-start .row { gap: 8px; }
-.free-saved li, .free-decks li { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.free-saved .sr-name, .free-decks .sr-name { flex: 1; min-width: 0; }
+.free-try { flex: none; display: flex; gap: 8px; margin: 12px 0 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.free-try::-webkit-scrollbar { display: none; }
+.free-try .chip { flex: none; }
+.free-start .free-try { flex-wrap: wrap; margin: 0; padding: 0; }
+.free-decks li { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.free-decks .sr-name { flex: 1; min-width: 0; }
 .free-board { gap: 8px; margin-bottom: 8px; }
 .free-note { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .hm-free-count { flex: none !important; font-size: 13px; color: var(--accent); font-weight: 600; }
