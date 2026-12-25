@@ -7,6 +7,7 @@ import { Icon } from './Icons';
 import { DeckImport } from './Setup';
 import { PackagesPanel } from './Packages';
 import { AccountCard, DeleteAccount } from './Account';
+import { BlockedBuilders } from './Social';
 import { useAccount } from '../state/account';
 import { HELP } from '../content/help';
 import { CHANGES } from '../content/changes';
@@ -173,6 +174,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
                 <input className="input" inputMode="url" value={settings.corsProxy} onChange={(e) => updateSettings({ corsProxy: e.target.value.trim() || undefined })} />
               </>
             )}
+            {signedIn && <BlockedBuilders />}
             <DeleteAccount />
           </div>
         </>

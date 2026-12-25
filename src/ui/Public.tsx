@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Card, Deck } from '../data/types';
 import { cached, getCards, shown } from '../data/cards';
 import { useAccount } from '../state/account';
@@ -6,12 +6,14 @@ import { tuning } from '../config/tuning';
 import { accounts } from '../config/accounts';
 import {
   PRIMER_MAX, primerParagraphs, readMeta, readMyShare, readProfile, readTiles, shortCount,
-  type BrowseSort, type DeckMeta, type DeckTile, type MyShare, type PublicProfile,
+  type DeckMeta, type DeckTile, type MyShare, type PublicProfile,
 } from '../engine/publicDecks';
 import { setWaiting } from '../engine/autoPublish';
 import { Icon } from './Icons';
 import { SignInSheet, UsernameEditor } from './Account';
 import { useStore } from '../state/store';
+import { readFollowing, type BrowseTab } from '../engine/social';
+import { BuilderActions, markSeen, MyComments, PubAvatar, Reports, useBuilder, useSocialNews } from './Social';
 import { CardPicker, regularCommander } from './Setup';
 
 /**
@@ -23,12 +25,6 @@ import { CardPicker, regularCommander } from './Setup';
 const acct = () => import('../state/account');
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
 const joinedText = (t: number) => (t ? new Date(t).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '');
-
-function Avatar({ name, src, size = 28 }: { name: string; src?: string; size?: number }) {
-  return src
-    ? <img className="pub-avatar" src={src} alt="" width={size} height={size} />
-    : <span className="pub-avatar pub-avatar-letter" style={{ width: size, height: size, fontSize: size * 0.45 }} aria-hidden>{name[0]?.toUpperCase()}</span>;
-}
 
 /** ♥ 12 · 👁 340 · forks 5 */
 function Counts({ likes, views, forks }: { likes: number; views: number; forks: number }) {
@@ -136,7 +132,7 @@ export function useDeckMeta(id: string | undefined) {
 }
 
 /** Byline + like button under a published deck's header. */
-export function DeckByline({ id, meta, setMeta, onProfile }: { id: string; meta: DeckMeta; setMeta: (m: DeckMeta) => void; onProfile: (u: string) => void }) {
+export function DeckByline({ id, meta, setMeta, onProfile, comments, onComments }: { comments?: number; onComments?: () => void; id: string; meta: DeckMeta; setMeta: (m: DeckMeta) => void; onProfile: (u: string) => void }) {
   const status = useAccount((s) => s.status);
   const [signIn, setSignIn] = useState(false);
   const closeSignIn = useCallback(() => setSignIn(false), []);
@@ -152,9 +148,10 @@ export function DeckByline({ id, meta, setMeta, onProfile }: { id: string; meta:
   return (
     <div className="pub-byline">
       {meta.by
-        ? <button className="pub-by" onClick={() => onProfile(meta.by!)}><Avatar name={meta.by} src={meta.avatar} /><span>@{meta.by}</span></button>
+        ? <button className="pub-by" onClick={() => onProfile(meta.by!)}><PubAvatar name={meta.by} src={meta.avatar} /><span>@{meta.by}</span></button>
         : <span />}
       <Counts likes={meta.likes} views={meta.views} forks={meta.forks} />
+      {comments !== undefined && <button className="pub-to-comments" onClick={onComments} aria-label="Go to comments"><Icon name="comment" size={15} />{shortCount(comments)}</button>}
       {!meta.mine && (
         <button className={'pub-like' + (meta.liked ? ' on' : '')} onClick={like} aria-pressed={meta.liked} aria-label={meta.liked ? 'Unlike' : 'Like'}>
           <Icon name="heart" size={18} />{meta.liked ? 'Liked' : 'Like'}
@@ -211,16 +208,32 @@ function TileList({ tiles, onOpen, showBy = true }: { tiles: DeckTile[]; onOpen:
 
 type BrowseLoad = { state: 'loading' } | { state: 'offline' } | { state: 'ok'; tiles: DeckTile[]; more: boolean };
 
-export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: string; onHome: () => void; onOpen: (id: string) => void }) {
+export function BrowseScreen({ initial = '', tab: sort, onTab: setSort, onHome, onOpen }: {
+  initial?: string; tab: BrowseTab; onTab: (t: BrowseTab) => void; onHome: () => void;
+  /** comments = open the deck at its comments. */
+  onOpen: (id: string, comments?: boolean) => void;
+}) {
+  const news = useSocialNews();
   const member = useAccount((s) => s.status === 'signedIn');
   const [commander, setCommander] = useState(initial);
   const [picked, setPicked] = useState<Card>();
-  const [sort, setSort] = useState<BrowseSort>('top');
+  const [following, setFollowing] = useState(0);
   const [load, setLoad] = useState<BrowseLoad>({ state: 'loading' });
   const [tries, setTries] = useState(0);
   const [top, setTop] = useState<{ name: string; decks: number }[]>([]);
   const [signIn, setSignIn] = useState(false);
   const closeSignIn = useCallback(() => setSignIn(false), []);
+
+  const own = sort !== 'top' && sort !== 'new'; // tabs about you: need an account
+  const talk = sort === 'comments' || sort === 'reports';
+  const pickable = !own || sort === 'liked'; // tabs the commander filter works on
+  const [looked] = useState(() => new Set<BrowseTab>());
+  looked.add(sort); // its count is old news
+  // On a phone the later tabs start off the edge: bring the chosen one in.
+  const tabRow = useRef<HTMLDivElement>(null);
+  useEffect(() => { tabRow.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [sort, news?.mod]);
+  const tabs: [BrowseTab, string][] = [['top', 'Top'], ['new', 'New'], ...(accounts.social ? [['following', 'Following']] as [BrowseTab, string][] : []), ['liked', 'Liked'],
+    ...(accounts.social && member ? [['comments', 'Comments']] as [BrowseTab, string][] : []), ...(news?.mod ? [['reports', 'Reports']] as [BrowseTab, string][] : [])];
 
   useEffect(() => {
     acct().then((m) => m.browseCommanders()).then((raw) => {
@@ -231,12 +244,18 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
 
   const fetchPage = useCallback(async (offset: number) => {
     const m = await acct();
-    const raw = sort === 'liked' ? await m.myLikedDecks() : await m.browseDecks(commander, sort, offset);
-    return readTiles(raw);
+    if (sort === 'following') {
+      const f = readFollowing(await m.followingDecks(offset));
+      setFollowing(f.following);
+      if (!offset) markSeen('decks');
+      return f.decks;
+    }
+    if (sort === 'comments' || sort === 'reports') return []; // their own lists (ui/Social.tsx)
+    return readTiles(sort === 'liked' ? await m.myLikedDecks() : await m.browseDecks(commander, sort, offset));
   }, [commander, sort]);
 
   useEffect(() => {
-    if (sort === 'liked' && !member) { setLoad({ state: 'ok', tiles: [], more: false }); return; }
+    if (own && !member) { setLoad({ state: 'ok', tiles: [], more: false }); return; }
     let live = true;
     setLoad({ state: 'loading' });
     fetchPage(0).then((tiles) => { if (live) setLoad({ state: 'ok', tiles, more: sort !== 'liked' && tiles.length >= 24 }); })
@@ -251,32 +270,35 @@ export function BrowseScreen({ initial = '', onHome, onOpen }: { initial?: strin
       setLoad({ state: 'ok', tiles: [...load.tiles, ...next.filter((t) => !load.tiles.some((x) => x.id === t.id))], more: next.length >= 24 });
     } catch { /* keep what's shown */ }
   };
-  const pickCommander = (name: string, card?: Card) => { setCommander(name); setPicked(card); if (sort === 'liked') setSort('top'); };
+  const pickCommander = (name: string, card?: Card) => { setCommander(name); setPicked(card); if (own) setSort('top'); };
   const tiles = load.state === 'ok' ? (sort === 'liked' && commander ? load.tiles.filter((t) => t.commanders.some((c) => c.toLowerCase() === commander.toLowerCase())) : load.tiles) : [];
 
   return (
     <div className="pad browse">
       <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Browse Decks</span></div>
-      <CardPicker label="Commander" value={picked} onPick={(c) => pickCommander(c?.name ?? '', c)} query="is:commander" keep={regularCommander} />
-      {!commander && top.length > 0 && (
+      {pickable && <CardPicker label="Commander" value={picked} onPick={(c) => pickCommander(c?.name ?? '', c)} query="is:commander" keep={regularCommander} />}
+      {pickable && !commander && top.length > 0 && (
         <div className="chips pub-top">{top.slice(0, 12).map((c) => (
           <button key={c.name} className="chip" onClick={() => { pickCommander(c.name); void getCards([c.name]).then((db) => setPicked([...db.values()][0])); }}>{c.name} <span className="muted">{c.decks}</span></button>
         ))}</div>
       )}
-      <div className="hm-chips pub-sort" role="tablist">
-        {([['top', 'Top'], ['new', 'New'], ['liked', 'Liked']] as const).map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={sort === k} className={'hm-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{label}</button>
+      <div className="hm-chips pub-sort" role="tablist" ref={tabRow}>
+        {tabs.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={sort === k} className={'hm-chip' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{label}{(k === 'comments' || k === 'reports') && !looked.has(k) && !!news?.[k] && <b className="hm-chip-n">{news[k]}</b>}</button>
         ))}
       </div>
+      {talk && member && (sort === 'comments' ? <MyComments onOpen={(id) => onOpen(id, true)} /> : <Reports onOpen={(id) => onOpen(id, true)} />)}
+      {!talk && <>
       {load.state === 'loading' && <p className="muted">Loading decks…</p>}
       {load.state === 'offline' && <><p className="muted">Couldn’t load decks. Check your connection.</p><button className="btn small" onClick={() => setTries((n) => n + 1)}>Try Again</button></>}
       {load.state === 'ok' && !tiles.length && (
-        sort === 'liked' && !member
-          ? <p className="muted">Sign in to like decks and find them here. <button className="link" onClick={() => setSignIn(true)}>Sign In</button></p>
-          : <p className="muted">{sort === 'liked' ? 'Decks you like show up here.' : commander ? `No published ${commander} decks yet. Publish yours from Share Deck.` : 'No published decks yet. Publish yours from Share Deck.'}</p>
+        own && !member
+          ? <p className="muted">{sort === 'liked' ? 'Sign in to like decks and find them here.' : 'Sign in to follow builders and see their decks here.'} <button className="link" onClick={() => setSignIn(true)}>Sign In</button></p>
+          : <p className="muted">{sort === 'liked' ? 'Decks you like show up here.' : sort === 'following' ? (following ? 'No published decks from builders you follow yet.' : 'Tap a builder’s name on their deck to follow them. Their decks show up here.') : commander ? `No published ${commander} decks yet. Publish yours from Share Deck.` : 'No published decks yet. Publish yours from Share Deck.'}</p>
       )}
       <TileList tiles={tiles} onOpen={onOpen} />
       {load.state === 'ok' && load.more && <button className="btn ghost wide" onClick={more}>Show More</button>}
+      </>}
       {signIn && <SignInSheet onClose={closeSignIn} />}
     </div>
   );
@@ -300,6 +322,7 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
     return () => { live = false; };
   }, [username, tries]);
   const p = load.state === 'ok' ? load.p : undefined;
+  const [builder, setBuilder] = useBuilder(username);
   return (
     <div className="pad pub-user">
       <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Builder</span></div>
@@ -309,12 +332,13 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
       {p && (
         <>
           <header className="pub-user-head">
-            <Avatar name={p.username} src={p.avatar} size={64} />
+            <PubAvatar name={p.username} src={p.avatar} size={64} />
             <div>
               <b className="pub-user-name">@{p.username}</b>
-              <div className="muted small">{p.decks.length} {p.decks.length === 1 ? 'deck' : 'decks'} · {shortCount(p.likes)} likes{p.joined ? ` · Since ${joinedText(p.joined)}` : ''}</div>
+              <div className="muted small">{p.decks.length} {p.decks.length === 1 ? 'deck' : 'decks'} · {shortCount(p.likes)} likes{builder ? ` · ${shortCount(builder.followers)} ${builder.followers === 1 ? 'follower' : 'followers'}` : ''}{p.joined ? ` · Since ${joinedText(p.joined)}` : ''}</div>
             </div>
           </header>
+          {builder && !p.mine && <BuilderActions name={p.username} state={builder} onChange={setBuilder} />}
           {!p.decks.length && <p className="muted">{p.mine ? 'Publish a deck from Share Deck and it shows up here.' : 'No published decks yet.'}</p>}
           <TileList tiles={p.decks} onOpen={onOpen} showBy={false} />
         </>

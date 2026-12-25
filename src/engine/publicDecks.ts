@@ -41,20 +41,19 @@ export interface MyShare { id: string; listed: boolean; primer?: string; likes: 
 export interface PublicProfile { username: string; avatar?: string; joined: number; mine: boolean; likes: number; decks: DeckTile[] }
 
 export const PRIMER_MAX = 6000;
-export type BrowseSort = 'top' | 'new' | 'liked';
 
-const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined);
-const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
-const ID = /^[A-Za-z0-9_-]{8}$/;
+export const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined);
+export const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
+export const SHARE_ID = /^[A-Za-z0-9_-]{8}$/;
 const USER = /^[a-z0-9_]{3,20}$/;
 /** Only our own avatars bucket (the server already filters; this keeps a bad row from loading any URL). */
-const avatarOk = (x: unknown) => { const s = str(x, 400); return s && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\//.test(s) ? s : undefined; };
-const username = (x: unknown) => { const s = str(x, 20); return s && USER.test(s) ? s : undefined; };
+export const avatarOk = (x: unknown) => { const s = str(x, 400); return s && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/avatars\//.test(s) ? s : undefined; };
+export const username = (x: unknown) => { const s = str(x, 20); return s && USER.test(s) ? s : undefined; };
 
 export function readTile(raw: unknown): DeckTile | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
-  const id = typeof r.id === 'string' && ID.test(r.id) ? r.id : undefined;
+  const id = typeof r.id === 'string' && SHARE_ID.test(r.id) ? r.id : undefined;
   const commanders = Array.isArray(r.commanders) ? r.commanders.map((c) => str(c, 160)).filter((c): c is string => !!c).slice(0, 2) : [];
   if (!id || !commanders.length) return undefined;
   const b = Math.round(Number(r.bracket));
@@ -85,7 +84,7 @@ export function readMeta(raw: unknown): DeckMeta | undefined {
 export function readMyShare(raw: unknown): MyShare | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
-  if (typeof r.id !== 'string' || !ID.test(r.id)) return undefined;
+  if (typeof r.id !== 'string' || !SHARE_ID.test(r.id)) return undefined;
   return { id: r.id, listed: r.listed === true, primer: str(r.primer, PRIMER_MAX), likes: num(r.likes), views: num(r.views), forks: num(r.forks) };
 }
 

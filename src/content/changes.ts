@@ -15,6 +15,7 @@ export const CHANGES: Release[] = [
       'Pick the art you want: open a card on the Deck tab and tap Choose Printing. Its price, your share image and your export follow.',
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',
+      'Comment on published decks, and follow builders to see their new decks in Browse. Home shows when there\'s something new.',
       'The Deck tab shows every token your deck makes. Tap one to see which cards make it.',
       'Playtest has tokens and counters: tap Token to make some, or hold a card on the table to add counters.',
       'Edit several cards at once: on the Deck tab, open ••• > Select Cards, then tag, move or remove them together.',

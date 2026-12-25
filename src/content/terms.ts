@@ -5,8 +5,8 @@ export const TERMS: { title: string; body: string[] }[] = [
   { title: 'The Short Version', body: ['SwipeForge is a free fan-made tool for building Magic: The Gathering Commander decks. Use it, enjoy it, be decent.'] },
   { title: 'Using SwipeForge', body: [
     'You can use SwipeForge for free, with or without an account.',
-    'Please don\'t try to break it, overload it, scrape it, or use it to harass anyone. That includes usernames and feedback.',
-    'We may remove a username or account that breaks these rules.',
+    'Please don\'t try to break it, overload it, scrape it, or use it to harass anyone. That includes usernames, comments, primers and feedback.',
+    'Comments on published decks are public. We may remove a comment, stop someone from commenting, or remove a username or account that breaks these rules.',
   ] },
   { title: 'Your Decks', body: [
     'Decks, collections and settings you make are yours. We store them to back them up and sync them, as the Privacy page explains.',
