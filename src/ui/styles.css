@@ -2194,6 +2194,37 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .halfway .learned .link { margin-left: auto; padding: 0 2px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .topbar .title > .learn-note { animation: none; } }
 
+/* ---------- Your Style (ui/Style.tsx) ---------- */
+.style-pips { display: inline-flex; gap: 4px; flex: none; }
+.style-pips > i { width: 10px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--line); }
+.style-pips > i.on { background: var(--gold); box-shadow: none; }
+.hm-browse span > small { display: block; font-size: 12px; font-weight: 400; margin-top: 1px; }
+.hm-browse.hm-fresh { box-shadow: inset 0 0 0 1.5px var(--accent); background: linear-gradient(0deg, var(--accent-soft), var(--accent-soft)), var(--panel); }
+.hm-browse .news-pill { margin: 0; vertical-align: 0; }
+.style-page .reveal-headline { font-size: 24px; margin: 14px 0; }
+.style-page .style-from { margin: 14px 0 -10px; }
+.style-page > .btn.wide { margin: 16px 0 10px; }
+.style-page section { margin-bottom: 22px; }
+.style-slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 22px; }
+.style-slot { min-width: 0; }
+.style-slot > .small { display: block; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.style-slot.on .gp-art { box-shadow: 0 0 0 2px var(--accent); }
+.style-empty { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 10px; border: 1.5px dashed var(--line); color: var(--muted); font-family: var(--display); font-weight: 700; font-size: 20px; }
+.style-trait { border-bottom: 1px solid var(--hairline); }
+.style-trait summary { list-style: none; cursor: pointer; padding: 11px 0; }
+.style-trait summary::-webkit-details-marker { display: none; }
+.style-trait-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.style-trait-head .small { flex: none; }
+.style-bar { position: relative; display: block; height: 6px; margin-top: 9px; border-radius: 3px; background: var(--panel-2); }
+.style-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
+.style-bar > i { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.style-trait ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.style-trait li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 14px; }
+.style-trait li .link { min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.style-page button.reveal-star { padding: 0; text-align: left; }
+.style-colors { display: flex; flex-wrap: wrap; gap: 16px; }
+.style-colors > span { display: inline-flex; align-items: center; gap: 6px; }
+
 /* App Stats (ui/AppStats.tsx) */
 .as-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .as-tiles b { display: block; font-size: 20px; line-height: 1.2; }
