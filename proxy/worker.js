@@ -5,8 +5,10 @@
 //
 // It also takes in-app bug reports and ideas at /feedback and files them as
 // GitHub issues (see handleFeedback below). That part needs one secret on the
-// worker: GITHUB_TOKEN, a fine-grained token for the swipe-commander repo only,
-// with Issues and Contents set to read and write. Without it, GET /feedback
+// worker: GITHUB_TOKEN, a fine-grained token for the repo that gets the reports only,
+// with Issues and Contents set to read and write. Set GITHUB_REPO (like "name/swipeforge-feedback")
+// to file reports in a separate PRIVATE repo instead of the app's own; the app then stops saying
+// reports are public. That repo needs a first commit (tick "Add a README"). Without it, GET /feedback
 // answers { ready: false } and the app shows its copy-the-report fallback.
 const ALLOWED = ['api2.moxfield.com', 'api.moxfield.com', 'archidekt.com', 'www.archidekt.com', 'backend.commanderspellbook.com', 'www.pdhrec.com', 'pdhrec.com'];
 // POST is only forwarded to Commander Spellbook's combo finder.
@@ -129,6 +131,9 @@ export function issueFor(body, imageUrls = []) {
   return { title, body: parts.join('\n'), labels: [kind.label, 'from-app'] };
 }
 
+/** Reports go to a repo of their own, which is private (see the note at the top). */
+const ownRepo = (env) => !!env.GITHUB_REPO && env.GITHUB_REPO !== FEEDBACK.repo;
+
 async function gh(env, path, init = {}) {
   const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO || FEEDBACK.repo}${path}`, {
     ...init,
@@ -164,7 +169,8 @@ async function uploadImages(env, images, now) {
   for (const [i, img] of images.entries()) {
     const path = `${folder}/${id}-${i + 1}.${IMAGE_TYPES[img.type].ext}`;
     await gh(env, `/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message: `Feedback picture ${id}-${i + 1}`, content: img.data, branch: FEEDBACK.imageBranch }) });
-    urls.push(`https://raw.githubusercontent.com/${repo}/${FEEDBACK.imageBranch}/${path}`);
+    // raw.githubusercontent.com can't show a private repo's pictures; github.com can, to people with access.
+    urls.push(ownRepo(env) ? `https://github.com/${repo}/blob/${FEEDBACK.imageBranch}/${path}?raw=true` : `https://raw.githubusercontent.com/${repo}/${FEEDBACK.imageBranch}/${path}`);
   }
   return urls;
 }
@@ -175,7 +181,7 @@ export async function handleFeedback(request, env = {}, now = Date.now()) {
   const okOrigin = origins.includes(origin);
   const cors = { 'Access-Control-Allow-Origin': okOrigin ? origin : origins[0], 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' };
   if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
-  if (request.method === 'GET') return json({ ready: !!env.GITHUB_TOKEN }, 200, cors);
+  if (request.method === 'GET') return json({ ready: !!env.GITHUB_TOKEN, ...(ownRepo(env) ? { private: true } : {}) }, 200, cors);
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, cors);
   if (!okOrigin) return json({ error: 'Reports can only be sent from the app.' }, 403, cors);
   if (!env.GITHUB_TOKEN) return json({ error: 'Feedback isn\'t set up yet.' }, 503, cors);
