@@ -1,3 +1,4 @@
+import { useBack } from './back';
 import { useEffect, useMemo, useState } from 'react';
 import type { Card, Deck } from '../data/types';
 import type { DeckStats } from '../engine/stats';
@@ -50,6 +51,7 @@ function PublishNote({ deck, onPublish }: { deck: Deck; onPublish: () => void })
  * (✕, Keep Tweaking or Escape) closes it. Next steps: Share Deck, Playtest, Publish.
  */
 export function RevealScreen({ deck, stats, onClose }: { deck: Deck; stats: DeckStats; onClose: () => void }) {
+  useBack(true, onClose);
   const { baseline, identity, combos, pool, poolCards } = useStore();
   const [avg, setAvg] = useState<CommanderAverage | null>();
   const [sheet, setSheet] = useState<null | 'share' | 'playtest'>(null);

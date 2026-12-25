@@ -3,6 +3,7 @@ import { nicknameOf, commanderName } from '../engine/deckName';
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import { useAccount } from '../state/account';
+import { Sheet } from './Sheets';
 import { accountsOn } from '../config/accounts';
 import type { Deck } from '../data/types';
 import { cached, withPrint } from '../data/cards';
@@ -57,7 +58,7 @@ function Pills({ d }: { d: Deck }) {
 }
 
 export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onLists?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
-  const { decks, deleteDeck, settings, packages } = useStore();
+  const { decks, deleteDeck, deletedNow, undeleteDeck, forgetDeleted, settings, packages } = useStore();
   const lists = listsOf(packages).length;
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
@@ -73,9 +74,12 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
   const { resume, building, finished } = homeLists(decks);
   // New cards that fit and price drops, checked quietly in the background (state/returns.ts).
   useEffect(() => { if (decks.length) void checkHome(decks, settings); }, [decks.length]);
-  // Every deck can be deleted, the one in the resume card too (it never appears in the list below).
-  const deleteX = (d: Deck, className = '') => (
-    <button className={'hm-x ' + className} onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label={`Delete ${d.name}`}>×</button>
+  // Delete sits a step away from the cards you tap to open, and can be undone (Matt 2026-12-25).
+  const [menuId, setMenuId] = useState<string>();
+  const menuDeck = decks.find((d) => d.id === menuId);
+  const lastDeleted = deletedNow[deletedNow.length - 1]?.deck;
+  const moreBtn = (d: Deck, className = '') => (
+    <button className={'hm-x ' + className} onClick={(e) => { e.stopPropagation(); setMenuId(d.id); }} aria-haspopup="dialog" aria-label={`Options for ${d.name}`}><Icon name="more" size={20} /></button>
   );
   const both = building.length > 0 && finished.length > 0;
   const shown = !both || filter === 'all' ? [...building, ...finished].sort(byLastChange) : filter === 'building' ? building : finished;
@@ -92,7 +96,7 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
-      {deleteX(d)}
+      {moreBtn(d)}
       <NewCardsBar deck={d} onReview={() => setReview(d.id)} />
     </li>
   );
@@ -117,7 +121,7 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
       {resume ? (
         <section className="hm-resume" onClick={() => onOpen(resume.d.id, false)} aria-label={`Keep building ${resume.d.name}`}>
           <Art d={resume.d} className="hm-resume-art" />
-          {deleteX(resume.d, 'hm-resume-x')}
+          {moreBtn(resume.d, 'hm-resume-x')}
           <div className="hm-resume-body">
             <span className="hm-eyebrow">Pick up where you left off</span>
             <b className="hm-resume-name">{resume.d.name}</b>
@@ -184,6 +188,21 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
       {reviewing && (
         <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}
           onOpenDeck={() => { setReview(undefined); onOpen(reviewing.id, false, 'overview'); }} />
+      )}
+
+      {menuDeck && (
+        <Sheet onClose={() => setMenuId(undefined)} title={menuDeck.name}>
+          <div className="sheet-actions">
+            <button className="btn danger" onClick={() => { setMenuId(undefined); deleteDeck(menuDeck.id); }}>Delete Deck</button>
+          </div>
+        </Sheet>
+      )}
+      {lastDeleted && (
+        <div className="hm-undo" role="status">
+          <span>Deleted {lastDeleted.name}</span>
+          <button className="link" onClick={() => undeleteDeck(lastDeleted.id)}>Undo</button>
+          <button className="hm-undo-x" aria-label="Hide" onClick={forgetDeleted}><Icon name="close" size={16} /></button>
+        </div>
       )}
 
       {signInOpen && (

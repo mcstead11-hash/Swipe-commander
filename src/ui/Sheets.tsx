@@ -3,6 +3,7 @@ import { priceLabel, priceOf, budgetWarning, currency, money } from '../engine/b
 import { priceHistory, priceMove } from '../data/priceHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
+import { useBack } from './back';
 import type { Board, Card } from '../data/types';
 import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, fold, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
@@ -26,6 +27,7 @@ export function Sheet({ onClose, children, title }: { onClose: () => void; child
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; on: boolean } | null>(null);
   const [dy, setDy] = useState(0);
+  useBack(true, onClose);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);

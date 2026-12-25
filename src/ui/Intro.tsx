@@ -1,3 +1,4 @@
+import { useBack } from './back';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BRAND } from '../config/brand';
@@ -84,13 +85,14 @@ function Picture({ tile }: { tile: IntroTile }) {
  * First-run intro: a few tiles over the current screen. Swipe or tap Next to move on; Skip or the
  * last button closes it for good (onDone marks settings.introSeen).
  */
-export function Intro({ onDone }: { onDone: () => void }) {
+export function Intro({ onDone, replay = false }: { onDone: () => void; /** Opened from Profile, so Back on the first tile closes it. */ replay?: boolean }) {
   const [tiles] = useState(() => introTiles(introEnv()));
   const [i, setI] = useState(0);
   const start = useRef<number | null>(null);
   const tile = tiles[i];
   const last = i === tiles.length - 1;
   const go = (n: number) => setI(Math.max(0, Math.min(tiles.length - 1, n)));
+  useBack(i + (replay ? 1 : 0), () => (i ? go(i - 1) : onDone()));
   const { title, body } = COPY[tile];
   // Portaled to <body>: #root's direct children get position: relative from the ember layering rules.
   return createPortal(

@@ -2,6 +2,7 @@ import { shown, pauperView, pdhPrintKnown, refreshPdhPrints } from '../data/card
 import { currency } from '../engine/budget';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useBack } from './back';
 import type { Card, SwipeDir } from '../data/types';
 import { tuning } from '../config/tuning';
 import { ManaCost, ManaText } from './Mana';
@@ -108,6 +109,7 @@ export function Zoomable({ card, className, children }: { card?: Card; className
 
 /** A card blown up to fill the screen. Tap outside (or press Escape) to close; DFCs keep their flip button. */
 export function CardZoom({ card, onClose }: { card: Card; onClose: () => void }) {
+  useBack(true, onClose);
   useEffect(() => {
     // Capture first so Escape closes only the zoom, not the sheet underneath it.
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };

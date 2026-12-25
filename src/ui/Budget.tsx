@@ -1,3 +1,4 @@
+import { useBack } from './back';
 import { useState } from 'react';
 import { budgetTrack, budgetPaceLine, money, priciest } from '../engine/budget';
 import { cached } from '../data/cards';
@@ -41,6 +42,7 @@ export function BudgetTracker({ deck, stats, detailed, onOpenCard }: { deck: Dec
 /** Small pill for the swipe screen: spend of target, with a hairline bar. Tap for the tracker. */
 export function BudgetPill({ deck, stats }: { deck: Deck; stats: BudgetView }) {
   const [open, setOpen] = useState(false);
+  useBack(open, () => setOpen(false));
   const t = budgetTrack(deck, stats);
   if (!t) return null;
   return (

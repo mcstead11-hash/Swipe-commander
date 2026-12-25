@@ -97,4 +97,13 @@ describe('publishing', () => {
     await vi.waitFor(() => expect(calls).toEqual(['unlist']));
     await vi.waitFor(() => expect(waitingDecks()).toEqual({}));
   });
+  it('undoing that delete puts it back in Browse', async () => {
+    useStore.setState({ decks: [done({ published: true, shareId: 'abcDEF12' })], deletedNow: [] });
+    useStore.getState().deleteDeck('d1');
+    await vi.waitFor(() => expect(calls).toEqual(['unlist']));
+    useStore.getState().undeleteDeck('d1');
+    await vi.waitFor(() => expect(calls[calls.length - 1]).toBe('list'));
+    expect(cur()?.published).toBe(true);
+    expect(waitingDecks()).toEqual({});
+  });
 });
