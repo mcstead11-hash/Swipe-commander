@@ -302,7 +302,7 @@ export interface Settings {
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
   freeSaved?: string[]; // old: Free Swipe's saved cards, now the Saved list (engine/lists.ts carrySaved moves them)
   freeTarget?: { deckId: string; board: Board; listId?: string }; // Free Swipe right swipes go straight into this deck (or its Maybe pile), or this list; unset = the Saved list
-  freeLast?: { q: string; colors: Color[]; order?: string; dir?: string }; // Free Swipe's last search, to pick up where you left off
+  freeLast?: { q: string; colors: Color[]; order?: string; dir?: string; list?: { name: string; id?: string } }; // Free Swipe's last search, to pick up where you left off; list = the list a tapped search saves to
 }
 
 export interface DirectionDraft {
