@@ -16,6 +16,9 @@ const count = (d: Deck) => d.commanders.length + d.cards.filter((c) => c.board =
 /** The account can publish: signed in for real, with a username. */
 export const useBuilder = () => useAccount((s) => (s.status === 'signedIn' && s.user?.username ? s.user : undefined));
 
+/** Signed in for real, with or without a username. */
+export const useMember = () => useAccount((s) => (s.status === 'signedIn' ? s.user : undefined));
+
 /** Take a deck out of Browse. Its share link, primer and likes stay. */
 async function unlist(id: string) {
   try { await publishDeck(id, false); } catch (e) { if (!/not shared/.test(String(e))) throw e; }
@@ -37,6 +40,12 @@ export async function publishNow(id: string): Promise<void> {
   if (gone()) { await unlist(id); return; }
   patch(id, { published: true });
   noteShared(id);
+}
+
+/** Finished decks that aren't in Browse and weren't set to Private: what Publish All sends. */
+export const finishedUnpublished = (decks: Deck[]) => decks.filter((d) => !d.published && !d.private && count(d) === 100);
+export async function publishAll() {
+  for (const d of finishedUnpublished(useStore.getState().decks)) await publishNow(d.id);
 }
 
 let running: Promise<void> | undefined;

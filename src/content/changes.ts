@@ -11,7 +11,7 @@ export const CHANGES: Release[] = [
     items: [
       'Feeds for one role, like Mass Interaction or Removal on Stats, no longer run out early: they load fully each time you open a deck and keep finding more.',
       'Signed in with a username? Decks you build here now go in Browse when they reach 100 cards. You\'re told first, and Keep Private is one tap.',
-      'To keep a deck out from the start, turn on Private under Deck settings on Overview. Decks you already finished stay as they were.',
+      'To keep a deck out from the start, turn on Private under Deck settings on Overview. Already finished some? Publish them all from the same spot.',
       'Pick the art you want: open a card on the Deck tab and tap Choose Printing. Its price, your share image and your export follow.',
       'Say no to a Maybe card later and it stays in the pile, so you can look back at what you considered.',
       'Take cards out of Maybe on the Deck tab: tap the ✕ beside one.',

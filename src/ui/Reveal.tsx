@@ -34,9 +34,11 @@ function PublishNote({ deck, onPublish }: { deck: Deck; onPublish: () => void })
   }, [deck.id]);
   if (!accounts.publicDecks || !accounts.autoPublish) return null;
   if (deck.published) return <div className="reveal-publish"><span>In Browse{builder ? ` as @${builder.username}` : ''}.</span></div>;
-  if (waiting && builder) {
+  if (waiting && signedIn) {
     return deck.private
       ? <div className="reveal-publish" role="status"><span>Private.</span><button className="btn ghost small" onClick={() => void setPrivate(deck, false)}>Publish Instead</button></div>
+      : !builder
+      ? <div className="reveal-publish"><span>Goes in Browse once you pick a username.</span><span className="row"><button className="btn ghost small" onClick={onPublish}>Pick One</button><button className="btn ghost small" onClick={() => void setPrivate(deck, true).catch(() => undefined)}>Keep Private</button></span></div>
       : <div className="reveal-publish"><span>Goes in Browse as @{builder.username} when you close this.</span><button className="btn ghost small" onClick={() => void setPrivate(deck, true).catch(() => undefined)}>Keep Private</button></div>;
   }
   if (builder || deck.private || !builtHere(deck)) return null;

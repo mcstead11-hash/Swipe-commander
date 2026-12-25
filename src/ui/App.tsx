@@ -31,7 +31,7 @@ import { lazyNamed, Lazy, warmScreens } from './lazy';
 import { shareRefOf, withoutShare, siteRoot, shortLink, type ShareRef } from '../engine/share';
 import { publicRefOf, withoutPublic, profileLink, type PublicRef } from '../engine/publicDecks';
 import { useReshareOnLeave } from './reshare';
-import { useAutoPublish, useBuilder } from './autoPublish';
+import { useAutoPublish, useMember } from './autoPublish';
 import { publishesOnFinish, setWaiting } from '../engine/autoPublish';
 import { accounts } from '../config/accounts';
 import type { NewDeckPreset } from './Setup';
@@ -250,7 +250,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   // Finished-deck reveal: the swipe (or Finish, or last cut) that brings a build deck to exactly 100 shows it, once per
   // deck. Opening a deck that's already done never does; Overview replays it.
   const [reveal, setReveal] = useState(false);
-  const builder = useBuilder();
+  const member = useMember();
   useAutoPublish(reveal, useOnline());
   const lastSize = useRef<{ id: string; size: number }>();
   useEffect(() => {
@@ -259,8 +259,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     lastSize.current = { id: deck.id, size: stats.size };
     if (!prev || prev.id !== deck.id) { setReveal(false); return; }
     if (screen === 'deck' && revealDue(deck, stats, prev.size)) {
-      // It goes into Browse once the reveal, which says so, is closed.
-      if (builder && publishesOnFinish(deck)) setWaiting(deck.id, { uid: builder.id, what: 'publish' });
+      // It goes into Browse once the reveal, which says so, is closed (and its owner has a username).
+      if (member && publishesOnFinish(deck)) setWaiting(deck.id, { uid: member.id, what: 'publish' });
       setReveal(true);
       updateDeck({ revealSeen: Date.now() });
     }
