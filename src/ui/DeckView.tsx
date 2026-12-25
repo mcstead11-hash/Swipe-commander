@@ -84,6 +84,22 @@ export function heroPick(commanders: string[], x: number, rect: { left: number; 
   return commanders[i];
 }
 
+/** The Lands header: lands, MDFCs on top with the total, and untapped vs tapped. Also on the shared deck page. */
+export function LandsTitle({ count, split, lands }: { count: number; split: ReturnType<typeof tappedSplit>; lands: number }) {
+  return (
+    <span className="group-title">
+      <span className="group-line"><span>Lands</span><span className="group-count">{count}</span>
+        {split.mdfc > 0 && <span className="group-mdfc" title={`${split.mdfc} spell // land card${split.mdfc > 1 ? 's' : ''} (MDFCs) in the spell groups, each counting as a land`}>+{split.mdfc} MDFC = {fmt(lands)}</span>}
+      </span>
+      {split.tapped + split.untapped > 0 && (
+        <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">
+          {split.untapped} untapped · {split.tapped} tapped
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function groupCards(cards: DeckCard[], by: GroupBy, sort: SortBy): { key: string; cards: DeckCard[]; count: number }[] {
   const groups = new Map<string, { key: string; order: number; cards: DeckCard[] }>();
   for (const dc of cards) {
@@ -325,16 +341,7 @@ export function DeckView() {
       <section key={g.key} className={'deck-group' + (extra ? ' ' + extra : '') + (shut ? ' shut' : '')}>
         <button className="group-head" onClick={() => flip(g.key)} aria-expanded={!shut}>
           {g.key === 'Lands' ? (
-            <span className="group-title">
-              <span className="group-line"><span>{g.key}</span><span className="group-count">{g.count}</span>
-                {landSplit.mdfc > 0 && <span className="group-mdfc" title={`${landSplit.mdfc} spell // land card${landSplit.mdfc > 1 ? 's' : ''} (MDFCs) in your spell groups, each counting as a land`}>+{landSplit.mdfc} MDFC = {fmt(stats.lands)}</span>}
-              </span>
-              {landSplit.tapped + landSplit.untapped > 0 && (
-                <span className="group-note" title="Lands that can enter untapped (shocks, check lands and fast lands count) vs lands that always enter tapped">
-                  {landSplit.untapped} untapped · {landSplit.tapped} tapped
-                </span>
-              )}
-            </span>
+            <LandsTitle count={g.count} split={landSplit} lands={stats.lands} />
           ) : <><span>{g.key}</span><span className="group-count">{g.count}</span></>}
           <Icon name="down" size={16} className="group-chev" />
         </button>

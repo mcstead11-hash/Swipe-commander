@@ -72,7 +72,7 @@ export function untappedness(card: Card): number {
 
 /** The Deck tab's count (Matt): lands that always enter tapped vs lands that can come in untapped (shocks count as untapped),
  *  plus how many spell // land MDFCs back the land count (they sit in their spell groups, a full land each). */
-export function tappedSplit(deck: Deck): { tapped: number; untapped: number; mdfc: number } {
+export function tappedSplit(deck: Pick<Deck, 'cards' | 'commanders'>): { tapped: number; untapped: number; mdfc: number } {
   let tapped = 0, untapped = 0, mdfc = 0;
   for (const dc of deck.cards) {
     if (dc.board !== 'main') continue;
