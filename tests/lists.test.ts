@@ -1,12 +1,47 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
 import { bringable, bundlesOf, HOLD, holdRows, holdSpots, spotAt, listsOf, pairs, withCards } from '../src/engine/lists';
+import { isNewBuilder, TEMPLATE_LISTS } from '../src/config/templates';
+import { gameChangerGroups } from '../src/config/gameChangers';
+import { mergeSnapshot, type Snap } from '../src/state/sync';
 import { card } from './fixtures';
 
 const cmdr = (n: string, over = {}) => card(n, { typeLine: 'Legendary Creature — Elf', identity: ['G'], ...over });
 
+describe('Ready-made lists', () => {
+  const snap = (over: object) => ({ version: 1, savedAt: 5, decks: [], favorites: [], packages: [], settings: {}, ...over }) as unknown as Snap;
+  it('start a new builder off, have no repeats, and never move a bracket', () => {
+    expect(listsOf(useStore.getInitialState().packages).map((l) => l.name)).toEqual(['Mana Rocks', 'Hidden Treasures', 'Card Draw', 'Removal', 'Commanders to Try']);
+    for (const t of TEMPLATE_LISTS) {
+      expect(new Set(t.cards).size).toBe(t.cards.length);
+      expect(t.cards.filter((c) => Object.values(gameChangerGroups).flat().includes(c))).toEqual([]);
+    }
+  });
+  it('go only to people who have not started', () => {
+    const old = [{ id: 'starter-rocks', name: 'Mana rocks', cards: [], updatedAt: 0 }];
+    expect(isNewBuilder(0, undefined, old)).toBe(true);
+    expect(isNewBuilder(1, undefined, old)).toBe(false);
+    expect(isNewBuilder(0, 123, old)).toBe(false);
+    expect(isNewBuilder(0, undefined, [])).toBe(false); // deleted them all
+    expect(isNewBuilder(0, undefined, [{ ...old[0], updatedAt: 9 }])).toBe(false);
+  });
+  it('stay out of an account that already has its own, but a changed one is kept', () => {
+    const [rocks, gems] = TEMPLATE_LISTS;
+    useStore.setState({ packages: [rocks, { ...gems, updatedAt: 9 }] });
+    mergeSnapshot(snap({ packages: [{ id: 'own', name: 'Mine', cards: [], updatedAt: 1, list: true }] }));
+    expect(useStore.getState().packages.map((p) => p.id).sort()).toEqual(['own', gems.id]);
+    useStore.setState({ packages: [rocks] });
+    mergeSnapshot(snap({ savedAt: 0 })); // no account copy yet
+    expect(useStore.getState().packages.map((p) => p.id)).toEqual([rocks.id]);
+  });
+  it('wait behind More Lists while swiping until you use one', () => {
+    expect(holdRows(TEMPLATE_LISTS, cmdr('Lead')).map((r) => [r.name, r.id])).toEqual([['Commanders to Try', 'template-commanders'], ['Interesting Cards', undefined], ['More Lists', undefined]]);
+  });
+});
+
 describe('Lists', () => {
+  beforeEach(() => useStore.setState({ packages: [] }));
   it('are kept apart from packages and stay lists through edits', () => {
     const s = useStore.getState();
     const before = bundlesOf(s.packages).length;

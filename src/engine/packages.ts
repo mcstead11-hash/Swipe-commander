@@ -38,19 +38,3 @@ export function planPackage(pkg: CardPackage, deck: Deck, identity: string[]): P
   }
   return plan;
 }
-
-/** One example package so the feature isn't empty on first open. Edit or delete it freely. */
-export const STARTER_PACKAGES: CardPackage[] = [
-  {
-    id: 'starter-rocks',
-    name: 'Mana rocks',
-    updatedAt: 0,
-    cards: [
-      'Sol Ring', 'Arcane Signet', 'Fellwar Stone', 'Mind Stone', "Commander's Sphere",
-      'Azorius Signet', 'Dimir Signet', 'Rakdos Signet', 'Gruul Signet', 'Selesnya Signet',
-      'Orzhov Signet', 'Izzet Signet', 'Golgari Signet', 'Boros Signet', 'Simic Signet',
-      'Talisman of Progress', 'Talisman of Dominance', 'Talisman of Indulgence', 'Talisman of Impulse', 'Talisman of Unity',
-      'Talisman of Hierarchy', 'Talisman of Creativity', 'Talisman of Resilience', 'Talisman of Conviction', 'Talisman of Curiosity',
-    ],
-  },
-];

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card } from '../data/types';
 import { cached, getCards } from '../data/cards';
+import { TEMPLATE_LISTS } from '../config/templates';
 import { cardCount, leads, listsOf, STARTER_LISTS, withCards, withoutCards } from '../engine/lists';
 import { CardPicker } from './Setup';
 import { CardDetails, Sheet } from './Sheets';
@@ -13,7 +14,6 @@ import { Icon } from './Icons';
 
 /** Enough loose cards that using them as a package makes sense. */
 const PACKAGE_TIP_AT = 5;
-const STARTERS = Object.values(STARTER_LISTS);
 const artOf = (n: string) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/');
 
 /** Look up cards a list names, and redraw once they're in. */
@@ -45,7 +45,9 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe }: {
   const create = (name: string) => { savePackage({ name, cards: [], list: true }); onOpen(useStore.getState().packages[0].id); };
 
   if (cur) return <OneList key={cur.id} id={cur.id} onBack={() => onOpen(undefined)} onBuild={onBuild} onSwipe={onSwipe} />;
-  const starters = STARTERS.filter((n) => !lists.some((l) => l.name === n));
+  const free = (n: string) => !lists.some((l) => l.name.toLowerCase() === n.toLowerCase());
+  const readyMade = TEMPLATE_LISTS.filter((t) => free(t.name) && !lists.some((l) => l.id === t.id));
+  const addReady = (t: typeof TEMPLATE_LISTS[number]) => { savePackage({ id: t.id, name: t.name, cards: t.cards, list: true }); onOpen(t.id); };
   return (
     <div className="pad lists">
       <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Lists</span></div>
@@ -62,7 +64,13 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe }: {
         </ul>
       )}
       <NewListForm onCreate={create} />
-      {starters.length > 0 && <div className="row wrap">{starters.map((n) => <button key={n} className="chip small" onClick={() => create(n)}>+ {n}</button>)}</div>}
+      {free(STARTER_LISTS.cards) && <div className="row wrap"><button className="chip small" onClick={() => create(STARTER_LISTS.cards)}>+ {STARTER_LISTS.cards}</button></div>}
+      {readyMade.length > 0 && (
+        <div className="list-ready">
+          <h3>Ready-Made Lists</h3>
+          <div className="row wrap">{readyMade.map((t) => <button key={t.id} className="chip small" aria-label={`Add ${t.name}, ${cardCount(t.cards.length)}`} onClick={() => addReady(t)}>+ {t.name} <span className="muted">{t.cards.length}</span></button>)}</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -95,7 +103,7 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
       {note && <div className="free-note" role="status">{note}</div>}
       <CardPicker label="Add a Card" onPick={(c) => { if (c) { setNote(''); set(withCards(list.cards, [c.name])); } }} />
       <button className="btn ghost wide" onClick={() => onSwipe(id, forCommanders)}>{forCommanders ? 'Swipe for Commanders' : 'Swipe for Cards'}</button>
-      {list.cards.length - cmdrs.length >= PACKAGE_TIP_AT && (
+      {list.cards.filter((n) => cached(n) && !isCmdr(n)).length >= PACKAGE_TIP_AT && (
         <OnceTip id="list-package" action="Save to a Package" onAction={() => { setNote(''); setPacking(true); }}>Want these in more than one deck? As a package they go into any deck in one tap.</OnceTip>
       )}
       {mixed && (
