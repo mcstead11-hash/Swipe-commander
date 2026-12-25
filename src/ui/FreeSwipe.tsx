@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
+import { LEVEL, useBack } from './back';
 import { syntaxSearch, getCards, isSyntaxQuery } from '../data/cards';
 import { plainToScryfall, colorScope, emptyAdvanced, type AdvancedForm, boxAndForm } from '../engine/freeSwipe';
 import { ruleHides } from '../engine/rules';
@@ -52,6 +53,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const sendCards = useStore((s) => s.sendCards);
   const takeBack = useStore((s) => s.takeBack);
   const [toast, setToast] = useState('');
+  useBack(!!listOpen, () => setListOpen(undefined), LEVEL.step);
   const target = settings.freeTarget;
   const packages = useStore((s) => s.packages);
   const savePackage = useStore((s) => s.savePackage);

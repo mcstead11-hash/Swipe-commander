@@ -381,7 +381,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   // Free Swipe: a swipe screen, so no Feedback button (menu screens only).
   if (screen === 'free')
     return <Lazy><FreeSwipeScreen start={freeStart?.q} onHome={() => { setFreeStart(undefined); setScreen('home'); }} onList={freeStart?.list ? () => { setFreeStart(undefined); setScreen('lists'); } : undefined}
-      onBuild={(commander, list) => { setFreeStart(undefined); setPreset({ commanders: [commander], list }); setScreen('new'); }} /></Lazy>;
+      onBuild={(commander, list) => { setFreeStart(undefined); setListId(list); setPreset({ commanders: [commander], list }); setScreen('new'); }} /></Lazy>;
 
   if (screen === 'lists')
     return <>{fab}<Lazy><ListsScreen open={listId} onOpen={setListId} onHome={() => { setListId(undefined); setScreen('home'); }}
