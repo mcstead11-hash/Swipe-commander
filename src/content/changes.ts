@@ -9,6 +9,9 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-25', date: 'December 25, 2026', title: 'Lists and Your Own Rules',
     items: [
+      'Quicker start: a shorter intro, one round of cards on your first deck (more if you want them), and all three cards in a round fit on a phone.',
+      'Accept a Challenge and go straight to picking cards. The wheel already chose the theme.',
+      'Skipping a lot late in a build? You\'re offered Finish My Deck, once.',
       'Your Style on Home: finish 3 decks and see what they have in common, like heavy on ramp or light on draw, the themes you return to and the cards you keep picking.',
       'See the feed learn: now and then a short note under the deck name says what your swipes changed. Tap it for the reason, or turn notes off in Profile.',
       'Bigger cards on the swipe screen. Spice is now the pepper at the top, and your budget sits beside the card count.',

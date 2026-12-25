@@ -412,10 +412,10 @@ async function syncOnce() {
 async function sendEvents(batch: AppEvent[]) {
   const sb = await client();
   const insert = (list: AppEvent[]) => sb.from('events').insert(list.map((e) => ({ kind: e.kind, at: e.at, deck_id: e.deck_id, commander: e.commander, card: e.card, data: e.data })), { defaultToNull: false });
-  const visits = batch.filter((e) => e.kind === 'visit');
-  const rest = batch.filter((e) => e.kind !== 'visit');
+  const visits = batch.filter((e) => e.kind === 'visit' || e.kind === 'step');
+  const rest = batch.filter((e) => e.kind !== 'visit' && e.kind !== 'step');
   if (rest.length) { const { error } = await insert(rest); if (error) throw error; }
-  // Visits go alone and are never retried: the server refuses them until 20261225_visits.sql is applied,
+  // Visits and setup steps go alone and are never retried: the server refuses them until 20261225_visits.sql is applied,
   // and one refused row would hold up everything sent with it.
   if (visits.length) await insert(visits).then(undefined, () => undefined);
 }

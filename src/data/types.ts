@@ -178,6 +178,7 @@ export interface Deck {
   /** Set to Private by its owner: finishing it doesn't put it in Browse (engine/autoPublish.ts). Share links still work. */
   private?: boolean;
   revealSeen?: number; // when the finished-deck reveal was shown (engine/reveal.ts), so it shows once per deck
+  finishOffer?: boolean; // Finish My Deck was offered when picks dried up (once per deck, engine/finishOffer.ts)
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   /** Deck value by day (engine/collection.ts notePoint), saved while the deck is open. */
   priceLog?: { d: string; v: number; c: Currency }[];

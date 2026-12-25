@@ -528,6 +528,14 @@ export const tuning = {
     minCards: 50, // decks with fewer main cards than this aren't checked or shown: their swipe feed is where new cards come up (Matt 2026-12-15: a 11-card deck said 12 new)
   },
 
+  // Finish My Deck offered once when picks dry up (Matt 2026-12-25, engine/finishOffer.ts): a sheet, never a button on the swipe screen.
+  finishOffer: {
+    on: true,
+    from: 50, // cards in the deck (commanders included)
+    lastSwipes: 25, // looks at this many of your latest swipes...
+    maxAdds: 2, // ...and offers when no more than this many were adds
+  },
+
   halfway: {
     on: true,
     at: 0.5, // share of the spell slots (100 - commanders - land target) filled when it shows

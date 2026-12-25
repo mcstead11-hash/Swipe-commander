@@ -1,3 +1,4 @@
+import { logStep } from '../engine/events';
 import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
 import { commanderQueryFor, isPauperCommander, looksPauper } from '../engine/pauper';
@@ -398,6 +399,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     await openDeck();
   };
 
+  useEffect(() => { if (mode === 'build') logStep('new'); }, [mode]);
   useBack(profile !== null, () => setProfile(null), LEVEL.step);
   if (profile !== null) return <div className="pad setup"><ProfileImport initial={profile} onBack={() => setProfile(null)} onDone={onCancel} /></div>;
 
@@ -408,7 +410,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { setCmdr(c); setSecond(undefined); setListId(l); setBring(false); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setCmdr(c); setSecond(undefined); setListId(l); setBring(false); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
           {cmdr && <PartnerPicker first={cmdr} value={second} onPick={setSecond} pauper={pauper} fromLists={mode === 'build'} />}
           {cmdr && (
@@ -463,7 +465,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
           </details>
           )}
           {err && <div className="error">{err}</div>}
-          <button className="btn wide" onClick={() => start()}>{deckMode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>
+          <button className="btn wide" onClick={() => start()}>{mode === 'build' ? 'Next' : finishing ? 'Start Swiping' : 'Start Upgrading'}</button>
         </>
       )}
     </div>
