@@ -32,6 +32,8 @@ import { shareRefOf, withoutShare, siteRoot, shortLink, type ShareRef } from '..
 import { publicRefOf, withoutPublic, profileLink, type PublicRef } from '../engine/publicDecks';
 import type { BrowseTab } from '../engine/social';
 import { useReshareOnLeave } from './reshare';
+import { useAutoPublish, useMember } from './autoPublish';
+import { publishesOnFinish, setWaiting } from '../engine/autoPublish';
 import { accounts } from '../config/accounts';
 import type { NewDeckPreset } from './Setup';
 
@@ -251,13 +253,20 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   // Finished-deck reveal: the swipe (or Finish, or last cut) that brings a build deck to exactly 100 shows it, once per
   // deck. Opening a deck that's already done never does; Overview replays it.
   const [reveal, setReveal] = useState(false);
+  const member = useMember();
+  useAutoPublish(reveal, useOnline());
   const lastSize = useRef<{ id: string; size: number }>();
   useEffect(() => {
     if (!deck || !stats) return;
     const prev = lastSize.current;
     lastSize.current = { id: deck.id, size: stats.size };
     if (!prev || prev.id !== deck.id) { setReveal(false); return; }
-    if (screen === 'deck' && revealDue(deck, stats, prev.size)) { setReveal(true); updateDeck({ revealSeen: Date.now() }); }
+    if (screen === 'deck' && revealDue(deck, stats, prev.size)) {
+      // It goes into Browse once the reveal, which says so, is closed (and its owner has a username).
+      if (member && publishesOnFinish(deck)) setWaiting(deck.id, { uid: member.id, what: 'publish' });
+      setReveal(true);
+      updateDeck({ revealSeen: Date.now() });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck?.id, stats?.size]);
   useEffect(() => { if (screen !== 'deck') setReveal(false); }, [screen]);

@@ -1814,6 +1814,9 @@ button.combo-pill:active { transform: scale(.96); }
 .reveal-meta { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
 .reveal-meta .ms { width: 20px; height: 20px; }
 .reveal-meta span { margin-left: 6px; }
+.reveal-publish { max-width: 604px; margin: 4px auto 10px; width: calc(100% - 36px); box-sizing: border-box; padding: 10px 12px; background: var(--panel); border-radius: 12px; display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; font-size: 14px; }
+.reveal-publish > span:first-child { flex: 1 1 150px; }
+.reveal-publish .btn { flex: none; }
 .reveal-sec { max-width: 640px; margin: 0 auto; padding: 4px 18px 8px; animation: enter .45s var(--ease) both; }
 .reveal-plan { animation-delay: .35s; }
 .reveal-headline { font-family: var(--display); font-size: 20px; line-height: 1.25; margin: 2px 0 8px; }

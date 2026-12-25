@@ -493,6 +493,7 @@ export const tuning = {
     roleKeep: 0.35, // added to a card's keep score for each role the deck is at or under its target on (cutting it opens a gap)
     starKeep: 2, // star picks (★ perfect fit) come last
     roleFit: 5, // ramp, removal, draw and the like count as at least this much Fit: they do their job in any deck
+    unreadBelow: 0.5, // share of a card's text the rules must understand before a cut line calls it weak
     sameJob: 0.25, // swaps: when the deck has enough of the new card's job, cards doing that job move up this much
     fillsGap: 0.15, // swaps: a new card that fills a role the deck is short on is worth this much more
     clearGain: 0.06, // swaps: the new card has to beat the cut by this much (0-1) to call it an upgrade
@@ -1072,8 +1073,8 @@ export const tuning = {
     rerankSliceMs: 6, // ...in slices this long, handing the screen back in between so a drag never stutters
     rerankPatienceMs: 1500, // out of date this long (prices and tags still arriving after a deck opens), a newer change no longer restarts the re-rank: it finishes first (ui/rerank.ts)
     reasonsTop: 80, // the top N of a ranked feed get their "why" text (the rest are scored without it, for speed)
-    typeFillBelow: 20, // a card-type feed (Stats > Card Types) with fewer cards left than this searches Scryfall for more of that type
-    typeFillPages: 4, // ...looking through at most this many result pages at a time (the first ones are often all in the pool already)
+    narrowFillBelow: 20, // a card-type or role feed (opened from Stats) with fewer cards left than this searches Scryfall for more of that kind
+    narrowFillPages: 4, // ...looking through at most this many result pages at a time (the first ones are often all in the pool already)
     refillBelow: 40, // fetch more candidates when unseen pool drops below this
     explore: 0.1, // chance the next card is drawn from further down the ranking (spice levels override)
     exploreDepth: 25,

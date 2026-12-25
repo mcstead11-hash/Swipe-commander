@@ -10,6 +10,7 @@ export const TERMS: { title: string; body: string[] }[] = [
   ] },
   { title: 'Your Decks', body: [
     'Decks, collections and settings you make are yours. We store them to back them up and sync them, as the Privacy page explains.',
+    'Decks you finish while signed in with a username are listed in Browse unless you set them to Private. The Privacy page has the details.',
     'You can export your decks any time and delete your account from Profile.',
   ] },
   { title: 'Card Data and Prices', body: [
