@@ -8,6 +8,9 @@ import { canBeCommander, fitsIdentity, partnerKind } from '../data/cards';
 export const listsOf = (packages: CardPackage[]) => packages.filter((p) => p.list);
 export const bundlesOf = (packages: CardPackage[]) => packages.filter((p) => !p.list);
 
+/** "1 card", "7 cards". */
+export const cardCount = (n: number) => `${n} card${n === 1 ? '' : 's'}`;
+
 /** Newest first, no repeats. */
 export const withCards = (cards: string[], add: string[]) => [...new Set([...add, ...cards])];
 export const withoutCards = (cards: string[], drop: string[]) => cards.filter((n) => !drop.includes(n));
