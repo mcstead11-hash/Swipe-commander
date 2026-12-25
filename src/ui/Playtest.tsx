@@ -10,7 +10,7 @@ import { longPress } from './hooks';
 import { Loader } from './Loader';
 import { tokenSize, useDeckTokens } from './Tokens';
 import {
-  addCounters, addTokens, draw, inZone, keep, move, mulligan, newGame, nextTurn, play, playZone, removeTokens, setLife, shuffleLibrary, stacks, tapAll, taxOf, toggleTap, untapAll,
+  addCounters, addTokens, draw, inZone, move, newGame, nextTurn, play, playZone, removeTokens, setLife, shuffleLibrary, stacks, startGame, tapAll, taxOf, toggleTap, untapAll,
   ZONE_LABEL, type PtCard, type PtState, type Zone,
 } from '../engine/playtest';
 
@@ -92,7 +92,7 @@ function Stepper({ label, value, onStep, min }: { label: string; value: string |
   );
 }
 
-/** Goldfish playtester, full screen: opening hand and mulligans, then turns with the table on top and the whole hand below. */
+/** Goldfish playtester, full screen: opening hand (New Hand or Draw a Card), then turns with the table on top and the whole hand below. */
 export function PlaytestSheet({ onClose }: { onClose: () => void }) {
   const deck = useDeck();
   const pool = useMemo(() => {
@@ -107,7 +107,6 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
   const key = deck ? [deck.id, ...deck.commanders, ...pool].join('|') : '';
   const [game, setGame] = useState<{ past: PtState[]; s: PtState }>(() =>
     (saved?.key === key && saved.s.turn > 0 ? saved : { past: [], s: newGame(pool, deck?.commanders ?? []) }));
-  const [bottom, setBottom] = useState<number[]>([]);
   const [view, setView] = useState<number | null>(null);
   const [pile, setPile] = useState<Zone | null>(null);
   const [menu, setMenu] = useState(false);
@@ -146,6 +145,7 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
   const count = (z: Zone) => inZone(s, z).length;
   const choosing = s.turn === 0;
   const landsInHand = hand.filter((c) => cached(c.name)?.isLand).length;
+  const untouched = s.turn === 1 && !field.length && !count('graveyard') && !count('exile');
   const focus = view === null ? undefined : s.cards.find((c) => c.uid === view);
 
   // Taking a card out of the library shuffles it first, like any search.
@@ -157,8 +157,7 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
   const openCard = (uid: number) => { setWhole(false); setView(uid); };
   const step = (kind: 'plus' | 'counters', by: number) => act((g) => addCounters(g, picked, kind, by));
   const send = (to: Zone, where?: 'top' | 'bottom') => { if (focus) act((g) => move(from(g, focus.uid), focus.uid, to, where)); setView(null); };
-  const pickBottom = (uid: number) => setBottom((b) => (b.includes(uid) ? b.filter((x) => x !== uid) : b.length < s.toBottom ? [...b, uid] : b));
-  const restart = () => { act(() => newGame(pool, deck.commanders)); setBottom([]); setMenu(false); };
+  const newHand = () => { act(() => newGame(pool, deck.commanders)); setMenu(false); };
   const fromMenu = (f: (s: PtState) => PtState) => { act(f); setMenu(false); };
 
   return (
@@ -167,8 +166,8 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
         <div className="pt-topwrap">
           <div className="pt-top">
             <button className="pt-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button>
-            <span className="pt-turn">{choosing ? (s.mulligans ? `Mulligan ${s.mulligans}` : 'Opening Hand') : `Turn ${s.turn}`}</span>
-            {choosing && game.past.length > 0 && game.past[game.past.length - 1].turn > 0 && <button className="link" onClick={undo}>Undo New Game</button>}
+            <span className="pt-turn">{choosing ? 'Opening Hand' : `Turn ${s.turn}`}</span>
+            {choosing && game.past.length > 0 && <button className="link" onClick={undo}>Undo</button>}
             {!choosing && (
               <>
                 <div className="pt-life" role="group" aria-label="Life">
@@ -186,7 +185,7 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
               <div className="menu pt-menu" role="menu">
                 <button className="menu-item" role="menuitem" onClick={() => fromMenu(untapAll)}>Untap All</button>
                 <button className="menu-item" role="menuitem" onClick={() => fromMenu((g) => shuffleLibrary(g))}>Shuffle Library</button>
-                <button className="menu-item" role="menuitem" onClick={restart}>New Game</button>
+                <button className="menu-item" role="menuitem" onClick={newHand}>New Hand</button>
               </div>
             </>
           )}
@@ -196,26 +195,18 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
           <>
             <div className="pt-open">
               <div className="pt-open-grid">
-                {hand.map((c) => {
-                  const out = bottom.includes(c.uid);
-                  return (
-                    <button key={c.uid} className={'pt-card' + (out ? ' out' : '')} aria-label={c.name} aria-pressed={s.toBottom ? out : undefined}
-                      {...longPress(() => setView(c.uid), () => (s.toBottom ? pickBottom(c.uid) : setView(c.uid)))}>
-                      <Face c={c} />
-                      {out && <span className="pt-out">To Bottom</span>}
-                    </button>
-                  );
-                })}
+                {hand.map((c) => (
+                  <button key={c.uid} className="pt-card" aria-label={c.name} title={c.name} onClick={() => setView(c.uid)}><Face c={c} /></button>
+                ))}
               </div>
             </div>
             <div className="pt-note">
-              {s.toBottom > 0
-                ? <>Tap <b>{s.toBottom}</b> to put on the bottom ({bottom.length}/{s.toBottom}). Hold to read.</>
-                : <><b>{landsInHand}</b> {landsInHand === 1 ? 'land' : 'lands'}, <b>{hand.length - landsInHand}</b> {hand.length - landsInHand === 1 ? 'spell' : 'spells'}</>}
+              <b>{landsInHand}</b> {landsInHand === 1 ? 'land' : 'lands'}, <b>{hand.length - landsInHand}</b> {hand.length - landsInHand === 1 ? 'spell' : 'spells'}
             </div>
+            {/* No mulligan rules (Matt 2026-12-25): a new seven any time, or draw and start playing. */}
             <div className="pt-actions">
-              <button className="btn" disabled={bottom.length !== s.toBottom} onClick={() => { act((g) => keep(g, bottom)); setBottom([]); }}>Keep {7 - s.toBottom}</button>
-              <button className="btn ghost" disabled={s.mulligans >= 6} onClick={() => { act((g) => mulligan(g)); setBottom([]); }}>Mulligan</button>
+              <button className="btn" onClick={() => act(startGame)}>Draw a Card</button>
+              <button className="btn ghost" onClick={newHand}>New Hand</button>
             </div>
           </>
         ) : (
@@ -263,7 +254,9 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
             <div className="pt-actions">
               <button className="btn" onClick={() => act(nextTurn)}>Next Turn</button>
               <button className="btn ghost" onClick={() => act((g) => draw(g))} disabled={!count('library')}>Draw</button>
-              {(!made || !made.ok || made.tokens.length > 0) && <button className="btn ghost" onClick={() => setMaking(true)}>Token</button>}
+              {/* Until something is played, New Hand is one tap away; then its spot goes to Token (New Hand stays in the menu). */}
+              {untouched ? <button className="btn ghost" onClick={newHand}>New Hand</button>
+                : (!made || !made.ok || made.tokens.length > 0) && <button className="btn ghost" onClick={() => setMaking(true)}>Token</button>}
               <button className="btn ghost" onClick={undo} disabled={!game.past.length}>Undo</button>
             </div>
           </>

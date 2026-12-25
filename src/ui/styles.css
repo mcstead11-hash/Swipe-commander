@@ -1639,8 +1639,6 @@ button.combo-pill:active { transform: scale(.96); }
 .pt-open { flex: 1 1 0; min-height: 0; margin: 10px 0; container-type: size; display: grid; place-items: center; }
 .pt-open-grid { --w: min(calc((100cqw - 16px) / 3), calc((100cqh - 16px) / 3 * .717), 210px); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: calc(var(--w) * 3 + 17px); }
 .pt-open-grid .pt-card { width: var(--w); position: relative; }
-.pt-card.out img { opacity: .3; }
-.pt-card .pt-out { position: absolute; inset: auto 0 42%; text-align: center; font-size: 13px; font-weight: 700; color: var(--accent); }
 .pt-note { text-align: center; font-size: 14px; margin-bottom: 10px; }
 .pt-note b { color: var(--accent); }
 
@@ -1671,7 +1669,7 @@ button.combo-pill:active { transform: scale(.96); }
 .pt-slot .pt-card.ready img { box-shadow: 0 0 0 3px var(--yes), 0 8px 24px rgba(0,0,0,.6); }
 
 .pt-actions { display: flex; gap: 8px; }
-.pt-actions .btn { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 6px; }
+.pt-actions .btn { flex: 1 1 auto; min-width: 0; white-space: nowrap; min-height: 48px; padding: 0 6px; }
 .pt-actions .btn:first-child { flex-grow: 1.7; }
 
 /* One card, big enough to read, with its moves under it. */
