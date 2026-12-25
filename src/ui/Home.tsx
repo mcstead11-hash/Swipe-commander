@@ -151,7 +151,7 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
       )}
       {onLists && (
         <button className="hm-browse" onClick={onLists}>
-          <Icon name="list" size={18} /><span>Lists<small>Cards and commanders for later</small></span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} />
+          <Icon name="list" size={18} /><span>Lists</span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} />
         </button>
       )}
 
