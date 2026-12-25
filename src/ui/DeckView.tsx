@@ -32,6 +32,8 @@ import { Icon } from './Icons';
 import { BracketPill } from './BracketWhy';
 import { BoardPicker, TagEditor } from './Tags';
 import { BulkBar } from './BulkBar';
+import { OffColorBox } from './ChangeCommander';
+import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
 import { ownedSet, owns } from '../engine/collection';
 
@@ -169,14 +171,14 @@ const pickProps = (picked: boolean | undefined, onTap: () => void) => (picked ==
 });
 const PickMark = ({ on }: { on: boolean }) => <span className={'pick-mark' + (on ? ' on' : '')} aria-hidden>{on ? '✓' : ''}</span>;
 
-function Row({ dc, star, onTap, onLong, onHover, onMove, onDrop, picked }: CardHandlers & { dc: DeckCard; star?: boolean; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
+function Row({ dc, star, off, onTap, onLong, onHover, onMove, onDrop, picked }: CardHandlers & { dc: DeckCard; star?: boolean; off?: boolean; onHover: (name: string | null, e?: React.MouseEvent) => void }) {
   const card = cached(dc.name);
   const press = onLong ? longPress(onLong, onTap) : { onClick: onTap };
   return (
     <li className={'deck-row' + (picked ? ' sel' : '')} {...press} {...pickProps(picked, onTap)} onMouseEnter={(e) => onHover(dc.name, e)} onMouseMove={(e) => onHover(dc.name, e)} onMouseLeave={() => onHover(null)}>
       {picked !== undefined && <PickMark on={picked} />}
       <span className="qty">{dc.qty}</span>
-      <span className="name">{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}
+      <span className="name">{dc.name}{star && <> <StarMark /></>}{card?.gameChanger && <> <GcStamp small /></>}{off && <> <span className="off-mark" title="Outside your commander's colors">Off Color</span></>}
 </span>
       {!!dc.tags?.length && <span className="row-tags">{dc.tags.slice(0, 2).map((t) => <span key={t} className="utag rt">{t}</span>)}</span>}
       {card && <ManaCost cost={card.manaCost} />}
@@ -269,6 +271,7 @@ export function DeckView() {
   const [filter, setFilter] = useState('');
   const [typeOnly, setTypeOnly] = useState<string | null>(null);
   const [ownOnly, setOwnOnly] = useState<null | 'owned' | 'missing'>(null);
+  const [offOnly, setOffOnly] = useState(false);
   const collection = useStore((s) => s.settings.collection);
   const owned = useMemo(() => ownedSet(collection), [collection]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -288,9 +291,11 @@ export function DeckView() {
   const q = tagQ === null ? fold(filter) : '';
   const ofType = (name: string) => { if (!typeOnly) return true; const c = cached(name); return !!c && !c.isLand && hasType(c, typeOnly); };
   const ofOwn = (name: string) => !ownOnly || (owns(owned, name) === (ownOnly === 'owned'));
-  const match = (dc: DeckCard) => ofOwn(dc.name) && (!q || fold(dc.name).includes(q)) && (tagQ === null || (dc.tags || []).some((t) => fold(t).startsWith(tagQ))) && ofType(dc.name);
+  const off = new Set(offColor(deck).map(refKey));
+  const offOn = offOnly && off.size > 0; // the chip goes away with the last one
+  const match = (dc: DeckCard) => (!offOn || off.has(refKey(dc))) && ofOwn(dc.name) && (!q || fold(dc.name).includes(q)) && (tagQ === null || (dc.tags || []).some((t) => fold(t).startsWith(tagQ))) && ofType(dc.name);
   const types = deckTypeCounts(deck);
-  const narrowed = !!filter.trim() || !!typeOnly || !!ownOnly;
+  const narrowed = !!filter.trim() || !!typeOnly || !!ownOnly || offOn;
   const ownCount = collection.length ? deck.cards.filter((c) => c.board === 'main' && !deck.commanders.includes(c.name)).reduce((n, c) => n + (owns(owned, c.name) ? c.qty : 0), 0) : 0;
   const mainCount = deck.cards.filter((c) => c.board === 'main' && !deck.commanders.includes(c.name)).reduce((n, c) => n + c.qty, 0);
   const main = deck.cards.filter((c) => c.board === 'main' && match(c));
@@ -350,7 +355,7 @@ export function DeckView() {
         </button>
         {picks && g.cards.length > 0 && <button className="link small group-pick" aria-label={`${allPicked(g.cards) ? 'Clear' : 'Select'} ${g.key}`} onClick={() => pick(g.cards, !allPicked(g.cards))}>{allPicked(g.cards) ? 'Clear' : 'Select'}</button>}
         {!shut && (prefs.layout === 'list'
-          ? <ul className={'deck-list' + (extra ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} onHover={onHover} {...handlers(dc)} />)}</ul>
+          ? <ul className={'deck-list' + (extra ? ' maybe' : '')}>{g.cards.map((dc) => <Row key={dc.name} dc={dc} star={star(dc.name)} off={off.has(refKey(dc))} onHover={onHover} {...handlers(dc)} />)}</ul>
           : <ul className={prefs.layout === 'grid' ? 'deck-grid' : 'deck-stack'}>{g.cards.map((dc) => <Tile key={dc.name} className={prefs.layout === 'grid' ? 'gt' : 'sc'} dc={dc} star={star(dc.name)} {...handlers(dc)} />)}</ul>)}
         {!shut && extra === 'maybe-deck' && !g.cards.length && <p className="muted small group-empty">{narrowed ? 'No matches.' : 'Maybe cards land here.'}</p>}
         {!shut && extra === 'maybe-deck' && last?.kind === 'remove' && last.card.board === 'maybe' && !picks && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
@@ -377,6 +382,7 @@ export function DeckView() {
           </div>
         </div>
       </header>
+      <OffColorBox deck={deck} note={false} />
       {companionWarning}
       {pauperWarning}
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
@@ -408,8 +414,9 @@ export function DeckView() {
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>}
       </div>
-      {(types.length > 0 || collection.length > 0) && (
+      {(types.length > 0 || collection.length > 0 || off.size > 0) && (
         <div className="deck-types" role="group" aria-label="Card types">
+          {off.size > 0 && <button className={'chip off-chip' + (offOn ? ' on' : '')} aria-pressed={offOn} onClick={() => setOffOnly(!offOn)}>Off Color <b>{deck.cards.filter((c) => off.has(refKey(c))).reduce((n, c) => n + c.qty, 0)}</b></button>}
           {collection.length > 0 && mainCount > 0 && (['owned', 'missing'] as const).map((k) => (
             <button key={k} className={'chip own-chip' + (ownOnly === k ? ' on' : '')} aria-pressed={ownOnly === k}
               onClick={() => setOwnOnly(ownOnly === k ? null : k)}>{k === 'owned' ? 'Owned' : 'Missing'} <b>{k === 'owned' ? ownCount : mainCount - ownCount}</b></button>

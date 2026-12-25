@@ -34,6 +34,7 @@ import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
 import { cutFrom } from '../engine/cut';
+import { identityOf, undoCommanders, withCommanders } from '../engine/commander';
 import { applyBulk, undoBulk, type BulkOp, type CardRef } from '../engine/bulk';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
@@ -84,6 +85,8 @@ interface Actions {
   forgetDeleted(): void;
   openDeck(id?: string): Promise<void>;
   updateDeck(patch: Partial<Deck>, deckId?: string): void; // deckId left out = the open deck
+  /** Give the open deck new commander(s) and reload its suggestions (engine/commander.ts). Returns its undo. */
+  changeCommanders(next: Card[]): () => void;
   /** Put the deck's cards back to how they were right after version `index` (engine/versions.ts). */
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
@@ -305,11 +308,24 @@ export const useStore = create<Store>((set, get) => {
       return d;
     },
 
+    changeCommanders(next) {
+      const before = deck();
+      if (!before || !next.length) return () => undefined;
+      const after = withCommanders(before, next, get().poolCards);
+      mutateDeck(() => after);
+      set({ identity: identityOf(next) });
+      void get().openDeck();
+      return () => {
+        mutateDeck((d) => undoCommanders(d, before, after), true, before.id);
+        if (get().currentDeckId === before.id) void get().openDeck();
+      };
+    },
+
     restoreVersion(index) {
       const cur = deck();
       const v = cur?.versions?.[index];
       if (!cur || !v) return;
-      const cards = cardsAt(cur, index);
+      const cards = cardsAt(cur, index).filter((c) => !cur.commanders.includes(c.name) || cur.cards.some((x) => x.name === c.name)); // it may lead the deck now
       const versions = recordVersion(cur.versions, cur.cards, cards, Date.now(), v.at);
       mutateDeck((d) => ({ ...d, cards, versions, cutKept: undefined }));
     },
@@ -781,6 +797,8 @@ export const useStore = create<Store>((set, get) => {
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
       if ((last.kind === 'swipe' || last.kind === 'add') && last.basicCut) cards = restoreBasic(cards, last.basicCut);
+      // A card that has since become the commander doesn't come back into the 99.
+      cards = cards.filter((c) => !d.commanders.includes(c.name) || d.cards.some((x) => x.name === c.name));
       set({ settings: { ...settings, globalAffinity: global } });
       mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, history: d.history.slice(0, -1) }));
     },

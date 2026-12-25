@@ -24,7 +24,7 @@ import { bringable, leads, listsOf, pairs } from '../engine/lists';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
 export const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
-const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.split(' // ')[0]) || /Background/.test(c.typeLine);
+export const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.split(' // ')[0]) || /Background/.test(c.typeLine);
 
 /** How many card images to show in a picker's results. Fewer, bigger results read better than a long name list. */
 const PICK_RESULTS = 6;
@@ -68,7 +68,7 @@ function FromLists({ fits, onPick }: { fits: (c: Card) => boolean; onPick: (c: C
   );
 }
 
-export function CardPicker({ label, value, onPick, query, keep, popular, fromLists }: { label: string; value?: Card; onPick: (c?: Card, listId?: string) => void; query?: string; keep?: (c: Card) => boolean; popular?: boolean; /** Also offer cards from your lists that pass this. */ fromLists?: (c: Card) => boolean }) {
+export function CardPicker({ label, value, onPick, query, keep, popular, fromLists, near }: { label: string; value?: Card; onPick: (c?: Card, listId?: string) => void; query?: string; keep?: (c: Card) => boolean; popular?: boolean; /** Also offer cards from your lists that pass this. */ fromLists?: (c: Card) => boolean; /** Cards to offer first, like the legends already in the deck. */ near?: { label: string; cards: Card[] } }) {
   const [q, setQ] = useState('');
   // Before you type: a row of popular commanders to tap, for anyone who doesn't have a name in mind.
   const [pop, setPop] = useState<Card[]>([]);
@@ -139,6 +139,18 @@ export function CardPicker({ label, value, onPick, query, keep, popular, fromLis
           ))}
         </div>
       )}
+      {!!near?.cards.length && typed.length < 2 && (
+        <>
+          <div className="muted small picker-popular">{near.label}</div>
+          <div className="pick-grid popular">
+            {near.cards.map((c) => (
+              <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
+                <Pic src={c.images[0]} alt={c.name} loading="lazy" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {fromLists && typed.length < 2 && <FromLists fits={fromLists} onPick={pick} />}
       {popular && typed.length < 2 && pop.length > 0 && (
         <>
@@ -161,6 +173,16 @@ export function CardPicker({ label, value, onPick, query, keep, popular, fromLis
       )}
     </div>
   );
+}
+
+/** The second commander, when the first one allows one: a one-tap add for "Partner with X", else a search. */
+export function PartnerPicker({ first, value, onPick, pauper, fromLists, near }: { first: Card; value?: Card; onPick: (c?: Card) => void; pauper: boolean; fromLists: boolean; near?: { label: string; cards: Card[] } }) {
+  const pk = partnerKind(first);
+  if (!pk) return null;
+  if (pk.name && !value) return <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) onPick(c); }}>+ Add Partner: {pk.name}</button>;
+  // Pauper Commander: the second commander has to be a PDH commander too.
+  return <CardPicker label={value ? 'Partner' : pk.label + ' (optional)'} value={value} onPick={(c) => onPick(c)} near={near}
+    query={pauper ? `${pk.query} ${commanderQueryFor(true)}` : pk.query} fromLists={fromLists && !pauper ? (c) => pairs(first, c) : undefined} />;
 }
 
 /** Companion quick-pick: only companions that fit the commanders' colors and whose rule the commanders don't break. */
@@ -291,9 +313,6 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   // An imported list under 100 cards is a deck to finish: build mode (the swipe feed). A full one is an Upgrade deck.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
-  const pk = cmdr ? partnerKind(cmdr) : null;
-  // Pauper Commander: the second commander has to be a PDH commander too.
-  const partnerQ = pk ? (pauper ? `${pk.query} ${commanderQueryFor(true)}` : pk.query) : '';
   // Scryfall's is:paupercommander knows who's allowed (uncommon creatures, Vehicles, Spacecraft, Backgrounds).
   useEffect(() => {
     setPauperOk(null);
@@ -388,10 +407,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
         <>
           <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { setCmdr(c); setSecond(undefined); setListId(l); setBring(false); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
-          {pk?.name && !second && (
-            <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
-          )}
-          {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={(c) => setSecond(c)} query={partnerQ} fromLists={mode === 'build' && !pauper && cmdr ? (c) => pairs(cmdr, c) : undefined} />}
+          {cmdr && <PartnerPicker first={cmdr} value={second} onPick={setSecond} pauper={pauper} fromLists={mode === 'build'} />}
           {cmdr && (
             <label className="field">Nickname (optional)
               <input className="input" value={nick} maxLength={NICKNAME_MAX} onChange={(e) => setNick(e.target.value)}
