@@ -3,7 +3,8 @@ import { useStore } from '../state/store';
 import { cached, getCards } from '../data/cards';
 import type { Deck } from '../data/types';
 import { tuning } from '../config/tuning';
-import { buildStyle, loadStyleTags, styleDecks, styleNum, styleProgress, type Trait } from '../engine/style';
+import { buildStyle, loadStyleTags, styleDecks, styleNum, styleProgress, type Style, type Trait } from '../engine/style';
+import { typePlural } from '../engine/analytics';
 import { homeLists } from './Home';
 import { CardArt } from './CardArt';
 import { CardImage } from './SwipeStack';
@@ -79,10 +80,25 @@ function Unlocked({ decks, onOpen }: { decks: Deck[]; onOpen: (id: string, finis
   const opened = card ? cached(card) : undefined;
   return (
     <>
-      <p className="muted small style-from">From your {s.decks} finished deck{s.decks === 1 ? '' : 's'}</p>
-      <p className="reveal-headline">{s.headline}</p>
+      <div className="style-hero">
+        <div className="style-hero-art" aria-hidden>{decks.slice(0, 5).map((d) => <CardArt key={d.id} name={d.commanders[0]} />)}</div>
+        <p className="muted small">From your {s.decks} finished deck{s.decks === 1 ? '' : 's'}</p>
+        <p className="reveal-headline">{s.headline}</p>
+      </div>
 
-      {s.traits.length > 0 && <section aria-label="Habits">{s.traits.map((t) => <TraitRow key={t.key} t={t} onOpen={onOpen} />)}</section>}
+      {s.traits.length > 0 && (
+        <section>
+          <h5>Your Habits</h5>
+          {s.traits.map((t) => <TraitRow key={t.key} t={t} curve={t.key === 'mv' ? s.curve : undefined} decks={s.decks} onOpen={onOpen} onCard={setCard} />)}
+        </section>
+      )}
+
+      {(s.most || s.odd) && (
+        <section className="style-pair">
+          {s.most && <button onClick={() => onOpen(s.most!.id, true)}><CardArt name={s.most.commander} /><span className="style-pair-what">Most Like You</span><b>{s.most.name}</b><span className="muted small">Closest to your average deck.</span></button>}
+          {s.odd && <button onClick={() => onOpen(s.odd!.id, true)}><CardArt name={s.odd.commander} /><span className="style-pair-what">Odd One Out</span><b>{s.odd.name}</b><span className="muted small">{s.odd.why}</span></button>}
+        </section>
+      )}
 
       {s.themes.length > 0 && (
         <section>
@@ -104,17 +120,20 @@ function Unlocked({ decks, onOpen }: { decks: Deck[]; onOpen: (id: string, finis
         </section>
       )}
 
-      {s.colors.length > 0 && (
-        <section>
-          <h5>Colors</h5>
-          <div className="style-colors">
-            {s.colors.map((c) => <span key={c.color}><ManaSymbol s={c.color} /><b>{c.decks}</b></span>)}
-          </div>
-        </section>
-      )}
+      <section>
+        <h5>Colors</h5>
+        <div className="style-colors">
+          {s.colors.map((c) => <span key={c.color} className={c.decks ? '' : 'none'}><ManaSymbol s={c.color} /><b>{c.decks}</b></span>)}
+        </div>
+      </section>
 
       <section>
         <h5>Your Average Deck</h5>
+        <div className="style-mix" aria-hidden>{s.types.map((t) => <span key={t.label} style={{ flexGrow: t.n, background: `var(--type-${t.label.toLowerCase()})` }} />)}</div>
+        <div className="style-key">{s.types.map((t) => <span key={t.label}><i style={{ background: `var(--type-${t.label.toLowerCase()})` }} />{Math.round(t.n)} {Math.round(t.n) === 1 ? t.label : typePlural(t.label)}</span>)}</div>
+        {!s.traits.some((t) => t.key === 'mv') && (
+          <><p className="small style-curve-say">Your average spell costs {s.curve.avg.toFixed(1)} mana.</p><MiniCurve curve={s.curve} /></>
+        )}
         <table className="reveal-compare">
           <thead><tr><th /><th>Yours</th><th>Typical</th></tr></thead>
           <tbody>{s.average.map((r) => (
@@ -127,16 +146,45 @@ function Unlocked({ decks, onOpen }: { decks: Deck[]; onOpen: (id: string, finis
   );
 }
 
-/** One habit: yours against typical on a shared scale. Tap for each deck. */
-function TraitRow({ t, onOpen }: { t: Trait; onOpen: (id: string, finished: boolean) => void }) {
-  const max = Math.max(t.mine, t.typical) * 1.15;
+/** Spells at each mana value in your average deck, a typical curve outlined on top. */
+function MiniCurve({ curve }: { curve: Style['curve'] }) {
+  const max = Math.max(...curve.mine, ...curve.typical, 1);
+  return (
+    <span className="style-curve" role="img" aria-label={`Spells by mana value: ${curve.mine.map((n, i) => `${i === 6 ? '6 or more' : i}: ${Math.round(n)}`).join(', ')}`}>
+      {curve.mine.map((n, i) => (
+        <span key={i}>
+          <span className="style-curve-col"><i style={{ height: `${(n / max) * 100}%` }} /><i className="typ" style={{ height: `${((curve.typical[i] || 0) / max) * 100}%` }} /></span>
+          <small>{i === 6 ? '6+' : i}</small>
+        </span>
+      ))}
+      <small className="style-curve-key">Mana value. Outline is typical.</small>
+    </span>
+  );
+}
+
+/** One habit in words, with yours and typical side by side. Tap for each deck and the cards behind it. */
+function TraitRow({ t, curve, decks, onOpen, onCard }: { t: Trait; curve?: Style['curve']; decks: number; onOpen: (id: string, finished: boolean) => void; onCard: (name: string) => void }) {
+  const max = t.scale ?? Math.max(t.mine, t.typical);
+  const num = (n: number) => (t.scale || t.key === 'mv' ? styleNum(n, t.key) : String(Math.round(n)));
+  const most = t.scale ?? Math.max(...t.per.map((p) => p.n), 1);
+  const bar = (label: string, n: number, cls = '') => (
+    <span className={'style-bar ' + cls}><small>{label}</small><span><i style={{ width: `${(n / max) * 100}%` }} /></span><b>{num(n)}</b></span>
+  );
   return (
     <details className="style-trait">
       <summary>
-        <span className="style-trait-head"><b>{t.label}</b><span className="muted small">{styleNum(t.mine, t.key)} vs {styleNum(t.typical, t.key)} typical</span></span>
-        <span className="style-bar" aria-hidden><span style={{ width: `${(t.mine / max) * 100}%` }} /><i style={{ left: `${(t.typical / max) * 100}%` }} /></span>
+        <span className="style-trait-head"><b>{t.label}</b><Icon name="down" size={18} /></span>
+        <span className="style-say">{t.say}</span>
+        {curve ? <MiniCurve curve={curve} /> : <span aria-hidden>{bar('You', t.mine)}{bar('Typical', t.typical, 'typ')}</span>}
       </summary>
-      <ul>{t.per.map((p) => <li key={p.id}><button className="link" onClick={() => onOpen(p.id, true)}>{p.name}</button><span>{styleNum(p.n, t.key)}</span></li>)}</ul>
+      <ul>{t.per.map((p) => (
+        <li key={p.id}><button className="link" onClick={() => onOpen(p.id, true)}>{p.name}</button><span className="style-per" aria-hidden><i style={{ width: `${(p.n / most) * 100}%` }} /></span><b>{styleNum(p.n, t.key)}</b></li>
+      ))}</ul>
+      {t.cards.length > 0 && (
+        <div className="style-behind">
+          {t.cards.map((c) => <button key={c.card.name} onClick={() => onCard(c.card.name)} aria-label={c.card.name}><CardArt name={c.card.name} /><span className="small">{c.card.name.split(' // ')[0]}</span>{c.decks > 1 && <span className="muted small">{c.decks} of {decks} decks</span>}</button>)}
+        </div>
+      )}
     </details>
   );
 }

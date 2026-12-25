@@ -1044,6 +1044,9 @@ export const tuning = {
     // Roles whose target is only a floor for Finish: most decks run more.
     typicalRoles: { protection: 3, gyhate: 2 } as Record<string, number>,
     types: { Creature: 28, Instant: 10, Sorcery: 8, Artifact: 10, Enchantment: 7, Planeswalker: 1 } as Record<string, number>,
+    bigFrom: 5, cheapTo: 2, // mana values that count as the cards behind expensive or cheap spells
+    behind: 6, // cards shown behind a habit
+    odd: { far: 2, lead: 1.25 }, // the odd deck out: one count this many stand-out steps off the others, and this much further off overall than the next
     traits: 6, // habits listed
     headline: 3, // ...and named in the headline
     themesPerDeck: 3, // a deck's top themes that count
