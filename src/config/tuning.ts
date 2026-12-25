@@ -37,6 +37,8 @@ export const tuning = {
     goal: 5, // matches a mechanic from "What do you want this deck to do?" (fades as the deck fills with them; tuning.goal.feed)
     tribe: 5, // is one of the creature types your goal picked (Tribal > Advisors); fades as the deck fills with them (tuning.goal.tribe)
     rejected: -1.5, // per step: you've skipped this card in other decks too (rejected below); never hidden
+    gameLean: 2, // your logged games: like cards that carried (+), as slow as ones that felt dead (-); grows game by game (games below)
+    playedDead: -3, // per game this very card felt dead in this deck
     rule: 5, // your own Show More (+) / Show Less (-) rules, in every deck (engine/rules.ts)
     goalAvoid: -4, // has a mechanic the goal says no to ("no sacrifice", "stop their recursion")
     visionPerfect: 6, // matches a starred (perfect fit) theme
@@ -1034,6 +1036,18 @@ export const tuning = {
     priceFactor: 1.5, // replacement price at most this x the original...
     priceSlack: 2, // ...plus this many dollars
     size: 12, // cards in the stack
+  },
+
+  /* ---------- "How did it play?": games you log (engine/games.ts) ---------- */
+  games: {
+    step: 0.34, // how much one game pushes a lean (weights.gameLean); three games in a row reach the full weight
+    leanGames: 10, // only the latest games steer suggestions
+    slowFrom: 5, // "Too Slow" says something about other cards only from this mana value; below it, just about that card
+    deadKeep: 0.12, // Cut mode: each game a card felt dead takes this off its keep score; each game it carried adds it (up to maxMarks)
+    maxMarks: 3,
+    keep: 50, // games kept per deck
+    statRows: 4, // Stats > Game Nights: cards per list
+    pips: 8, // ...and the latest games drawn as marks
   },
 
   /* ---------- Cards you keep saying no to, across decks (engine/rejected.ts) ---------- */

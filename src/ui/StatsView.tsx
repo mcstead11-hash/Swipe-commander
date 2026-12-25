@@ -9,12 +9,16 @@ import { cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { useStats } from './hooks';
 import { SwipeView } from './SwipeView';
-import { Sheet, CardDetails, themeSteerPatch } from './Sheets';
+import { Sheet, CardDetails, SwapSheet, themeSteerPatch } from './Sheets';
 import { themeBalance, type Side } from '../engine/themeBalance';
 import { deckChecks, guidedOn } from '../engine/checks';
 import { BudgetTracker } from './Budget';
 import { ValueSection } from './Value';
 import { OpeningHand } from './OpeningHand';
+import { GameNights } from './GameNights';
+import { lazyNamed, Lazy } from './lazy';
+
+const GamesSheet = lazyNamed(() => import('./Games'), 'GamesSheet');
 
 export function Bar({ have, want, label, right, overOk }: { have: number; want: number; label: React.ReactNode; right?: React.ReactNode; overOk?: boolean }) {
   const pct = want ? Math.min(100, (have / want) * 100) : 0;
@@ -37,6 +41,8 @@ export function StatsView() {
   const { baseline, identity, updateDeck, settings } = useStore();
   const [open, setOpen] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
+  const [swap, setSwap] = useState<string | null>(null);
+  const [logging, setLogging] = useState(false);
   const [swipeRole, setSwipeRole] = useState<string | null>(null);
   const [swipeType, setSwipeType] = useState<string | null>(null);
   const [picked, setCurveTypes] = useState<string[]>([]);
@@ -95,6 +101,9 @@ export function StatsView() {
 
   return (
     <div className="pad">
+      <GameNights key={deck.id} deck={deck} onAdd={() => setLogging(true)} onSwap={setSwap} onOpenCard={setCard} />
+      {logging && <Lazy quiet><GamesSheet onClose={() => setLogging(false)} /></Lazy>}
+      {swap && <SwapSheet name={swap} onClose={() => setSwap(null)} />}
       <p className="muted small">{baseline.deckCount ? `Compared with your ${baseline.deckCount} favorite decks.` : 'Compared with typical Commander decks.'} Tap a row for its cards.</p>
 
       {deck.budgetDeck && stats ? (

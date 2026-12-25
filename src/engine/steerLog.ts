@@ -111,6 +111,7 @@ export const SIGNAL_WORDS: Record<string, [string, string]> = {
   themeBalance: ['Evens out payoffs and enablers', 'You have plenty of this side already'], owned: ['You own it', ''],
   nearBudget: ['', 'Close to your budget limit'], budgetPace: ['', 'Pricey for where your budget is'], noRole: ['', 'Doesn\'t do a job the deck needs'],
   rule: ['Your rules ask for more of these', 'Your rules ask for fewer of these'],
+  gameLean: ['Like cards that carried your games', 'As slow as cards that felt dead'], playedDead: ['', 'Felt dead in your games'],
   rejected: ['', 'You\'ve passed on it in other decks'], recentSimilar: ['', 'Too much like cards just shown'], extraCounter: ['', 'Deck already has enough counterspells'],
   bigRamp: ['Big ramp for a big-mana deck', 'Small ramp in a big-mana deck'], rampMisfit: ['', 'Wrong kind of ramp for this deck'],
   stapleCap: ['', 'Deck already has its share of generic staples'], staplePhase: ['', 'Generic staple, held back until the theme is set'],

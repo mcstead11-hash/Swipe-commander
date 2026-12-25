@@ -181,6 +181,8 @@ export interface Deck {
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   /** Deck value by day (engine/collection.ts notePoint), saved while the deck is open. */
   priceLog?: { d: string; v: number; c: Currency }[];
+  /** Games you logged with "How did it play?", oldest first (engine/games.ts). */
+  games?: PlayedGame[];
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;
@@ -205,6 +207,15 @@ export interface Deck {
   forkedFrom?: { id: string; by?: string };
   createdAt: number;
   updatedAt: number;
+}
+
+/** What was wrong with a card that felt dead in a game. */
+export type DeadWhy = 'slow' | 'help' | 'weak';
+export interface PlayedGame {
+  at: number; // when it was logged; also its id
+  dead: { name: string; why?: DeadWhy }[];
+  good: string[]; // cards that carried
+  off?: string[]; // leans from this game you said no to (engine/games.ts Lean keys)
 }
 
 /** One card line that changed: name, board, and copies added (+) or removed (-). */

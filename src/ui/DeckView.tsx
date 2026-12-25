@@ -19,6 +19,7 @@ import { companionRule, companionBlock } from '../engine/companion';
 import { lazyNamed, Lazy } from './lazy';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
+const GamesSheet = lazyNamed(() => import('./Games'), 'GamesSheet');
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
 import { isStarPick } from '../engine/swipe';
 import { maxCopies } from '../engine/copies';
@@ -36,6 +37,7 @@ import { OffColorBox } from './ChangeCommander';
 import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
 import { ownedSet, owns } from '../engine/collection';
+import { canLogGames } from '../engine/games';
 
 /* ---------- grouping (like a deck site: by type, mana value or job) ---------- */
 
@@ -264,7 +266,7 @@ export function DeckView() {
   const [openBoard, setOpenBoard] = useState<DeckCard['board'] | null>(null);
   const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
   const [swap, setSwap] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share'>(null);
+  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share' | 'games'>(null);
   const [menu, setMenu] = useState<null | 'add' | 'view' | 'more'>(null);
   const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
   const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* private mode */ } };
@@ -389,6 +391,10 @@ export function DeckView() {
         <button className="finish-banner" onClick={() => setSheet('finish')}>✨ Finish My Deck</button>
       )}
 
+      {!picks && stats.size >= 100 && (
+        <button className="finish-banner" onClick={() => setSheet('games')}>🎲 How Did It Play?</button>
+      )}
+
       <div className="deck-toolbar">
         <label className="deck-filter">
           <Icon name="search" size={16} />
@@ -411,6 +417,7 @@ export function DeckView() {
           <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
           <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={copy} />
           <MenuItem icon="🃏" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
+          {canLogGames(deck, stats.size) && <MenuItem icon="🎲" title="How Did It Play?" sub="Swap the cards that let you down" onClick={() => setSheet('games')} />}
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>}
       </div>
@@ -473,6 +480,7 @@ export function DeckView() {
       {sheet === 'packages' && <ApplyPackageSheet onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <Lazy quiet><FinishSheet onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'playtest' && <PlaytestSheet onClose={() => setSheet(null)} />}
+      {sheet === 'games' && <Lazy quiet><GamesSheet onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>

@@ -28,6 +28,7 @@ import { bigRampSignal, bigManaWords } from './ramp';
 import { conditionalRoles, roleWeight } from './reliable';
 import { rejectSteps, rejectCount } from './rejected';
 import { ruleHides, ruleLean } from './rules';
+import { deadCount, gameLean, inGames } from './games';
 
 export interface Scored {
   card: Card;
@@ -60,7 +61,7 @@ export interface ScoreContext {
  * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
  */
 export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
-  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
+  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut', 'gameLean']);
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
@@ -475,6 +476,15 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // You've said no to it in other decks too: a little lower for each one (never hidden).
   const rej = rejectSteps(ctx.settings, card.name);
   if (rej) { signals.rejected = rej; full && reasons.push(`You've passed on it in ${rejectCount(ctx.settings.rejected?.[card.name])} decks`); }
+
+  // Your games with this deck ("How did it play?").
+  if (ctx.deck.games?.length) {
+    const g = gameLean(card, ctx.deck);
+    if (g.value) signals.gameLean = g.value;
+    if (full && g.from) reasons.push(`Like ${g.from}, which carried a game`);
+    const dead = deadCount(ctx.deck, card.name);
+    if (dead) { signals.playedDead = Math.min(tuning.games.maxMarks, dead); full && reasons.push(`Felt dead in ${inGames(dead)}`); }
+  }
 
   // Deck vision
   const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
