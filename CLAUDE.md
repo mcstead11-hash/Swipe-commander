@@ -38,3 +38,6 @@
 
 ## The browser's Back (2026-12-25)
 - Back steps back inside the app (`src/ui/back.ts`, one history entry per open layer). `<Sheet>` handles itself; any other overlay, popover or sub-page calls `useBack`, and a new screen in App.tsx gets a line in `stepsIn` and `back`. Never call `history.pushState` elsewhere.
+
+## Learning notes (2026-12-25)
+- The swipe screen sometimes says how your swipes changed the feed (`src/engine/learnNotes.ts`, `src/ui/LearnNote.tsx`, limits in `tuning.learnNotes`). A note may only state something the engine really did: tie any new kind to a signal strong enough to move the feed (mana value isn't, so there's no note about it), and test it.

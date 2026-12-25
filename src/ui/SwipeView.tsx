@@ -9,6 +9,7 @@ import { answerPrompt } from '../engine/sidePrompt';
 import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
+import { useLearnNotes } from './LearnNote';
 import { Cap } from './Cap';
 import { useStats, useOnline } from './hooks';
 import { emptyFeedText } from '../engine/outage';
@@ -70,6 +71,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
   const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left', true));
   const addPress = useLongPress(() => swipeVia('right'), () => swipeVia('right', true));
   const cur = feed.current;
+  useLearnNotes(cur?.card, feed.ranked, feed.momentum, side?.feature, filter.kind !== 'main' || details || halfway || !!comboOpen || !!deck?.importRead?.length);
   // A card a deck can run many of (Relentless Rats) shows a How Many? strip under it; Add puts in that many at once.
   const many = cur && asksHowMany(cur.card) ? cur.card : undefined;
   const [copies, setCopies] = useState({ name: '', n: 1 });

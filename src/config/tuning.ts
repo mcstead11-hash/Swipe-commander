@@ -536,6 +536,19 @@ export const tuning = {
     thinBelow: 3, // a theme you chose with fewer cards than this is called out as still light
   },
 
+  // Learning notes (Matt 2026-12-25, engine/learnNotes.ts): the swipe screen says now and then how your swipes changed the feed.
+  learnNotes: {
+    on: true,
+    firstAfter: 6, // swipes on a deck before the first one
+    every: 15, // at most one in this many swipes, and quiet this long after a "You keep picking X" prompt
+    perDeck: 4, // notes per deck, ever
+    seconds: 4, // how long one stays up
+    pickierAt: 1.2, // a theme's learned Quality bar worth mentioning (two skips on weak cards)
+    lookAhead: 10, // "More X" needs...
+    minComing: 3, // ...this many X cards among the next lookAhead
+    maxChars: 40, // longer than this and the note drops the card's name (it's in the reason)
+  },
+
   // Finished-deck reveal (Matt 2026-12-14, engine/reveal.ts): once, when a build deck reaches 100 cards.
   reveal: {
     on: true,

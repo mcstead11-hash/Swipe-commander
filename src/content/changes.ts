@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-25', date: 'December 25, 2026', title: 'Lists and Your Own Rules',
     items: [
+      'See the feed learn: now and then a short note under the deck name says what your swipes changed. Tap it for the reason, or turn notes off in Profile.',
       'Bigger cards on the swipe screen. Spice is now the pepper at the top, and your budget sits beside the card count.',
       'Played a game with a finished deck? Tap How Did It Play? on its Deck tab, mark the cards that felt dead or carried, and swipe in replacements. Stats remembers every game.',
       'Set how many lands a deck should have: tap − or + beside the count on the Lands tab, or set it when you start a deck.',
