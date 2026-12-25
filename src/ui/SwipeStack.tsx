@@ -13,7 +13,7 @@ import { useCardHold } from './HoldMenu';
 /**
  * The swipe card. Shows only the card image (plus a tiny bracket flag
  * when relevant). Tap opens details; swipe right/left/up, and down for Maybe where there is one.
- * Hold it to save it to a list (HoldMenu.tsx).
+ * Hold it to save it to a list (HoldMenu.tsx), except in Free Swipe.
  */
 export function CardImage({ card: raw, face = 0, className = '', zoom }: { card: Card; face?: number; className?: string; zoom?: boolean }) {
   const card = shown(raw); // Pauper Commander decks show a common (or, for commanders, uncommon) printing
@@ -148,6 +148,8 @@ interface Props {
   allowUp?: boolean;
   /** Swiping up means "definitely yes" (a strong right) instead of its own direction. */
   upStrong?: boolean;
+  /** Holding the card opens your lists. Off in Free Swipe, where swiping right already saves (Matt 2026-12-25). */
+  holdLists?: boolean;
   labels?: Partial<Record<SwipeDir, string>>;
   overlay?: React.ReactNode;
   /** Undo key (Z or Backspace) on desktop. Leave out where the screen has no undo. */
@@ -179,7 +181,7 @@ export function dragIntent(dx: number, dy: number, o: { up?: boolean; down?: boo
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onCombo, price, tag, onSwipe, onTap, allowUp = true, upStrong = false, labels, overlay, onUndo }: Props) {
+export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onCombo, price, tag, onSwipe, onTap, allowUp = true, upStrong = false, holdLists = true, labels, overlay, onUndo }: Props) {
   useEmbersOff(); // no background sparks behind any swipe stack (iPhone memory)
   // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
   // State only changes when something visible switches: dragging on/off, or which label shows.
@@ -359,7 +361,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   };
 
   // The hold's menu opened: the card lets go of the finger and settles back.
-  const hold = useCardHold(card, () => { setMode('idle'); struck.current = false; endDrag(); });
+  const hold = useCardHold(holdLists ? card : undefined, () => { setMode('idle'); struck.current = false; endDrag(); });
 
   // Hammer pose. While dragging right it lowers with the card, slowly at first, and touches down at the Add point (painted per frame).
   const hammerStyle: React.CSSProperties =
