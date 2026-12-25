@@ -875,6 +875,8 @@ export const tuning = {
     lowCurveStep: 0.2,
     lowCurveMinSpells: 30,
     minTarget: 36,
+    // The lines above are only the suggestion: a target you pick on a deck (deck.landTarget) can be anything in this range.
+    pick: { min: 0, max: 99 },
     // Land quality (Matt 2026-12-04: "good lands should still surface, spice should just adjust the variety").
     // Lands rank on how widely they're played (EDHREC inclusion for this commander, or overall EDHREC rank),
     // the same at every spice level, so fetches, shocks and other staple duals stay on top. Spice's popularity

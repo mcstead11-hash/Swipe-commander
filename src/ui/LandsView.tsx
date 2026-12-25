@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
-import { targets, fmt } from '../engine/stats';
+import { landTarget, suggestedLands, fmt } from '../engine/stats';
+import { LandTarget } from './LandTarget';
 import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
@@ -15,7 +16,7 @@ const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R
 
 export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack?: () => void; onHideNote?: () => void } = {}) {
   const { deck, stats } = useStats();
-  const { baseline, identity, swipe, undo, setQty } = useStore();
+  const { identity, swipe, undo, setQty, updateDeck } = useStore();
   const feed = useFeed({ kind: 'lands' });
   const [details, setDetails] = useState(false);
   const [showNeeds, setShowNeeds] = useState(false);
@@ -23,7 +24,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   // `stats` too: it refreshes when card data finishes loading.
   const needs = useMemo(() => (deck ? deckBasicNeeds(deck, identity) : null), [deck, stats, identity]);
   if (!deck || !stats || !needs) return null;
-  const want = targets(baseline, stats).lands;
+  const want = landTarget(stats);
   const ranked = feed.ranked.filter((s) => !isBasic(s.card.name));
   const cur = feed.current;
   const basics = identity.length ? identity.map((c) => BASICS[c]) : ['Wastes'];
@@ -56,7 +57,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
       <div className="pad tight">
         <div className="land-top">
           <div className="land-summary">
-            <b>{fmt(stats.lands)}</b> / {want} lands
+            <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} have={fmt(stats.lands)} />
             {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''}</div>}
           </div>
           {needs.total > 0 && (

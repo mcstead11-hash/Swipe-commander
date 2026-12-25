@@ -19,6 +19,8 @@ export interface DeckStats {
   removalFromCounters: number; // blue control decks: extra counterspells count as part removal (tuning.balance.counterAsRemoval)
   curve: number[]; // nonland count by MV (6 = 6+)
   lands: number; // effective lands incl. MDFC value
+  /** The land target you picked for this deck, if any (deck.landTarget). Read it through landTarget(). */
+  pickedLands?: number;
   realLands: number;
   /** Lands that enter tapped, weighted (engine/tapped.ts tappedWeight): steers toward untapped lands. Optional for old callers. */
   tappedLands?: number;
@@ -109,7 +111,7 @@ export function deckStats(deck: Deck): DeckStats {
   const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
   return {
     size, nonland, roles, removalFromCounters, curve, realLands, mdfcs, tappedLands: tappedWeight(deck),
-    lands: realLands + mdfcs * tuning.lands.mdfcLandValue,
+    lands: realLands + mdfcs * tuning.lands.mdfcLandValue, pickedLands: deck.landTarget,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
     gameChangers, fastManaGameChangers, massLandDenial, extraTurns, tutors, cleanWipes, conditional,
     bigMana: bigManaOf(nonland, deck.commanders.map((n) => cached(n)).filter((c): c is Card => !!c)),
@@ -118,8 +120,13 @@ export function deckStats(deck: Deck): DeckStats {
 
 /* ---------- Targets ---------- */
 
-/** 38 lands (tuning.lands.target), MDFCs counting toward it; only a very low curve trims it. */
-export function landTarget(stats?: Pick<DeckStats, 'avgMv' | 'nonland'>): number {
+/** How many lands the deck should end up with, MDFCs counting toward it: the number you picked, else the suggested one. */
+export function landTarget(stats?: Pick<DeckStats, 'avgMv' | 'nonland' | 'pickedLands'>): number {
+  return stats?.pickedLands ?? suggestedLands(stats);
+}
+
+/** What the app suggests: 38 lands (tuning.lands.target); only a very low curve trims it. */
+export function suggestedLands(stats?: Pick<DeckStats, 'avgMv' | 'nonland'>): number {
   const L = tuning.lands;
   if (!stats || stats.nonland.length < L.lowCurveMinSpells || stats.avgMv >= L.lowCurveBelow) return L.target;
   return Math.max(L.minTarget, L.target - Math.ceil((L.lowCurveBelow - stats.avgMv) / L.lowCurveStep - 1e-9));
@@ -133,7 +140,7 @@ export function roleFits(key: string, identity?: readonly string[]): boolean {
 }
 
 /** Role targets; with `identity`, roles the deck's colors can't fill get a target of 0. */
-export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland' | 'bigMana'>, identity?: readonly string[]) {
+export function targets(baseline: Baseline, stats?: Pick<DeckStats, 'avgMv' | 'nonland' | 'bigMana' | 'pickedLands'>, identity?: readonly string[]) {
   const roles: Record<string, number> = {};
   for (const r of tuning.roles) roles[r.key] = !roleFits(r.key, identity) ? 0 : baseline.deckCount ? baseline.roles[r.key] ?? r.target : r.target;
   // A top-heavy deck (lots of 6+ drops or X spells) wants a few more ramp pieces (tuning.bigMana).

@@ -2,6 +2,8 @@ import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
 import { commanderQueryFor, isPauperCommander, looksPauper } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
+import { LandTarget } from './LandTarget';
+import { suggestedLands } from '../engine/stats';
 import { useEffect, useMemo, useState } from 'react';
 import { bracketHint, inferBracket } from '../engine/power';
 import { tuning } from '../config/tuning';
@@ -296,6 +298,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [pauperOk, setPauperOk] = useState<boolean | null>(null); // is the picked commander allowed in Pauper Commander?
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
+  const [lands, setLands] = useState<number>(); // land target you picked; unset = suggested
   const [skipCmdr, setSkipCmdr] = useState(false);
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
@@ -381,7 +384,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     const created = createDeck({
       name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? 'best' : undefined,
-      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
+      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, landTarget: lands, importedFrom: imported?.source,
       forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
       cards: imported
         ? importedCards(imported, (n) => skip.has(norm(n)))
@@ -448,6 +451,8 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
                   {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
               )}
             </div>}
+            <h5>Land target</h5>
+            <LandTarget value={lands} suggested={suggestedLands()} onChange={setLands} />
             <h5>Infinite combos (2-3 cards)</h5>
             <ComboChips value={combo} onChange={setCombo} />
           <div className="row">
