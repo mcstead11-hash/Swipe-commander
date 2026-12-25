@@ -29,7 +29,7 @@ export function ListPicker({ names, onClose, onMoved, into = 'list', title, hint
   const lists = pick(packages).sort((a, b) => (order.indexOf(a.id) + 1 || 1e6) - (order.indexOf(b.id) + 1 || 1e6));
   const has = (cards: string[]) => names.every((n) => cards.includes(n));
   return (
-    <Sheet onClose={onClose} title={title || (onMoved ? 'Move to a List' : 'Save to a List')}>
+    <Sheet onClose={onClose} title={title || 'Save to a List'}>
       {hint && <p className="muted small">{hint}</p>}
       {lists.length > 0 && (
         <ul className="list list-picks">

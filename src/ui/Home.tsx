@@ -60,7 +60,6 @@ function Pills({ d }: { d: Deck }) {
 export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: () => void; onFree?: () => void; onLists?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, deletedNow, undeleteDeck, forgetDeleted, settings, packages } = useStore();
   const lists = listsOf(packages).length;
-  const freeSaved = settings.freeSaved?.length || 0;
   const status = useAccount((s) => s.status);
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
@@ -115,7 +114,7 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
         // Never started anything: Get Started instead of the usual hero (Matt 2026-12-12).
         <>
           <GetStarted onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
-          {onFree && <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>}
+          {onFree && <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span><Icon name="chevron" size={16} /></button>}
         </>
       ) : (
         <>
@@ -147,7 +146,7 @@ export function Home({ onBrowse, onFree, onLists, onProfile, onNew, onUpgrade, o
 
       <div className="hm-actions">
         <button className={'hm-act primary' + (resume ? '' : ' gold')} onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
-        {onFree && <button className="hm-act" onClick={onFree}><Icon name="swipe" /><b>Free Swipe{freeSaved > 0 && <small>{freeSaved} saved</small>}</b></button>}
+        {onFree && <button className="hm-act" onClick={onFree}><Icon name="swipe" /><b>Free Swipe</b></button>}
         <button className="hm-act" onClick={onUpgrade}><Icon name="upgrade" /><b>Upgrade / Finish</b></button>
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Challenge</b></button>
       </div>

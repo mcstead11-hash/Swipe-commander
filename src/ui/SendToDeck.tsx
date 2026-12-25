@@ -3,7 +3,7 @@ import { useStore } from '../state/store';
 import type { Board, Deck } from '../data/types';
 import { deckSize } from './Home';
 
-/** Deck or Maybe Pile, then which deck. Used by Free Swipe's Saved and by Lists. */
+/** Deck or Maybe Pile, then which deck. Used by Lists. */
 export function DeckTargets({ onPick, busy }: { onPick: (d: Deck, board: Board) => void; busy?: boolean }) {
   const decks = useStore((s) => s.decks);
   const [board, setBoard] = useState<Board>('main');
@@ -28,11 +28,11 @@ export function DeckTargets({ onPick, busy }: { onPick: (d: Deck, board: Board) 
   );
 }
 
-/** What Send to a Deck did, in one line. `kept`: they were never leaving where they are (a list), so don't say they stay saved. */
-export function sentNote(deck: string, board: Board, added: number, offColor: number, had: number, kept = false): string {
+/** What Send to a Deck did, in one line. */
+export function sentNote(deck: string, board: Board, added: number, offColor: number, had: number): string {
   const where = board === 'maybe' ? `${deck}'s Maybe pile` : deck;
   const bits = [added ? `Added ${added} to ${where}.` : `Nothing new for ${where}.`];
-  if (offColor) bits.push(`${offColor} ${offColor === 1 ? "isn't" : "aren't"} in its colors${kept ? '' : `, so ${offColor === 1 ? 'it stays' : 'they stay'} saved`}.`);
+  if (offColor) bits.push(`${offColor} ${offColor === 1 ? "isn't" : "aren't"} in its colors.`);
   if (had) bits.push(`${had} ${had === 1 ? 'was' : 'were'} already there.`);
   return bits.join(' ');
 }

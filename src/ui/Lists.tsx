@@ -32,7 +32,8 @@ function useCards(names: string[]) {
  * Lists: loose piles of cards or commanders, no deck rules. A commander on one starts a deck in a tap,
  * other cards can be sent to any deck.
  */
-export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe }: {
+export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
+  back?: string; /** What a list's back button goes to, when that isn't Lists. */
   open?: string; onOpen: (id?: string) => void; onHome: () => void;
   onBuild: (commander: string, listId: string) => void; onSwipe: (listId: string, commanders: boolean) => void;
 }) {
@@ -44,7 +45,7 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe }: {
   useEffect(() => { window.scrollTo(0, 0); }, [cur?.id]);
   const create = (name: string) => { savePackage({ name, cards: [], list: true }); onOpen(useStore.getState().packages[0].id); };
 
-  if (cur) return <OneList key={cur.id} id={cur.id} onBack={() => onOpen(undefined)} onBuild={onBuild} onSwipe={onSwipe} />;
+  if (cur) return <OneList key={cur.id} id={cur.id} back={back} onBack={() => onOpen(undefined)} onBuild={onBuild} onSwipe={onSwipe} />;
   const free = (n: string) => !lists.some((l) => l.name.toLowerCase() === n.toLowerCase());
   const readyMade = TEMPLATE_LISTS.filter((t) => free(t.name) && !lists.some((l) => l.id === t.id));
   const addReady = (t: typeof TEMPLATE_LISTS[number]) => { savePackage({ id: t.id, name: t.name, cards: t.cards, list: true }); onOpen(t.id); };
@@ -77,7 +78,7 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe }: {
 
 type Show = 'all' | 'commanders' | 'cards';
 
-function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => void; onBuild: (commander: string, listId: string) => void; onSwipe: (listId: string, commanders: boolean) => void }) {
+function OneList({ id, back = 'Lists', onBack, onBuild, onSwipe }: { id: string; back?: string; onBack: () => void; onBuild: (commander: string, listId: string) => void; onSwipe: (listId: string, commanders: boolean) => void }) {
   const list = useStore((s) => s.packages.find((p) => p.id === id))!;
   const { savePackage, deletePackage, sendCards } = useStore();
   const [name, setName] = useState(list.name);
@@ -98,7 +99,7 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
 
   return (
     <div className="pad lists">
-      <div className="subhead"><button className="link" onClick={onBack}>‹ Lists</button></div>
+      <div className="subhead"><button className="link" onClick={onBack}>‹ {back}</button></div>
       <input className="input list-name" value={name} maxLength={LIST_NAME_MAX} aria-label="List name" onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       {note && <div className="free-note" role="status">{note}</div>}
       <CardPicker label="Add a Card" onPick={(c) => { if (c) { setNote(''); set(withCards(list.cards, [c.name])); } }} />
@@ -152,7 +153,7 @@ function OneList({ id, onBack, onBuild, onSwipe }: { id: string; onBack: () => v
             setBusy(true);
             try {
               const r = await sendCards(d.id, sending, board);
-              setNote(sentNote(d.name, board, r.added.length, r.offColor.length, r.had.length, true));
+              setNote(sentNote(d.name, board, r.added.length, r.offColor.length, r.had.length));
             } catch { setNote("Couldn't look up those cards. Try again."); }
             setBusy(false); setSending(undefined); setCard(undefined); window.scrollTo(0, 0);
           }} />
