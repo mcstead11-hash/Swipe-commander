@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { plainToScryfall, colorScope, saveCard, placeCards, advancedQuery, advancedSearch, emptyAdvanced } from '../src/engine/freeSwipe';
+import { plainToScryfall, colorScope, saveCard, placeCards, advancedQuery, advancedSearch, emptyAdvanced, boxAndForm } from '../src/engine/freeSwipe';
 import { sentNote } from '../src/ui/SendToDeck';
 import { HELP } from '../src/content/help';
 import { CHANGES } from '../src/content/changes';
@@ -103,5 +103,36 @@ describe('Free Swipe advanced search', () => {
   test('built search counts as Scryfall syntax, so it runs as typed', () => {
     const q = advancedQuery({ ...emptyAdvanced(), name: 'elf', types: [{ value: 'Creature' }] });
     expect(plainToScryfall(q)).toBe(q);
+  });
+});
+
+describe('Free Swipe search box and form together', () => {
+  const elf = { ...emptyAdvanced(), types: [{ value: 'Elf' }] };
+  test('the box alone is enough, and runs as typed', () => {
+    expect(boxAndForm('t:vehicle t:legendary', emptyAdvanced()).q).toBe('t:vehicle t:legendary');
+    expect(boxAndForm(' cheap removal ', emptyAdvanced()).q).toBe('cheap removal');
+  });
+  test('the form alone is enough', () => {
+    expect(boxAndForm('', elf).q).toBe('t:elf');
+    expect(boxAndForm('', { ...emptyAdvanced(), typing: 'Elf' }).q).toBe('t:elf');
+    expect(boxAndForm('', { ...emptyAdvanced(), identity: ['u'] })).toEqual({ q: 'f:commander', colors: ['U'] });
+  });
+  test('both filled: cards match both', () => {
+    expect(boxAndForm('t:legendary', elf).q).toBe('t:legendary t:elf');
+    expect(boxAndForm('cheap removal', elf).q).toBe('otag:removal mv<=2 t:elf');
+  });
+  test('an "or" in the box stays in the box', () => {
+    expect(boxAndForm('t:vehicle or t:saga', elf).q).toBe('(t:vehicle or t:saga) t:elf');
+    expect(boxAndForm('goblins', elf).q).toBe('(t:goblin or o:goblin) t:elf');
+    expect(boxAndForm('o:"one or more"', elf).q).toBe('o:"one or more" t:elf');
+  });
+  test('every joined search runs as Scryfall syntax', () => {
+    for (const f of [{ artist: 'Magali' }, { lore: 'Jhoira' }, { flavor: 'Kjeldor' }, { block: 'isd' }, { mana: '{W}' }, { sets: 'mh3' }]) {
+      const { q } = boxAndForm('goblins', { ...emptyAdvanced(), ...f });
+      expect(plainToScryfall(q)).toBe(q);
+    }
+  });
+  test('nothing filled in: no search', () => {
+    expect(boxAndForm('  ', emptyAdvanced()).q).toBe('');
   });
 });

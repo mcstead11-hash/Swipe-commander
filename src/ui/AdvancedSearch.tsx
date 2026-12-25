@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import {
-  advancedSearch, emptyAdvanced, CRITERIA, TYPE_WORDS,
+  boxAndForm, plainToScryfall, CRITERIA, TYPE_WORDS,
   type AdvancedForm, type Chip, type Compare, type StatKey, type PriceKey, type Rarity, type SortKey, type SortDir, type ColorMatch,
 } from '../engine/freeSwipe';
 import { ManaSymbol } from './Mana';
@@ -58,33 +57,36 @@ function Boxes({ list, on, onChange, symbols }: { list: [string, string][]; on: 
 
 /**
  * Free Swipe's Advanced Search, laid out like Scryfall's advanced search page. Builds one Scryfall
- * search and hands it back; Games and Formats are left out because Free Swipe always searches
+ * search, together with whatever is in the search box above it; Games and Formats are left out because Free Swipe always searches
  * Commander-legal paper cards.
  */
-export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
+export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose }: {
+  /** What's typed in the search box above the form. */
+  box: string;
   form: AdvancedForm;
   setForm: (f: AdvancedForm) => void;
-  onSearch: (r: ReturnType<typeof advancedSearch>) => void;
+  onSearch: () => void;
+  onClear: () => void;
   /** Back to the cards; left out when there's no search to go back to. */
   onClose?: () => void;
 }) {
-  const [type, setType] = useState('');
   const f = form;
   const set = <K extends keyof AdvancedForm>(k: K, v: AdvancedForm[K]) => setForm({ ...f, [k]: v });
   const addType = () => {
-    const v = type.trim();
-    if (v && !f.types.some((t) => t.value.toLowerCase() === v.toLowerCase())) set('types', [...f.types, { value: v }]);
-    setType('');
+    const v = f.typing.trim();
+    const isNew = v && !f.types.some((t) => t.value.toLowerCase() === v.toLowerCase());
+    setForm({ ...f, types: isNew ? [...f.types, { value: v }] : f.types, typing: '' });
   };
-  // A type typed but not added yet still counts.
-  const pending = type.trim() && !f.types.some((t) => t.value.toLowerCase() === type.trim().toLowerCase()) ? [{ value: type.trim() }] : [];
-  const run = { ...f, types: [...f.types, ...pending] };
   const identity = f.identity;
-  const built = advancedSearch(run);
+  const built = boxAndForm(box, f);
+  const preview = [
+    built.q === 'f:commander' ? '' : plainToScryfall(built.q),
+    built.colors.length ? `id<=${built.colors.join('').toLowerCase()}` : '',
+  ].filter(Boolean).join(' ');
   const critName = (v: string) => CRITERIA.find(([k]) => k === v)?.[1] || v;
 
   return (
-    <form className="sform" onSubmit={(e) => { e.preventDefault(); addType(); onSearch(advancedSearch(run)); }}>
+    <form className="sform" onSubmit={(e) => { e.preventDefault(); addType(); onSearch(); }}>
       <div className="sform-top">
         <h2>Advanced Search</h2>
         {onClose && <button type="button" className="link muted" onClick={onClose}>Back to Swiping</button>}
@@ -99,10 +101,10 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
       </Field>
       <Field label="Type Line" hint="Add types, supertypes or subtypes. Tap one to switch between Is and Not.">
         <div className="sform-inline">
-          <input className="input" list="sform-types" value={type} onChange={(e) => setType(e.target.value)} placeholder="Enter a type, e.g. Goblin"
+          <input className="input" list="sform-types" value={f.typing} onChange={(e) => set('typing', e.target.value)} placeholder="Enter a type, e.g. Goblin"
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addType(); } }} aria-label="Type line" />
           <datalist id="sform-types">{TYPE_WORDS.map((t) => <option key={t} value={t} />)}</datalist>
-          <button type="button" className="btn ghost" onClick={addType} disabled={!type.trim()}>Add</button>
+          <button type="button" className="btn ghost" onClick={addType} disabled={!f.typing.trim()}>Add</button>
         </div>
         <Chips list={f.types} label={(v) => v} onChange={(l) => set('types', l)} />
       </Field>
@@ -191,9 +193,9 @@ export function AdvancedSearch({ form, setForm, onSearch, onClose }: {
       </Field>
 
       <div className="sform-foot">
-        {built.q || built.colors.length ? <code className="sform-q">{[built.q, built.colors.length ? `id<=${built.colors.join('').toLowerCase()}` : ''].filter(Boolean).join(' ')}</code> : <span className="muted small">Fill in anything above.</span>}
+        {preview ? <code className="sform-q">{preview}</code> : <span className="muted small">Type a search or fill in any field.</span>}
         <div className="row">
-          <button type="button" className="btn ghost" onClick={() => { setType(''); setForm(emptyAdvanced()); }}>Clear</button>
+          <button type="button" className="btn ghost" onClick={onClear}>Clear</button>
           <button type="submit" className="btn" disabled={!built.q}>Search With These Options</button>
         </div>
       </div>

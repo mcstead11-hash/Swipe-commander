@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { syntaxSearch, cached, getCards, isSyntaxQuery } from '../data/cards';
-import { plainToScryfall, colorScope, saveCard, emptyAdvanced, type AdvancedForm, advancedSearch } from '../engine/freeSwipe';
+import { plainToScryfall, colorScope, saveCard, emptyAdvanced, type AdvancedForm, boxAndForm } from '../engine/freeSwipe';
 import { ruleHides } from '../engine/rules';
 import { AdvancedSearch } from './AdvancedSearch';
 import type { Board, Card, Color, Deck } from '../data/types';
@@ -40,6 +40,8 @@ export function FreeSwipeScreen({ onHome, onList, start }: { onHome: () => void;
   // Opens on Advanced Search, like Scryfall's page (Matt 2026-12-16); a search swaps it for the cards.
   const [adv, setAdv] = useState(!start);
   const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: colors.map((c) => c.toLowerCase()) }));
+  /** The last search run from the form: what was in the box, and the joined search that replaced it. */
+  const fromForm = useRef<{ box: string; q: string }>();
   const [cards, setCards] = useState<Card[]>([]);
   const [i, setI] = useState(0);
   const [found, setFound] = useState<{ total: number; more: boolean; page: number; error?: string; warning?: string }>();
@@ -158,8 +160,20 @@ export function FreeSwipeScreen({ onHome, onList, start }: { onHome: () => void;
   const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left'));
   const savePress = useLongPress(() => swipeVia('right'), () => swipeVia('right'));
   const plain = !!run && !isSyntaxQuery(run.q);
-  const openAdv = () => { setAdvForm((f) => ({ ...f, identity: colors.map((c) => c.toLowerCase()) })); setAdv(true); };
-  const advGo = (r: ReturnType<typeof advancedSearch>) => {
+  const openAdv = () => {
+    const last = fromForm.current;
+    // Untouched since: split it back into box and fields. Edited: the box has it all, so the fields start empty.
+    const same = !last || text.trim() === last.q;
+    if (last && same) setText(last.box);
+    if (!same) fromForm.current = undefined;
+    setAdvForm((f) => ({ ...(same ? f : emptyAdvanced()), identity: colors.length ? colors.map((c) => c.toLowerCase()) : same && f.identity.includes('c') ? ['c'] : [] }));
+    setAdv(true);
+  };
+  /** Runs the search box and the form together, from either Search button. */
+  const advGo = () => {
+    const r = boxAndForm(text, advForm);
+    if (!r.q) return;
+    fromForm.current = { box: text.trim(), q: r.q };
     setAdv(false);
     setColors(r.colors);
     go(r.q, r.colors, { order: r.order, dir: r.dir });
@@ -180,7 +194,7 @@ export function FreeSwipeScreen({ onHome, onList, start }: { onHome: () => void;
       </header>
       <main className="content">
         <div className="swipe-view">
-          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (text.trim()) setAdv(false); go(); }}>
+          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (adv) advGo(); else go(); }}>
             <input className="input" placeholder="Blue mana rocks, or t:artifact otag:ramp" value={text} onChange={(e) => setText(e.target.value)}
               aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
             <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
@@ -212,7 +226,9 @@ export function FreeSwipeScreen({ onHome, onList, start }: { onHome: () => void;
           {toast && <p className="muted small free-toast" role="status">{toast}</p>}
           {adv ? (
             <>
-              <AdvancedSearch form={advForm} setForm={setAdvForm} onSearch={advGo} onClose={run ? () => setAdv(false) : undefined} />
+              <AdvancedSearch box={text} form={advForm} setForm={setAdvForm} onSearch={advGo}
+                onClear={() => { setText(''); setColors([]); setAdvForm(emptyAdvanced()); }}
+                onClose={run ? () => { setText(run.q); setColors(run.colors); setAdv(false); } : undefined} />
             </>
           ) : <>
           {run && (
