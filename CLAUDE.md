@@ -50,6 +50,9 @@
 - Profile > App Stats shows totals across everyone, for Matt only (`src/ui/AppStats.tsx`, `src/engine/appStats.ts`, `supabase/migrations/20261225c_app_stats.sql`). Who may see it is decided in the database (`insights.viewers`), never only in the app. The row shows only when `can_see_stats()` says yes.
 - Show how many people are behind each figure. Totals only: never account ids, emails or deck names. Event rows come from people's devices, so never cast their `data` without checking it.
 
+## Challenge never rolls the #1 theme (2026-12-25)
+- No random roll pairs a commander (or its partner) with its #1 theme, only the #1 (Matt). Rules in `src/engine/challenge.ts` (`topThemeOf`), names in `tuning.challenge.themeMeans`: a new wheel theme needs a row there. Dragging to it by hand is still allowed (a cheat, as before).
+
 ## Setup and the first deck (2026-12-25)
 - A first deck (`isFirstDeck`) stops after the first round with a pick, with the others one tap away; a Challenge skips the goal question (`challengeSkipsGoal`, Tribal and bracket 1 still ask). New visitors see two intro tiles; the rest are in the replay.
 - Setup progress is logged with `logStep` (`SETUP_STEPS` in `src/engine/events.ts`, view `insights.setup_steps`). A new setup screen gets a step in both. Nothing is logged from our own test browsers (`isTestBrowser`), so don't count on events when checking the live site from the Claude app.

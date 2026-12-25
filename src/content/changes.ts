@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-25', date: 'December 25, 2026', title: 'Lists and Your Own Rules',
     items: [
       'Quicker start: a shorter intro, one round of cards on your first deck (more if you want them), and all three cards in a round fit on a phone.',
+      'Challenge no longer rolls the obvious pairing: a commander never lands with its most popular theme. You can still drag to it.',
       'Accept a Challenge and go straight to picking cards. The wheel already chose the theme.',
       'Skipping a lot late in a build? You\'re offered Finish My Deck, once.',
       'Your Style on Home: finish 3 decks and see what they have in common, like heavy on ramp or light on draw, the themes you return to and the cards you keep picking.',

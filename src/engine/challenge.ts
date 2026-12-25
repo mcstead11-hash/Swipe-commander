@@ -1,7 +1,11 @@
 import { commanderQueryFor } from './pauper';
 import { currency } from './budget';
 import { ruleHides } from './rules';
-import { definingThemes, themeLabel } from './themes';
+import { definingThemes, isBroadTheme, themeLabel, themeOfWord } from './themes';
+import { caresAboutType } from './roles';
+import { ownCreatureTypes, tribePlural } from './tribes';
+import { TRIBE_TYPES } from '../config/themes';
+import { commanderThemes } from '../sources/edhrec';
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { randomCard, search, partnerKind } from '../data/cards';
@@ -43,14 +47,45 @@ export function pickLeastPlayed(cards: Card[]): Card | undefined {
   return [...cards].sort((a, b) => (b.edhrecRank ?? 1e9) - (a.edhrecRank ?? 1e9))[0];
 }
 
-/** A theme: sometimes drawn from the commander's own mechanics, otherwise from the list. */
-export function rollTheme(commander: Card | undefined, rng = Math.random, avoid = ''): string {
-  const own = commander ? definingThemes(commander) : [];
+/** Everything a theme name stands for: its slug, our theme key and the wheel themes that mean it. Two themes are the same when these overlap. */
+function meanings(label: string, slug = ''): string[] {
+  const words = [slug, themeOfWord(label) || ''].filter(Boolean);
+  const wheel = Object.entries(tuning.challenge.themeMeans).filter(([name, list]) => name === label || words.some((w) => list.includes(w)));
+  return [...words, ...wheel.map(([name]) => 'wheel:' + name)];
+}
+
+/**
+ * What a commander's #1 theme means (see meanings): the most-built theme on EDHREC that is a real theme. When EDHREC
+ * has none we can't tell which is #1, so every main theme in the card's own text counts. `ranked` is EDHREC's list, most-built first.
+ */
+export function topThemeOf(commander: Card, ranked: { label: string; slug: string }[]): string[] {
+  const top = ranked.find((t) => !tuning.challenge.notThemes.includes(t.slug) && !t.slug.endsWith('-companion'));
+  if (!top) {
+    const own = definingThemes(commander).filter((k) => !isBroadTheme(k)).flatMap((k) => meanings(themeLabel(k), k));
+    return [...own, ...(ownCreatureTypes(commander).some((t) => caresAboutType(commander, t)) ? meanings('One creature type') : [])];
+  }
+  const types = [...TRIBE_TYPES, ...(commander.typeLine.split(' — ')[1] || '').split(' // ')[0].split(/\s+/).filter(Boolean)];
+  const tribe = types.some((t) => tribePlural(t).toLowerCase() === top.label.toLowerCase());
+  return [...meanings(top.label, top.slug), ...(tribe ? meanings('One creature type') : [])];
+}
+
+/** topThemeOf, asking EDHREC but never holding a spin up for long. */
+export async function topTheme(commander: Card): Promise<string[]> {
+  const late = new Promise<[]>((r) => setTimeout(() => r([]), tuning.challenge.topThemeWaitMs));
+  return topThemeOf(commander, await Promise.race([commanderThemes([commander.name]), late]));
+}
+
+/** Is this wheel theme the #1 theme `top` stands for? */
+export const isTopTheme = (theme: string, top: string[]) => meanings(theme).some((m) => top.includes(m));
+
+/** A theme: sometimes drawn from the commander's own mechanics, otherwise from the list. Never one of the `tops` (#1 themes). */
+export function rollTheme(commander: Card | undefined, rng = Math.random, avoid = '', tops: string[] = []): string {
+  const own = commander ? definingThemes(commander).map(themeLabel).filter((t) => !isTopTheme(t, tops)) : [];
   if (own.length && rng() < tuning.challenge.themeFromCommander) {
-    const t = themeLabel(own[Math.floor(rng() * own.length)]);
+    const t = own[Math.floor(rng() * own.length)];
     if (t !== avoid) return t;
   }
-  const list = tuning.challenge.themes.filter((t) => t !== avoid);
+  const list = tuning.challenge.themes.filter((t) => t !== avoid && !isTopTheme(t, tops));
   return list[Math.floor(rng() * list.length)];
 }
 
@@ -87,4 +122,39 @@ export async function partnerPool(c: Card, f: ChallengeFilters): Promise<Card[]>
 export function pickPartner(pool: Card[], rng = Math.random, avoid = ''): Card | undefined {
   const list = pool.length > 1 ? pool.filter((p) => p.name !== avoid) : pool;
   return list[Math.floor(rng() * list.length)];
+}
+
+/** A random partner whose own #1 theme isn't `theme`; undefined when none of the ones tried fits. */
+export async function pickPartnerFor(pool: Card[], theme: string, avoid = '', top = topTheme, rng = Math.random): Promise<Card | undefined> {
+  let left = pool.length > 1 ? pool.filter((p) => p.name !== avoid) : pool;
+  for (let i = 0; left.length && i < tuning.challenge.topThemeTries; i++) {
+    const p = pickPartner(left, rng)!;
+    if (!isTopTheme(theme, await top(p))) return p;
+    left = left.filter((x) => x !== p);
+  }
+  return undefined;
+}
+
+export interface Spin { pick?: Card; partner?: Card; rolls: Card[]; tops: string[]; clash: boolean }
+/**
+ * Rolls a commander (and its partner, when it can have one) with their #1 themes. When a `theme` stays on its
+ * wheel, rolls again until it isn't the #1 for either; `clash` = nothing fit, so the theme has to change too.
+ */
+export async function spinCommander(f: ChallengeFilters, theme = '', roll = rollCommanders, top = topTheme): Promise<Spin> {
+  const rolls: Card[] = [];
+  let last: Spin = { rolls, tops: [], clash: false };
+  for (let i = 0; i < (theme ? tuning.challenge.topThemeTries : 1); i++) {
+    const r = await roll(f);
+    rolls.push(...r.rolls);
+    if (!r.pick) break;
+    const tops = await top(r.pick);
+    last = { pick: r.pick, rolls, tops, clash: !!theme && isTopTheme(theme, tops) };
+    if (last.clash) continue;
+    const pool = partnerKind(r.pick) ? await partnerPool(r.pick, f) : [];
+    if (!pool.length) return last;
+    const partner = theme ? await pickPartnerFor(pool, theme, '', top) : pickPartner(pool);
+    if (partner) return { ...last, partner, tops: [...tops, ...(await top(partner))] };
+    last.clash = true;
+  }
+  return last;
 }

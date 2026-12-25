@@ -126,6 +126,11 @@ export async function commanderAverage(commanders: string[]): Promise<CommanderA
   try { return (await loadPage(edhrecSlug(commanders)))?.avg ?? null; } catch { return null; }
 }
 
+/** A commander's themes on EDHREC, most-built first (cached with the commander page). Empty when it can't be read. */
+export async function commanderThemes(commanders: string[]): Promise<{ label: string; slug: string }[]> {
+  try { return (await loadPage(edhrecSlug(commanders)))?.themes ?? []; } catch { return []; }
+}
+
 const STOP = new Set(['want', 'deck', 'cards', 'card', 'that', 'this', 'with', 'into', 'more', 'less', 'lots', 'play', 'make', 'have', 'like', 'some', 'them', 'they', 'their', 'from', 'lean', 'just', 'game', 'games', 'good', 'really', 'should', 'would', 'every', 'turn', 'turns']);
 function themeMatches(theme: string, themes: Page['themes']) {
   const words = theme.toLowerCase().split(/[^a-z0-9+]+/).filter((w) => w.length > 3 && !STOP.has(w));

@@ -429,6 +429,42 @@ export const tuning = {
       'Discard and wheels', 'Flyers', 'Big X spells', 'Copy everything', 'Dragons', 'Group hug politics', 'One creature type',
       'Only commons', 'No creatures but the commander', 'Extra combats', 'Lands matter', 'Chaos and randomness',
     ],
+    // A roll never pairs a commander with its #1 theme (Matt 2026-12-25; engine/challenge.ts). Which popular themes each
+    // wheel theme stands for: EDHREC theme slugs and our own theme keys (config/themes.ts). Themes in one row count as the same.
+    themeMeans: {
+      'Artifact tokens': ['artifact-tokens', 'artifacts', 'treasure', 'clues', 'food', 'blood', 'affinity'],
+      'Enchantress': ['enchantments', 'enchantress'],
+      'Go-wide tokens': ['tokens', 'go-wide', 'populate'],
+      'Stealing opponents\' cards': ['theft'],
+      'Graveyard value': ['graveyard', 'reanimator', 'self-mill', 'dredge', 'descend'],
+      'Voltron': ['voltron', 'equipment', 'auras'],
+      'Spellslinger': ['spells', 'spellslinger'],
+      'Lifegain and drain': ['lifegain', 'drain', 'lifedrain'],
+      'Stax and taxes': ['stax', 'hatebears', 'prison'],
+      'Mill': ['mill'],
+      'Blink and ETBs': ['blink', 'creature-etb', 'etb'],
+      '+1/+1 counters': ['counters', 'plus-1-plus-1-counters'],
+      'Landfall': ['landfall', 'lands', 'lands-matter'],
+      'Sacrifice / aristocrats': ['sacrifice', 'aristocrats'],
+      'Discard and wheels': ['discard', 'wheels', 'self-discard', 'madness'],
+      'Flyers': ['flying'],
+      'Big X spells': ['big', 'x-spells'],
+      'Copy everything': ['copy', 'spell-copy', 'clones'],
+      'Dragons': ['dragons'],
+      'Group hug politics': ['group-hug', 'politics', 'voting'],
+      'One creature type': ['tribal'], // any creature type (Goblins, Elves) counts as this too
+      'Only commons': [],
+      'No creatures but the commander': ['creatureless'],
+      'Extra combats': ['extra-combat', 'extra-combats'],
+      'Lands matter': ['landfall', 'lands', 'lands-matter'],
+      'Chaos and randomness': ['chaos', 'coin-flip', 'dice-rolling'],
+    } as Record<string, string[]>,
+    // EDHREC "themes" that say how strong or fast a deck is, not what it's about: skipped when looking for the #1.
+    notThemes: ['combo', 'control', 'midrange', 'aggro', 'tempo', 'toolbox', 'ramp', 'big-mana', 'card-draw', 'good-stuff', 'commander-matters', 'zoo', 'rock',
+      'turbo', 'glass-cannon', 'counterspells', 'cantrips', 'mana-dorks', 'mana-rocks', 'ad-nauseam', 'power', 'unnatural', 'old-school', 'tron',
+      'activated-abilities', 'triggered-abilities', 'custom-cards'],
+    topThemeWaitMs: 4000, // longest a spin waits on EDHREC for a commander's #1 theme before ruling out the card's own main themes instead
+    topThemeTries: 6, // commanders (or partners) tried when rerolling next to a theme that stays put
   },
 
   /* ---------- Spice (1-5, per deck, set on the swipe screen) ----------
