@@ -1,5 +1,10 @@
 import { describe as group, it, expect, afterEach } from 'vitest';
-import { covers, describe, listsOf, parseRule, previewQuery, ruleHides, ruleLean, setRuleList, setRules, splitRules, type RuleLookups } from '../src/engine/rules';
+import { covers, describe, listsOf, parseRule, previewQuery, ruleHides, ruleKey, ruleLean, setRuleList, setRules, splitRules, type RuleLookups } from '../src/engine/rules';
+import { describeDecks, inDecks } from '../src/engine/ruleDecks';
+import { planPackage } from '../src/engine/packages';
+import { pending, FIT_VERSION, type ReturnsResult } from '../src/engine/returns';
+import { seedCards } from '../src/data/cards';
+import { exampleKey } from '../src/state/rules';
 import { ORIGINAL_DUALS, RULE_EXAMPLES } from '../src/config/rules';
 import { excluded } from '../src/engine/score';
 import { nextRound } from '../src/engine/direction';
@@ -75,8 +80,8 @@ group('reading rules', () => {
 
   it('says what it did not get instead of saving half a rule', async () => {
     expect(await read('never show tutors that sparkle')).toBe('? sparkle');
-    expect((await parseRule('no counterspells in my blue decks', look)).readings).toHaveLength(0);
-    expect((await parseRule('no counterspells in my blue decks', look)).hint).toMatch(/every deck/);
+    expect(await read('no counterspells in my sparkle decks')).toBe('? sparkle');
+    expect((await parseRule('no counterspells in my sparkle decks', look)).hint).toMatch(/color, bracket/);
     expect((await parseRule('no infinite combos', look)).hint).toMatch(/Combos/);
     expect((await parseRule('no expensive cards', look)).hint).toMatch(/price/);
     expect((await parseRule('never show', look)).readings).toHaveLength(0);
@@ -166,4 +171,98 @@ group('applying rules', () => {
     expect(previewQuery(await rule('no tutors except land tutors'))).toEqual({ q: '((otag:tutor -otag:tutor-land)) -(otag:tutor-land)', exact: true });
     expect(previewQuery(await rule('no creatures over $20')).exact).toBe(false);
   });
+});
+
+group('rules for some decks', () => {
+  const own = [{ id: 'k', name: 'Goblin Bombs', commanders: ['Krenko, Mob Boss'] }, { id: 's', name: 'Sword and Shield', commanders: ['Cmdr'] }];
+  const dl: RuleLookups = { ...look, decks: () => own, commanders: async (p) => (f(p) === 'meren' ? ['Meren of Clan Nel Toth'] : []) };
+  const say = async (t: string) => { const r = await parseRule(t, dl); const x = r.readings[0]?.rule; return x ? `${r.mode}: ${describe(x)} | ${describeDecks(x.decks)}` : `? ${r.unknown.join(' | ')}`; };
+  const cases: [string, string][] = [
+    ['no counterspells in my blue decks', 'hide: Counterspells | In blue decks'],
+    ['Fewer counterspells in blue decks', 'less: Counterspells | In blue decks'],
+    ['In my blue decks, never show counterspells', 'hide: Counterspells | In blue decks'],
+    ['blue decks: no counterspells', 'hide: Counterspells | In blue decks'],
+    ["my blue decks shouldn't have counterspells", 'hide: Counterspells | In blue decks'],
+    ['keep counterspells out of my blue decks', 'hide: Counterspells | In blue decks'],
+    ['no counterspells except in blue decks', 'hide: Counterspells | In every deck except blue decks'],
+    ['no counterspells unless the deck is blue', 'hide: Counterspells | In every deck except blue decks'],
+    ['only show counterspells in blue decks', 'hide: Counterspells | In every deck except blue decks'],
+    ['counterspells only in blue decks', 'hide: Counterspells | In every deck except blue decks'],
+    ['no tutors at bracket 2 or lower', 'hide: Tutors | In decks at bracket 2 or lower'],
+    ["no tutors unless it's bracket 4 or higher", 'hide: Tutors | In every deck except decks at bracket 4 or higher'],
+    ['no tutors unless the bracket is 4 or higher', 'hide: Tutors | In every deck except decks at bracket 4 or higher'],
+    ['no tutors below bracket 3', 'hide: Tutors | In decks at bracket 2 or lower'],
+    ['no tutors in bracket 3 decks', 'hide: Tutors | In decks at bracket 3'],
+    ['no tutors in brackets 1-3', 'hide: Tutors | In decks at bracket 3 or lower'],
+    ['more fast mana in cedh decks', 'more: Fast mana | In decks at bracket 5'],
+    ['no tapped lands in decks with 3 or more colors', 'hide: Lands that enter tapped | In decks with 3 or more colors'],
+    ['no tapped lands in two-color decks', 'hide: Lands that enter tapped | In two-color decks'],
+    ['no counterspells in mono blue or azorius decks', 'hide: Counterspells | In mono-blue decks or white-blue decks'],
+    ['no counterspells in decks without blue', 'hide: Counterspells | In non-blue decks'],
+    ['no extra turns in decks with blue and red', 'hide: Extra turns | In decks that are blue and red'],
+    ['never show Sol Ring except in my Krenko deck', 'hide: Sol Ring | In every deck except Krenko, Mob Boss decks'],
+    ['no Sol Ring in my sword and shield deck', 'hide: Sol Ring | In your Sword and Shield deck'],
+    ['no Sol Ring when Meren is my commander', 'hide: Sol Ring | In Meren of Clan Nel Toth decks'],
+    ['more goblins in goblin decks', 'more: Goblins | In Goblin decks'],
+    ['no board wipes in my token decks', 'hide: Board wipes | In Tokens decks'],
+    ['only cards I own in budget decks', 'only: Cards you own | In budget decks'],
+    ['only cards under $5 in my pauper decks', 'only: Cards under $5 | In Pauper decks'],
+    ['no counterspells in my blue bracket 2 decks', 'hide: Counterspells | In blue decks at bracket 2'],
+    ['no creatures with flying in my red decks', 'hide: Creatures with flying | In red decks'],
+    ['no cards over $20 in any deck', 'hide: Cards over $20 | '],
+  ];
+  it.each(cases)('%s', async (t, want) => { expect(await say(t)).toBe(want); });
+
+  const blue = deck({ id: 'b', commanders: ['Blue Cmdr'] }), red = deck({ id: 'r', commanders: ['Red Cmdr'] }), gone = deck({ commanders: ['Not Loaded'] });
+  seedCards([card('Blue Cmdr', { identity: ['U', 'W'] }), card('Red Cmdr', { identity: ['R'], oracle: 'Other Goblins you control get +1/+1.' })]);
+  const get = async (t: string): Promise<CardRule> => ({ id: t, text: t, at: 0, ...(await parseRule(t, dl)).readings[0].rule });
+
+  it('applies in those decks and nowhere else', async () => {
+    const ring = card('Sol Ring');
+    setRules([await get('no Sol Ring in blue decks')]);
+    expect([blue, red, gone, undefined].map((d) => ruleHides(ring, d))).toEqual([true, false, false, false]);
+    expect(excluded(ring, blue, deckStats(blue), ['U', 'W'])).toBe('your rule');
+    expect(excluded(ring, red, deckStats(red), ['R'])).toBeNull();
+    setRules([await get('no Sol Ring except in blue decks')]);
+    expect([blue, red, gone, undefined].map((d) => ruleHides(ring, d))).toEqual([false, true, false, false]);
+    setRules([await get('more Sol Ring in blue decks')]);
+    expect([blue, red].map((d) => ruleLean(ring, d))).toEqual([1, 0]);
+  });
+
+  it('knows each kind of deck', async () => {
+    const at = async (t: string, d: ReturnType<typeof deck>) => inDecks(d, (await get(`no Sol Ring in ${t}`)).decks);
+    expect(await at('mono blue decks', blue)).toBe(false);
+    expect(await at('azorius decks', blue)).toBe(true);
+    expect(await at('two color decks', blue)).toBe(true);
+    expect(await at('bracket 3 decks', blue)).toBe(true);
+    expect(await at('decks below bracket 3', blue)).toBe(false);
+    expect(await at('goblin decks', red)).toBe(true);
+    expect(await at('goblin decks', blue)).toBe(false);
+    expect(await at('token decks', { ...blue, vision: { picks: [], features: ['theme:tokens'] } })).toBe(true);
+    expect(await at('token decks', { ...blue, vision: { picks: [], features: ['theme:tokens'], offThemes: ['theme:tokens'] } })).toBe(false);
+    expect(await at('budget decks', { ...blue, budgetDeck: 50 })).toBe(true);
+  });
+
+  it('packages and Cheaper Now follow rules', async () => {
+    seedCards([card('Sol Ring'), card('Mind Stone')]);
+    setRules([await get('no Sol Ring in blue decks')]);
+    const pkg = { id: 'p', name: 'Rocks', updatedAt: 0, cards: ['Sol Ring', 'Mind Stone'] };
+    expect(planPackage(pkg, blue, ['U', 'W'])).toMatchObject({ ruledOut: ['Sol Ring'], add: [{ name: 'Mind Stone' }] });
+    expect(planPackage(pkg, red, ['R']).add).toHaveLength(2);
+    const full = Array.from({ length: 60 }, (_, i) => ({ name: `C${i}`, qty: 1, board: 'main' as const, addedBy: 'swipe' as const }));
+    const maybe = (n: string) => ({ name: n, qty: 1, board: 'maybe' as const, addedBy: 'swipe' as const });
+    const r: ReturnsResult = { at: 0, cur: 'usd', v: FIT_VERSION, fresh: [], drops: ['Sol Ring', 'Mind Stone'].map((name) => ({ name, board: 'maybe' as const, was: 5, now: 1, day: '' })) };
+    const cards = [...full, maybe('Sol Ring'), maybe('Mind Stone')];
+    expect(pending({ ...blue, cards }, r, new Set(), null, 'usd').drops.map((d) => d.name)).toEqual(['Mind Stone']);
+    expect(pending({ ...red, cards }, r, new Set(), null, 'usd').drops).toHaveLength(2);
+  });
+
+  it('a suggestion matches its rule however you typed it, and only that rule', async () => {
+    expect(await exampleKey('Never show original dual lands')).toBe(ruleKey(await get('I never want to see alpha/beta dual lands')));
+    expect(await exampleKey('No cards over $20')).toBe(ruleKey(await get('never show anything that costs more than 20 dollars')));
+    expect(await exampleKey('Fewer counterspells in blue decks')).not.toBe(ruleKey(await get('fewer counterspells')));
+    for (const x of RULE_EXAMPLES) expect(await exampleKey(x), x).toBe(ruleKey(await get(x)));
+  });
+
+  it('keeps "only in" with its rule when splitting', () => { expect(splitRules('no tutors but only in blue decks. In my red decks, no stax')).toEqual(['no tutors but only in blue decks', 'In my red decks, no stax']); });
 });

@@ -265,11 +265,21 @@ export type RuleCond = { label?: string } & (
   | { k: 'gc' } | { k: 'tapped' });
 /** All of its tests must pass. */
 export interface RulePart { conds: RuleCond[] }
+/** One test on the deck a rule is for. Brackets and color counts are lo..hi; `exact` colors = those and no others. */
+export type RuleDeckCond = { not?: boolean } & (
+  | { k: 'color'; v: string; exact?: boolean } // "u", "wu"; exact "" = colorless
+  | { k: 'colors'; lo: number; hi: number } | { k: 'bracket'; lo: number; hi: number }
+  | { k: 'commander' | 'deck'; v: string[]; label: string } // commander names / deck ids
+  | { k: 'theme'; v: string; label: string } // 'theme:tokens', 'sub:goblin', 'sub:' = any creature type
+  | { k: 'pauper' } | { k: 'budget' });
+/** The decks a rule is for: any group whose tests all pass (or, with `not`, every other deck). */
+export interface RuleDecks { any: RuleDeckCond[][]; not?: boolean }
 /** One of your own rules (Profile > My Rules, engine/rules.ts): covers a card any of `any` matches and none of `except` does. */
-export interface CardRule { id: string; text: string; mode: RuleMode; any: RulePart[]; except?: RulePart[]; off?: boolean; at: number }
+export interface CardRule { id: string; text: string; mode: RuleMode; any: RulePart[]; except?: RulePart[]; decks?: RuleDecks[]; // left out = every deck
+  off?: boolean; at: number }
 
 export interface Settings {
-  rules?: CardRule[]; // your own rules, for every deck
+  rules?: CardRule[]; // your own rules, for every deck or the ones they name
   collectionOn: boolean;
   collection: string[]; // owned card names
   globalAffinity: Record<string, number>;

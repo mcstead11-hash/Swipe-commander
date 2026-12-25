@@ -1,9 +1,10 @@
 import { RULE_GROUPS, RULE_HINTS, RULE_KEYWORDS } from '../config/rules';
 import { tuning } from '../config/tuning';
-import type { Card, CardRule, Currency, RuleCond, RuleMode, RulePart } from '../data/types';
+import type { Card, CardRule, Currency, Deck, RuleCond, RuleMode, RulePart } from '../data/types';
 import { isBasic, norm } from '../data/cards';
 import { currency, priceOf, symbol } from './budget';
 import { landEntry } from './tapped';
+import { inDecks, readDecks, takeDecks, type DeckLookups } from './ruleDecks';
 import { COLOR_WORDS, PHRASES, THEME_ALIASES, singular, themeRe } from './freeSwipe';
 
 /**
@@ -17,7 +18,7 @@ import { COLOR_WORDS, PHRASES, THEME_ALIASES, singular, themeRe } from './freeSw
 
 /* ---------- reading the words ---------- */
 
-export interface Reading { label: string; rule: Pick<CardRule, 'mode' | 'any' | 'except'> }
+export interface Reading { label: string; rule: Pick<CardRule, 'mode' | 'any' | 'except' | 'decks'> }
 export interface ParsedRule {
   text: string;
   mode: RuleMode;
@@ -42,10 +43,10 @@ const SYNTAX = /(?:^|[\s(-])(?:t|type|o|oracle|is|not|otag|function|kw|keyword|c
 const clean = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim();
 const lower = (s: string) => clean(s).toLowerCase().replace(/'/g, '');
 
-const STARTS = "(?:i |we )?(?:never|dont|don't|do not|no|stop|hide|avoid|only|show|less|more|fewer|prefer|favor)\\b";
+const STARTS = "(?:i |we )?(?:never|dont|don't|do not|no|stop|hide|avoid|only(?! (?:in|for|inside|if|when|with|at)\\b)|show|less|more|fewer|prefer|favor)\\b";
 /** Several rules in one go ("No tutors. Show more Dragons", "no stax but more goblins"). */
 export function splitRules(text: string): string[] {
-  return clean(text.replace(/\n+/g, ' ; ')).split(new RegExp(`\\s*;\\s*|\\.\\s+(?=${STARTS})|,?\\s+(?:but|and)\\s+(?=${STARTS})`, 'i')).map((s) => s.trim().replace(/[.!]+$/, '')).filter(Boolean);
+  return clean(text.replace(/\n+/g, ' ; ')).split(new RegExp(`\\s*;\\s*|\\.\\s+(?=${STARTS}|(?:in|for) (?:my|any|all) )|,?\\s+(?:but|and)\\s+(?=${STARTS})`, 'i')).map((s) => s.trim().replace(/[.!]+$/, '')).filter(Boolean);
 }
 
 const VERBS = '(?:\\s+(?:ever|really|want|wanna|need|to|see(?:ing)?|show(?:ing|n)?|suggest(?:ing)?|recommend(?:ing)?|play(?:ing)?|us(?:e|ing)|add(?:ing)?|includ(?:e|ing)|giv(?:e|ing)|get(?:ting)?|offer(?:ing)?|put(?:ting)?|run(?:ning)?|me|like|any|my|auto|automatically)\\b)*';
@@ -152,7 +153,7 @@ export function readPhrase(text: string): { parts: RulePart[]; unknown: string[]
 }
 
 /** Card names and creature types the words might be (state/rules.ts asks Scryfall; tests pass their own). */
-export interface RuleLookups {
+export interface RuleLookups extends DeckLookups {
   /** Real card names for these phrases (loosely matched: case, accents and punctuation don't matter). */
   names(phrases: string[]): Promise<Map<string, string>>;
   /** Is this word a card subtype (Goblin, Sliver, Curse)? */
@@ -224,8 +225,11 @@ const understood = (s: string) => { const r = readPhrase(s); return !r.unknown.l
 export async function parseRule(text: string, look: RuleLookups): Promise<ParsedRule> {
   const src = clean(text);
   let t = src.replace(/\b(?:don['’]?t)\b/gi, 'dont').replace(/\b(?:can['’]?t)\b/gi, 'cant').replace(/\b(?:won['’]?t)\b/gi, 'wont').replace(/\bdoesn['’]?t\b/gi, 'doesnt').replace(/\bi['’]m\b/gi, 'im');
-  // "for example, ..." and "in any deck" say nothing extra: every rule covers every deck.
+  // "for example, ..." and "in any deck" say nothing extra.
   t = t.replace(/^\s*(?:for example|e\.g\.|please|also|and|ok(?:ay)?|hey)[,:\s]+/i, '').replace(/\b(?:in|for|across|from) (?:any|all|every)(?: of)?(?: my)?(?: commander)? decks?\b|\bin my (?:commander )?decks?\b|\b(?:at all|anymore|any more|anywhere|please|ever again|again)\b/gi, ' ');
+  // "in my blue decks", "except at bracket 4": which decks it's for, read on its own.
+  const where = takeDecks(t.replace(/['’]/g, (m, i: number, s: string) => (/\b(?:isn|aren|shouldn|doesn)$/i.test(s.slice(0, i)) ? '' : m)));
+  if (where.clauses.length) t = where.rest.replace(/^\s*keep\b(?!.*\bkeep\b)/i, 'never show');
   const own = /\bi (?:already )?(?:own|have)\b|\bi dont (?:already )?(?:own|have)\b|\bmy collection\b/i;
   // "no more than $20", "nothing over $20", "max $20 per card": a cap.
   let mode: RuleMode | undefined;
@@ -246,8 +250,11 @@ export async function parseRule(text: string, look: RuleLookups): Promise<Parsed
   if (mode === 'more') t = t.replace(/\s+more(?: often)?$/i, ''); // "show cards from my collection more"
   const out: ParsedRule = { text: src, mode: mode ?? 'hide', readings: [], unknown: [] };
   if (!t) return { ...out, unknown: [src] };
+  const at = where.clauses.length ? await readDecks(where.clauses, look) : undefined;
+  if (at?.unknown.length) return { ...out, unknown: at.unknown, hint: DECK_HINT };
+  const decks = at?.decks;
 
-  if (SYNTAX.test(t)) return { ...out, readings: [{ label: t, rule: { mode: out.mode, any: [{ conds: [{ k: 'q', q: `(${t})`, label: t }] }] } }] };
+  if (SYNTAX.test(t)) return { ...out, readings: [{ label: t, rule: { mode: out.mode, any: [{ conds: [{ k: 'q', q: `(${t})`, label: t }] }], ...(decks ? { decks } : {}) } }] };
 
   const [main, ...ex] = t.split(/\s*\(?\b(?:except(?: for| if)?|unless (?:its|theyre|it is|they are)|but not|other than|apart from|aside from|besides|excluding)\b\s*/i);
   const a = await resolve(main, look);
@@ -260,15 +267,23 @@ export async function parseRule(text: string, look: RuleLookups): Promise<Parsed
   }
   // "Max $10 per card" with no other ask is a cap, not a ban on cheap cards.
   if (!mode && a.parts.length === 1 && a.parts[0].conds.every((c) => c.k === 'price' && c.op[0] === '<')) out.mode = 'only';
+  // "Counterspells only in blue decks": keep them out of the others.
+  const capRule = a.parts.every((p) => p.conds.every((c) => ONLY_OK.has(c.k)));
+  if (decks && !(out.mode === 'only' && capRule) && (out.mode === 'only' || (where.only && !mode))) {
+    out.mode = 'hide';
+    if (decks.length === 1) decks[0] = { any: decks[0].any, ...(decks[0].not ? {} : { not: true }) };
+    else return { ...out, unknown: [src], hint: DECK_HINT };
+  }
   // "Only show creatures" would leave a deck with no lands or anything else: that's a Show More.
   if (out.mode === 'only' && !a.parts.every((p) => p.conds.every((c) => ONLY_OK.has(c.k)))) out.mode = 'more';
   const make = (parts: RulePart[], label?: string): Reading => {
-    const rule = { mode: out.mode, any: parts, ...(b ? { except: b.parts } : {}) };
+    const rule = { mode: out.mode, any: parts, ...(b ? { except: b.parts } : {}), ...(decks ? { decks } : {}) };
     return { label: label ?? describe(rule), rule };
   };
   out.readings = [make(a.parts), ...a.others.map((o) => make(o.parts, o.label))];
   return out;
 }
+const DECK_HINT = 'For some decks, name a color, bracket, commander or theme, like "in my blue decks" or "at bracket 2 or lower".';
 const ONLY_OK = new Set(['price', 'rarity', 'owned', 'mv']);
 /** Can this rule be a cap ("Only Show")? */
 export const canBeOnly = (r: Pick<CardRule, 'any'>) => r.any.every((p) => p.conds.every((c) => ONLY_OK.has(c.k)));
@@ -412,12 +427,15 @@ export function covers(card: Card, r: Pick<CardRule, 'mode' | 'any' | 'except'>)
   return only ? !hit && !spared : hit && !spared;
 }
 
-/** A Never Show or Only Show rule keeps this card out of suggestions. */
-export const ruleHides = (card: Card): boolean => active.some((r) => (r.mode === 'hide' || r.mode === 'only') && covers(card, r));
+/** A Never Show or Only Show rule keeps this card out of suggestions. Without a deck, only rules for every deck count. */
+export const ruleHides = (card: Card, deck?: Deck): boolean => active.some((r) => (r.mode === 'hide' || r.mode === 'only') && inDecks(deck, r.decks) && covers(card, r));
+
+/** The same cards for the same decks, whatever the rule does with them (My Rules hides a suggestion once you have it). */
+export const ruleKey = (r: Pick<CardRule, 'any' | 'except' | 'decks'>): string => JSON.stringify([r.any, r.except ?? null, r.decks ?? null]);
 
 /** Show More (+1) and Show Less (-1) rules that cover the card, added up and kept within one step either way. */
-export function ruleLean(card: Card): number {
+export function ruleLean(card: Card, deck?: Deck): number {
   let n = 0;
-  for (const r of active) if ((r.mode === 'more' || r.mode === 'less') && covers(card, r)) n += r.mode === 'more' ? 1 : -1;
+  for (const r of active) if ((r.mode === 'more' || r.mode === 'less') && inDecks(deck, r.decks) && covers(card, r)) n += r.mode === 'more' ? 1 : -1;
   return Math.max(-1, Math.min(1, n));
 }

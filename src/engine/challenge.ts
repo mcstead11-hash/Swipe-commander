@@ -78,7 +78,9 @@ export async function partnerPool(c: Card, f: ChallengeFilters): Promise<Card[]>
   const allowed = pool.filter((x) => !ruleHides(x));
   if (allowed.length) return allowed;
   if (pool.length) return pool;
-  return search(partnerQuery(c, f, false)!);
+  const wide = await search(partnerQuery(c, f, false)!);
+  const ok = wide.filter((x) => !ruleHides(x));
+  return ok.length ? ok : wide;
 }
 
 /** A random partner from the pool, avoiding the current one when there's a choice. */

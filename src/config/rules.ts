@@ -50,15 +50,16 @@ export const RULE_GROUPS: RuleGroup[] = [
 export const RULE_HINTS: [RegExp, string][] = [
   [/\bcombos?\b|\binfinites?\b/, 'Combos are set per deck: Overview, then Combos.'],
   [/\bspice\b|\bspic(?:y|ier)\b/, 'Spice is set per deck, from the pepper on the swipe screen.'],
-  [/\bbrackets?\b/, 'Brackets are set per deck, on Overview.'],
+  [/\bbrackets?\b/, 'To keep a rule to some brackets, say which: "at bracket 2 or lower".'],
   [/\b(?:stickers?|attractions?|un-?cards|acorn|silver[ -]border(?:ed)?|banned)\b/, 'Those never show up here anyway.'],
-  [/\b(?:in|for|with) (?:my |any |all |every )?(?:\w+ )+decks?\b|\bdecks?\b/, 'Rules cover every deck, so one deck or one kind of deck can\'t have its own yet.'],
+  [/\b(?:in|for|with) (?:my |any |all |every )?(?:\w+ )+decks?\b|\bdecks?\b/, 'For some decks, name a color, bracket, commander or theme, like "in my blue decks".'],
   [/\bbasics?(?: lands?)?\b/, 'Basic lands always stay, so your decks can cast their spells.'],
   [/\b(?:expensive|pricey|cheap|budget|costly)\b/, 'Give it a price, like "over $20", or a cost, like "over 6 mana".'],
   [/\b(?:over|under|above|below|than) \d+$/, 'Is that a price or a mana cost? Try "over $20" or "over 6 mana".'],
 ];
 
-export const RULE_EXAMPLES = ['Never show original dual lands', 'No cards over $20', 'No extra turns or mass land destruction', 'Fewer counterspells', 'More Dragons', 'No Universes Beyond'];
+/** Tap-to-try rules; one goes away once you have it. */
+export const RULE_EXAMPLES = ['Never show original dual lands', 'No cards over $20', 'No extra turns or mass land destruction', 'Fewer counterspells in blue decks', 'No tutors at bracket 2 or lower', 'More Dragons', 'No Universes Beyond'];
 
 /** Keyword abilities a rule can name; checked on the card itself. */
 export const RULE_KEYWORDS = ['double strike', 'first strike', 'flying', 'flash', 'haste', 'trample', 'lifelink', 'deathtouch', 'vigilance', 'menace', 'hexproof', 'indestructible', 'reach', 'defender', 'ward', 'shroud',

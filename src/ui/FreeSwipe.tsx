@@ -59,6 +59,8 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     updateSettings({ freeTarget: { deckId, board } });
     const d = decks.find((x) => x.id === deckId);
     if (!d || deckId === target?.deckId) return;
+    // Rules for this kind of deck take effect on the cards still to come.
+    setCards((cs) => cs.filter((c, n) => n <= i || !ruleHides(c, d)));
     void getCards(d.commanders).then((m) => {
       const id = [...new Set(d.commanders.flatMap((n) => [...m.values()].find((c) => c.name === n)?.identity || []))];
       const next = COLORS.filter((c) => id.includes(c));
@@ -80,7 +82,7 @@ export function FreeSwipeScreen({ onHome }: { onHome: () => void }) {
     const have = new Set(useStore.getState().settings.freeSaved || []);
     setCards((prev) => {
       const seen = new Set(prev.map((c) => c.name));
-      return [...prev, ...r.cards.filter((c) => !ruleHides(c) && !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
+      return [...prev, ...r.cards.filter((c) => !ruleHides(c, targetDeck) && !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
     });
   };
 

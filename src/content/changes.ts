@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-25', date: 'December 25, 2026', title: 'Your Own Rules',
     items: [
       'Tell SwipeForge what you never want to see. In Profile > My Rules, type it in plain words, like never show original dual lands or no cards over $20. It covers every deck.',
+      'A rule can be for some decks only: name a color, bracket, commander or theme, like no counterspells in my blue decks.',
       'Rules can also show more or less of something, like more Dragons or fewer counterspells. You see which cards a rule means before you add it.',
     ],
   },
