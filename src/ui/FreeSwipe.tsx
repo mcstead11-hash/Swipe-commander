@@ -12,6 +12,7 @@ import { Cap } from './SwipeView';
 import { ManaSymbol } from './Mana';
 import { Icon } from './Icons';
 import { ListsScreen } from './Lists';
+import { NewListForm } from './ListPicker';
 import { cardCount, listsOf, SAVED_ID, SAVED_NAME, withCards, withoutCards } from '../engine/lists';
 
 /** Plain-word searches to try. Tapping one also saves to a list with its name (Matt 2026-12-25: they look like lists, so they act like it). */
@@ -21,7 +22,7 @@ const COLOR_NAME: Record<Color, string> = { W: 'White', U: 'Blue', B: 'Black', R
 /** Fetch the next page when this many cards are left. */
 const REFILL_AT = 8;
 
-type Step = { name: string; dir: 'right' | 'left'; into?: { deckId: string; board: Board }; listId?: string; /** This save made the list. */ made?: boolean };
+type Step = { name: string; dir: 'right' | 'left'; into?: { deckId: string; board: Board }; listId?: string; /** This save made the list. */ made?: boolean; /** ...from New List here: where swipes went before. */ was?: { target: Settings['freeTarget'] } };
 type Run = NonNullable<Settings['freeLast']>;
 const SORT_NAME: Record<string, string> = { name: 'name', cmc: 'mana value', usd: 'price', released: 'release date', rarity: 'rarity', color: 'color', power: 'power', toughness: 'toughness', artist: 'artist' };
 
@@ -61,8 +62,11 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const lists = useMemo(() => listsOf(packages), [packages]);
   const savedList = lists.find((l) => l.id === SAVED_ID);
   const listNow = (id: string) => useStore.getState().packages.find((l) => l.id === id);
-  /** A tapped search saves to its own list for as long as that search is up. The list is made on the first save. */
-  const own = adv ? undefined : run?.list;
+  /** Named under New List here. It's only made on the first save, so a name with no cards leaves nothing behind (Matt 2026-12-25). */
+  const [fresh, setFresh] = useState<string>();
+  const [naming, setNaming] = useState(false);
+  /** A tapped search saves to its own list for as long as that search is up, also made on the first save. */
+  const own: Run['list'] = fresh ? { name: fresh } : adv ? undefined : run?.list;
   const ownList = own && (lists.find((l) => l.id === own.id) || lists.find((l) => l.name.toLowerCase() === own.name.toLowerCase()));
   const targetDeck = !own && target && !target.listId ? decks.find((d) => d.id === target.deckId) : undefined;
   /** The list right swipes go on: the picked one, else Saved (made on the first save). */
@@ -72,6 +76,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const addWord = targetDeck ? 'Add' : 'Save';
   /** Pick where right swipes go. A deck also sets the color row to its colors, so only cards that fit show up. */
   const pickTarget = (deckId: string, board: Board = target?.board || 'main') => {
+    setFresh(undefined);
     if (run?.list) { const next = { ...run, list: undefined }; setRun(next); updateSettings({ freeLast: next }); }
     if (!deckId) return updateSettings({ freeTarget: undefined });
     if (deckId.startsWith('list:')) return updateSettings({ freeTarget: { deckId: '', board: 'main', listId: deckId.slice(5) } });
@@ -149,6 +154,12 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     if (own && !ownList) {
       savePackage({ name: own.name, cards: [name], list: true });
       const { id } = useStore.getState().packages[0];
+      if (fresh) { // from here on it's the list you picked
+        setSteps((s) => [...s, { name, dir, listId: id, made: true, was: { target } }]);
+        updateSettings({ freeTarget: { deckId: '', board: 'main', listId: id } });
+        setFresh(undefined);
+        return;
+      }
       const next = { ...run!, list: { name: own.name, id } };
       setRun(next); updateSettings({ freeLast: next });
       setSteps((s) => [...s, { name, dir, listId: id, made: true }]);
@@ -177,7 +188,10 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     if (last.dir === 'right' && last.into) takeBack(last.into.deckId, last.name, last.into.board);
     else if (last.listId) {
       const l = listNow(last.listId), left = l && withoutCards(l.cards, [last.name]);
-      if (l && left && last.made && !left.length) deletePackage(l.id); // back to before the list was made
+      if (l && left && last.made && !left.length) { // back to before the list was made
+        deletePackage(l.id);
+        if (last.was) { setFresh(l.name); updateSettings({ freeTarget: last.was.target }); }
+      }
       else if (l && left) savePackage({ ...l, cards: left });
     }
     setToast('');
@@ -210,12 +224,30 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const tryOne = (q: string) => {
     fromForm.current = undefined;
     setAdv(false);
+    setFresh(undefined);
     const filling = target && !target.listId && decks.some((d) => d.id === target.deckId);
     go(q, colors, filling ? {} : { list: { name: q } });
   };
-  const examples = (
+  const startList = (name: string) => {
+    setNaming(false);
+    const l = lists.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (l) pickTarget(l.id === SAVED_ID ? '' : `list:${l.id}`);
+    else if (name.toLowerCase() === SAVED_NAME.toLowerCase()) pickTarget('');
+    else setFresh(name); // your last pick stays underneath, for when nothing gets saved
+  };
+  const hidden = !!settings.freeTryHidden;
+  const examples = hidden ? null : naming ? (
+    <div className="free-try-row naming">
+      <NewListForm autoFocus onCreate={startList} />
+      <button className="free-try-x" aria-label="Cancel new list" onClick={() => setNaming(false)}>×</button>
+    </div>
+  ) : (
+    <div className="free-try-row">
     <div className="free-try" role="group" aria-label="Searches to try">
+      <button className="chip small free-new" onClick={() => setNaming(true)}>+ New List</button>
       {FREE_EXAMPLES.map((x) => <button key={x} className="chip small" onClick={() => tryOne(x)}>{x}</button>)}
+    </div>
+      <button className="free-try-x" aria-label="Hide ideas" onClick={() => updateSettings({ freeTryHidden: true })}>×</button>
     </div>
   );
 
@@ -243,7 +275,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
               aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
             <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
           </form>
-          {(adv || !run) && <p className="muted small free-hint">Plain words or Scryfall syntax both work.</p>}
+          {(adv || !run) && <p className="muted small free-hint">Plain words or Scryfall syntax both work.{hidden && <> <button className="link" onClick={() => updateSettings({ freeTryHidden: false })}>Show Ideas</button></>}</p>}
           <div className="free-colors" role="group" aria-label="Color identity">
             {COLORS.map((c) => (
               <button key={c} className={'free-color' + (colors.includes(c) ? ' on' : '')} aria-pressed={colors.includes(c)} onClick={() => toggleColor(c)} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]}>
