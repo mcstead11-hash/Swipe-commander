@@ -136,6 +136,8 @@ export function GcStamp({ small }: { small?: boolean }) {
 interface Props {
   card?: Card;
   upcoming?: Card[];
+  /** What makes a card on the stack its own (default: its name). Cut mode adds the copies left, so a basic can follow itself. */
+  idOf?: (c: Card) => string;
   flags?: string[];
   combo?: string;
   /** Tap the ∞ badge: open the combo readout. */
@@ -159,6 +161,10 @@ interface Props {
 }
 
 const THRESH = 90;
+/** Leaving speed: never slower than minSpeed (px per ms), and off screen within maxMs. */
+const FLY = { minSpeed: 1.6, minMs: 180, maxMs: 260 };
+/** A stamped card waits at most this far (px) from the middle, so its stamp stays on screen. */
+const REST_MAX = 160;
 /** How long a sent-off card may stay the top card before the stack brings it back (see `sent`). */
 const STUCK_MS = 900;
 /** The stamp after a decision: a big symbol plus a short line saying what just happened. */
@@ -181,9 +187,46 @@ export function dragIntent(dx: number, dy: number, o: { up?: boolean; down?: boo
   return null;
 }
 
+interface XY { x: number; y: number }
+/**
+ * How a released card leaves: it carries on from where the finger let go, at the finger's speed and slant, instead of
+ * jumping to a fixed speed. `from` and `v` (px per ms) are the finger's; a button or key press starts from the middle at rest.
+ */
+export function flight(way: DragWay, from: XY, v: XY, view: { w: number; h: number }, box: { w: number; h: number }) {
+  const side = way === 'left' || way === 'right';
+  const sign = way === 'right' || way === 'down' ? 1 : -1;
+  const [at, across, speed, drift] = side ? [from.x, from.y, v.x, v.y] : [from.y, from.x, v.y, v.x];
+  const out = side ? view.w / 2 + box.w * 0.75 : view.h / 2 + box.h * 0.75; // clear of the screen edge, tilt included
+  const dist = Math.max(80, out - sign * at);
+  const pace = Math.max(FLY.minSpeed, sign * speed);
+  const ms = Math.round(Math.max(FLY.minMs, Math.min(FLY.maxMs, dist / pace)));
+  const slope = Math.min(3, (pace * ms) / dist); // the curve's opening slope is the finger's speed
+  const room = (side ? view.h : view.w) * 0.35;
+  const cross = Math.max(-room, Math.min(room, across + (drift / pace) * dist * 0.5));
+  const tilt = side ? sign * 25 : Math.max(-25, Math.min(25, from.x / 18));
+  const [x, y] = side ? [sign * out, cross] : [cross, sign * out];
+  return { ms, transform: `translate(${Math.round(x)}px, ${Math.round(y)}px) rotate(${tilt.toFixed(1)}deg)`, transition: `transform ${ms}ms cubic-bezier(.25, ${(0.25 * slope).toFixed(3)}, .6, 1)` };
+}
+/** Where a card waits while its stamp shows: right where it was let go (no springing back), pulled in a little if it was far out. */
+export function restAt(p: XY): XY {
+  const k = Math.min(1, REST_MAX / Math.max(1, Math.hypot(p.x, p.y)));
+  return { x: p.x * k, y: p.y * k };
+}
+const pose = (p: XY) => `translate(${p.x}px, ${p.y}px) rotate(${p.x / 18}deg)`;
+/** Run once the browser has drawn the frame that starts the flight, so the work a swipe sets off can't hold the card up. */
+function afterPaint(fn: () => void) {
+  let done = false;
+  const once = () => { if (!done) { done = true; fn(); } };
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(once, 0)));
+  setTimeout(once, 120); // no frames in a hidden tab
+}
+
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onCombo, price, tag, onSwipe, onTap, allowUp = true, upStrong = false, holdLists = true, labels, overlay, onUndo }: Props) {
+const byName = (c: Card) => c.name;
+
+export function SwipeStack({ card, upcoming = [], idOf = byName, flags = [], combo = '', onCombo, price, tag, onSwipe, onTap, allowUp = true, upStrong = false, holdLists = true, labels, overlay, onUndo }: Props) {
+  const id = card && idOf(card);
   useEmbersOff(); // no background sparks behind any swipe stack (iPhone memory)
   // The drag itself never re-renders: the finger's position lives in a ref and is painted once per frame (see paint).
   // State only changes when something visible switches: dragging on/off, or which label shows.
@@ -197,7 +240,16 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   const glowL = useRef<HTMLDivElement>(null);
   const glowR = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
-  const [fly, setFly] = useState<DragWay | null>(null);
+  /** The card being sent off. Tied to its id, so the next card never picks up its pose. */
+  const [sending, setSending] = useState<{ id: string; way: DragWay; transform: string; transition: string } | null>(null);
+  const fly = sending && sending.id === id ? sending : null;
+  /** Cards still on their way out. The feed has already moved on: the next card is up and can be swiped. */
+  const [gone, setGone] = useState<{ id: string; style: React.CSSProperties; body: React.ReactNode }[]>([]);
+  /** Where a stamped card waits (see restAt), until it flies. */
+  const [rest, setRest] = useState<XY | null>(null);
+  /** The finger's last few positions, for its speed at release, and where and how fast it let go. */
+  const trail = useRef<{ x: number; y: number; t: number }[]>([]);
+  const release = useRef({ at: { x: 0, y: 0 }, v: { x: 0, y: 0 } });
   /** Brief ★ / ✕ / ? stamp confirming a definitely yes / definitely not / maybe. */
   const [mark, setMark] = useState<'yes' | 'no' | 'maybe' | null>(null);
   /** Impact counter: each strike remounts the flash + sparks. */
@@ -210,7 +262,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   const stackRef = useRef<HTMLDivElement>(null);
   const struck = useRef(false);
 
-  useEffect(() => { setFly(null); setMark(null); drag.current = { x: 0, y: 0 }; setActive(false); setDir(null); struck.current = false; }, [card?.name]);
+  useEffect(() => { setSending(null); setRest(null); setMark(null); drag.current = { x: 0, y: 0 }; setActive(false); setDir(null); struck.current = false; }, [id]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   // Pauper Commander: look up the common printing of this card and the next few right away (ahead of the
@@ -245,40 +297,67 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   };
 
   const pending = useRef(false);
-  useEffect(() => { pending.current = false; }, [card?.name]);
+  useEffect(() => { pending.current = false; }, [id]);
   // Guard: the stack must never sit empty. If the same card is still here a moment after it was sent off (the feed
   // didn't move on), bring it back to the middle so it can be swiped again instead of staying off screen.
-  const nameRef = useRef(card?.name);
-  nameRef.current = card?.name;
+  const nextRef = useRef(false);
+  const bodyRef = useRef<React.ReactNode>(null); // what the top card shows, kept on it while it leaves
+  const idRef = useRef(id);
+  idRef.current = id;
   const watch = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(watch.current), []);
   const sent = (dir: SwipeDir, strong?: boolean) => {
-    const name = nameRef.current;
+    const was = idRef.current;
     onSwipe(dir, strong);
     clearTimeout(watch.current);
     watch.current = setTimeout(() => {
-      if (!name || nameRef.current !== name) return;
-      setFly(null); setMark(null); setMode('idle'); struck.current = false; pending.current = false;
+      if (!was || idRef.current !== was) return;
+      setSending(null); setRest(null); setMark(null); setMode('idle'); struck.current = false; pending.current = false;
     }, STUCK_MS);
   };
-  const go = (dir: SwipeDir, delay = 0, flyAs: DragWay = dir) => setTimeout(() => { setFly(flyAs); setTimeout(() => sent(dir), 180); }, delay);
+  /** Send the card off. The feed moves on as soon as the flight has started, so the next card arrives while this one leaves. */
+  const launch = (dir: SwipeDir, way: DragWay, strong?: boolean) => {
+    const was = idRef.current;
+    if (!was) return;
+    const { at, v } = release.current;
+    const el = cardRef.current;
+    const f = flight(way, at, v, { w: window.innerWidth, h: window.innerHeight }, { w: el?.offsetWidth || 300, h: el?.offsetHeight || 420 });
+    const style = { transform: f.transform, transition: f.transition };
+    setSending({ id: was, way, ...style });
+    const leaving = { id: was, style, body: bodyRef.current };
+    setGone((g) => [leaving, ...g.filter((x) => x.id !== was)]);
+    setTimeout(() => setGone((g) => g.filter((x) => x !== leaving)), f.ms + 60);
+    const tell = () => { if (idRef.current === was) sent(dir, strong); };
+    // No next card lined up: nothing to show early, and the screen may close or say it's done, so let this one finish leaving.
+    if (nextRef.current) afterPaint(tell); else setTimeout(tell, f.ms);
+  };
+  const go = (dir: SwipeDir, delay = 0, way: DragWay = dir) => { if (delay) setTimeout(() => launch(dir, way), delay); else launch(dir, way); };
+  /** Stop where the card was let go while its stamp shows, then leave from there at an easy pace. */
+  const waitHere = () => {
+    release.current = { at: restAt(release.current.at), v: { x: 0, y: 0 } };
+    setRest(release.current.at);
+  };
   /** Definitely yes / not: stamp ★ or ✕ on the card, then send it off (yes flies up, no flies left). */
-  const commitStrong = (dir: 'right' | 'left') => {
+  const commitStrong = (dir: 'right' | 'left', fromDrag = false) => {
     if (pending.current) return;
+    if (!fromDrag) release.current = { at: { x: 0, y: 0 }, v: { x: 0, y: 0 } };
     pending.current = true;
     setMode('idle');
     struck.current = false;
+    waitHere();
     setMark(dir === 'right' ? 'yes' : 'no');
     if (navigator.vibrate) navigator.vibrate(dir === 'right' ? [12, 40, 22] : 25);
-    setTimeout(() => { setFly(dir === 'right' ? 'up' : 'left'); setTimeout(() => sent(dir, true), 180); }, reduced() ? 250 : 320); // long enough to catch the stamp's line
+    setTimeout(() => launch(dir, dir === 'right' ? 'up' : 'left', true), reduced() ? 250 : 320); // long enough to catch the stamp's line
   };
   const commit = (dir: SwipeDir, fromDrag = false, down = false) => {
     if (pending.current) return; // one decision per card, even mid-animation
-    if (dir === 'up' && upStrong && fromDrag && !down) return commitStrong('right'); // only the swipe-up gesture means definitely yes
+    if (dir === 'up' && upStrong && fromDrag && !down) return commitStrong('right', true); // only the swipe-up gesture means definitely yes
     pending.current = true;
+    if (!fromDrag) release.current = { at: { x: 0, y: 0 }, v: { x: 0, y: 0 } };
     if (dir === 'up' && !labels?.up) {
       // Maybe: a quick ? stamp, then the card floats off into the maybe pile (down if it was swiped down).
       setMode('idle');
+      waitHere();
       setMark('maybe');
       if (navigator.vibrate) navigator.vibrate(8);
       go(dir, reduced() ? 150 : 170, down ? 'down' : 'up');
@@ -292,10 +371,9 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
     }
     if (fromDrag) {
       // The hammer already came down with the finger; a fast flick may have skipped the hit, so land it now.
-      const late = !struck.current;
-      if (late) impact();
+      if (!struck.current) impact();
       setMode('lift');
-      go(dir, late ? 90 : 0);
+      go(dir);
       return;
     }
     // Add button: the hammer swings down on its own, onto the card where it sits.
@@ -334,8 +412,8 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
   /** One frame of the drag: card, hammer and edge glows follow the finger, written straight to the DOM. */
   const paint = () => {
     frame.current = 0;
-    const { x, y } = drag.current;
-    if (cardRef.current) cardRef.current.style.transform = `translate(${x}px, ${y}px) rotate(${x / 18}deg)`;
+    const { x } = drag.current;
+    if (cardRef.current) cardRef.current.style.transform = pose(drag.current);
     const p = Math.max(0, Math.min(1, x / THRESH));
     if (hammerRef.current && modeRef.current === 'drag') {
       hammerRef.current.style.transform = `rotate(${struck.current ? 0 : RAISED * (1 - p * p)}deg)`;
@@ -345,6 +423,16 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
     if (glowR.current) glowR.current.style.opacity = String(0.3 + 0.5 * p);
   };
   const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(paint); };
+  /** The finger let go: note where and how fast, and draw that exact spot, so the next move starts from it. */
+  const letGo = (t: number) => {
+    const { x, y } = drag.current;
+    const from = trail.current.find((p) => t - p.t <= 90);
+    const dt = from ? t - from.t : 0;
+    release.current = { at: { x, y }, v: from && dt > 8 ? { x: (x - from.x) / dt, y: (y - from.y) / dt } : { x: 0, y: 0 } };
+    cancelAnimationFrame(frame.current); // or a frame already on its way would draw the card back in the middle
+    paint();
+    if (cardRef.current) void getComputedStyle(cardRef.current).transform;
+  };
   // React stops styling the moving parts while a drag is on; paint the starting pose before the browser does.
   useLayoutEffect(() => { if (active || mode === 'drag') paint(); }, [active, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const modeRef = useRef(mode);
@@ -387,40 +475,68 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
     </div>
   );
 
-  if (!card) return <div className="stack empty" ref={stackRef}>{overlay}{strikeFx}{hold.ui}</div>;
-
-
-  const flyTransform = fly === 'right' ? 'translate(140vw, 0) rotate(25deg)' : fly === 'left' ? 'translate(-140vw, 0) rotate(-25deg)' : fly === 'up' ? 'translate(0, -130vh)' : fly === 'down' ? 'translate(0, 130vh)' : null;
   // While dragging, paint() owns the transform; React sets it again on release (spring back) or fly-off.
-  const transform = flyTransform || (active ? undefined : 'translate(0px, 0px) rotate(0deg)');
+  const moving: React.CSSProperties = fly ? { transform: fly.transform, transition: fly.transition }
+    : { transform: active ? undefined : rest ? pose(rest) : 'translate(0px, 0px) rotate(0deg)' };
   const L: Record<DragWay, string> = { right: 'Add', left: 'Skip', up: upStrong ? '★ Love It' : 'Maybe', ...labels, down: 'Maybe' };
 
-  const pull = (side: number) => Math.max(0, Math.min(1, (side * (fly === 'right' ? THRESH * 2 : fly === 'left' ? -THRESH * 2 : 0)) / THRESH));
-  const glow = (side: number) => (active && !fly ? undefined : 0.3 + 0.5 * pull(side));
-  const under = upcoming[0] && upcoming[0].name !== card.name ? upcoming[0] : undefined;
+  const glow = (way: DragWay) => (active && !fly ? undefined : fly?.way === way ? 0.8 : 0.3);
+  const under = card && upcoming[0] && idOf(upcoming[0]) !== id ? upcoming[0] : undefined;
+  const underId = under && idOf(under);
+  nextRef.current = !!under;
+  const stamp = mark && (
+    <div className={'strong-mark ' + mark} role="status">
+      <span className="strong-icon" aria-hidden>{MARKS[mark].icon}</span>
+      <span className="strong-text"><b>{MARKS[mark].title}</b><small>{MARKS[mark].note}</small></span>
+    </div>
+  );
+  const body = card && (
+    <>
+      <div className="card-frame">
+        <CardImage card={card} />
+        {card.gameChanger && <GcStamp />}
+        {price && <span className={'price-tag' + (price.pricey ? ' pricey' : '')} title={price.pricey ? 'A big share of what\'s left in your budget' : 'Price'}>{price.text}</span>}
+        {tag && <span className="card-tag">{tag}</span>}
+      </div>
+      {(flags.length > 0 || combo) && (
+        <div className="pills">
+          {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
+          {combo && (onCombo
+            ? <button className="flag-pill combo-pill" aria-label={`${combo}. Show combo`}
+                onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); onCombo(); }}>{combo} ›</button>
+            : <div className="flag-pill combo-pill">{combo}</div>)}
+        </div>
+      )}
+    </>
+  );
+  const face = <>{body}{stamp}</>;
+  bodyRef.current = face;
   return (
-    <div className="stack" ref={stackRef}>
+    <div className={'stack' + (card ? '' : ' empty')} ref={stackRef}>
       {strikeFx}
       {hold.ui}
-      <div ref={glowL} className="edge-glow left" style={{ opacity: glow(-1) }} aria-hidden />
-      <div ref={glowR} className="edge-glow right" style={{ opacity: glow(1) }} aria-hidden />
-      {/* The buffered next card: already laid out and decoded under this one, but never visible (no preview). Same key, so it becomes the top card without reloading. */}
+      {card && <div ref={glowL} className="edge-glow left" style={{ opacity: glow('left') }} aria-hidden />}
+      {card && <div ref={glowR} className="edge-glow right" style={{ opacity: glow('right') }} aria-hidden />}
+      {/* The buffered next card: already laid out and decoded under this one, but never visible (no preview). Same key, so it becomes the top card without reloading.
+          Cards on their way out come last, so taking the top card's place never moves them in the page (that would cut their flight short). */}
       {[
         under && (
-          <div key={under.name} className="stack-card under" aria-hidden>
+          <div key={underId} className="stack-card under" aria-hidden>
             <div className="card-frame"><CardImage card={under} /></div>
           </div>
         ),
-      <div
-        key={card.name}
+      card && <div
+        key={id}
         ref={cardRef}
-        className={'stack-card top' + (active ? ' dragging' : '')}
-        style={{ transform }}
+        className={'stack-card top' + (active ? ' dragging' : '') + (fly ? ' leaving' : '')}
+        style={moving}
         onContextMenu={(e) => { if (touched.current) e.preventDefault(); }} // Android's long-press menu; a mouse keeps its right click
         onPointerDown={(e) => {
           touched.current = e.pointerType !== 'mouse';
           if (e.button === 0 && e.isPrimary && !pending.current) hold.down(e.clientX, e.clientY); else hold.cancel();
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+          trail.current = [{ x: 0, y: 0, t: e.timeStamp }];
           start.current = { x: e.clientX, y: e.clientY, t: Date.now() };
           struck.current = false;
           setHx(THRESH);
@@ -441,6 +557,8 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
           // Moves that don't exist here only give a little (rubber band), so the card never seems to promise them.
           const dy = rawY * ((rawY < 0 ? allowUp : downMaybe) ? 1 : 0.2);
           drag.current = { x: dx, y: dy };
+          trail.current.push({ x: dx, y: dy, t: e.timeStamp });
+          if (trail.current.length > 24) trail.current.shift();
           const d = dragIntent(dx, rawY, { up: allowUp, down: downMaybe }, THRESH / 2);
           if (d !== dirRef.current) { dirRef.current = d; setDir(d); }
           schedule();
@@ -449,6 +567,7 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
           if (hold.up(e.clientX, e.clientY) || !dragging.current) return;
           const dx = e.clientX - start.current.x, dy = e.clientY - start.current.y;
           const moved = Math.abs(dx) + Math.abs(dy);
+          letGo(e.timeStamp);
           endDrag();
           if (moved < 8 && Date.now() - start.current.t < 400) { setMode('idle'); return onTap(); }
           const d = dragIntent(dx, dy, { up: allowUp, down: downMaybe });
@@ -463,31 +582,14 @@ export function SwipeStack({ card, upcoming = [], flags = [], combo = '', onComb
         }}
         onPointerCancel={() => { hold.cancel(); setMode('idle'); struck.current = false; endDrag(); }}
       >
-        <div className="card-frame">
-          <CardImage card={card} />
-          {card.gameChanger && <GcStamp />}
-          {price && <span className={'price-tag' + (price.pricey ? ' pricey' : '')} title={price.pricey ? 'A big share of what\'s left in your budget' : 'Price'}>{price.text}</span>}
-          {tag && <span className="card-tag">{tag}</span>}
-        </div>
-        {(flags.length > 0 || combo) && (
-          <div className="pills">
-            {flags.length > 0 && <div className="flag-pill" title={flags.join(', ')}>⚠ {flags[0]}{flags.length > 1 ? ` +${flags.length - 1}` : ''}</div>}
-            {combo && (onCombo
-              ? <button className="flag-pill combo-pill" aria-label={`${combo}. Show combo`}
-                  onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}
-                  onClick={(e) => { e.stopPropagation(); onCombo(); }}>{combo} ›</button>
-              : <div className="flag-pill combo-pill">{combo}</div>)}
-          </div>
-        )}
+        {face}
         {dir && !mark && <div className={'swipe-label ' + dir + (dir === 'up' && upStrong ? ' strong' : '')}>{L[dir]}</div>}
-        {mark && (
-          <div className={'strong-mark ' + mark} role="status">
-            <span className="strong-icon" aria-hidden>{MARKS[mark].icon}</span>
-            <span className="strong-text"><b>{MARKS[mark].title}</b><small>{MARKS[mark].note}</small></span>
-          </div>
-        )}
       </div>,
+        ...gone.filter((g) => g.id !== id && g.id !== underId).map((g) => (
+          <div key={g.id} className="stack-card leaving" style={g.style} aria-hidden>{g.body}{null}</div>
+        )),
       ]}
+      {!card && overlay}
     </div>
   );
 }
