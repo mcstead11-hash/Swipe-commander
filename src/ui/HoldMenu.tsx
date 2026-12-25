@@ -2,17 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Card } from '../data/types';
 import { useStore } from '../state/store';
-import { holdLayout, holdRows, rowAt, withCards, type HoldLayout, type HoldRow } from '../engine/lists';
+import { holdRows, holdSpots, spotAt, withCards, type HoldRow, type Spot } from '../engine/lists';
 import { tuning } from '../config/tuning';
 import { lazyNamed, Lazy } from './lazy';
 
 const ListPicker = lazyNamed(() => import('./ListPicker'), 'ListPicker');
 
-interface Menu { name: string; x: number; y: number; layout: HoldLayout; rows: HoldRow[]; over: number; /** The finger lifted without sliding: the menu stays, tap a row. */ pinned: boolean }
+interface Menu { name: string; x: number; y: number; spots: Spot[]; rows: HoldRow[]; over: number; /** The finger lifted without sliding: the bubbles stay, tap one. */ pinned: boolean }
 
 /**
- * Hold the swipe card to save it to a list (Matt 2026-12-25): a ring fills around the finger, then your lists open
- * beside it. Slide onto one and let go; let go anywhere else to cancel. It's not a yes or no: the card stays put.
+ * Hold the swipe card to save it to a list (Matt 2026-12-25): a ring fills around the finger, then your lists
+ * bubble out around it. Slide onto one and let go; let go anywhere else to cancel. It's not a yes or no: the card stays put.
  * `onOpen` ends the drag underneath. The card's own pointer handlers feed `down`, `move`, `up` and `cancel`.
  */
 export function useCardHold(card: Card | undefined, onOpen: () => void) {
@@ -57,6 +57,9 @@ export function useCardHold(card: Card | undefined, onOpen: () => void) {
     setNote({ text: `Saved to ${row.name}`, n: Date.now() });
   };
 
+  /** Lifting the finger also sends a click, and a bubble still popping out can be right under it: that click isn't a choice. */
+  const settled = () => Date.now() - pinnedAt.current > 350;
+
   return {
     down(x: number, y: number) {
       stop();
@@ -69,12 +72,12 @@ export function useCardHold(card: Card | undefined, onOpen: () => void) {
         setTimeout(() => {
           stop();
           const all = holdRows(useStore.getState().packages, card);
-          const layout = holdLayout(at.current.x, at.current.y, all.length, window.innerWidth, window.innerHeight);
-          // The last row (New List) always makes the cut; when some lists don't fit, it becomes More Lists.
-          const rows: HoldRow[] = layout.rows < all.length ? [...all.slice(0, layout.rows - 1), { kind: 'more', name: 'More Lists' }] : all;
+          const spots = holdSpots(at.current.x, at.current.y, all.length, window.innerWidth, window.innerHeight);
+          // On a tiny screen some bubbles may not fit: the last one (New List) always makes it, as More Lists.
+          const rows: HoldRow[] = spots.length < all.length ? [...all.slice(0, spots.length - 1), { kind: 'more', name: 'More Lists' }] : all;
           if (navigator.vibrate) navigator.vibrate(15);
           open.current();
-          setMenu({ name: card.name, ...at.current, layout, rows, over: -1, pinned: false });
+          setMenu({ name: card.name, ...at.current, spots, rows, over: -1, pinned: false });
         }, openMs),
       ];
     },
@@ -82,7 +85,7 @@ export function useCardHold(card: Card | undefined, onOpen: () => void) {
     move(x: number, y: number): boolean {
       const m = live.current;
       if (m) {
-        const over = rowAt(m.layout, x, y);
+        const over = spotAt(m.spots, x, y);
         if (!m.pinned && over !== m.over) { if (over >= 0 && navigator.vibrate) navigator.vibrate(5); setMenu({ ...m, over }); }
         return true;
       }
@@ -95,7 +98,7 @@ export function useCardHold(card: Card | undefined, onOpen: () => void) {
       stop();
       const m = live.current;
       if (!m) return false;
-      const over = rowAt(m.layout, x, y);
+      const over = spotAt(m.spots, x, y);
       if (over >= 0) pick(m, over);
       else if (Math.hypot(x - m.x, y - m.y) <= tuning.feed.cardHold.stay) { pinnedAt.current = Date.now(); setMenu({ ...m, pinned: true, over: -1 }); }
       else close();
@@ -111,16 +114,18 @@ export function useCardHold(card: Card | undefined, onOpen: () => void) {
         {menu && createPortal(
           <div className={'hold-back' + (menu.pinned ? ' pinned' : '')} role="dialog" aria-label={`Save ${menu.name} to a list`}
             onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); if (Date.now() - pinnedAt.current > 350) close(); /* not the click from lifting the finger */ }}>
+            onClick={(e) => { e.stopPropagation(); if (settled()) close(); }}>
             <span className="hold-dot" style={{ left: menu.x, top: menu.y }} aria-hidden />
-            <div className={'hold-menu ' + (menu.layout.above ? 'above' : 'below')} style={{ left: menu.layout.left, top: menu.layout.top, width: menu.layout.width }}>
-              <div className="hold-title">Save to a List</div>
-              {menu.rows.map((r, i) => (
-                <button key={r.id || r.name} className={'hold-row' + (i === menu.over ? ' over' : '')} onClick={(e) => { e.stopPropagation(); if (menu.pinned) pick(menu, i); }}>
-                  <span>{r.kind === 'more' ? '+ ' : ''}{r.name}</span>{r.on && <b aria-label="Already on it">✓</b>}
-                </button>
-              ))}
+            <div className={'hold-say ' + (menu.y > window.innerHeight / 2 ? 'top' : 'bottom') + (menu.over >= 0 ? ' on' : '')} aria-hidden>
+              {menu.over < 0 ? (menu.pinned ? 'Tap a list' : 'Slide to a list') : menu.rows[menu.over].kind === 'more' ? menu.rows[menu.over].name : `Save to ${menu.rows[menu.over].name}`}
             </div>
+            {menu.rows.map((r, i) => (
+              <button key={r.id || r.name} className={'hold-bub' + (i === menu.over ? ' over' : '') + (r.kind === 'more' ? ' more' : '')}
+                style={{ left: menu.spots[i].x, top: menu.spots[i].y, ['--dx' as string]: `${menu.x - menu.spots[i].x}px`, ['--dy' as string]: `${menu.y - menu.spots[i].y}px`, ['--wait' as string]: `${i * 28}ms` }}
+                aria-label={r.name + (r.on ? ', already on it' : '')} onClick={(e) => { e.stopPropagation(); if (menu.pinned && settled()) pick(menu, i); }}>
+                {r.kind === 'more' && <b aria-hidden>+</b>}<span>{r.name}</span>{r.on && <i aria-hidden>✓</i>}
+              </button>
+            ))}
           </div>, document.body)}
         {note && <div key={note.n} className="hold-note" role="status">{note.text}</div>}
         {picking && <Lazy quiet><ListPicker names={[picking]} onClose={() => setPicking(undefined)} /></Lazy>}
