@@ -135,6 +135,13 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           <span>Guided mode</span>
         </label>
         <hr className="rule" />
+        <b>Learning Notes</b>
+        <p className="muted small">Says when your swipes change the feed.</p>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.learnNotes !== false} onChange={(e) => updateSettings({ learnNotes: e.target.checked })} />
+          <span>Show learning notes</span>
+        </label>
+        <hr className="rule" />
         <b>Cheater Stamps</b>
         <p className="muted small">Calls out Challenge spins you nudged by hand.</p>
         <label className="toggle">

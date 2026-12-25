@@ -10,6 +10,7 @@ import { Home } from './Home';
 import { NewDeck } from './Setup';
 import { SwipeView } from './SwipeView';
 import { SpiceControl } from './Spice';
+import { LearnNoteLine, LearnNoteWhy, useNote } from './LearnNote';
 import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
@@ -226,6 +227,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const enter = (t: Tab) => { setTab(t); setBaseTab(t); };
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
+  const note = useNote((s) => s.note);
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
   const [preset, setPreset] = useState<NewDeckPreset>();
   const [listId, setListId] = useState<string>(); // the list open on Lists
@@ -411,14 +413,16 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     <div className="app">
       <header className={'topbar' + (feedTab ? ' bare' : '')}>
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
-        <button className="title title-btn" onClick={() => setShowCmdr(true)} aria-label="Show commander" title="Show commander">
+        <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{feedTab && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{feedTab && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {feedTab && <SpiceControl />}
         <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
       </header>
+      <span className="sr-only" role="status">{note?.text}</span>
+      <LearnNoteWhy />
       <main className="content">
         <Lazy>
         {tab === 'swipe' && (cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}

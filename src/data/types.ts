@@ -188,6 +188,8 @@ export interface Deck {
   affinity: Record<string, number>;
   /** Learned change to the Quality bar per theme (engine/quality.ts): up when you pass on weak cards of a theme, down when you take them. */
   qualityBars?: Record<string, number>;
+  /** Learning notes shown (engine/learnNotes.ts): which, and the swipe number of the last one or of the last "You keep picking X" prompt. */
+  learnNotes?: { at?: number; shown: string[] };
   /** Per theme, a side you asked for more of ("More Enablers" / "More Payoffs"); left out = balanced automatically. */
   themeSteer?: Record<string, 'enabler' | 'payoff'>;
   mode: 'build' | 'upgrade';
@@ -303,6 +305,7 @@ export interface Settings {
   profilePic?: string; // small square photo as a data URL (ui/avatarImage.ts); also uploaded to the account when signed in
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
   cheaterStamps?: boolean; // Challenge Cheater stamps and the red Cheater pill (default on); off = cheats still recorded, just never shown
+  learnNotes?: boolean; // short notes on the swipe screen when your swipes change the feed (default on)
   guided?: boolean; // Guided mode (default on): deck checks, notes and nudges toward fixing gaps (engine/checks.ts)
   currency?: Currency; // prices and budget caps (default usd)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
