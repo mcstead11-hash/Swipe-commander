@@ -307,6 +307,12 @@ export const modReports = () => rpc('mod_reports');
 export const modDeck = (id: string, down: boolean) => rpc('mod_deck', { p_id: id, p_down: down });
 export const modBuilder = (who: string, suspend: boolean) => rpc('mod_builder', { p_who: who, p_suspend: suspend });
 
+/* ---------- App Stats (engine/appStats.ts): totals only Matt can read; the server decides ---------- */
+
+export const canSeeStats = async () => (await rpc('can_see_stats')) === true;
+export const appStats = (days: number, withoutMe: boolean) =>
+  rpc('app_stats', { p_days: days, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', p_without_me: withoutMe });
+
 export async function signOut() {
   const sb = await client();
   await syncAccount().catch(() => undefined); // last changes up first

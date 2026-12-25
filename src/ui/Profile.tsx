@@ -11,6 +11,8 @@ import { PackagesPanel } from './Packages';
 import { RulesPanel } from './Rules';
 import { AccountCard, DeleteAccount } from './Account';
 import { BlockedBuilders } from './Safety';
+import { useSeesStats } from './appStatsAccess';
+import { lazyNamed, Lazy } from './lazy';
 import { useAccount } from '../state/account';
 import { HELP } from '../content/help';
 import { CHANGES } from '../content/changes';
@@ -22,8 +24,9 @@ import { adminOn, setAdmin } from '../engine/steerLog';
  * Profile: the account card on top (name, and sign-in once accounts are on: ui/Account.tsx),
  * then the app-wide settings grouped by what they're for.
  */
-type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection' | 'rules' | 'help' | 'news';
+type Page = 'profile' | 'mine' | 'favorites' | 'packages' | 'collection' | 'rules' | 'help' | 'news' | 'appStats';
 const MINE = 'My Cards & Decks';
+const AppStats = lazyNamed(() => import('./AppStats'), 'AppStats');
 
 declare const __BUILD_LABEL__: string;
 const buildLabel = () => (typeof __BUILD_LABEL__ === 'string' ? __BUILD_LABEL__ : 'dev');
@@ -36,6 +39,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   const [page, setPage] = useState<Page>('profile');
   const under: Page = page === 'favorites' || page === 'packages' || page === 'collection' ? 'mine' : 'profile';
   useBack(page === 'profile' ? 0 : under === 'mine' ? 2 : 1, () => setPage(under), LEVEL.step);
+  const seesStats = useSeesStats(); // Matt only
   // Hidden admin tools (steering log on the swipe screen): tap the version line tuning.steerLog.unlockTaps times.
   const [admin, setAdminState] = useState(adminOn);
   const [taps, setTaps] = useState(0);
@@ -78,6 +82,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   if (page === 'packages') return <div className="pad profile">{head('My Packages', 'mine')}<PackagesPanel /></div>;
   if (page === 'collection') return <div className="pad profile">{head('Collection', 'mine')}<CollectionPanel /></div>;
   if (page === 'rules') return <div className="pad profile">{head('My Rules', 'profile')}<RulesPanel /></div>;
+  if (page === 'appStats') return <div className="pad profile">{head('App Stats', 'profile')}<Lazy><AppStats /></Lazy></div>;
   if (page === 'help') return (
     <div className="pad profile">
       {head('Help & FAQ', 'profile')}
@@ -117,6 +122,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
       <div className="panel">
         {row('mine', MINE, 'Favorite decks, packages and collection')}
         {row('rules', 'My Rules', settings.rules?.length ? plural(settings.rules.length, 'rule') : 'Cards you never want to see, in every deck or some')}
+        {seesStats && row('appStats', 'App Stats', 'Everyone’s swipes and decks. Only you can see this.')}
       </div>
 
       <h5>Preferences</h5>
