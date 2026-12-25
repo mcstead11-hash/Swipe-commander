@@ -8,7 +8,7 @@ import { AdvancedSearch } from './AdvancedSearch';
 import type { Board, Card, Color, Settings } from '../data/types';
 import { SwipeStack, KeyHint, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
-import { Cap } from './SwipeView';
+import { Cap } from './Cap';
 import { ManaSymbol } from './Mana';
 import { Icon } from './Icons';
 import { ListsScreen } from './Lists';

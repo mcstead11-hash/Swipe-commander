@@ -9,7 +9,7 @@ import { answerPrompt } from '../engine/sidePrompt';
 import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { SpiceControl } from './Spice';
-import { BudgetPill } from './Budget';
+import { Cap } from './Cap';
 import { useStats, useOnline } from './hooks';
 import { emptyFeedText } from '../engine/outage';
 import { landsNeeded } from '../engine/landFeed';
@@ -22,12 +22,11 @@ import { tribePlural } from '../engine/tribes';
 import { adminOn, addEntry, describeShown } from '../engine/steerLog';
 import { momentum } from '../engine/steer';
 import { cached } from '../data/cards';
-import { SteerLogSheet } from './SteerLog';
 import { lazyNamed, Lazy } from './lazy';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 
-export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenDeck?: () => void; onOpenLands?: () => void; onEditVision?: () => void }) {
+export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
   const { swipe, undo, loading, loadProgress, loadMore, superLike, updateDeck, openDeck, failedSources } = useStore();
   const loadFailed = useStore((s) => s.loadWarning && !s.poolCards.length);
@@ -77,7 +76,6 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const count = many && copies.name === many.name ? copies.n : 1;
   // Admin-only steering log (engine/steerLog.ts): why each card came up. Off for everyone else.
   const admin = adminOn();
-  const [logOpen, setLogOpen] = useState(false);
   useEffect(() => {
     if (!admin || !cur || !deck) return;
     const extra: string[] = [];
@@ -102,17 +100,8 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
   const price = cur && deck && stats && hasBudget(deck) ? { text: priceLabel(cur.card), pricey: priceTone(cur.card, deck, stats) === 'pricey' } : undefined;
   return (
     <div className="swipe-view">
-      {header}
-      <div className="swipe-top">
-        <SpiceControl />
-        {deck?.budgetDeck && stats ? <BudgetPill deck={deck} stats={stats} /> : null}
-        {admin && deck && <button className="log-pill" onClick={() => setLogOpen(true)} title="Steering log (admin)">🛠 Log</button>}
-        {onOpenDeck && (
-          <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
-            <span>📚 Deck</span><b>{stats?.size ?? 0}/100</b><span className="muted">›</span>
-          </button>
-        )}
-      </div>
+      {/* The main feed's spice sits in the app's top bar (App.tsx). */}
+      {header && <div className="swipe-head">{header}<SpiceControl /></div>}
       {needLands !== undefined && onOpenLands && hideLandsAt !== needLands && (
         <div className="lands-nudge" role="status">
           <span>Your spells are full. This deck needs {needLands} more {needLands === 1 ? 'land' : 'lands'}.</span>
@@ -169,7 +158,6 @@ export function SwipeView({ filter, header, onOpenDeck, onOpenLands, onEditVisio
         <Cap label="Add"><button className="round yes" {...addPress} aria-label={count > 1 ? `Add ${count} copies` : 'Add'} title="Add to deck (swipe right). Hold or swipe up: definitely yes, more like this" disabled={!cur}>✓</button></Cap>
       </div>
       <KeyHint up="Love It" />
-      {logOpen && deck && <SteerLogSheet deckId={deck.id} onClose={() => setLogOpen(false)} />}
       {halfway && stats && <HalfwayCheck stats={stats} onClose={() => setHalfway(false)} onRedo={onEditVision} onFinish={() => setFinishing(true)} />}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {comboOpen && deck && cur?.card.name === comboOpen && (
@@ -210,9 +198,4 @@ export function HowManyStrip({ card, qty, onSet }: { card: Card; qty: number; on
       <button className="round small" aria-label="Add one copy" disabled={qty >= max} onClick={() => onSet(qty + 1)}>+</button>
     </div>
   );
-}
-
-/** Icon button with a tiny caption underneath. */
-export function Cap({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="cap">{children}<span>{label}</span></div>;
 }
