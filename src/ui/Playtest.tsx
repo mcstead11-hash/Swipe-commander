@@ -1,3 +1,4 @@
+import { useBack } from './back';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cached, shown } from '../data/cards';
 import { tokenCard } from '../data/tokens';
@@ -123,6 +124,11 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
     return next === g.s ? g : { past: [...g.past, g.s].slice(-UNDO_STEPS), s: next };
   });
   const undo = () => setGame((g) => (g.past.length ? { past: g.past.slice(0, -1), s: g.past[g.past.length - 1] } : g));
+
+  // Back does the same as Escape below.
+  useBack(pool.length >= 7, onClose);
+  useBack(view !== null, () => setView(null));
+  useBack(menu, () => setMenu(false));
 
   // Escape backs out one layer at a time (an open pile is a Sheet and closes itself).
   useEffect(() => {

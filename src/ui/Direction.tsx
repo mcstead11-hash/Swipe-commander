@@ -1,3 +1,4 @@
+import { LEVEL, useBack } from './back';
 import { symbol } from '../engine/budget';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
@@ -147,6 +148,9 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [optKey]);
+
+  // Back walks the rounds the way ‹ Back and ‹ Goal do.
+  useBack(goalDone && restored ? round + (done ? 1 : 0) + 1 : 0, () => (done || round ? back() : setGoalDone(false)), LEVEL.step);
 
   const [extra, setExtra] = useState<Card[]>([]); // your own signpost cards added this round
   useEffect(() => {

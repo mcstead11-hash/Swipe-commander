@@ -1,3 +1,4 @@
+import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
 import { isPauper, legalInPauper } from '../engine/pauper';
 import { useMemo, useState } from 'react';
@@ -215,6 +216,7 @@ function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
 function Menu({ label, icon, open, setOpen, align = 'right', children, primary }: {
   label: string; icon: string; open: boolean; setOpen: (v: boolean) => void; align?: 'left' | 'right'; children: React.ReactNode; primary?: boolean;
 }) {
+  useBack(open, () => setOpen(false));
   return (
     <div className="menu-wrap">
       <button className={'tool-btn' + (primary ? ' primary' : '') + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>
@@ -278,6 +280,7 @@ export function DeckView() {
   // Select mode: null = off, else the picked entries (refKey). Picks survive a filter change, so you can gather from several.
   const [picks, setPicks] = useState<Set<string> | null>(null);
   const pick = (cards: DeckCard[], on: boolean) => setPicks((s) => { const n = new Set(s); for (const c of cards) if (on) n.add(refKey(c)); else n.delete(refKey(c)); return n; });
+  useBack(!!picks, () => setPicks(null), LEVEL.step);
   if (!deck || !stats) return null;
 
   // "#ramp" filters by your tags; anything else by card name.

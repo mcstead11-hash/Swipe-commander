@@ -1,3 +1,4 @@
+import { LEVEL, useBack } from './back';
 import { useEffect, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
@@ -32,6 +33,8 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   const signedIn = useAccount((a) => a.status === 'signedIn');
   // Favorite Decks, Packages and Collection live together in one folder, each on its own page (Matt 2026-12-12).
   const [page, setPage] = useState<Page>('profile');
+  const under: Page = page === 'favorites' || page === 'packages' || page === 'collection' ? 'mine' : 'profile';
+  useBack(page === 'profile' ? 0 : under === 'mine' ? 2 : 1, () => setPage(under), LEVEL.step);
   // Hidden admin tools (steering log on the swipe screen): tap the version line tuning.steerLog.unlockTaps times.
   const [admin, setAdminState] = useState(adminOn);
   const [taps, setTaps] = useState(0);

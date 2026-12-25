@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useBack } from './back';
 import type { Card } from '../data/types';
 import { useStore } from '../state/store';
 import { holdRows, holdSpots, spotAt, withCards, type HoldRow, type Spot } from '../engine/lists';
@@ -43,6 +44,8 @@ export function useCardHold(card: Card | undefined, onOpen: () => void) {
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
   }, [!!menu, close]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useBack(!!menu, close);
 
   const pick = (m: Menu, i: number) => {
     const row = m.rows[i];

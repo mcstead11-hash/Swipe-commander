@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "base": "http://127.0.0.1:5173/",
+  "timings": {
+    "home": "3.9s",
+    "commander picked": "7.1s",
+    "signposts shown": "8.8s",
+    "feed loaded": "9.1s",
+    "5 cards added": "12.1s"
+  }
+}
