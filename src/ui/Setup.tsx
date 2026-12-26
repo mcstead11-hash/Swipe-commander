@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { bracketHint, inferBracket } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { autocomplete, cached, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
+import { autocomplete, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { importVision } from '../engine/importThemes';
@@ -23,7 +23,7 @@ import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
 import { popularCommanders } from '../data/popular';
 import { ruleHides } from '../engine/rules';
-import { bringable, leads, listsOf, pairs } from '../engine/lists';
+import { leads, listsOf, pairs } from '../engine/lists';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
 export const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
@@ -307,13 +307,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [starting, setStarting] = useState(false);
   const [profile, setProfile] = useState<string | null>(null);
   const [nick, setNick] = useState('');
-  const packages = useStore((s) => s.packages);
-  const sendCards = useStore((s) => s.sendCards);
   const [listId, setListId] = useState(preset && 'commanders' in preset ? preset.list : undefined);
-  const [bring, setBring] = useState(false);
-  const fromList = listsOf(packages).find((l) => l.id === listId);
-  // The rest of the list the commander came from: whatever fits can start in the Maybe pile.
-  const extras = fromList && cmdr && !pauper ? bringable(fromList.cards.map((n) => cached(n)).filter((c): c is Card => !!c), [cmdr, ...(second ? [second] : [])]) : [];
   // An imported list under 100 cards is a deck to finish: build mode (the swipe feed). A full one is an Upgrade deck.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
@@ -387,6 +381,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? 'best' : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, landTarget: lands, importedFrom: imported?.source,
       forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
+      fromList: deckMode === 'build' && !imported && !pauper ? listId : undefined,
       cards: imported
         ? importedCards(imported, (n) => skip.has(norm(n)))
         : [],
@@ -394,7 +389,6 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     // An imported deck's own cards say what it's about, so they set the theme chips (and steer Best Swaps).
     const read = imported ? importVision(created) : undefined;
     if (read) updateDeck({ vision: read.vision, importRead: read.on });
-    if (bring && extras.length) await sendCards(created.id, extras.map((c) => c.name), 'maybe').catch(() => undefined);
     onDone();
     await openDeck();
   };
@@ -410,7 +404,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setCmdr(c); setSecond(undefined); setListId(l); setBring(false); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setCmdr(c); setSecond(undefined); setListId(l); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
           {cmdr && <PartnerPicker first={cmdr} value={second} onPick={setSecond} pauper={pauper} fromLists={mode === 'build'} />}
           {cmdr && (
@@ -418,9 +412,6 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
               <input className="input" value={nick} maxLength={NICKNAME_MAX} onChange={(e) => setNick(e.target.value)}
                 placeholder={mode === 'upgrade' && imported?.name && imported.name !== 'Imported deck' ? imported.name : [cmdr, second].filter(Boolean).map((c) => c!.name).join(' + ')} />
             </label>
-          )}
-          {extras.length > 0 && (
-            <label className="toggle small"><input type="checkbox" checked={bring} onChange={(e) => setBring(e.target.checked)} />Put {extras.length} card{extras.length === 1 ? '' : 's'} from {fromList!.name} in Maybe</label>
           )}
           {!pauper && (
             <>

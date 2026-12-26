@@ -1024,6 +1024,14 @@ export const tuning = {
     rest: 20,
   },
 
+  /* ---------- Cards from the list the commander came from (Matt 2026-12-26) ----------
+   * Pick a commander from one of your lists and that list's other cards that fit come up about `share` of the time
+   * (rolled per deck and swipe position, so Undo lands on the same answer), after the first `after` swipes, best-scoring
+   * first, until each has been shown once.
+   * Its lands wait for the Lands tab. engine/listFeed.ts. Off = 0.
+   */
+  listFeed: { share: 0.2, after: 2 },
+
   /* ---------- Stats tab ---------- */
   analytics: {
     stackLabelFrom: 0.13, // curve split by type: a color block at least this share of the chart height shows its count
