@@ -1,4 +1,4 @@
-/** Live answers from Scryfall and EDHREC, kept in one file so a run can be repeated offline (see README.md). */
+/** Live answers from Scryfall and EDHREC, kept in one file so a run can be repeated offline. */
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 

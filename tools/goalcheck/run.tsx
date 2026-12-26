@@ -1,6 +1,7 @@
 /**
  * One goal, start to end, through the app's own store and swipe feed: read the goal, fetch its cards, three signpost
  * rounds, the themes screen as it opens, swiping, then Finish My Deck. Scores what was shown against tools/goalcheck/cases.ts.
+ * Needs: npm i --no-save react-test-renderer@18.3.1
  *   vite-node tools/goalcheck/run.tsx <case id> [swipes] [seed]     LIVE=1 asks the card sites, else only saved answers
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
