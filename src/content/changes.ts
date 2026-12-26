@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-26', date: 'December 26, 2026', title: 'Random Order in Free Swipe',
     items: [
       'Free Swipe can shuffle: set Sort By to Random and you get a new order every time you come back.',
+      'Start a deck from a commander on one of your lists and the list\'s other cards that fit come up as you swipe.',
     ],
   },
   {

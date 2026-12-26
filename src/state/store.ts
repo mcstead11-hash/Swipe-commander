@@ -9,6 +9,7 @@ import { refreshPicks } from '../data/printSearch';
 import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { carrySaved } from '../engine/lists';
+import { startedFrom } from '../engine/listFeed';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
@@ -298,7 +299,7 @@ export const useStore = create<Store>((set, get) => {
         companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander, landTarget: partial.landTarget,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(), bracketRules: BRACKET_RULES,
-        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom,
+        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom, fromList: partial.fromList,
       };
       if (d.cards.length) d.versions = recordVersion(undefined, [], d.cards);
       const settings = get().settings;
@@ -396,6 +397,9 @@ export const useStore = create<Store>((set, get) => {
         if (!current()) return abandon();
         progress(gen, 0.15);
         signpostStep(0.15);
+        // Cards on the list the commander came from come up in the feed; look up any not saved yet, without holding it up.
+        const listed = (startedFrom(d, get().packages)?.cards || []).filter((n) => !cached(n));
+        if (listed.length) void getCards(listed).then(() => { if (current()) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
         const ctx = sourceCtx()!;

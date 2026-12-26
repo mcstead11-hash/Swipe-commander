@@ -54,7 +54,7 @@ describe('admin steering log', () => {
     const missing = [...keys].filter((k) => typeof (tuning.weights as Record<string, unknown>)[k] !== 'object' && !SIGNAL_WORDS[k]
       && !/^(ubiquitous|tutor|rampUp|earlyPenalty|latePenalty)/.test(k));
     expect(missing).toEqual([]);
-    for (const r of ['top', 'wildcard', 'roleGap', 'sideTheme', 'offGoal', 'probe', 'maybe', 'landSlot', 'mdfcSlot', 'fallback'] as const)
+    for (const r of ['top', 'wildcard', 'roleGap', 'sideTheme', 'offGoal', 'probe', 'maybe', 'list', 'landSlot', 'mdfcSlot', 'fallback'] as const)
       expect(pickSentence({ reason: r, detail: 'removal' }, 'Medium')).not.toBe('');
   });
 
