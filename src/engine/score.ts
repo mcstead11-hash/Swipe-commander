@@ -20,7 +20,7 @@ import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { tribePlural, ownCreatureTypes } from './tribes';
-import { goalFeaturesOn } from './goalBodies';
+import { GOAL_READS, goalFeaturesOn } from './goalBodies';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerSteps, type Grades, type PeerIndex } from './quality';
@@ -272,6 +272,7 @@ const rawFeatureLabel = (f: string) => {
   if (kind === 'otag' && themeOfFeature(f)) return themeLabel(themeOfFeature(f)!);
   if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
   if (kind === 'text') return `says "${v}"`; // a word quoted in the goal
+  if (GOAL_READS[f]) return GOAL_READS[f].label;
   if (kind === 'body') return v === 'discount' ? 'cheaper than MV' : themeLabel(themeOfFeature(f)!);
   if (kind === 'theme') return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;

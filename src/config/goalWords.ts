@@ -59,7 +59,8 @@ export const REWRITES: [RegExp, string][] = [
   [/\bburn(?:ing|s)? through\b/g, 'cast'],
   [/\bnon-?basic lands?\b/g, 'nonbasic'], // punishing them isn't Lands Matter
   // Making everyone draw, before "draw" is read as your own.
-  [new RegExp(`\\b(?:make|makes|making|force|forces|forcing) ${EVERYONE} (?:to )?draws?\\b`, 'g'), 'each player draw'],
+  [new RegExp(`\\b(?:make|makes|making|force|forces|forcing) ${EVERYONE} (?:to )?draws?\\b(?: (?:(?:extra|more|some|lots of) )?cards?\\b)?`, 'g'), 'each player draw'],
+  [new RegExp(`\\bhelp(?:s|ing)? ${EVERYONE} (?:to )?draws?\\b(?: (?:(?:extra|more|some|lots of) )?cards?\\b)?`, 'g'), 'group hug each player draw'],
   // Drawing cards for yourself, however it's put.
   [/(?<!\b(?:whenever i|when i|each player|everyone|everybody|table|opponents|players) )\bdraw(?:s|ing)?(?: me| us)? (?:a |an |some |more |extra |two |three |so many |lots of |loads of |tons of |a (?:ton|bunch|lot) of )*(?:cards?|tons?|bunch|lots?)\b/g, 'card draw'],
   // Exiling your own things and bringing them back is Blink. Otherwise "bring them back" is from the graveyard.
@@ -77,7 +78,10 @@ export const REWRITES: [RegExp, string][] = [
   [/\bcosts? (?:them |everyone |my opponents |opponents )?(?:way |a lot |much )?more\b/g, 'stax'],
   [new RegExp(`\\bslow(?:s|ing)? (?:down ${EVERYONE}|${EVERYONE}(?: way)? down)`, 'g'), 'stax'],
   // Spells that go on one creature, and spells cast again from the graveyard. The words are how the cards say it.
-  [/\bpump spells?\b/g, '"target creature gets"'],
+  [/\b(?:pump spells?|(?:combat )?tricks?(?! (?:them|people|opponents|my)\b))\b/g, 'onecreaturespell'],
+  [/\btarget(?:s|ing)? (?=(?:qqcmdr[a-d]?|my [a-z]+|it|a creature|one creature|creatures?|them) with\b)/g, 'onecreaturespell '],
+  // Small creatures, unless they're tokens you make or the ones you kill.
+  [/(?<!\b(?:tokens|a|kill|ping|their|opponents|destroy|against) (?:[a-z]+ ){0,4})\b(?:small|little|tiny|cheap|weak|dinky|puny|low power) (?:(?!big|huge|large|bit)[a-z]+ )?(?:creatures|guys|dudes|critters|bodies|dorks)\b|\bween(?:ie|y|ies)\b/g, 'small creatures'],
   [/\b(?:cast|recast|casting|play|flash) (?:them|it|those|(?:my )?(?:instants?|sorcer(?:y|ies)|spells?)(?: and (?:instants?|sorcer(?:y|ies)))?) (?:all )?(?:again |back )?(?:out of|from) (?:my |the )?(?:graveyard|yard|bin)\b/g, 'flashback'],
   // Combat.
   [/\b(?:hit|hits|strike|strikes|swing|swings) twice\b/g, 'double strike'],

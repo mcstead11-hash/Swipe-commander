@@ -88,6 +88,8 @@ function phraseFeatures(t: string, read: [number, number][] = []): string[] {
     hit('otag:' + x.tag, x.to - x.from); read.push([x.from, x.to]);
     if (/^(?:tribal|typal)-/.test(x.tag)) found.delete('theme:tribal'); // it says which tribe
   }
+  // Small creatures that get through: the ones that do it themselves.
+  if (found.has('body:small') && found.has('otag:gives-evasion')) { hit('body:sneaky', 99); found.delete('body:small'); }
   // Paying life isn't gaining it.
   if (/\bpay\w* (?:my |own |some |all my )*life\b/.test(t) && !/gain|lifelink/.test(t)) found.delete('theme:lifegain');
   // "big creatures" is about creatures, not X spells.
@@ -293,8 +295,8 @@ const HATE: [RegExp, string][] = [[/^(?:otag:(?:self-mill|reanimate|recursion)|t
 const LEAD = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g;
 const SPLIT = /(?:[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b)(?=(?:[^"]*"[^"]*")*[^"]*$)/; // never inside quotes
 
-export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; rest?: string; light: string[]; unread: string[] }
-// rest: the normalized text minus give/kill-small parts. light: mechanics asked for only "a little". unread: words no list knows.
+export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; rest?: string; light: string[]; unread: string[]; drop?: string[] }
+// rest: the normalized text minus give/kill-small parts. light: mechanics asked for only "a little". unread: words no list knows. drop: read by a phrase, but not what the goal means.
 
 /*
  * Two plan shapes the word lists can't read, because the object is the opposite of what you'd collect:
@@ -405,6 +407,13 @@ export function phraseRead(text: string, commanders: string[] = []): GoalRead {
       if (features.length) steps.push({ text: p.replace(/qqcmdr[a-d]/g, 'your commander'), features, role: 'engine' });
     }
   }
+  // Everyone draws, and it hurts: cards that punish drawing, and it's no longer a favor to the table.
+  const drop: string[] = [];
+  const drawing = steps.find((x) => x.features.includes('body:table-draw') || x.features.includes('otag:wheel')), hurts = steps.find((x) => x.features.includes('otag:punisher'));
+  if (drawing && hurts) {
+    hurts.features = ['body:draw-punish', ...hurts.features];
+    if (!/\b(?:help|hug|friend|gift)/.test(t)) { drop.push('otag:group-hug', 'theme:group-hug'); for (const x of steps) x.features = x.features.filter((f) => !drop.includes(f)); }
+  }
   for (const x of steps) if (FINISH.test(x.text)) x.role = 'finisher';
   // No step says how it wins: the last one that can end a game does ("Voltron, Blink" wins with Voltron, never with Blink).
   if (steps.length > 1 && !steps.some((x) => x.role === 'finisher')) {
@@ -414,7 +423,7 @@ export function phraseRead(text: string, commanders: string[] = []): GoalRead {
     if (last) last.role = 'finisher';
   }
   return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [], rest,
-    light: full.size ? [...light].filter((f) => !full.has(f)) : [], unread: [...new Set(unread)] }; // nothing but light parts: then none of it is
+    light: full.size ? [...light].filter((f) => !full.has(f)) : [], unread: [...new Set(unread)], drop }; // nothing but light parts: then none of it is
 }
 
 /** The goal says plain "counters" and this blue commander uses none, so it could mean counterspells (read as +1/+1 until you say). */
@@ -457,7 +466,7 @@ export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead, 
   const steps = read.steps.map((x) => x.features), main = steps.map((fs) => fs.filter((f, i) => !light.has(f) || i === 0));
   for (let i = 0; main.some((f) => f[i]); i++) for (const f of main) if (f[i]) add(f[i]);
   // Phrases that span the clause split ("opponents stuff", "extra combat").
-  phraseFeatures(read.rest ?? normalizeGoal(text, commanders)).filter((f) => !avoid.has(f) && !light.has(f)).forEach(add);
+  phraseFeatures(read.rest ?? normalizeGoal(text, commanders)).filter((f) => !avoid.has(f) && !light.has(f) && !read.drop?.includes(f)).forEach(add);
   read.light.forEach(add);
   // Creature types: "elves" -> sub:elf, "zombies" -> sub:zombie, when cards with that type exist
   const subs = new Set(pool.flatMap((c) => c.typeLine.split(' // ').flatMap((face) => (face.split(' — ')[1] || '').toLowerCase().split(/\s+/)).filter(Boolean))); // face by face, or a two-faced card makes "creature" a type

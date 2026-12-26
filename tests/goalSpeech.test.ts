@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { goalFeatures, goalVision, phraseRead } from '../src/engine/goal';
+import { bodyFeatures, GOAL_READS } from '../src/engine/goalBodies';
+import { goalQueries } from '../src/sources/goal';
 import { card } from './fixtures';
 import { chipLabel } from '../src/engine/score';
 
@@ -20,9 +22,10 @@ describe('goals in plain speech', () => {
   });
   it('the table is not always being helped', () => {
     has('make the whole table bleed', ['theme:drain'], ['theme:group-hug']);
-    has('pump spells so everyone gets it', ['text:target creature gets'], ['theme:group-hug']);
+    has('pump spells so everyone gets it', ['body:one-target'], ['theme:group-hug']);
     has('help the whole table draw', ['otag:group-hug']);
-    has('force everybody to draw and make it hurt', ['otag:group-hug', 'otag:punisher'], ['role:draw']);
+    has('force everybody to draw and make it hurt', ['body:table-draw', 'body:draw-punish', 'otag:punisher'], ['role:draw', 'otag:group-hug']);
+    has('help everyone draw cards', ['otag:group-hug', 'body:table-draw']);
   });
   it('drawing cards, however it is put', () => {
     for (const g of ['draw me cards', 'draw a card for each one', 'draw tons of cards', 'drawing extra cards']) has(g, ['role:draw']);
@@ -51,7 +54,7 @@ describe('goals in plain speech', () => {
   });
   it('found on live cards: hits, pump spells, casting again, and ordinary words that are also types', () => {
     has('draw me cards when they hit', ['theme:attack', 'text:combat damage to a player']);
-    has('cheap cantrips and pump spells', ['otag:cantrip', 'text:target creature gets'], ['otag:anthem']);
+    has('cheap cantrips and pump spells', ['otag:cantrip', 'body:one-target'], ['otag:anthem']);
     has('cast them again out of the graveyard', ['theme:flashback'], ['otag:reanimate']);
     const pool = [card('A Doctor', { typeLine: 'Legendary Creature \u2014 Time Lord Doctor' }), card('Urza Land', { typeLine: 'Land \u2014 Urza\u2019s Mine' })];
     expect(goalFeatures('get paid every time, make it all mine', pool)).not.toEqual(expect.arrayContaining(['sub:time']));
@@ -72,5 +75,39 @@ describe('goals in plain speech', () => {
     has('creatures with power 2 or less', ['text:power 2 or less']);
     expect(chipLabel('text:power 2 or less')).toBe('Says "power 2 or less"');
     expect(phraseRead('no cards in hand').avoid).toEqual([]);
+  });
+  it('small creatures, one-creature spells and drawing that hurts', () => {
+    for (const g of ['lots of small creatures', 'white weenie', 'sacrifice little guys for value']) has(g, ['body:small']);
+    has('tiny creatures that cant be blocked', ['body:sneaky', 'otag:gives-evasion'], ['body:small']);
+    has('make lots of little guys', ['theme:tokens'], ['body:small']);
+    has('kill their small creatures', ['theme:pingers'], ['body:small']);
+    has('give my opponents little creatures', ['theme:gifts'], ['body:small']);
+    has('a little creature recursion', ['otag:recursion'], ['body:small']);
+    has('big creatures for cheap', ['body:discount'], ['body:small']);
+    has('target my creatures with cheap spells', ['body:one-target']);
+    has('trick my opponents into attacking', [], ['body:one-target']);
+    has('wheels and punish them for drawing', ['otag:wheel', 'body:draw-punish']);
+    expect(goalVision('no small creatures, only giants').goalFeatures).not.toContain('body:small');
+    expect(goalVision('no small creatures, only giants').goalAvoid).toEqual(['body:small']);
+  });
+  it('reads those off the card', () => {
+    const on = (oracle: string, p: Parameters<typeof card>[1] = {}) => bodyFeatures(card('Test Card', { typeLine: 'Artifact', mv: 2, power: '1', ...p, oracle }));
+    const guy = { typeLine: 'Creature \u2014 Rogue' }, spell = { typeLine: 'Instant', power: undefined };
+    expect(on('', guy)).toEqual(['body:small']);
+    expect(on('Test Card can\u0027t be blocked.', guy)).toContain('body:sneaky');
+    expect(on('Creatures you control can\u0027t be blocked.', guy)).not.toContain('body:sneaky');
+    expect(on('Flying', { ...guy, keywords: ['Flying'] })).toContain('body:sneaky');
+    expect(on('Flying', { ...guy, keywords: ['Flying'], mv: 6 })).not.toContain('body:sneaky');
+    expect(on('Target creature gets +3/+3 until end of turn.', spell)).toEqual(['body:one-target']);
+    expect(on('Target creature gains haste until end of turn.\nDraw a card.', spell)).toEqual(['body:one-target']);
+    expect(on('Target creature gets -3/-3 until end of turn.', spell)).toEqual([]);
+    expect(on('Destroy target creature.', spell)).toEqual([]);
+    expect(on('At the beginning of each player\u0027s draw step, if this artifact is untapped, that player draws an additional card.')).toEqual(['body:table-draw']);
+    expect(on('Each player discards their hand, then draws seven cards.', spell)).toEqual(['body:table-draw']);
+    expect(on('Whenever an opponent draws a card, this enchantment deals 1 damage to that player.')).toEqual(['body:draw-punish']);
+    expect(on('Whenever a player draws a card, that player loses 1 life.')).toEqual(['body:draw-punish']);
+    expect(on('Whenever an opponent draws their second card each turn, you draw a card.')).toEqual([]);
+    expect(on('Draw two cards.', spell)).toEqual([]);
+    for (const f of Object.keys(GOAL_READS)) { expect(goalQueries([f])[0], f).toBeTruthy(); expect(chipLabel(f)).not.toMatch(/undefined|:/); }
   });
 });

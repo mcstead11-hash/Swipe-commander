@@ -15,7 +15,40 @@ const NOT_PLAYED = ['cycling', 'channel', 'bloodrush', 'reinforce'];
 export const CHEAPER = 'cheaper-than-mv';
 const LESS_KEYWORDS = ['evoke', 'affinity', 'convoke', 'emerge', 'delve', 'improvise', 'dash', 'blitz', 'undaunted', 'surge', 'prowl', 'spectacle', 'offering', 'prototype'];
 
+/** Ideas players name that no tag or theme covers on its own: what the card is, or what its text does, and the Scryfall search for it. */
+const front = (c: Card) => c.typeLine.split(' // ')[0];
+const small = (c: Card) => /\bCreature\b/.test(front(c)) && c.mv <= tuning.goal.bodies.smallMv && (Number(c.power) || 0) <= tuning.goal.bodies.smallPower;
+const EVASIVE = ['flying', 'shadow', 'horsemanship', 'fear', 'intimidate', 'skulk', 'menace'];
+const plain = (c: Card) => c.oracle.replace(/\([^)]*\)/g, '');
+/** "Whenever a player draws a card, ...": the whole sentence. */
+const DRAW_TRIGGER = /whenever (?:an opponent|a player|each player|that player)[^.,]*\bdraws?\b[^.]*\./gi;
+const SELF_UNBLOCKED = /(?:^|\n|\. )(?:[^.\n]*, )?(?:this creature|~)[^.\n]* can't be blocked/i;
+export const GOAL_READS: Record<string, { label: string; test: (c: Card) => boolean; query: () => string }> = {
+  'body:small': { label: 'small creatures', test: small, query: () => `(t:creature mv<=${tuning.goal.bodies.smallMv} pow<=${tuning.goal.bodies.smallPower})` },
+  'body:sneaky': { label: 'small evasive creatures',
+    test: (c) => small(c) && (c.keywords.some((k) => EVASIVE.includes(k.toLowerCase())) || SELF_UNBLOCKED.test(plain(c).split(c.name.split(' // ')[0]).join('~').split(c.name.split(',')[0]).join('~'))),
+    query: () => `(t:creature mv<=${tuning.goal.bodies.smallMv} pow<=${tuning.goal.bodies.smallPower} (${EVASIVE.map((k) => `keyword:${k}`).join(' or ')} or o:"can't be blocked"))` },
+  // Spells that go on one creature to help it, not ones that shrink or kill it.
+  'body:one-target': { label: 'one-creature spells',
+    test: (c) => /\b(?:Instant|Sorcery)\b/.test(front(c)) && /target creature(?: you control)? (?:gets? \+|gains|can't be blocked|has )|counters? on target creature/i.test(plain(c)) && !/-1\/-1 counters? on target/i.test(c.oracle),
+    query: () => '((t:instant or t:sorcery) (o:"target creature gets +" or o:"target creature gains" or o:"target creature you control gains" or o:"target creature you control gets +" or o:"+1/+1 counter on target creature" or o:"target creature can\'t be blocked"))' },
+  'body:table-draw': { label: 'everyone draws',
+    test: (c) => /\b(?:each|every|that) (?:other )?(?:player|opponent)(?:(?! you )[^.])*\bdraws?\b(?! step)/i.test(plain(c).replace(DRAW_TRIGGER, '')),
+    query: () => '(o:"each player draws" or o:"each opponent draws" or o:"that player draws" or (o:"each player" o:"then draws") or otag:wheel)' },
+  'body:draw-punish': { label: 'punish drawing',
+    test: (c) => (plain(c).match(DRAW_TRIGGER) ?? []).some((x) => /damage|loses?\b|sacrifice|discard/i.test(x)) || /(?:damage|loses? life)[^.]*(?:equal to|for each)[^.]*cards? in (?:that player's|their) hand/i.test(plain(c)),
+    query: () => '(o:"whenever an opponent draws" or o:"whenever a player draws" or o:"cards in that player\'s hand" or o:"cards in their hand")' },
+};
+
 export function bodyFeatures(c: Card): string[] {
+  if (c.isLand) return [];
+  let r = reads.get(c);
+  if (!r) reads.set(c, (r = Object.keys(GOAL_READS).filter((k) => GOAL_READS[k].test(c))));
+  return [...sizeFeatures(c), ...r];
+}
+const reads = new WeakMap<Card, string[]>(); // off the card's own text and size, so they never change
+
+function sizeFeatures(c: Card): string[] {
   const B = tuning.goal.bodies;
   if (c.isLand || !/\bCreature\b/.test(c.typeLine.split(' // ')[0])) return [];
   const out: string[] = [];
@@ -28,6 +61,7 @@ export function bodyFeatures(c: Card): string[] {
 /** Scryfall search for a body feature. */
 export function bodyQuery(f: string): string | null {
   const B = tuning.goal.bodies;
+  if (GOAL_READS[f]) return GOAL_READS[f].query();
   if (f === 'body:big') return `(t:creature mv>=${B.bigMv})`;
   if (f === 'body:discount') return `(t:creature mv>=${B.discountMv} otag:${CHEAPER} ${[...NOT_PLAYED, 'typecycling', 'landcycling'].map((k) => `-keyword:${k}`).join(' ')})`;
   return null;
