@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './ui/App';
+import { HumanCheck } from './ui/HumanCheck';
 import { ForgeEmbers } from './ui/ForgeEmbers';
 import './ui/styles.css';
 import { startUpdateChecks } from './update';
@@ -26,5 +27,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ForgeEmbers />
     <App />
+    <HumanCheck />
   </React.StrictMode>,
 );

@@ -9,6 +9,7 @@ import { flushEvents, setEventSender, type AppEvent } from '../engine/events';
 import { flushErrors, setErrorSender, type ErrorReport } from '../engine/errorLog';
 import { cleanUsername, usernameProblem } from '../engine/username';
 import { fetchWithTimeout } from '../data/http';
+import { captchaToken } from '../engine/captcha';
 
 /**
  * Sign-in accounts. The app works fully signed out; signing in keeps decks and settings
@@ -68,7 +69,7 @@ async function startGuest() {
   if (!accounts.guests) { set({ status: 'signedOut' }); return; }
   try {
     const sb = await client();
-    const { error } = await sb.auth.signInAnonymously();
+    const { error } = await sb.auth.signInAnonymously({ options: { captchaToken: await captchaToken(true) } });
     if (error) set({ status: 'signedOut' });
   } catch { set({ status: 'signedOut' }); }
 }
@@ -146,7 +147,8 @@ export async function signIn(provider: ProviderId) {
 export type CodeKind = 'signup' | 'recovery';
 
 const friendly = (m: string) =>
-  /invalid login/i.test(m) ? 'Wrong email or password.'
+  /captcha/i.test(m) ? 'We couldn’t check that you’re a person. Try again, or turn off your ad blocker.'
+  : /invalid login/i.test(m) ? 'Wrong email or password.'
   : /not confirmed/i.test(m) ? 'Confirm your email first: we sent you a code.'
   : /already registered|already exists/i.test(m) ? 'That email already has an account. Sign in instead.'
   : /expired|invalid.*(otp|token)|token.*(expired|invalid)/i.test(m) ? 'That code didn’t work. Check it or send a new one.'
@@ -161,12 +163,12 @@ async function run<R extends { error: { message: string } | null }>(fn: (sb: Sup
 }
 
 export const passwordSignIn = (email: string, password: string) =>
-  run((sb) => sb.auth.signInWithPassword({ email: email.trim(), password }));
+  run(async (sb) => sb.auth.signInWithPassword({ email: email.trim(), password, options: { captchaToken: await captchaToken() } }));
 
 /** Returns true when the account still needs its email code. */
 export async function signUp(email: string, password: string, username?: string): Promise<boolean> {
   const name = username ? cleanUsername(username) : undefined;
-  const { data } = await run((sb) => sb.auth.signUp({ email: email.trim(), password, options: name ? { data: { username: name } } : undefined }));
+  const { data } = await run(async (sb) => sb.auth.signUp({ email: email.trim(), password, options: { ...(name && { data: { username: name } }), captchaToken: await captchaToken() } }));
   // Supabase hides whether an email is taken: a known address comes back with no identities.
   if (data.user && !data.user.identities?.length) throw new Error(friendly('already registered'));
   return !data.session;
@@ -175,8 +177,8 @@ export async function signUp(email: string, password: string, username?: string)
 /** Email a fresh confirm code ('signup') or a password reset code ('recovery'). */
 export async function sendCode(email: string, kind: CodeKind) {
   const e = email.trim();
-  if (kind === 'recovery') await run((sb) => sb.auth.resetPasswordForEmail(e));
-  else await run((sb) => sb.auth.resend({ type: 'signup', email: e }));
+  if (kind === 'recovery') await run(async (sb) => sb.auth.resetPasswordForEmail(e, { captchaToken: await captchaToken() }));
+  else await run(async (sb) => sb.auth.resend({ type: 'signup', email: e, options: { captchaToken: await captchaToken() } }));
 }
 
 /** Check a code; signs you in. */
@@ -240,7 +242,7 @@ async function needSession() {
   const { data } = await sb.auth.getSession();
   if (data.session) return;
   if (!accounts.guests) throw new Error('signed out');
-  const { error } = await sb.auth.signInAnonymously();
+  const { error } = await sb.auth.signInAnonymously({ options: { captchaToken: await captchaToken() } });
   if (error) throw new Error(error.message);
 }
 
