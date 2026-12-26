@@ -707,7 +707,7 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 }
 
 /** Which rule picked a feed card (for the admin steering log). */
-export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
 
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the

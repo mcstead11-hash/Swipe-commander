@@ -143,6 +143,7 @@ export function pickSentence(why: PickWhy | undefined, spiceName: string): strin
     case 'offGoal': return 'Every few cards, one comes from outside your goal, so you can find a side theme.';
     case 'probe': return `Checking which part of your last pick you liked: ${label(why.detail || '')}.`;
     case 'maybe': return 'Back from your Maybe pile, since the deck is nearly done.';
+    case 'list': return `It's on ${why.detail || 'the list'}, where this commander came from.`;
     case 'landSlot': return 'This was a land slot. Every so often the feed shows a land.';
     case 'mdfcSlot': return 'This was a land slot, and this card can be played as a land.';
     case 'fallback': return 'Nothing better was left to show.';

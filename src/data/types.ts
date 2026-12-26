@@ -206,6 +206,8 @@ export interface Deck {
   concept?: DeckConcept;
   /** Card changes over time, newest last (engine/versions.ts). */
   versions?: DeckVersion[];
+  /** Id of the list its commander was picked from: that list's other cards come up in the feed (engine/listFeed.ts). */
+  fromList?: string;
   /** Where this deck was forked from: a public deck's share id and its builder's @username. */
   forkedFrom?: { id: string; by?: string };
   createdAt: number;
