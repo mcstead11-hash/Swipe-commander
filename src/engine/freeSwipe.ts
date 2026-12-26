@@ -115,7 +115,7 @@ const sortColors = (s: string) => [...new Set(s)].sort((a, b) => WUBRG.indexOf(a
  */
 export function plainToScryfall(text: string): string {
   if (isSyntaxQuery(text)) return text.trim();
-  let t = ` ${text.toLowerCase().replace(/[’']/g, '').replace(/[,.;!?]/g, ' ')} `;
+  let t = ` ${text.toLowerCase().replace(/[’']/g, '').replace(/[,;!?]|\.(?!\d)/g, ' ')} `;
   const parts: string[] = [];
   const take = (re: RegExp, out: string | ((m: RegExpMatchArray) => string)) => {
     const g = new RegExp(re.source, 'g');
@@ -125,7 +125,7 @@ export function plainToScryfall(text: string): string {
       return ' ';
     });
   };
-  take(/(?:under|below|less than|<)\s*\$\s*(\d+(?:\.\d+)?)|(?:under|below|less than)\s*(\d+(?:\.\d+)?)\s*(?:dollars?|bucks|usd)/, (m) => `usd<${m[1] ?? m[2]}`);
+  take(/(?:under|below|less than|<)\s*\$\s*(\d*\.?\d+)|(?:under|below|less than)\s*(\d*\.?\d+)\s*(?:dollars?|bucks|usd)/, (m) => `usd<${amount(m[1] ?? m[2])}`);
   take(/\b(\d+)\s*(?:mana|mv|cmc|drops?)\b|\b(\d+)-drops?\b/, (m) => `mv=${m[1] ?? m[2]}`);
   for (const [re, out] of PHRASES) take(re, out);
   for (const [name, q] of THEME_ALIASES) if (name.includes(' ')) take(themeRe(name), q);
@@ -235,7 +235,17 @@ const quote = (s: string) => (/^[\w{}/+-]+$/.test(s) ? s : `"${s.replace(/"/g, '
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 const anyOf = (xs: string[]) => (xs.length > 1 ? `(${xs.join(' or ')})` : xs[0] || '');
 const colorCode = (cs: string[]) => sortColors(cs.filter((c) => c !== 'c').join('')) || (cs.includes('c') ? 'c' : '');
-const num = (v: string) => /^-?\d+(\.\d+)?$|^\*$|^X$/i.test(v.trim());
+/**
+ * A typed amount as Scryfall reads it, however it was typed: ".25", "$2", "2." and "0,25" all count.
+ * Empty when it isn't a number, and the field is then left out of the search.
+ */
+const amount = (v: string) => {
+  let s = v.replace(/[\s$€]/g, '');
+  s = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? s.replace(/^\./, '0.').replace(/\.$/, '') : '';
+};
+/** A stat can also be negative, * or X. */
+const statValue = (v: string) => (/^(-\d+(\.\d+)?|\*|X)$/i.test(v.trim()) ? v.trim() : amount(v));
 
 /**
  * The advanced search form as one Scryfall search, the same way Scryfall's own advanced search page
@@ -253,13 +263,13 @@ export function advancedQuery(f: AdvancedForm): string {
   const id = colorCode(f.identity);
   if (id) parts.push(id === 'c' ? 'id=c' : `id<=${id}`);
   if (f.mana.trim()) parts.push(`m:${f.mana.replace(/\s+/g, '')}`);
-  for (const s of f.stats) if (num(s.value)) parts.push(`${s.key}${s.cmp}${s.value.trim()}`);
+  for (const s of f.stats) { const v = statValue(s.value); if (v) parts.push(`${s.key}${s.cmp}${v}`); }
   const sets = f.sets.split(/[\s,]+/).filter(Boolean).map((s) => `s:${s.toLowerCase()}`);
   if (sets.length) parts.push(anyOf(sets));
   if (f.block.trim()) parts.push(`b:${quote(f.block.trim().toLowerCase())}`);
   if (f.rarity.length) parts.push(anyOf(f.rarity.map((r) => `r:${r}`)));
   for (const c of f.criteria) parts.push(`${c.not ? '-' : ''}${c.value}`);
-  for (const p of f.prices) if (/^\d+(\.\d+)?$/.test(p.value.trim())) parts.push(`${p.key}${p.cmp}${p.value.trim()}`);
+  for (const p of f.prices) { const v = amount(p.value); if (v) parts.push(`${p.key}${p.cmp}${v}`); }
   if (f.artist.trim()) parts.push(`a:${quote(f.artist.trim())}`);
   if (f.flavor.trim()) parts.push(`ft:${quote(f.flavor.trim())}`);
   if (f.lore.trim()) parts.push(`lore:${quote(f.lore.trim())}`);

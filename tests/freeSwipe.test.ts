@@ -90,6 +90,19 @@ describe('Free Swipe advanced search', () => {
     };
     expect(advancedQuery(f)).toBe('name:fire o:"draw a card" t:creature -t:goblin c<=ur m:{R}{R} mv<=3 (s:mh3 or s:cmm) (r:r or r:m) is:mdfc -is:funny usd<5 a:"Rebecca Guay" lore:Jhoira');
   });
+  test('two prices make a range, and a price counts however it is typed', () => {
+    const prices = (...vs: string[]) => advancedQuery({ ...emptyAdvanced(), prices: vs.map((value, i) => ({ key: 'usd' as const, cmp: i ? '>' as const : '<' as const, value })) });
+    expect(prices('2', '.25')).toBe('usd<2 usd>0.25');
+    expect(prices('$2.', '0,25')).toBe('usd<2 usd>0.25');
+    expect(prices('1,000', ' 15.00 ')).toBe('usd<1000 usd>15.00');
+    expect(prices('.', 'abc')).toBe('');
+    const stat = (value: string) => advancedQuery({ ...emptyAdvanced(), stats: [{ key: 'pow', cmp: '=', value }] });
+    expect(['-1', '*', 'x', '3', ''].map(stat)).toEqual(['pow=-1', 'pow=*', 'pow=x', 'pow=3', '']);
+  });
+  test('cents in the search box', () => {
+    expect(plainToScryfall('under $1.50')).toBe('usd<1.50');
+    expect(plainToScryfall('elves under $.50.')).toBe('usd<0.50 (t:elf or o:elf)');
+  });
   test('commander colors go to the color row; colorless alone stays in the search', () => {
     expect(advancedSearch({ ...emptyAdvanced(), text: 'flying', identity: ['u', 'w'] })).toEqual({ q: 'o:flying', colors: ['W', 'U'] });
     expect(advancedSearch({ ...emptyAdvanced(), types: [{ value: 'Artifact' }], identity: ['c'] })).toEqual({ q: 't:artifact id=c', colors: [] });
