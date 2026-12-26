@@ -158,7 +158,7 @@ export const tuning = {
       searchShare: 0.85, // goal step's progress bar: share of the bar the searches fill; fetching the found cards fills the rest
     },
     // Goals about size, not text (engine/goalBodies.ts): "high mv creatures", and big ones you can play for less.
-    bodies: { bigMv: 6, discountMv: 5 },
+    bodies: { bigMv: 6, discountMv: 5, smallMv: 3, smallPower: 2 },
     // Words the goal can't read are looked up as Scryfall otags (engine/goalGuess.ts): at most this many lookups per pause
     // in typing, and a tag needs this many Commander cards to be offered.
     guess: { waitMs: 900, lookups: 8, minCards: 8, maxTextCards: 1500, perWord: 2, shown: 3, keepDays: 30 }, // maxTextCards: a word on more cards than this says nothing about a deck
@@ -204,6 +204,8 @@ export const tuning = {
       party: ['theme:party'], devotion: ['theme:devotion'], domain: ['theme:domain'], 'basic land types': ['theme:domain'], snow: ['theme:snow'],
       kicker: ['theme:kicker'], kicked: ['theme:kicker'], werewol: ['theme:werewolves'], 'day and night': ['theme:werewolves'], daybound: ['theme:werewolves'],
       flashback: ['theme:flashback'], 'from my graveyard': ['theme:flashback', 'theme:graveyard'], untap: ['theme:untap'], 'tap my': ['theme:untap'], 'commander tap': ['theme:untap'], 'tap creatures': ['theme:untap'], 'tap abilit': ['theme:untap'], dice: ['theme:chaos'], 'd20': ['theme:chaos'], 'exile stuff': ['theme:exile-cast'], walls: ['theme:toughness'], 'tap and untap': ['theme:untap'],
+      'small creatures': ['body:small'], onecreaturespell: ['body:one-target'], // from REWRITES
+      'each player draw': ['body:table-draw'], 'everyone draw': ['body:table-draw'], 'everybody draw': ['body:table-draw'], 'whole table draw': ['body:table-draw'],
       hitsaplayer: ['theme:attack', 'text:combat damage to a player'], // "when they hit", from REWRITES
       'flash$': ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'], 'top of my deck': ['theme:topdeck'], 'top of the deck': ['theme:topdeck'], topdeck: ['theme:topdeck'],
       'exile matters': ['theme:exile-matters'], multicolor: ['theme:multicolor'], 'gold cards': ['theme:multicolor'], colorless: ['theme:colorless'], eldrazi: ['theme:colorless'],
