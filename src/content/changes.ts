@@ -7,6 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-26', date: 'December 26, 2026', title: 'Random Order in Free Swipe',
+    items: [
+      'Free Swipe can shuffle: set Sort By to Random and you get a new order every time you come back.',
+    ],
+  },
+  {
     id: '2026-12-25', date: 'December 25, 2026', title: 'Lists and Your Own Rules',
     items: [
       'Quicker start: a shorter intro, one round of cards on your first deck (more if you want them), and all three cards in a round fit on a phone.',

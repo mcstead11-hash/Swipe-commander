@@ -177,7 +177,7 @@ export type Compare = '=' | '<' | '>' | '<=' | '>=' | '!=';
 export type ColorMatch = '=' | '>=' | '<=';
 export type Rarity = 'c' | 'u' | 'r' | 'm';
 export type PriceKey = 'usd' | 'eur';
-export type SortKey = 'edhrec' | 'name' | 'cmc' | 'usd' | 'released' | 'rarity' | 'color' | 'power' | 'toughness' | 'artist';
+export type SortKey = 'edhrec' | 'random' | 'name' | 'cmc' | 'usd' | 'released' | 'rarity' | 'color' | 'power' | 'toughness' | 'artist';
 export type SortDir = 'auto' | 'asc' | 'desc';
 /** A type or criterion chip: `not` turns it into an exclusion, like Scryfall's is / not toggle. */
 export type Chip = { value: string; not?: boolean };
@@ -275,7 +275,7 @@ export function advancedSearch(f: AdvancedForm): { q: string; colors: Color[]; o
   const onlyC = f.identity.length === 1 && f.identity[0] === 'c';
   const q = advancedQuery({ ...f, identity: onlyC ? ['c'] : [] });
   const colors = (['W', 'U', 'B', 'R', 'G'] as Color[]).filter((c) => f.identity.includes(c.toLowerCase()));
-  return { q, colors, ...(f.order !== 'edhrec' ? { order: f.order } : {}), ...(f.dir !== 'auto' ? { dir: f.dir } : {}) };
+  return { q, colors, ...(f.order !== 'edhrec' ? { order: f.order } : {}), ...(f.dir !== 'auto' && f.order !== 'random' ? { dir: f.dir } : {}) };
 }
 
 /** An "or" outside quotes and brackets, which would swallow whatever is joined after it. */

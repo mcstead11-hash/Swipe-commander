@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { LEVEL, useBack } from './back';
 import { syntaxSearch, getCards, isSyntaxQuery } from '../data/cards';
+import { shuffledSearch } from '../data/shuffledSearch';
 import { plainToScryfall, colorScope, emptyAdvanced, type AdvancedForm, boxAndForm } from '../engine/freeSwipe';
 import { ruleHides } from '../engine/rules';
 import { AdvancedSearch } from './AdvancedSearch';
@@ -36,10 +37,15 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const updateSettings = useStore((s) => s.updateSettings);
   const [text, setText] = useState(start ?? settings.freeLast?.q ?? '');
   const [colors, setColors] = useState<Color[]>(start ? [] : settings.freeLast?.colors || []);
-  const [run, setRun] = useState<Run | undefined>(start ? { q: start, colors: [] } : settings.freeLast && onList ? { ...settings.freeLast, list: undefined } : settings.freeLast);
+  // Random order stays on until another sort is picked, so coming back never deals the same cards (Matt 2026-12-26).
+  const wasRandom = settings.freeLast?.order === 'random';
+  const [run, setRun] = useState<Run | undefined>(start ? { q: start, colors: [], ...(wasRandom ? { order: 'random' } : {}) } : settings.freeLast && onList ? { ...settings.freeLast, list: undefined } : settings.freeLast);
   // Opens on Advanced Search, like Scryfall's page (Matt 2026-12-16); a search swaps it for the cards.
   const [adv, setAdv] = useState(!start);
-  const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: colors.map((c) => c.toLowerCase()) }));
+  const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: colors.map((c) => c.toLowerCase()), ...(wasRandom ? { order: 'random' as const } : {}) }));
+  /** Goes up when a search is run again, so random order reshuffles. */
+  const [deal, setDeal] = useState(0);
+  const shuffled = useRef<ReturnType<typeof shuffledSearch>>();
   /** The last search run from the form: what was in the box, and the joined search that replaced it. */
   const fromForm = useRef<{ box: string; q: string }>();
   const [cards, setCards] = useState<Card[]>([]);
@@ -99,14 +105,14 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     if (!query) return;
     const g = gen.current;
     setBusy(true);
-    const r = await syntaxSearch(query, scope, page, { order: run?.order, dir: run?.dir });
+    const r = shuffled.current ? await shuffled.current() : await syntaxSearch(query, scope, page, { order: run?.order, dir: run?.dir });
     if (g !== gen.current) return;
     setBusy(false);
     setFound({ total: r.total, more: !!r.more, page, error: r.error, warning: r.warning });
     const have = new Set([...(listNow(SAVED_ID)?.cards || []), ...((targetList && listNow(targetList.id)?.cards) || [])]);
     setCards((prev) => {
       const seen = new Set(prev.map((c) => c.name));
-      return [...prev, ...r.cards.filter((c) => !ruleHides(c, targetDeck) && !seen.has(c.name) && (page > 1 || !have.has(c.name)))];
+      return [...prev, ...r.cards.filter((c) => !ruleHides(c, targetDeck) && !seen.has(c.name) && ((page > 1 && !shuffled.current) || !have.has(c.name)))];
     });
   };
 
@@ -114,9 +120,10 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   useEffect(() => {
     gen.current++;
     setCards([]); setI(0); setSteps([]); setFound(undefined);
+    shuffled.current = query && run?.order === 'random' ? shuffledSearch(query, scope) : undefined;
     if (query) void fetchPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, scope, run?.order, run?.dir]);
+  }, [query, scope, run?.order, run?.dir, run?.order === 'random' ? deal : 0]);
   // Near the end of a page: load the next one.
   useEffect(() => {
     if (!busy && found?.more && cards.length - i <= REFILL_AT) void fetchPage(found.page + 1);
@@ -129,6 +136,8 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     setRun(next.q ? next : undefined);
     updateSettings({ freeLast: next.q ? next : undefined });
   };
+  /** Random order carries over to the next search; other sorts are for one search. */
+  const keepRandom = (): { order?: 'random' } => ((adv ? advForm.order : run?.order) === 'random' ? { order: 'random' } : {});
   const toggleColor = (c: Color) => {
     const next = colors.includes(c) ? colors.filter((x) => x !== c) : COLORS.filter((x) => x === c || colors.includes(x));
     setColors(next);
@@ -207,7 +216,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     const same = !last || text.trim() === last.q;
     if (last && same) setText(last.box);
     if (!same) fromForm.current = undefined;
-    setAdvForm((f) => ({ ...(same ? f : emptyAdvanced()), identity: colors.length ? colors.map((c) => c.toLowerCase()) : same && f.identity.includes('c') ? ['c'] : [] }));
+    setAdvForm((f) => ({ ...(same ? f : { ...emptyAdvanced(), ...keepRandom() }), identity: colors.length ? colors.map((c) => c.toLowerCase()) : same && f.identity.includes('c') ? ['c'] : [] }));
     setAdv(true);
   };
   /** Runs the search box and the form together, from either Search button. */
@@ -216,6 +225,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     if (!r.q) return;
     fromForm.current = { box: text.trim(), q: r.q };
     setAdv(false);
+    setDeal((n) => n + 1);
     setColors(r.colors);
     go(r.q, r.colors, { order: r.order, dir: r.dir });
   };
@@ -224,9 +234,10 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const tryOne = (q: string) => {
     fromForm.current = undefined;
     setAdv(false);
+    setDeal((n) => n + 1);
     setFresh(undefined);
     const filling = target && !target.listId && decks.some((d) => d.id === target.deckId);
-    go(q, colors, filling ? {} : { list: { name: q } });
+    go(q, colors, { ...keepRandom(), ...(filling ? {} : { list: { name: q } }) });
   };
   const startList = (name: string) => {
     setNaming(false);
@@ -270,7 +281,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
       </header>
       <main className="content">
         <div className="swipe-view">
-          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (adv) advGo(); else go(); }}>
+          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (adv) advGo(); else { setDeal((n) => n + 1); go(text, colors, keepRandom()); } }}>
             <input className="input" placeholder="Blue mana rocks, or t:artifact otag:ramp" value={text} onChange={(e) => setText(e.target.value)}
               aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
             <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
@@ -314,6 +325,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
               {plain && query ? <>Searching <code>{query}</code>. </> : null}
               {found && !found.error && (found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}` : 'No cards match.')}
               {run.order && SORT_NAME[run.order] ? ` By ${SORT_NAME[run.order]}${run.dir === 'desc' ? ', high to low' : run.dir === 'asc' ? ', low to high' : ''}.` : ''}
+              {run.order === 'random' && found?.total ? ', in random order.' : ''}
               {found?.warning ? ` ${found.warning}` : ''}
             </p>
           )}
