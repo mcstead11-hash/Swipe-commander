@@ -13,12 +13,12 @@ const PUMP = ['otag:anthem'];
 const ATK = ['theme:attack', 'otag:anthem', 'otag:extra-combat', 'otag:attack-trigger'];
 const GY = ['otag:self-mill', 'theme:graveyard', 'otag:reanimate', 'otag:recursion'];
 const RAMP = ['otag:land-ramp', 'otag:mana-rock', 'otag:mana-dork', 'role:ramp'];
-const BIG = ['theme:big', 'theme:cheat'];
+const BIG = ['theme:big', 'body:big', 'theme:cheat'];
 
 export const GOAL_HELDOUT: GoalCase[] = [
   { text: 'spam goblin tokens and overrun the table', steps: [TOK, PUMP] },
   { text: 'I wanna sacrafice my dudes for value and drain people out', steps: [SAC, DRAIN] },
-  { text: 'Cheat huge monsters into play for cheap', steps: [['theme:cheat', 'theme:big']] },
+  { text: 'Cheat huge monsters into play for cheap', steps: [['theme:cheat', 'theme:big', 'body:big']] },
   { text: 'loot and discard big creatures then reanimate them', steps: [['otag:loot', 'otag:discard', 'otag:self-mill', 'theme:discard'], ['otag:reanimate']] },
   { text: 'Borrow their best creature each turn, attack them with it, then sac it', steps: [['otag:threaten', 'otag:theft'], SAC] },
   { text: 'Give away bad creatures and enchantments to my opponents', steps: [['otag:donate', 'theme:gifts']] },
@@ -47,7 +47,7 @@ export const GOAL_HELDOUT: GoalCase[] = [
   { text: 'Untap my creatures and lands for huge mana', steps: [['otag:untapper'], RAMP.concat(BIG)] },
   { text: 'Spellslinger that copys every instant I cast', steps: [['otag:cast-trigger', 'theme:spells'], ['otag:copy-spell', 'otag:copy', 'theme:copy']] },
   { text: 'Build a huge board of vehicles and equipment and alpha strike', steps: [['theme:vehicles', 'otag:synergy-equipment', 'theme:equipment'], ATK] },
-  { text: 'Exile their graveyards and win with big flying creatures', steps: [['otag:graveyard-hate'], ['theme:flying', 'theme:big']], not: ['otag:reanimate', 'otag:self-mill'] },
+  { text: 'Exile their graveyards and win with big flying creatures', steps: [['otag:graveyard-hate'], ['theme:flying', 'theme:big', 'body:big']], not: ['otag:reanimate', 'otag:self-mill'] },
   { text: 'tokens but no aristocrats, just go wide and pump', steps: [TOK, PUMP], not: ['otag:sacrifice-outlet', 'otag:death-trigger'] },
   { text: "Don't want counterspells, just big stompy creatures", steps: [BIG.concat(['theme:attack'])], not: ['otag:counterspell', 'role:counter'] },
   { text: 'Graveyard deck, but avoid reanimation, more like cast from the yard', steps: [['otag:self-mill', 'theme:graveyard', 'otag:recursion']], not: ['otag:reanimate'] },

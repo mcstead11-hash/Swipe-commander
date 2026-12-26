@@ -440,6 +440,10 @@ select.input { appearance: none; }
 .direction-q { font-size: 19px; line-height: 1.25; margin: 6px 0 4px; text-align: center; }
 .direction .direction-q { text-align: left; margin-top: 12px; }
 .goal-chips { margin: 12px 0; }
+.goal-read .chip.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); font-weight: 500; }
+.goal-read .chip button { margin: 0; opacity: 1; }
+.goal-read + .muted { margin-top: 8px; }
+.goal-read, .goal-guess { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; }
 .goal-line { font-style: italic; color: var(--muted); margin: 6px 0; }
 .goal-step .subhead { justify-content: space-between; }
 .direction-screen .subhead, .goal-step .subhead { white-space: nowrap; gap: 6px; }

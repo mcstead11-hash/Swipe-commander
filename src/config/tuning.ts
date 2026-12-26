@@ -146,7 +146,7 @@ export const tuning = {
     // The goal pulls its own candidates: Scryfall searches for each goal mechanic in your colors.
     feed: {
       searchPages: 2, // pages (175 cards each, most-played first) per goal mechanic
-      maxMechanics: 6, // goal mechanics searched (a plan with several steps gets one or two per step)
+      maxMechanics: 8, // goal mechanics searched (a plan with several steps gets one or two per step)
       fadeFrom: 20, // goal cards in the deck before the goal boost starts fading...
       fadeTo: 45, // ...down to fadeFloor by this many
       fadeFloor: 0.35,
@@ -154,8 +154,14 @@ export const tuning = {
       // commander's pool) fade on a log scale down to commonFloor, so the specific parts of the plan lead.
       rareShare: 0.05,
       commonFloor: 0.5,
+      lightShare: 0.4, // parts you only want "a little" of pull at this share of the goal's strength, however many you've picked (Matt 2026-12-26)
       searchShare: 0.85, // goal step's progress bar: share of the bar the searches fill; fetching the found cards fills the rest
     },
+    // Goals about size, not text (engine/goalBodies.ts): "high mv creatures", and big ones you can play for less.
+    bodies: { bigMv: 6, discountMv: 5 },
+    // Words the goal can't read are looked up as Scryfall otags (engine/goalGuess.ts): at most this many lookups per pause
+    // in typing, and a tag needs this many Commander cards to be offered.
+    guess: { waitMs: 900, lookups: 6, minCards: 8, shown: 3, keepDays: 30 },
     // Quick chips: real Commander archetypes. Each inserts its label into the goal text, which goal.otags/keywords map to mechanics
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
     chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',
@@ -174,7 +180,7 @@ export const tuning = {
       fadeFloor: 0.4,
     },
     keywords: {
-      removal: ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
+      removal: ['role:removal'], 'kill things': ['role:removal'], 'kill stuff': ['role:removal'], 'kill creatures': ['role:removal'], 'destroy things': ['role:removal'], 'destroy creatures': ['role:removal'], 'kill spell': ['role:removal'], interaction: ['role:removal', 'role:counter'], 'more ramp': ['role:ramp'], 'mana rocks': ['role:ramp'],
       'card draw': ['role:draw'], 'more cards': ['role:draw'], 'board wipe': ['role:wipe'], wipes: ['role:wipe'], wrath: ['role:wipe'],
       counterspell: ['role:counter'], tutor: ['role:tutor'], protection: ['role:protection'],
       token: ['theme:tokens'], 'go wide': ['theme:tokens', 'theme:attack'], wide: ['theme:tokens'],
@@ -185,11 +191,11 @@ export const tuning = {
       spell: ['theme:spells'], storm: ['theme:storm', 'theme:spells', 'theme:copy'], copy: ['theme:copy'],
       drain: ['theme:drain', 'theme:lifegain'], lifegain: ['theme:lifegain'], life: ['theme:lifegain'], burn: ['theme:burn'], damage: ['theme:burn'],
       lock: ['theme:stax'], stax: ['theme:stax'], tax: ['theme:stax'],
-      mill: ['theme:mill'], blink: ['theme:blink'], flicker: ['theme:blink'], etb: ['theme:blink', 'theme:creature-etb'], bounce: ['theme:bounce'],
+      mill: ['theme:mill'], blink: ['theme:blink'], flicker: ['theme:blink'], etb: ['theme:blink', 'theme:creature-etb'],
       animate: ['theme:animate'], 'into creatures': ['theme:animate'], 'become creatures': ['theme:animate'], 'turn them into': ['theme:animate'],
       'swing out': ['theme:attack'], swing: ['theme:attack'], 'alpha strike': ['theme:attack'], 'attack with everything': ['theme:attack'],
       'artifact token': ['theme:artifact-tokens'], treasure: ['theme:artifact-tokens'], clue: ['theme:artifact-tokens'], food: ['theme:food'],
-      'x spell': ['theme:big'], stomp: ['theme:big-creatures'], 'huge creature': ['theme:big-creatures'], 'big creature': ['theme:big-creatures'], toughness: ['theme:toughness'], defender: ['theme:toughness'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
+      'x spell': ['theme:big'], stomp: ['theme:big-creatures'], 'huge creature': ['theme:big-creatures'], 'big creature': ['theme:big-creatures', 'body:big'], toughness: ['theme:toughness'], defender: ['theme:toughness'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
       '+1/+1 counter': ['theme:counters'], 'counters on': ['theme:counters'],
       'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'],
       'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
@@ -197,15 +203,15 @@ export const tuning = {
       fight: ['theme:fight'], ping: ['theme:pingers'], 'small sweeper': ['theme:pingers'], fights: ['theme:fight'], mutate: ['theme:mutate'], energy: ['theme:energy'], dungeon: ['theme:dungeon'], venture: ['theme:dungeon'],
       party: ['theme:party'], devotion: ['theme:devotion'], domain: ['theme:domain'], 'basic land types': ['theme:domain'], snow: ['theme:snow'],
       kicker: ['theme:kicker'], kicked: ['theme:kicker'], werewol: ['theme:werewolves'], 'day and night': ['theme:werewolves'], daybound: ['theme:werewolves'],
-      flashback: ['theme:flashback'], 'from my graveyard': ['theme:flashback', 'theme:graveyard'], untap: ['theme:untap'], 'tap and untap': ['theme:untap'],
-      flash: ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'],
+      flashback: ['theme:flashback'], 'from my graveyard': ['theme:flashback', 'theme:graveyard'], untap: ['theme:untap'], 'tap my': ['theme:untap'], 'commander tap': ['theme:untap'], 'tap creatures': ['theme:untap'], 'tap abilit': ['theme:untap'], dice: ['theme:chaos'], 'd20': ['theme:chaos'], 'exile stuff': ['theme:exile-cast'], walls: ['theme:toughness'], 'tap and untap': ['theme:untap'],
+      flash: ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'], 'top of my deck': ['theme:topdeck'], 'top of the deck': ['theme:topdeck'], topdeck: ['theme:topdeck'],
       'exile matters': ['theme:exile-matters'], multicolor: ['theme:multicolor'], 'gold cards': ['theme:multicolor'], colorless: ['theme:colorless'], eldrazi: ['theme:colorless'],
       exalted: ['theme:lone-attacker'], 'attack alone': ['theme:lone-attacker'], experience: ['theme:experience'], 'lands matter': ['theme:lands'], 'extra lands': ['theme:lands'],
       tribal: ['theme:tribal'], 'creature type': ['theme:tribal'], 'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
       proliferate: ['theme:proliferate'], 'counters of all kinds': ['theme:proliferate'], '-1/-1': ['theme:minus-counters'], wither: ['theme:minus-counters'],
      
       'group slug': ['theme:group-slug'], 'hurt everyone': ['theme:group-slug'], 'punish': ['theme:group-slug'], adventure: ['theme:adventure'], foretell: ['theme:adventure'],
-      suspend: ['theme:time-counters'], 'time counter': ['theme:time-counters'], 'odd mana': ['theme:mana-value'], 'even mana': ['theme:mana-value'], 'mana value': ['theme:mana-value'],
+      suspend: ['theme:time-counters'], 'time counter': ['theme:time-counters'], 'odd mana': ['theme:mana-value'], 'even mana': ['theme:mana-value'], 'mana value matters': ['theme:mana-value'], 'high mana value creature': ['body:big', 'theme:big-creatures'], bounce: ['theme:bounce'],
       superfriends: ['theme:superfriends'], planeswalker: ['theme:superfriends'], vehicle: ['theme:vehicles'], crew: ['theme:vehicles'], auras: ['theme:auras'], historic: ['theme:historic'], legendar: ['theme:historic'],
       sacrifice: ['theme:sacrifice', 'theme:aristocrats'], aristocrat: ['theme:aristocrats', 'theme:sacrifice'], artifact: ['theme:artifacts'], enchantment: ['theme:enchantments'],
       discard: ['theme:discard'], wheel: ['theme:discard'], flying: ['theme:flying'], fliers: ['theme:flying'],
@@ -216,7 +222,7 @@ export const tuning = {
     synonyms: {
       creatures: ['dudes', 'guys', 'critters', 'beaters', 'bodies', 'minions', 'monsters', 'beasties'],
       'big creatures': ['fatties', 'fatty', 'fat creatures', 'beefy creatures', 'stompy creatures', 'stompy', 'titans', 'eldrazi', 'dinosaurs', 'huge creatures', 'massive creatures', 'giant creatures', 'large creatures'],
-      'big spell': ['x spells', 'x spell', 'bombs', 'bomb', 'huge finisher', 'big finisher', 'giant spell', 'huge spells', 'big spells', '15 drop', '10 drop', 'high cmc', 'expensive spells', 'expensive stuff'],
+      'big spell': ['x spells', 'x spell', 'bombs', 'bomb', 'huge finisher', 'big finisher', 'giant spell', 'huge spells', 'big spells', 'expensive spells', 'expensive stuff'],
       graveyard: ['yard', 'gy', 'bin', 'graveyards', 'grave', 'discard pile', 'the dead'],
       sacrifice: ['sac', 'sacc', 'sacs', 'sacing', 'saccing', 'sacking', 'kill my own', 'feed them to', 'feed my creatures to', 'trade in', 'trade my creatures in'],
       'go wide': ['swarm', 'horde', 'wide board', 'flood the field', 'fill the board', 'flood the board', 'lots of creatures', 'tons of creatures', 'a million creatures'],
@@ -233,7 +239,8 @@ export const tuning = {
       'give opponents': ['hand my opponents', 'hand opponents', 'hand the table', 'dump on my opponents', 'dump on', 'saddle them with', 'saddle my opponents with'],
       steal: ['nick', 'yoink', 'snatch', 'pilfer', 'take control', 'control magic', 'take their', 'swipe their'],
       etb: ['enters the battlefield', 'enter the battlefield', 'enters-the-battlefield', 'enter abilities', 'enter triggers', 'etbs', 'etb triggers', 'when they enter'],
-      blink: ['exile and return', 'exiling and returning', 'bounce and replay', 'flickering', 'flickers'],
+      bounce: ['bounce and replay', 'return to my hand', 'return them to my hand', 'return my creatures to my hand', 'return creatures to my hand', 'back to my hand', 'pick up my creatures', 'replay them'],
+      blink: ['exile and return', 'exiling and returning', 'flickering', 'flickers'],
       mill: ['deck out', 'deck them', 'deck everyone', 'deck people', 'empty library', 'empty their library', 'library is empty', 'mill out', 'milling'],
       'self-mill': ['mill myself', 'fill the yard', 'fill my yard', 'fill my graveyard', 'fill graveyard', 'self mill', 'selfmill', 'stock the graveyard', 'dump cards in my graveyard'],
       '+1/+1 counter': ['plus one counters', '+1 counters', 'p1p1', 'proliferate', 'proliferating'],
@@ -258,7 +265,7 @@ export const tuning = {
       'small sweeper': ['small sweepers', 'small wipes', 'small wipe', 'mini wipes', 'mini sweepers', 'kill small creatures', 'kill x/1s', 'kill tokens'],
       'board wipe': ['wipe the board', 'clear the board', 'keep the board clear', 'sweepers', 'sweeper', 'board wipes', 'wraths', 'mass removal', 'nuke the board'],
       removal: ['kill spells', 'kill everything', 'swords to plowshares', 'spot removal', 'answers', 'kill their stuff', 'destroy their stuff'],
-      counterspell: ['counter their spells', 'counter spells', 'counterspells', 'permission', 'draw go', 'draw-go'],
+      counterspell: ['counter their spells', 'counter spells', 'counter magic', 'countermagic', 'counterspells', 'permission', 'draw go', 'draw-go'],
       'card draw': ['draw cards', 'draw a lot', 'draw lots', 'draw tons', 'card advantage', 'ridiculous amount of cards', 'lots of cards'],
       reanimate: ['bring back', 'reanimator', 'resurrect', 'revive', 'raise the dead', 'return them from the graveyard', 'return from the graveyard'],
       recur: ['cast from the graveyard', 'cast from graveyard', 'play from the graveyard', 'play stuff from it', 'from the graveyard', 'recursion'],
@@ -284,14 +291,18 @@ export const tuning = {
       'clone': ['clone'], 'copy': ['copy', 'copy-spell'], 'reanimat': ['reanimate'], 'graveyard': ['self-mill', 'reanimate'], 'self-mill': ['self-mill'],
       'mill': ['mill'], 'wheel': ['wheel'], 'discard': ['discard', 'discard-matters'], 'madness': ['madness'],
       'group hug': ['group-hug'], 'help everyone': ['group-hug'], 'punish': ['punisher'], 'pillow': ['pillowfort'], 'leave me alone': ['pillowfort'],
-      'tax': ['tax'], 'stax': ['tax', 'symmetrical'], 'goad': ['goad'], 'extra combat': ['extra-combat'], 'counters': ['counters-matter'], '+1/+1': ['counters-matter'],
+      'tax': ['tax'], 'stax': ['tax', 'symmetrical'], 'goad': ['goad'], 'extra combat': ['extra-combat'], 'counters$': ['counters-matter'], '+1/+1': ['counters-matter'],
       'token': ['synergy-token'], 'go wide': ['synergy-token', 'anthem'], 'anthem': ['anthem'], 'lifegain': ['synergy-lifegain', 'lifegain-matters'], 'gain life': ['synergy-lifegain', 'lifegain-matters'],
       'drain': ['life-drain'], 'enchant': ['enchantress', 'synergy-enchantment'], 'artifact': ['synergy-artifact'], 'equipment': ['synergy-equipment'], 'voltron': ['synergy-equipment'],
-      'for value': ['sacrifice-outlet'], 'cash in': ['sacrifice-outlet'], 'cash it': ['sacrifice-outlet'], 'cash them': ['sacrifice-outlet'], 'lots of life': ['synergy-lifegain', 'lifegain-matters'], 'into damage': ['life-drain'], 'graveyard hate': ['graveyard-hate'], 'exile my opponents': ['graveyard-hate'], 'stop their recursion': ['graveyard-hate'], 'exile their graveyard': ['graveyard-hate'], 'their graveyard': ['graveyard-hate'], 'opponents graveyard': ['graveyard-hate'], 'hate their graveyard': ['graveyard-hate'], 'when they die': ['death-trigger'], 'die': ['death-trigger'],
+      'use them for value': ['sacrifice-outlet'], 'use for value': ['sacrifice-outlet'], 'tokens for value': ['sacrifice-outlet'], 'cash in': ['sacrifice-outlet'], 'cash it': ['sacrifice-outlet'], 'cash them': ['sacrifice-outlet'], 'lots of life': ['synergy-lifegain', 'lifegain-matters'], 'into damage': ['life-drain'], 'graveyard hate': ['graveyard-hate'], 'exile my opponents': ['graveyard-hate'], 'stop their recursion': ['graveyard-hate'], 'exile their graveyard': ['graveyard-hate'], 'their graveyard': ['graveyard-hate'], 'opponents graveyard': ['graveyard-hate'], 'hate their graveyard': ['graveyard-hate'], 'when they die': ['death-trigger'], 'die': ['death-trigger'],
       'counter everything': ['counterspell'], 'counter spells': ['counterspell'], 'counter their': ['counterspell'], counterspell: ['counterspell'], 'protect my commander': ['protects-permanent'],
-      'new hand': ['wheel'], unblockable: ['gives-evasion'], evasion: ['gives-evasion'], "can't be blocked": ['gives-evasion'], recur: ['recursion'], 'over and over': ['recursion'], fodder: ['sacrifice-outlet'], 'sac ': ['sacrifice-outlet'], 'bring back': ['reanimate'], 'bring it all back': ['reanimate'], 'fill my graveyard': ['self-mill'],
+      'new hand': ['wheel'], unblockable: ['gives-evasion'], evasion: ['gives-evasion'], "can't be blocked": ['gives-evasion'], recur: ['recursion'], fodder: ['sacrifice-outlet'], 'sac ': ['sacrifice-outlet'], 'bring back': ['reanimate'], 'bring it all back': ['reanimate'], 'fill my graveyard': ['self-mill'],
       'swing out': ['anthem', 'extra-combat'], 'alpha strike': ['anthem', 'extra-combat'], 'attack with everything': ['anthem', 'extra-combat'], pump: ['anthem'], 'ramp into': ['land-ramp'], ramp: ['land-ramp', 'mana-rock'],
-      'everyone draw': ['group-hug'], 'each player draw': ['group-hug'], 'instant': ['cast-trigger'], 'sorcer': ['cast-trigger'], 'spellsling': ['cast-trigger'], 'extra turn': ['extra-turn'],
+      'everyone draw': ['group-hug'], 'everybody draw': ['group-hug'], 'whole table draw': ['group-hug'], 'each player draw': ['group-hug'], 'instant': ['cast-trigger'], 'sorcer': ['cast-trigger'], 'spellsling': ['cast-trigger'], 'extra turn': ['extra-turn'],
+      'cost reduc': ['cost-reducer'], 'reduce the cost': ['cost-reducer'], 'cost less': ['cost-reducer'], 'costs less': ['cost-reducer'],
+      'double counters': ['counter-doubler'], 'double my counters': ['counter-doubler'], 'double the counters': ['counter-doubler'], 'counter doubl': ['counter-doubler'], 'double my +1/+1': ['counter-doubler'], 'double the +1/+1': ['counter-doubler'], 'double +1/+1': ['counter-doubler'], 'move +1/+1': ['counter-movement'], 'move counters': ['counter-movement'],
+      'double damage': ['damage-doubler'], 'double my damage': ['damage-doubler'], 'double the damage': ['damage-doubler'], 'damage doubl': ['damage-doubler'],
+      'power matters': ['power-matters'], 'whenever i draw': ['draw-matters'], 'draw triggers': ['draw-matters'], 'draw matters': ['draw-matters'],
       'chaos': ['coin-flip'], 'coin': ['coin-flip'], 'random': ['coin-flip'], 'vote': ['voting'], 'ping': ['pinger'], 'untap': ['untapper'], 'lure': ['lure'],
     } as Record<string, string[]>,
   },

@@ -6,6 +6,7 @@ import { search, identityQuery } from '../data/cards';
 import type { FetchOpts } from '../data/http';
 import { mechanicQuery } from './spice';
 import { addCardOtags } from '../engine/roles';
+import { bodyQuery } from '../engine/goalBodies';
 
 /**
  * Deck goal: "What do you want this deck to do?" becomes mechanics (e.g.
@@ -16,7 +17,7 @@ import { addCardOtags } from '../engine/roles';
 export function goalQueries(features: string[]): string[] {
   return features
     .filter((f) => !f.startsWith('role:'))
-    .map((f) => (f.startsWith('otag:') ? `otag:${f.slice(5)}` : mechanicQuery(f)))
+    .map((f) => (f.startsWith('otag:') ? `otag:${f.slice(5)}` : f.startsWith('body:') ? bodyQuery(f) : mechanicQuery(f)))
     .filter((q): q is string => !!q)
     .slice(0, tuning.goal.feed.maxMechanics);
 }

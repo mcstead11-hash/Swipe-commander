@@ -8,9 +8,11 @@ import type { Card } from '../data/types';
 import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { logStep } from '../engine/events';
 import { ruleHides } from '../engine/rules';
-import { goalFeatures, goalPlan, goalAvoid, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
+import { loadLearnedOtags } from '../engine/goalGuess';
+import { GoalGuesses, GoalRead } from './GoalHints';
+import { goalFeatures, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
-import { featureLabel, featureLabels, chipLabel, chipKey } from '../engine/score';
+import { featureLabels, chipLabel, chipKey } from '../engine/score';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
@@ -19,6 +21,8 @@ import { longPress } from './hooks';
 import { CONCEPT_RULES, conceptWords } from '../engine/concept';
 import type { DeckConcept } from '../data/types';
 import { wantsTribe, tribeOptions, tribeInGoal, toggleTribe } from '../engine/tribes';
+
+const NONE: string[] = [];
 
 /**
  * Deck direction: a few rounds of "pick 1 of 3" right after choosing the
@@ -42,7 +46,11 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [goalDone, setGoalDone] = useState(fromWheel);
   const [wheelCards, setWheelCards] = useState<'wait' | 'busy' | 'in'>(fromWheel ? 'wait' : 'in'); // its theme's cards, for round 1
   const cmdNames = deck?.commanders || [];
-  const goalFeats = useMemo(() => goalFeatures(goal, poolCards, undefined, cmdNames), [goal, poolCards, cmdNames.join('|')]);
+  const [goalOff, setGoalOff] = useState<Set<string>>(new Set(deck?.directionDraft?.goalOff));
+  const [learned, setLearned] = useState(0); // Scryfall tags the goal box learned (Did you mean?) finished loading
+  useEffect(() => { void loadLearnedOtags().then((more) => { if (more) setLearned((n) => n + 1); }, () => undefined); }, []);
+  const goalSeen = useMemo(() => goalVision(goal, poolCards, cmdNames), [goal, poolCards, cmdNames.join('|'), learned]);
+  const goalFeats = useMemo(() => goalSeen.goalFeatures.filter((f) => !goalOff.has(chipKey(f))), [goalSeen, goalOff]);
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
   const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
@@ -95,11 +103,11 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   useEffect(() => {
     if (!restored || !deck) return;
     updateDeck({ directionDraft: {
-      goal, goalDone, log: log.map((r) => ({ shown: r.shown.map((c) => c.name), picks: r.picks.map((c) => c.name) })),
+      goal, goalOff: goalOff.size ? [...goalOff] : undefined, goalDone, log: log.map((r) => ({ shown: r.shown.map((c) => c.name), picks: r.picks.map((c) => c.name) })),
       options: options.map((o) => o.name), shown: [...shown], perfect: [...perfect], addPicks: [...addPicks], addOff: [...addOff], deckOnly: [...deckOnly], done,
     } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored, goal, goalDone, log, options, perfect, addPicks, addOff, deckOnly, done]);
+  }, [restored, goal, goalOff, goalDone, log, options, perfect, addPicks, addOff, deckOnly, done]);
 
   // The next round, worked out ahead from this round's current picks so its pictures load while you choose.
   // Used only when nothing it depends on changed by the time you tap Next.
@@ -219,8 +227,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   };
   const finish = async () => {
     const on = themeOpts.filter(isOn);
-    const off = new Set(themeOpts.filter((o) => !isOn(o)).flatMap((o) => o.features));
-    const gv = goalVision(goal, poolCards, deck?.commanders);
+    const off = new Set([...themeOpts.filter((o) => !isOn(o)).flatMap((o) => o.features), ...goalSeen.goalFeatures.filter((f) => goalOff.has(chipKey(f)))]);
+    const gv = goalSeen;
     updateDeck({ directionDraft: undefined, vision: { picks: steerPicks.map((p) => p.name), features: on.flatMap((o) => o.features), perfect: [...perfect], starred: on.filter(isStar).flatMap((o) => o.features),
       ...gv, goalFeatures: gv.goalFeatures.filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
@@ -271,6 +279,9 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         )}
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
+        <GoalRead features={goalSeen.goalFeatures} light={goalSeen.goalLight ?? NONE} off={goalOff} onToggle={(k) => setGoalOff((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n; })} />
+        {goalSeen.goalAvoid && <div className="muted small">Not: {featureLabels(goalSeen.goalAvoid, 4).join(', ')}</div>}
+        <GoalGuesses goal={goal} commanders={deck.commanders} onTake={setGoal} />
         <div className="chips goal-chips">
           {(() => {
             const on = (c: string) => chipInGoal(goal, c, chipAliases(c));
@@ -282,21 +293,10 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           })()}
         </div>
         <TribePicker goal={goal} onChange={setGoal} commanders={commanders} />
-        {goalFeats.length > 0 && (() => {
-          const plan = goalPlan(goal, deck.commanders);
-          const no = goalAvoid(goal, deck.commanders);
-          const not = no.length ? <div className="muted small">Not: {featureLabels(no, 4).join(', ')}</div> : null;
-          const eng = [...new Set(plan.filter((x) => x.role === 'engine').map((x) => featureLabel(x.features[0])))];
-          const fin = [...new Set(plan.filter((x) => x.role === 'finisher').map((x) => featureLabel(x.features[0])))];
-          return <>{plan.length > 1 && fin.length
-            ? <div className="muted small">Engine: {eng.join(', ') || '—'} · Finish: {fin.join(', ')}</div>
-            : <div className="muted small">Looking for: {featureLabels(goalFeats, 6).join(', ')}</div>}{not}</>;
-        })()}
         <button className="btn wide goal-next" disabled={goalLoading} onClick={async () => {
           setGoalLoading(true);
           setGoalProgress(0);
-          const feats = goalFeatures(goal, poolCards, undefined, deck.commanders);
-          if (feats.length) await loadGoalCards(feats, (p) => setGoalProgress((x) => Math.max(x, p))).catch(() => {});
+          if (goalFeats.length) await loadGoalCards(goalFeats, (p) => setGoalProgress((x) => Math.max(x, p))).catch(() => {});
           setGoalLoading(false);
           setGoalDone(true);
         }}>{goalLoading ? 'Finding cards for your goal…' : 'Next'}
@@ -505,10 +505,13 @@ export function ThemeChips({ items, onToggle, onStar }: {
   );
 }
 
+
+
 function GoalEditor() {
   const deck = useDeck();
   const { updateDeck, poolCards, loadGoalCards } = useStore();
   const [text, setText] = useState(deck?.vision?.goal || '');
+  useEffect(() => { void loadLearnedOtags().catch(() => undefined); }, []);
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck?.commanders]);
   if (!deck) return null;
   const save = (next = text) => {
@@ -524,6 +527,7 @@ function GoalEditor() {
     <div className="field">
       <label className="field-label" htmlFor="goal-edit">Goal</label>
       <input id="goal-edit" className="input" value={text} placeholder="e.g. Steal opponents' stuff" onChange={(e) => setText(e.target.value)} onBlur={() => save()} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+      <GoalGuesses goal={text} commanders={deck.commanders} onTake={(g) => { setText(g); save(g); }} />
       <TribePicker goal={text} onChange={(g) => { setText(g); save(g); }} commanders={commanders} compact />
     </div>
   );
