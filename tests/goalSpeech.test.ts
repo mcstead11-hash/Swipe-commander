@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { goalFeatures, goalVision, phraseRead } from '../src/engine/goal';
+import { card } from './fixtures';
 import { chipLabel } from '../src/engine/score';
 
 // Ways of talking the word lists used to read piece by piece, and get wrong (pressure test, 2026-12-26).
@@ -19,7 +20,7 @@ describe('goals in plain speech', () => {
   });
   it('the table is not always being helped', () => {
     has('make the whole table bleed', ['theme:drain'], ['theme:group-hug']);
-    has('pump spells so everyone gets it', ['otag:anthem'], ['theme:group-hug']);
+    has('pump spells so everyone gets it', ['text:target creature gets'], ['theme:group-hug']);
     has('help the whole table draw', ['otag:group-hug']);
     has('force everybody to draw and make it hurt', ['otag:group-hug', 'otag:punisher'], ['role:draw']);
   });
@@ -47,6 +48,14 @@ describe('goals in plain speech', () => {
     has('punish nonbasic lands', ['text:nonbasic land'], ['theme:landfall', 'theme:lands']);
     has('a big snake army', ['theme:tokens'], ['theme:big', 'body:big']);
     has('big dumb dinosaurs', ['body:big'], ['theme:big']);
+  });
+  it('found on live cards: hits, pump spells, casting again, and ordinary words that are also types', () => {
+    has('draw me cards when they hit', ['theme:attack', 'text:combat damage to a player']);
+    has('cheap cantrips and pump spells', ['otag:cantrip', 'text:target creature gets'], ['otag:anthem']);
+    has('cast them again out of the graveyard', ['theme:flashback'], ['otag:reanimate']);
+    const pool = [card('A Doctor', { typeLine: 'Legendary Creature \u2014 Time Lord Doctor' }), card('Urza Land', { typeLine: 'Land \u2014 Urza\u2019s Mine' })];
+    expect(goalFeatures('get paid every time, make it all mine', pool)).not.toEqual(expect.arrayContaining(['sub:time']));
+    expect(goalFeatures('a deck of doctors', pool)).toContain('sub:doctor');
   });
   it('making a lot of something is tokens', () => {
     for (const g of ['keep making more zombies', 'make a pile of little goblins', 'make a bunch of attackers']) has(g, ['theme:tokens']);

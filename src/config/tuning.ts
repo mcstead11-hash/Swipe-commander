@@ -204,7 +204,8 @@ export const tuning = {
       party: ['theme:party'], devotion: ['theme:devotion'], domain: ['theme:domain'], 'basic land types': ['theme:domain'], snow: ['theme:snow'],
       kicker: ['theme:kicker'], kicked: ['theme:kicker'], werewol: ['theme:werewolves'], 'day and night': ['theme:werewolves'], daybound: ['theme:werewolves'],
       flashback: ['theme:flashback'], 'from my graveyard': ['theme:flashback', 'theme:graveyard'], untap: ['theme:untap'], 'tap my': ['theme:untap'], 'commander tap': ['theme:untap'], 'tap creatures': ['theme:untap'], 'tap abilit': ['theme:untap'], dice: ['theme:chaos'], 'd20': ['theme:chaos'], 'exile stuff': ['theme:exile-cast'], walls: ['theme:toughness'], 'tap and untap': ['theme:untap'],
-      flash: ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'], 'top of my deck': ['theme:topdeck'], 'top of the deck': ['theme:topdeck'], topdeck: ['theme:topdeck'],
+      hitsaplayer: ['theme:attack', 'text:combat damage to a player'], // "when they hit", from REWRITES
+      'flash$': ['theme:flash'], 'opponents\' turn': ['theme:flash'], 'hand size': ['theme:big-hand'], 'big hand': ['theme:big-hand'], 'top of my library': ['theme:topdeck'], 'top of library': ['theme:topdeck'], 'top of my deck': ['theme:topdeck'], 'top of the deck': ['theme:topdeck'], topdeck: ['theme:topdeck'],
       'exile matters': ['theme:exile-matters'], multicolor: ['theme:multicolor'], 'gold cards': ['theme:multicolor'], colorless: ['theme:colorless'], eldrazi: ['theme:colorless'],
       exalted: ['theme:lone-attacker'], 'attack alone': ['theme:lone-attacker'], experience: ['theme:experience'], 'lands matter': ['theme:lands'], 'extra lands': ['theme:lands'],
       tribal: ['theme:tribal'], 'creature type': ['theme:tribal'], 'death trigger': ['theme:aristocrats'], 'when creatures die': ['theme:aristocrats'],
@@ -654,8 +655,9 @@ export const tuning = {
     goalRelaxAt: 2.5, // net skip pull on a goal mechanic that halves its goal boost (keep skipping goal cards and the goal backs off)...
     goalRelaxFloor: 0.25, // ...down to this share of the boost
     // Goal turns: swipes pull toward one part of a goal, so the others could vanish before you ever saw them. A part of the
-    // goal unseen for `after` swipes gets one of every `every` cards. Each no it has had beyond its yeses makes it wait longer.
-    goalTurn: { every: 3, after: 6 },
+    // goal unseen for `after` swipes (`leadAfter` for the first thing asked for) gets one of every `every` cards. Each no it
+    // has had beyond its yeses makes it wait longer.
+    goalTurn: { every: 2, after: 6, leadAfter: 3 },
     sideEvery: 4, // every Nth card comes from your strongest off-goal theme (0 = off)...
     sideMinAccepts: 1, // ...once you've picked this many of its cards recently
     sideMinIdf: 0.3, // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")

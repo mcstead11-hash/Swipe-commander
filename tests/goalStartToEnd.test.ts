@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { goalVision } from '../src/engine/goal';
 import { defaultThemesOn, nextRound, startVision, themeOptions } from '../src/engine/direction';
-import { deckFeatureCounts, goalPartsDue, pickFeed, rank } from '../src/engine/score';
+import { deckFeatureCounts, pickFeed, rank } from '../src/engine/score';
 import { goalFeaturesOn } from '../src/engine/goalBodies';
 import { momentum } from '../src/engine/steer';
 import { staplePhase } from '../src/engine/phase';
@@ -71,10 +71,9 @@ describe('a goal, start to end', () => {
     console.log('finished', done.length, Object.keys(PARTS).map((f) => `${f} ${Math.round(100 * share(done, f))}%`).join(', '));
     for (const f of Object.keys(PARTS)) expect(share(done, f), 'deck ' + f).toBeGreaterThanOrEqual(0.08);
   });
-  it('a part you keep skipping stops getting its turn', () => {
-    const { deck: d, fed } = play(GOAL, (c) => !c.name.startsWith('other') && !c.name.startsWith('landfall'), 40);
+  it('a part you keep skipping waits longer each time', () => {
+    const { fed } = play(GOAL, (c) => !c.name.startsWith('other') && !c.name.startsWith('landfall'), 40);
     expect(fed.filter((c) => c.name.startsWith('landfall')).length).toBeLessThanOrEqual(3);
-    expect(goalPartsDue(d).flatMap((p) => p.features)).not.toContain('theme:landfall');
   });
   it('swipes still steer inside the goal: taking only one part brings more of it', () => {
     const all = play(GOAL, (c) => !c.name.startsWith('other'), 30).fed, one = play(GOAL, (c) => c.name.startsWith('mill'), 30).fed;

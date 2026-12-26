@@ -769,11 +769,12 @@ export function goalParts(deck: Deck): GoalPart[] {
 }
 export const inPart = (c: Card, p: GoalPart) => goalFeaturesOn(c, p.features).some((f) => p.features.includes(f));
 
-/** Parts of the goal the feed has left unseen too long (tuning.steering.goalTurn), longest first. */
+/** Parts of the goal the feed has left unseen too long (tuning.steering.goalTurn), most overdue first. The first part asked for comes up sooner. */
 export function goalPartsDue(deck: Deck): GoalPart[] {
-  const parts = goalParts(deck);
+  const parts = goalParts(deck), G = tuning.steering.goalTurn;
   if (parts.length < 2) return [];
-  return parts.filter((p) => p.ago >= tuning.steering.goalTurn.after * (1 + Math.max(0, p.net))).sort((a, b) => b.ago - a.ago);
+  return parts.map((p, i) => ({ p, late: p.ago / ((i ? G.after : G.leadAfter) * (1 + Math.max(0, p.net))) }))
+    .filter((x) => x.late >= 1).sort((a, b) => b.late - a.late).map((x) => x.p);
 }
 
 /**

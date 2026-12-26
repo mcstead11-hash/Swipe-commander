@@ -76,9 +76,12 @@ export const REWRITES: [RegExp, string][] = [
   // Making things cost more, slowing the table.
   [/\bcosts? (?:them |everyone |my opponents |opponents )?(?:way |a lot |much )?more\b/g, 'stax'],
   [new RegExp(`\\bslow(?:s|ing)? (?:down ${EVERYONE}|${EVERYONE}(?: way)? down)`, 'g'), 'stax'],
+  // Spells that go on one creature, and spells cast again from the graveyard. The words are how the cards say it.
+  [/\bpump spells?\b/g, '"target creature gets"'],
+  [/\b(?:cast|recast|casting|play|flash) (?:them|it|those|(?:my )?(?:instants?|sorcer(?:y|ies)|spells?)(?: and (?:instants?|sorcer(?:y|ies)))?) (?:all )?(?:again |back )?(?:out of|from) (?:my |the )?(?:graveyard|yard|bin)\b/g, 'flashback'],
   // Combat.
   [/\b(?:hit|hits|strike|strikes|swing|swings) twice\b/g, 'double strike'],
-  [/\b(?:when|whenever|every time|each time) (?:they|it|one|my [a-z]+) (?:hits?|connects?)\b(?! the (?:table|board|battlefield|graveyard))/g, 'attack'],
+  [/\b(?:when|whenever|every time|each time) (?:they|it|one|my [a-z]+) (?:hits?|connects?)\b(?! (?:the (?:table|board|battlefield|graveyard)|play)\b)/g, 'hitsaplayer'],
   [/\b(?:sneaky|(?:sneak|slip|squeeze|get|slide)(?:s|ing)? (?:through|past|by))\b/g, 'evasion'],
   [/\b(?:(?:big|huge|fat|thick|giant) )?butts?\b/g, 'toughness'],
   [/\b(?:gets?|getting|grows?|growing) (?:bigger|larger|huge)\b/g, '+1/+1 counter'],
@@ -89,5 +92,7 @@ export const REWRITES: [RegExp, string][] = [
   [/\bface[- ]up\b/g, 'face down'], // turned face up, so played face down
   [/\buntap(?:s|ping)? (?:all )?(?:of )?(?:my |the )?lands\b/g, 'untap'],
 ];
+/** Words on type lines that are nearly always just words in a goal ("every time", "make it mine"). */
+export const NOT_TYPES = new Set(['time', 'lord', 'mine', 'tower', 'plant', 'power-plant', 'case', 'role', 'town']);
 /** "power 2 or less": card text says it just like that. */
 export const POWER_TEXT = /\bpower (?:of )?(\d) (?:or|and) (less|lower|under|smaller|more|greater|higher|up)\b/g;
