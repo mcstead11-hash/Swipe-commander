@@ -161,7 +161,7 @@ export const tuning = {
     bodies: { bigMv: 6, discountMv: 5 },
     // Words the goal can't read are looked up as Scryfall otags (engine/goalGuess.ts): at most this many lookups per pause
     // in typing, and a tag needs this many Commander cards to be offered.
-    guess: { waitMs: 900, lookups: 8, minCards: 8, maxTextCards: 1500, shown: 3, keepDays: 30 }, // maxTextCards: a word on more cards than this says nothing about a deck
+    guess: { waitMs: 900, lookups: 8, minCards: 8, maxTextCards: 1500, perWord: 2, shown: 3, keepDays: 30 }, // maxTextCards: a word on more cards than this says nothing about a deck
     // Quick chips: real Commander archetypes. Each inserts its label into the goal text, which goal.otags/keywords map to mechanics
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
     chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',
@@ -284,6 +284,7 @@ export const tuning = {
     otags: {
       // "give ... opponents" is read in engine/goal.ts (shapedStep): "give my creatures flying" isn't donate.
       'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
+      'cheaper than': ['cheaper-than-mv'], 'less than their mana value': ['cheaper-than-mv'], 'less than its mana value': ['cheaper-than-mv'], 'alternate cost': ['cheaper-than-mv'], 'alternative cost': ['cheaper-than-mv'], 'alternate casting': ['cheaper-than-mv'], 'free spell': ['potentially-free'], 'spells for free': ['potentially-free'], 'free casting': ['potentially-free'],
       'steal': ['theft', 'threaten'], 'theft': ['theft'], 'borrow': ['threaten'], 'take their': ['theft', 'threaten'],
       'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death': ['death-trigger'],
       'landfall': ['landfall', 'lands-matter'], 'lands': ['lands-matter', 'extra-land'], 'extra land': ['extra-land'],

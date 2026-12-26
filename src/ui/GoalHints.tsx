@@ -18,10 +18,10 @@ export function GoalRead({ features, light, off, onToggle }: { features: string[
   if (!items.length) return null;
   return (
     <div className="goal-read" aria-live="polite">
-      <span className="field-label">Looking for <span className="muted small">· tap to turn off</span></span>
+      <span className="field-label">Looking For <span className="muted small">· tap to turn off</span></span>
       <div className="chips theme-chips">
         {items.map((x) => (
-          <span key={x.key} className={'chip small theme-chip ' + (off.has(x.key) ? 'off' : 'on')}>
+          <span key={x.key} className={'chip theme-chip ' + (off.has(x.key) ? 'off' : 'on')}>
             <button aria-pressed={!off.has(x.key)} onClick={() => onToggle(x.key)}>{x.label}{x.light && <span className="chip-count">a little</span>}</button>
           </span>
         ))}

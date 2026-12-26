@@ -6,7 +6,7 @@ import { search, identityQuery } from '../data/cards';
 import type { FetchOpts } from '../data/http';
 import { mechanicQuery } from './spice';
 import { addCardOtags } from '../engine/roles';
-import { bodyQuery, textQuery } from '../engine/goalBodies';
+import { bodyQuery, CHEAPER, textQuery } from '../engine/goalBodies';
 
 /**
  * Deck goal: "What do you want this deck to do?" becomes mechanics (e.g.
@@ -34,7 +34,7 @@ export async function gather(ctx: SourceContext, onStep?: (done: number, total: 
     return cards;
   }));
   qs.forEach((q, i) => {
-    const tag = /^otag:([a-z0-9-]+)$/.exec(q)?.[1];
+    const tag = /^otag:([a-z0-9-]+)$/.exec(q)?.[1] ?? (q === bodyQuery('body:discount') ? CHEAPER : undefined);
     for (const c of found[i]) {
       if (tag) addCardOtags(c.name, [tag]); // found by an otag search, so it has that otag
       if (!out.has(c.name)) out.set(c.name, { name: c.name, signals: {}, reasons: [] });

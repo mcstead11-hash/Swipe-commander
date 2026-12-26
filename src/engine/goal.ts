@@ -38,15 +38,36 @@ function phraseRe(p: string): RegExp {
   return re;
 }
 
+/** Every Scryfall card tag by name (public/otags.json, made when the site is built). Empty until loaded, and in tests. */
+let allTags = new Set<string>();
+export function setAllOtags(tags: string[]): void { allTags = new Set(tags); }
+export const allOtags = () => allTags;
+/** Tags the text names outright: "attack triggers" -> attack-trigger, "aikido" -> aikido. One-word tags only when no list knows the word. */
+function namedOtags(t: string, read: [number, number][]): { tag: string; from: number; to: number }[] {
+  if (!allTags.size) return [];
+  const ws = [...t.matchAll(/[a-z0-9]+/g)].filter((m) => !m[0].startsWith(CMDR)).map((m) => ({ w: m[0], from: m.index!, to: m.index! + m[0].length }));
+  const out: { tag: string; from: number; to: number }[] = [];
+  for (let i = 0; i < ws.length; i++) {
+    for (let n = Math.min(5, ws.length - i); n > 0; n--) {
+      const part = ws.slice(i, i + n), from = part[0].from, to = part[n - 1].to;
+      if (/[^a-z0-9 -]/.test(t.slice(from, to)) || part.every((x) => FILLER.has(x.w))) continue;
+      if (n === 1 && (part[0].w.length < 5 || singulars(part[0].w).some((w) => TRIBES.has(w)) || read.some(([a, b]) => a < to && b > from))) continue;
+      const head = part.slice(0, -1).map((x) => x.w);
+      const tag = singulars(part[n - 1].w).map((w) => [...head, w].join('-')).find((x) => allTags.has(x));
+      if (tag) { out.push({ tag, from, to }); i += n - 1; break; }
+    }
+  }
+  return out;
+}
+
 const QUOTED = /"\s*([a-z][a-z' -]{2,39})"/g;
 /** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. `read` collects the matched stretches of it. */
-function phraseFeatures(t: string, read?: [number, number][]): string[] {
+function phraseFeatures(t: string, read: [number, number][] = []): string[] {
   const starts = (p: string) => {
     const re = phraseRe(p);
     let any = false;
     for (let m = re.exec(t); m; m = re.exec(t)) {
       any = true;
-      if (!read) break;
       read.push([m.index + m[1].length, m.index + m[0].length]);
     }
     return any;
@@ -61,8 +82,9 @@ function phraseFeatures(t: string, read?: [number, number][]): string[] {
   for (const m of t.matchAll(QUOTED)) {
     if (m[1].includes(CMDR) || phraseFeatures(m[1]).length) continue;
     hit('text:' + m[1].trim(), m[1].length);
-    read?.push([m.index, m.index + m[0].length]);
+    read.push([m.index, m.index + m[0].length]);
   }
+  for (const x of namedOtags(t, read)) { hit('otag:' + x.tag, x.to - x.from); read.push([x.from, x.to]); }
   // Paying life isn't gaining it.
   if (/\bpay\w* (?:my |own |some |all my )*life\b/.test(t) && !/gain|lifelink/.test(t)) found.delete('theme:lifegain');
   // "big creatures" is about creatures, not X spells.
@@ -308,7 +330,9 @@ function cheapLead(p: string, read: [number, number][]): string[] {
   const big = BIG.test(p);
   if (!big && /^(?:cheaply|for (?:free|nothing)|without paying)$/.test(m[0])) return []; // "cheaply kill them"; free is Cheat Into Play already
   read.push([m.index, m.index + m[0].length]);
-  return big ? ['body:discount', 'otag:cost-reducer', 'theme:cheat', 'body:big'] : ['otag:cost-reducer'];
+  // "Big creatures for cheap" is about what those creatures cost. Cards that make other spells cheaper only when it says so.
+  const reduce = /reduc|cut|lower|discount|costs? .*less/.test(m[0]);
+  return big ? ['body:discount', 'body:big', ...(reduce ? ['otag:cost-reducer'] : []), 'theme:cheat'] : ['otag:cost-reducer'];
 }
 
 const TRIBES = new Set(TRIBE_TYPES);
@@ -430,7 +454,7 @@ export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead, 
   phraseFeatures(read.rest ?? normalizeGoal(text, commanders)).filter((f) => !avoid.has(f) && !light.has(f)).forEach(add);
   read.light.forEach(add);
   // Creature types: "elves" -> sub:elf, "zombies" -> sub:zombie, when cards with that type exist
-  const subs = new Set(pool.flatMap((c) => (c.typeLine.split(' — ')[1] || '').toLowerCase().split(/\s+/).filter(Boolean)));
+  const subs = new Set(pool.flatMap((c) => c.typeLine.split(' // ').flatMap((face) => (face.split(' — ')[1] || '').toLowerCase().split(/\s+/)).filter(Boolean))); // face by face, or a two-faced card makes "creature" a type
   for (const w of read.tribes) if (!pool.length || subs.has(w)) add('sub:' + w);
   for (const raw of t.split(/[^a-z-]+/)) {
     for (const w of singulars(raw)) if (w.length > 2 && subs.has(w)) add('sub:' + w);

@@ -26,6 +26,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Scryfall's list of card tags, for the goal box
+        continue-on-error: true
+        run: node tools/otags/fetch.mjs
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
       - run: npm run build
         env:
           SITE_URL: ${{ vars.SITE_URL }}

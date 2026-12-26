@@ -8,7 +8,7 @@ import type { Card } from '../data/types';
 import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { logStep } from '../engine/events';
 import { ruleHides } from '../engine/rules';
-import { loadLearnedOtags } from '../engine/goalGuess';
+import { loadAllOtags, loadLearnedOtags } from '../engine/goalGuess';
 import { GoalGuesses, GoalRead } from './GoalHints';
 import { goalFeatures, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
@@ -48,7 +48,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const cmdNames = deck?.commanders || [];
   const [goalOff, setGoalOff] = useState<Set<string>>(new Set(deck?.directionDraft?.goalOff));
   const [learned, setLearned] = useState(0); // Scryfall tags the goal box learned (Did you mean?) finished loading
-  useEffect(() => { void loadLearnedOtags().then((more) => { if (more) setLearned((n) => n + 1); }, () => undefined); }, []);
+  useEffect(() => { for (const load of [loadLearnedOtags, loadAllOtags]) void load().then((more) => { if (more) setLearned((n) => n + 1); }, () => undefined); }, []);
   const goalSeen = useMemo(() => goalVision(goal, poolCards, cmdNames), [goal, poolCards, cmdNames.join('|'), learned]);
   const goalFeats = useMemo(() => goalSeen.goalFeatures.filter((f) => !goalOff.has(chipKey(f))), [goalSeen, goalOff]);
   const [hits, setHits] = useState<string[]>([]);
@@ -263,7 +263,23 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }
 
   if (!goalDone) {
-    const toggleChip = (c: string) => setGoal(toggleGoalChip(goal, c, chipAliases(c)));
+    const inGoal = (c: string) => chipInGoal(goal, c, chipAliases(c));
+    const keysOf = (c: string) => [...new Set(goalFeatures(c).map(chipKey))];
+    const seen = new Set(goalSeen.goalFeatures.map(chipKey));
+    // An idea goes into the goal and moves up to Looking For.
+    const addIdea = (c: string) => {
+      const ks = keysOf(c);
+      setGoalOff((s) => new Set([...s].filter((k) => !ks.includes(k))));
+      setGoal(toggleGoalChip(goal, c, chipAliases(c)));
+    };
+    // Tapping off a theme that came from one idea chip takes it back out of the goal; anything else is switched off.
+    const toggleRead = (k: string) => {
+      const idea = goalOff.has(k) ? undefined : rankedChips.find((c) => inGoal(c) && keysOf(c)[0] === k);
+      if (idea) return setGoal(toggleGoalChip(goal, idea, chipAliases(idea)));
+      setGoalOff((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n; });
+    };
+    const ideas = rankedChips.filter((c) => !inGoal(c) && !seen.has(keysOf(c)[0]));
+    const shownIdeas = moreChips ? ideas : ideas.slice(0, tuning.goal.chipsShown);
     return (
       <div className="pad direction goal-step">
         <div className="subhead">
@@ -279,18 +295,13 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         )}
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
-        <GoalRead features={goalSeen.goalFeatures} light={goalSeen.goalLight ?? NONE} off={goalOff} onToggle={(k) => setGoalOff((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n; })} />
+        <GoalRead features={goalSeen.goalFeatures} light={goalSeen.goalLight ?? NONE} off={goalOff} onToggle={toggleRead} />
         {goalSeen.goalAvoid && <div className="muted small">Not: {featureLabels(goalSeen.goalAvoid, 4).join(', ')}</div>}
         <GoalGuesses goal={goal} commanders={deck.commanders} onTake={setGoal} />
+        {shownIdeas.length > 0 && <div className="field-label goal-ideas">{goalSeen.goalFeatures.length ? 'Add More' : 'Ideas'}</div>}
         <div className="chips goal-chips">
-          {(() => {
-            const on = (c: string) => chipInGoal(goal, c, chipAliases(c));
-            const shown = moreChips ? rankedChips : rankedChips.filter((c, i) => i < tuning.goal.chipsShown || on(c));
-            return <>
-              {shown.map((c) => <button key={c} className={'chip' + (on(c) ? ' on' : '')} onClick={() => toggleChip(c)}>{c}</button>)}
-              {rankedChips.length > shown.length && <button className="chip more" onClick={() => setMoreChips(true)}>More…</button>}
-            </>;
-          })()}
+          {shownIdeas.map((c) => <button key={c} className="chip" onClick={() => addIdea(c)}><span className="plus" aria-hidden>+</span>{c}</button>)}
+          {ideas.length > shownIdeas.length && <button className="chip more" onClick={() => setMoreChips(true)}>More…</button>}
         </div>
         <TribePicker goal={goal} onChange={setGoal} commanders={commanders} />
         <button className="btn wide goal-next" disabled={goalLoading} onClick={async () => {
@@ -511,7 +522,7 @@ function GoalEditor() {
   const deck = useDeck();
   const { updateDeck, poolCards, loadGoalCards } = useStore();
   const [text, setText] = useState(deck?.vision?.goal || '');
-  useEffect(() => { void loadLearnedOtags().catch(() => undefined); }, []);
+  useEffect(() => { void loadLearnedOtags().catch(() => undefined); void loadAllOtags(); }, []);
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck?.commanders]);
   if (!deck) return null;
   const save = (next = text) => {

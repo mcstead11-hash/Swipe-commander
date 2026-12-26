@@ -1,14 +1,18 @@
 import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { featuresOf } from './roles';
+import { featuresOf, otagsOf } from './roles';
 
 /**
  * Goal mechanics about a card's size rather than its rules text: "high mana value creatures", and big creatures
  * that can come down for less than they cost. No theme or Scryfall tag covers these, so they're read off the card.
- * They only matter while the goal asks for them, and read as Big Creatures wherever a theme name shows.
+ * They only matter while the goal asks for them. Playing one for less leans on Scryfall's cheaper-than-mv tag (morph,
+ * warp, evoke, "costs X less"...): what the card itself costs, not cards that make other spells cheaper.
  */
 /** The card pays less than its printed cost: "costs {X} less", an alternative cost, or a keyword that does it. */
 const LESS = /\bthis spell costs [^.\n]*less to cast|rather than pay this spell's mana cost|\bwithout paying this spell's mana cost/i;
+/** Tagged cheaper-than-mv for something other than playing the creature. */
+const NOT_PLAYED = ['cycling', 'channel', 'bloodrush', 'reinforce'];
+export const CHEAPER = 'cheaper-than-mv';
 const LESS_KEYWORDS = ['evoke', 'affinity', 'convoke', 'emerge', 'delve', 'improvise', 'dash', 'blitz', 'undaunted', 'surge', 'prowl', 'spectacle', 'offering', 'prototype'];
 
 export function bodyFeatures(c: Card): string[] {
@@ -16,7 +20,8 @@ export function bodyFeatures(c: Card): string[] {
   if (c.isLand || !/\bCreature\b/.test(c.typeLine.split(' // ')[0])) return [];
   const out: string[] = [];
   if (c.mv >= B.bigMv) out.push('body:big');
-  if (c.mv >= B.discountMv && (LESS.test(c.oracle) || c.keywords.some((k) => LESS_KEYWORDS.some((l) => k.toLowerCase().startsWith(l))))) out.push('body:discount');
+  const cheaper = () => otagsOf(c).includes(CHEAPER) && !c.keywords.some((k) => NOT_PLAYED.some((x) => k.toLowerCase().endsWith(x)));
+  if (c.mv >= B.discountMv && (LESS.test(c.oracle) || c.keywords.some((k) => LESS_KEYWORDS.some((l) => k.toLowerCase().startsWith(l))) || cheaper())) out.push('body:discount');
   return out;
 }
 
@@ -24,7 +29,7 @@ export function bodyFeatures(c: Card): string[] {
 export function bodyQuery(f: string): string | null {
   const B = tuning.goal.bodies;
   if (f === 'body:big') return `(t:creature mv>=${B.bigMv})`;
-  if (f === 'body:discount') return `(t:creature mv>=${B.discountMv} ((o:"this spell costs" o:"less to cast") or o:"rather than pay this spell's mana cost" or ${LESS_KEYWORDS.slice(0, 8).map((k) => `keyword:${k}`).join(' or ')}))`;
+  if (f === 'body:discount') return `(t:creature mv>=${B.discountMv} otag:${CHEAPER} ${[...NOT_PLAYED, 'typecycling', 'landcycling'].map((k) => `-keyword:${k}`).join(' ')})`;
   return null;
 }
 

@@ -290,7 +290,7 @@ export function cleanVision(v: DeckVision): DeckVision {
   return { ...v, features, starred, offThemes, goalFeatures };
 }
 /** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
-export const isChipFeature = (f: string) => f.startsWith('sub:') || f.startsWith('text:') || !!themeOfFeature(f);
+export const isChipFeature = (f: string) => f.startsWith('sub:') || f.startsWith('text:') || f.startsWith('body:') || !!themeOfFeature(f);
 
 const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);
 /** Mechanics that can stand for a deck direction (otags, themes, cared-about tribes, non-evergreen keywords). */

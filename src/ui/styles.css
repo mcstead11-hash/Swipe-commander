@@ -440,7 +440,12 @@ select.input { appearance: none; }
 .direction-q { font-size: 19px; line-height: 1.25; margin: 6px 0 4px; text-align: center; }
 .direction .direction-q { text-align: left; margin-top: 12px; }
 .goal-chips { margin: 12px 0; }
-.goal-read .chip.on { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); font-weight: 500; }
+.goal-read .chip.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.goal-read .chip.on button::before { content: '✓'; margin-right: 6px; font-weight: 700; }
+.goal-read .chip.off { background: transparent; color: var(--muted); border: 1px dashed rgba(255,255,255,.25); text-decoration: line-through; opacity: 1; }
+.goal-chips .chip .plus { margin-right: 6px; opacity: .55; }
+.goal-ideas { margin-top: 18px; }
+.goal-ideas + .goal-chips { margin-top: 6px; }
 .goal-read .chip button { margin: 0; opacity: 1; }
 .goal-read + .muted { margin-top: 8px; }
 .goal-read, .goal-guess { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; }
