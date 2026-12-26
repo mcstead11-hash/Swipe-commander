@@ -5,7 +5,7 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
+import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, startVision, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { logStep } from '../engine/events';
 import { ruleHides } from '../engine/rules';
 import { loadAllOtags, loadLearnedOtags } from '../engine/goalGuess';
@@ -226,11 +226,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
-    const on = themeOpts.filter(isOn);
-    const off = new Set([...themeOpts.filter((o) => !isOn(o)).flatMap((o) => o.features), ...goalSeen.goalFeatures.filter((f) => goalOff.has(chipKey(f)))]);
-    const gv = goalSeen;
-    updateDeck({ directionDraft: undefined, vision: { picks: steerPicks.map((p) => p.name), features: on.flatMap((o) => o.features), perfect: [...perfect], starred: on.filter(isStar).flatMap((o) => o.features),
-      ...gv, goalFeatures: gv.goalFeatures.filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
+    const vision = startVision(goalSeen, themeOpts, isOn, steerPicks, { perfect: [...perfect], goalOff: goalSeen.goalFeatures.filter((f) => goalOff.has(chipKey(f))), asked: (o) => themeToggle.get(o.key) === true });
+    updateDeck({ directionDraft: undefined, vision: { ...vision,
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
     for (const p of steerPicks) if (adds.has(p.name)) await addCard(p.name, 'search');
     for (const p of picks) if (deckOnly.has(p.name)) await addCard(p.name, 'search', 'main', { quiet: true });

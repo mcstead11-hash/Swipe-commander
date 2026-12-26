@@ -5,7 +5,7 @@ import { themesOf, isBroadTheme, themeOfFeature } from './themes';
 import { cardStamp } from './roles';
 import { isWinTheme } from '../config/gamePlan';
 import { REAL_WORDS } from '../config/realWords';
-import { ABILITY_WORD, FILLER, GOAL_KEYWORDS, LIGHT, LIGHT_LEAD, LIGHT_START } from '../config/goalWords';
+import { ABILITY_WORD, FILLER, GOAL_KEYWORDS, LIGHT, LIGHT_LEAD, LIGHT_START, NOT_TYPES, POWER_TEXT, REWRITES } from '../config/goalWords';
 import { THEMES, TRIBE_TYPES, EVERGREEN_KEYWORDS } from '../config/themes';
 
 export interface PlanStep { text: string; features: string[]; role: 'engine' | 'finisher' }
@@ -60,7 +60,7 @@ function namedOtags(t: string, read: [number, number][]): { tag: string; from: n
   return out;
 }
 
-const QUOTED = /"\s*([a-z][a-z' -]{2,39})"/g;
+const QUOTED = /"\s*([a-z][a-z0-9' -]{2,39})"/g;
 /** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. `read` collects the matched stretches of it. */
 function phraseFeatures(t: string, read: [number, number][] = []): string[] {
   const starts = (p: string) => {
@@ -273,9 +273,11 @@ export function normalizeGoal(text: string, commanders: string[] = []): string {
   t = pointAtCommander(t, commanders);
   t = t.replace(/"[^"]*"|[a-z]+/g, (w) => (w[0] === '"' ? w : fixWord(w))); // quoted words are meant as written
   t = pointAtCommander(t, commanders); // again, for a misspelt "comander"
+  for (const [re, to] of REWRITES) t = t.replace(re, to);
+  t = t.replace(POWER_TEXT, (_m, n: string, way: string) => `"power ${n} or ${/^(?:less|lower|under|smaller)$/.test(way) ? 'less' : 'greater'}"`);
   for (const re of HIGH_MV) t = t.replace(re, (m: string, noun?: string) => (/^[^a-z]*(?:[6-9]|1\d|six|seven|eight|nine|ten)\S* mana$/.test(m) ? m : SPELLY.test(noun || '') ? 'big spell' : 'high mana value creatures'));
   const L = lex();
-  t = t.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v));
+  t = t.split(/("[^"]*")/).map((x) => (x[0] === '"' ? x : x.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v)))).join(''); // never inside quotes
   t = t.replace(/\b(?:big|huge|giant|massive|enormous|gigantic) (?:(?!x\b|and\b|or\b|spells?\b)[a-z]+ )?(creatures?)\b/g, 'big $1');
   if (/\bcounters?\b/.test(t)) t = t.replace(BARE_COUNTER, (_m, pre: string) => pre + counterWord(commanders).word);
   return t.replace(/\s+/g, ' ').trim();
@@ -289,7 +291,7 @@ const AGAINST = /\b(?:stop|hate|hating|anti|against|shut down)\b/;
 const DENIAL = new Set(['otag:graveyard-hate', 'otag:counterspell', 'role:counter', 'otag:tax', 'theme:stax', 'otag:symmetrical', 'role:removal', 'otag:spot-removal', 'role:wipe', 'otag:board-wipe', 'otag:pillowfort', 'otag:hand-disruption', 'otag:fog']);
 const HATE: [RegExp, string][] = [[/^(?:otag:(?:self-mill|reanimate|recursion)|theme:graveyard)$/, 'otag:graveyard-hate'], [/^(?:theme:spells|otag:cast-trigger)$/, 'otag:counterspell']];
 const LEAD = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g;
-const SPLIT = /[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b/;
+const SPLIT = /(?:[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b)(?=(?:[^"]*"[^"]*")*[^"]*$)/; // never inside quotes
 
 export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; rest?: string; light: string[]; unread: string[] }
 // rest: the normalized text minus give/kill-small parts. light: mechanics asked for only "a little". unread: words no list knows.
@@ -356,7 +358,8 @@ function unreadWords(p: string, read: [number, number][]): string[] {
   return out;
 }
 
-const clauses = (t: string) => t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/);
+// Each "no" is its own part: "no tutors and no extra turns" says no to both.
+const clauses = (t: string) => t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b|\b(?:and|or)\b(?= (?:no|not|without|dont|never|avoid)\b)/);
 
 /** The phrase-list reading: steps, plus mechanics the text says no to. */
 export function phraseRead(text: string, commanders: string[] = []): GoalRead {
@@ -460,7 +463,7 @@ export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead, 
   const subs = new Set(pool.flatMap((c) => c.typeLine.split(' // ').flatMap((face) => (face.split(' — ')[1] || '').toLowerCase().split(/\s+/)).filter(Boolean))); // face by face, or a two-faced card makes "creature" a type
   for (const w of read.tribes) if (!pool.length || subs.has(w)) add('sub:' + w);
   for (const raw of t.split(/[^a-z-]+/)) {
-    for (const w of singulars(raw)) if (w.length > 2 && subs.has(w)) add('sub:' + w);
+    for (const w of singulars(raw)) if (w.length > 2 && subs.has(w) && !NOT_TYPES.has(w)) add('sub:' + w);
   }
   return out;
 }

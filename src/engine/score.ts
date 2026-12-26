@@ -11,7 +11,7 @@ import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles'
 import { themeOfFeature, themeLabel, isThemeKey, backsFeature, chipWord, themeOfWord } from './themes';
 export { backsFeature };
 import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats';
-import { isGenericStaple, isUbiquitous, isTutor } from './phase';
+import { answersGoal, isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf, popularityOf } from './staples';
 import { failedChecks, checksOf } from './checks';
 import { bracketPower, bracketOf, bracketHides, POWER_LABELS } from './power';
@@ -201,6 +201,7 @@ export const featureLabel = (f: string) => (f.startsWith('sub:') ? tribePlural(f
 export const featureLabels = (fs: string[], max = Infinity): string[] => [...new Set(fs.map(featureLabel))].slice(0, max);
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
 export const chipLabel = (f: string) => {
+  if (f.startsWith('text:')) return `Says "${f.slice(5)}"`; // the card's words, as written
   const t = themeOfFeature(f) ?? themeOfWord(plainChipLabel(f));
   return t ? themeLabel(t) : plainChipLabel(f);
 };
@@ -574,7 +575,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Phasing: hold back generic staples early, let them in later (synergistic ones first).
-  if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme)) {
+  if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme || answersGoal(card, ctx.deck))) {
     const P = tuning.phasing;
     signals.staplePhase = 1;
     const tutor = isTutor(card);
@@ -713,7 +714,7 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 }
 
 /** Which rule picked a feed card (for the admin steering log). */
-export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'goalTurn' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
 
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the
@@ -733,6 +734,47 @@ export function pickNext(
   let r = rng() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < top.length; i++) if ((r -= weights[i]) <= 0) return top[i];
   return top[0];
+}
+
+/** One part of the goal: its mechanics, swipes since you last saw one of its cards, and how many more noes than yeses it has had. */
+export interface GoalPart { features: string[]; ago: number; net: number }
+
+/** The parts of the goal and how your swipes treated each. Parts wanted only "a little", and ones turned off, don't count. */
+export function goalParts(deck: Deck): GoalPart[] {
+  const v = deck.vision;
+  if (!v?.goalFeatures?.length) return [];
+  const out = new Set([...(v.goalLight ?? []), ...(v.offThemes ?? []), ...(v.goalAvoid ?? [])].map(chipKey));
+  const byKey = new Map<string, GoalPart>();
+  for (const f of v.goalFeatures) {
+    const k = chipKey(f), p = byKey.get(k);
+    if (p) p.features.push(f); else if (!out.has(k)) byKey.set(k, { features: [f], ago: Infinity, net: 0 });
+  }
+  const parts = [...byKey.values()];
+  let ago = 0;
+  for (let i = deck.history.length - 1; i >= 0; i--) {
+    const a = deck.history[i];
+    if (a.kind !== 'swipe') continue;
+    const c = cached(a.name);
+    if (c) {
+      for (const p of parts) {
+        if (!inPart(c, p)) continue;
+        p.ago = Math.min(p.ago, ago);
+        p.net += a.dir === 'left' ? 1 : a.dir === 'right' ? -1 : 0;
+      }
+    }
+    ago++;
+  }
+  for (const p of parts) p.ago = Math.min(p.ago, ago);
+  return parts;
+}
+export const inPart = (c: Card, p: GoalPart) => goalFeaturesOn(c, p.features).some((f) => p.features.includes(f));
+
+/** Parts of the goal the feed has left unseen too long (tuning.steering.goalTurn), most overdue first. The first part asked for comes up sooner. */
+export function goalPartsDue(deck: Deck): GoalPart[] {
+  const parts = goalParts(deck), G = tuning.steering.goalTurn;
+  if (parts.length < 2) return [];
+  return parts.map((p, i) => ({ p, late: p.ago / ((i ? G.after : G.leadAfter) * (1 + Math.max(0, p.net))) }))
+    .filter((x) => x.late >= 1).sort((a, b) => b.late - a.late).map((x) => x.p);
 }
 
 /**
@@ -760,6 +802,14 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
       const off = ranked.filter((r) => !r.signals.goal);
       const pick = pickNext(off, rng, 0, 1, tuning.feed.sampleTopN * 2);
       if (pick) { if (why) why.reason = 'offGoal'; return pick; }
+    }
+  }
+  // Goal turn: a part of the goal you haven't seen in a while gets its best card.
+  const G = S.goalTurn;
+  if (G.every > 0 && n % G.every === 0) {
+    for (const part of goalPartsDue(deck)) {
+      const pick = ranked.find((r) => !r.card.isLand && r.signals.goal && inPart(r.card, part));
+      if (pick) { if (why) Object.assign(why, { reason: 'goalTurn', detail: part.features[0] }); return pick; }
     }
   }
   // Split probe: after a pick with several themes, its themes take turns, then lean toward the one you take.

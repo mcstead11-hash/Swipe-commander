@@ -43,3 +43,56 @@ export const GOAL_KEYWORDS = ['haste', 'trample', 'vigilance', 'deathtouch', 'me
   'embalm', 'emerge', 'encore', 'enrage', 'eternalize', 'evoke', 'explore', 'extort', 'fabricate', 'heroic', 'hideaway', 'improvise', 'incubate',
   'investigate', 'jump-start', 'miracle', 'offspring', 'overload', 'persist', 'rebound', 'retrace', 'scry', 'soulbond',
   'surveil', 'sunburst', 'transmute', 'undying', 'unearth'];
+
+/** One word for each thing a goal can copy, so "copy my best artifact" is Clones and "copy my spells" is still Copy Spells. */
+const COPIED = '(?:creatures?|artifacts?|permanents?|enchantments?|tokens?|commanders?|lands?|dragons?|legends?)';
+const MANY = '(?:more|lots of|loads of|tons of|a ton of|a bunch of|a pile of|piles of|an army of|endless|infinite|so many|as many)';
+const EVERYONE = '(?:everyone|everybody|each player|every player|the (?:whole )?table|(?:my |all )?(?:opponents|players)|people|them)';
+
+/**
+ * Whole ways of saying things that the word lists would read piece by piece and get wrong, rewritten to words they know.
+ * Applied in order, after typos are fixed. Each one is a pattern of speech, never one player's sentence.
+ */
+export const REWRITES: [RegExp, string][] = [
+  // Idioms whose words name a mechanic they don't mean.
+  [/\bto death\b/g, ''], // "ping everyone to death" isn't about creatures dying
+  [/\bburn(?:ing|s)? through\b/g, 'cast'],
+  [/\bnon-?basic lands?\b/g, 'nonbasic'], // punishing them isn't Lands Matter
+  // Making everyone draw, before "draw" is read as your own.
+  [new RegExp(`\\b(?:make|makes|making|force|forces|forcing) ${EVERYONE} (?:to )?draws?\\b`, 'g'), 'each player draw'],
+  // Drawing cards for yourself, however it's put.
+  [/(?<!\b(?:whenever i|when i|each player|everyone|everybody|table|opponents|players) )\bdraw(?:s|ing)?(?: me| us)? (?:a |an |some |more |extra |two |three |so many |lots of |loads of |tons of |a (?:ton|bunch|lot) of )*(?:cards?|tons?|bunch|lots?)\b/g, 'card draw'],
+  // Exiling your own things and bringing them back is Blink. Otherwise "bring them back" is from the graveyard.
+  [/\bexil(?:e|es|ing) (?:my|your|our)(?: [a-z]+){1,3}(?: and| then|,)+ (?:bring|return|put)(?:ing)? (?:them|it|those) (?:right )?back\b/g, 'blink'],
+  [/\b(bring|brings|bringing|get|gets|getting) (?:them|it|those|everything|stuff)(?: all)? back\b(?! to (?:my |the )?hand)/g, 'bring back'],
+  // Copying a thing, not a spell.
+  [new RegExp(`\\b(?:copy|copies|copying|duplicate|duplicating)(?: of)?(?: (?!spells?\\b|instants?\\b|sorcer|and\\b|or\\b|then\\b|to\\b|with\\b)[a-z]+){0,3} (?=${COPIED}\\b)`, 'g'), 'clone '],
+  [/\b(?:into|as|become|becomes|a|are|just) cop(?:y|ies) of\b/g, 'clone'],
+  [/\bcopies\b/g, 'copy'],
+  // Making a lot of something is tokens, whatever they're called.
+  [new RegExp(`\\b(mak(?:e|es|ing)|creat(?:e|es|ing)|churn(?:s|ing)? out|spit(?:s|ting)? out|pump(?:s|ing)? out) (?=${MANY} (?!mana\\b|cards?\\b|treasures?\\b|clues?\\b|foods?\\b|copy\\b|life\\b|damage\\b|counters?\\b))`, 'g'), '$1 tokens '],
+  // Taking things.
+  [/\b(?:gain|gains|gaining|take|takes|taking|seize|get) control of\b/g, 'steal'],
+  // Making things cost more, slowing the table.
+  [/\bcosts? (?:them |everyone |my opponents |opponents )?(?:way |a lot |much )?more\b/g, 'stax'],
+  [new RegExp(`\\bslow(?:s|ing)? (?:down ${EVERYONE}|${EVERYONE}(?: way)? down)`, 'g'), 'stax'],
+  // Spells that go on one creature, and spells cast again from the graveyard. The words are how the cards say it.
+  [/\bpump spells?\b/g, '"target creature gets"'],
+  [/\b(?:cast|recast|casting|play|flash) (?:them|it|those|(?:my )?(?:instants?|sorcer(?:y|ies)|spells?)(?: and (?:instants?|sorcer(?:y|ies)))?) (?:all )?(?:again |back )?(?:out of|from) (?:my |the )?(?:graveyard|yard|bin)\b/g, 'flashback'],
+  // Combat.
+  [/\b(?:hit|hits|strike|strikes|swing|swings) twice\b/g, 'double strike'],
+  [/\b(?:when|whenever|every time|each time) (?:they|it|one|my [a-z]+) (?:hits?|connects?)\b(?! (?:the (?:table|board|battlefield|graveyard)|play)\b)/g, 'hitsaplayer'],
+  [/\b(?:sneaky|(?:sneak|slip|squeeze|get|slide)(?:s|ing)? (?:through|past|by))\b/g, 'evasion'],
+  [/\b(?:(?:big|huge|fat|thick|giant) )?butts?\b/g, 'toughness'],
+  [/\b(?:gets?|getting|grows?|growing) (?:bigger|larger|huge)\b/g, '+1/+1 counter'],
+  [/\b(?:big|huge|giant|massive) (?=(?:[a-z]+ ){0,2}(?:army|armies|board|team|swarm|turns?)\b)/g, ''], // the army is big, not its creatures
+  // Hands.
+  [/\b(?:hand (?:always )?full|full (?:hand|grip)|lots of cards in hand|(?:big|huge) hand)\b/g, 'hand size'],
+  [/\b(?:no|zero|without) cards in (?:my )?hand\b|\b(?:an )?empty hand(?:ed)?\b|\bhellbent\b/g, '"no cards in hand"'],
+  [/\bface[- ]up\b/g, 'face down'], // turned face up, so played face down
+  [/\buntap(?:s|ping)? (?:all )?(?:of )?(?:my |the )?lands\b/g, 'untap'],
+];
+/** Words on type lines that are nearly always just words in a goal ("every time", "make it mine"). */
+export const NOT_TYPES = new Set(['time', 'lord', 'mine', 'tower', 'plant', 'power-plant', 'case', 'role', 'town']);
+/** "power 2 or less": card text says it just like that. */
+export const POWER_TEXT = /\bpower (?:of )?(\d) (?:or|and) (less|lower|under|smaller|more|greater|higher|up)\b/g;

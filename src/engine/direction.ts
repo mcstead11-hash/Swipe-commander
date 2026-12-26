@@ -28,11 +28,11 @@ function similarity(a: Set<string>, b: Set<string>) {
 }
 
 /** How much a card says "this is what the deck is about": synergy, theme-ness, not a staple. */
-export function directionScore(c: Card, cand?: Candidate) {
+export function directionScore(c: Card, cand?: Candidate, onGoal = false) {
   const s = cand?.signals || {};
   let v = (s['edhrec.synergy'] ?? 0) * 3 + (s['edhrec.inclusion'] ?? 0) + (s['spellbook.combo'] ?? 0) + (s['edhrec.theme'] ?? 0);
   v += Math.min(1, mech(c).size / 4) * 0.5;
-  if (isGenericStaple(c, cand)) v -= 3;
+  if (isGenericStaple(c, cand, onGoal)) v -= 3;
   // A theme's flag-bearer should be a card worth playing, not its weakest example.
   if (tuning.quality.on) v += (merit(c, s) - 0.5) * tuning.quality.signpostWeight;
   return v;
@@ -116,7 +116,7 @@ export function sharedTribes(picks: Card[], commanders: Card[], perfect: Set<str
 }
 
 /** One theme chip on the deck vision screen: near-duplicate mechanics merged under one label. */
-export interface ThemeOption { key: string; label: string; features: string[]; weight: number; starred: boolean }
+export interface ThemeOption { key: string; label: string; features: string[]; weight: number; starred: boolean; goal?: boolean /* the goal asks for it */ }
 
 /**
  * The theme chips offered after the signpost rounds: goal mechanics plus the
@@ -136,7 +136,7 @@ export function themeOptions(goalFeats: string[], picks: Card[], commanders: Car
     const l = chipLabel(f);
     if (!g.label || l.length < g.label.length) g.label = l; // "Blink" over "Flicker Creature"
   };
-  goalFeats.filter(isChipFeature).forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); });
+  goalFeats.filter(isChipFeature).forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); g.goal = true; });
   for (const v of visionFeatures(picks, commanders, perfect).groups) {
     const g = get(v.key);
     v.features.forEach((f) => addF(g, f));
@@ -147,6 +147,21 @@ export function themeOptions(goalFeats: string[], picks: Card[], commanders: Car
     .map(({ goalW, ...g }) => ({ ...g, weight: g.weight + goalW }))
     .sort((a, b) => Number(b.starred) - Number(a.starred) || b.weight - a.weight)
     .slice(0, D.themeOptions);
+}
+
+/**
+ * The vision Start Swiping saves: the goal's reading and the themes left on. A part you only want "a little" of steers
+ * through the goal alone (its gentler pull) unless one of your picks has it or you turned its chip on yourself.
+ */
+export function startVision(gv: Pick<DeckVision, 'goal' | 'goalFeatures' | 'goalAvoid' | 'goalLight'>, opts: ThemeOption[], isOn: (o: ThemeOption) => boolean, picks: Card[], extra: { goalOff?: string[]; perfect?: string[]; asked?: (o: ThemeOption) => boolean } = {}): DeckVision {
+  const on = opts.filter(isOn), light = new Set(gv.goalLight), counts = chipPickCounts(opts, picks);
+  const off = new Set([...opts.filter((o) => !isOn(o)).flatMap((o) => o.features), ...(extra.goalOff || [])]);
+  const full = (o: ThemeOption) => !!counts.get(o.key) || !!extra.asked?.(o);
+  return {
+    picks: picks.map((p) => p.name), perfect: extra.perfect || [], starred: on.filter((o) => o.starred).flatMap((o) => o.features), ...gv,
+    features: on.flatMap((o) => (full(o) ? o.features : o.features.filter((f) => !light.has(f)))),
+    goalFeatures: (gv.goalFeatures || []).filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
+  };
 }
 
 /** A saved vision's theme chips, on and off, merged the same way as on the vision screen. */
@@ -178,14 +193,14 @@ export function setThemeOn(v: DeckVision, features: string[], on: boolean): Deck
 }
 
 /**
- * Which theme chips start on: the strongest two, a third only if it's nearly
- * as strong as the top one, plus anything you starred. Fewer is better: the rest
+ * Which theme chips start on: everything the goal asks for (it was lit in the goal box, so it stays lit), then of the
+ * themes read off your picks the strongest two, a third only if it's nearly as strong as the top one, plus anything you starred. Fewer is better: the rest
  * are a tap away and an unselected theme never hides cards.
  */
 export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
   const D = tuning.direction;
   const top = opts[0]?.weight || 0;
-  return new Set(opts.filter((o, i) => o.starred || i < D.themesOn || (i < D.themesOnMax && o.weight >= top * D.extraThemeAt)).map((o) => o.key));
+  return new Set(opts.filter((o, i) => o.goal || o.starred || i < D.themesOn || (i < D.themesOnMax && o.weight >= top * D.extraThemeAt)).map((o) => o.key));
 }
 
 /**
@@ -360,7 +375,7 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
       // Bracket 1: cards that fit the concept lead, and power cards sit back.
       const concept = conceptFit(c, deck.concept).value * tuning.concept.roundBoost;
       const power = deck.bracket <= 2 ? Math.min(0, bracketPower(c, deck).value) * 0.5 : 0;
-      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty + concept + power + ruleLean(c, deck) * tuning.rules.roundLean, f };
+      return { c, base: directionScore(c, cands.get(c.name), goalHits > 0) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty + concept + power + ruleLean(c, deck) * tuning.rules.roundLean, f };
     })
     .filter((x) => x.f.size > 0)
     .sort((a, b) => b.base - a.base)

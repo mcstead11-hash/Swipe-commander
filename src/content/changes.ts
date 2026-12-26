@@ -11,6 +11,7 @@ export const CHANGES: Release[] = [
     items: [
       'Your deck goal now shows what it understood as you type. Tap off anything you didn\'t mean.',
       'It reads more of what you write: "high mv creatures for cheap", "my commander\'s abilities", "counter payoffs", and "a little blink" for a lighter touch. Unsure about a word? It asks "Did you mean?"',
+      'Ask for several things and every one of them keeps coming up as you swipe, and gets a share when you tap Finish My Deck. Skip one a few times and it backs off.',
       'Free Swipe can shuffle: set Sort By to Random and you get a new order every time you come back.',
       'Start a deck from a commander on one of your lists and the list\'s other cards that fit come up as you swipe.',
     ],
