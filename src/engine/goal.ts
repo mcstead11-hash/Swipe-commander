@@ -5,7 +5,7 @@ import { themesOf, isBroadTheme, themeOfFeature } from './themes';
 import { cardStamp } from './roles';
 import { isWinTheme } from '../config/gamePlan';
 import { REAL_WORDS } from '../config/realWords';
-import { ABILITY_WORD, FILLER, GOAL_KEYWORDS, LIGHT, LIGHT_LEAD, LIGHT_START } from '../config/goalWords';
+import { ABILITY_WORD, FILLER, GOAL_KEYWORDS, LIGHT, LIGHT_LEAD, LIGHT_START, POWER_TEXT, REWRITES } from '../config/goalWords';
 import { THEMES, TRIBE_TYPES, EVERGREEN_KEYWORDS } from '../config/themes';
 
 export interface PlanStep { text: string; features: string[]; role: 'engine' | 'finisher' }
@@ -60,7 +60,7 @@ function namedOtags(t: string, read: [number, number][]): { tag: string; from: n
   return out;
 }
 
-const QUOTED = /"\s*([a-z][a-z' -]{2,39})"/g;
+const QUOTED = /"\s*([a-z][a-z0-9' -]{2,39})"/g;
 /** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. `read` collects the matched stretches of it. */
 function phraseFeatures(t: string, read: [number, number][] = []): string[] {
   const starts = (p: string) => {
@@ -273,6 +273,8 @@ export function normalizeGoal(text: string, commanders: string[] = []): string {
   t = pointAtCommander(t, commanders);
   t = t.replace(/"[^"]*"|[a-z]+/g, (w) => (w[0] === '"' ? w : fixWord(w))); // quoted words are meant as written
   t = pointAtCommander(t, commanders); // again, for a misspelt "comander"
+  for (const [re, to] of REWRITES) t = t.replace(re, to);
+  t = t.replace(POWER_TEXT, (_m, n: string, way: string) => `"power ${n} or ${/^(?:less|lower|under|smaller)$/.test(way) ? 'less' : 'greater'}"`);
   for (const re of HIGH_MV) t = t.replace(re, (m: string, noun?: string) => (/^[^a-z]*(?:[6-9]|1\d|six|seven|eight|nine|ten)\S* mana$/.test(m) ? m : SPELLY.test(noun || '') ? 'big spell' : 'high mana value creatures'));
   const L = lex();
   t = t.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v));
@@ -356,7 +358,8 @@ function unreadWords(p: string, read: [number, number][]): string[] {
   return out;
 }
 
-const clauses = (t: string) => t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/);
+// Each "no" is its own part: "no tutors and no extra turns" says no to both.
+const clauses = (t: string) => t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b|\b(?:and|or)\b(?= (?:no|not|without|dont|never|avoid)\b)/);
 
 /** The phrase-list reading: steps, plus mechanics the text says no to. */
 export function phraseRead(text: string, commanders: string[] = []): GoalRead {

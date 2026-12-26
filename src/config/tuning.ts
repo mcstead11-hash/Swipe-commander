@@ -185,7 +185,7 @@ export const tuning = {
       counterspell: ['role:counter'], tutor: ['role:tutor'], protection: ['role:protection'],
       token: ['theme:tokens'], 'go wide': ['theme:tokens', 'theme:attack'], wide: ['theme:tokens'],
       steal: ['theme:theft'], theft: ['theme:theft'], 'opponents\' stuff': ['theme:theft'], control: ['role:removal', 'role:counter'],
-      big: ['theme:big-creatures', 'theme:big'], huge: ['theme:big-creatures'], ramp: ['theme:big-creatures', 'theme:landfall', 'theme:lands'],
+      'big$': ['theme:big-creatures', 'body:big'], 'go big$': ['theme:big'], 'big stuff': ['theme:big'], 'big thing': ['theme:big'], 'something big': ['theme:big'], biggest: ['theme:big-creatures'], bigger: ['theme:big-creatures'], nonbasic: ['text:nonbasic land'], huge: ['theme:big-creatures'], ramp: ['theme:big-creatures', 'theme:landfall', 'theme:lands'],
       graveyard: ['theme:graveyard'], recursion: ['theme:graveyard'], reanimat: ['theme:reanimator', 'theme:graveyard'], grind: ['role:draw'],
       voltron: ['theme:voltron'], equipment: ['theme:equipment', 'theme:voltron'], aura: ['theme:voltron', 'theme:enchantments'],
       spell: ['theme:spells'], storm: ['theme:storm', 'theme:spells', 'theme:copy'], copy: ['theme:copy'],
@@ -195,7 +195,7 @@ export const tuning = {
       animate: ['theme:animate'], 'into creatures': ['theme:animate'], 'become creatures': ['theme:animate'], 'turn them into': ['theme:animate'],
       'swing out': ['theme:attack'], swing: ['theme:attack'], 'alpha strike': ['theme:attack'], 'attack with everything': ['theme:attack'],
       'artifact token': ['theme:artifact-tokens'], treasure: ['theme:artifact-tokens'], clue: ['theme:artifact-tokens'], food: ['theme:food'],
-      'x spell': ['theme:big'], stomp: ['theme:big-creatures'], 'huge creature': ['theme:big-creatures'], 'big creature': ['theme:big-creatures', 'body:big'], toughness: ['theme:toughness'], defender: ['theme:toughness'], 'one hit': ['theme:voltron'], 'one shot': ['theme:voltron'], 'beat them': ['theme:attack'],
+      'x spell': ['theme:big'], stomp: ['theme:big-creatures'], 'huge creature': ['theme:big-creatures'], 'big creature': ['theme:big-creatures', 'body:big'], toughness: ['theme:toughness'], defender: ['theme:toughness'], 'one hit$': ['theme:voltron'], 'one shot$': ['theme:voltron'], 'beat them': ['theme:attack'],
       '+1/+1 counter': ['theme:counters'], 'counters on': ['theme:counters'],
       'flood the board': ['theme:tokens'], 'board of': ['theme:tokens'], army: ['theme:tokens'],
       'giant spell': ['theme:big'], 'huge spell': ['theme:big'], 'big spell': ['theme:big'], cheat: ['theme:cheat'], 'into play': ['theme:cheat'],
@@ -222,7 +222,7 @@ export const tuning = {
     synonyms: {
       creatures: ['dudes', 'guys', 'critters', 'beaters', 'bodies', 'minions', 'monsters', 'beasties'],
       'big creatures': ['fatties', 'fatty', 'fat creatures', 'beefy creatures', 'stompy creatures', 'stompy', 'titans', 'eldrazi', 'dinosaurs', 'huge creatures', 'massive creatures', 'giant creatures', 'large creatures'],
-      'big spell': ['x spells', 'x spell', 'bombs', 'bomb', 'huge finisher', 'big finisher', 'giant spell', 'huge spells', 'big spells', 'expensive spells', 'expensive stuff'],
+      'big spell': ['x spells', 'x spell', 'bombs', 'bomb', 'huge finisher', 'big finisher', 'giant spell', 'huge spells', 'big spells', 'fireball', 'fireballs', 'expensive spells', 'expensive stuff'],
       graveyard: ['yard', 'gy', 'bin', 'graveyards', 'grave', 'discard pile', 'the dead'],
       sacrifice: ['sac', 'sacc', 'sacs', 'sacing', 'saccing', 'sacking', 'kill my own', 'feed them to', 'feed my creatures to', 'trade in', 'trade my creatures in'],
       'go wide': ['swarm', 'horde', 'wide board', 'flood the field', 'fill the board', 'flood the board', 'lots of creatures', 'tons of creatures', 'a million creatures'],
@@ -234,7 +234,7 @@ export const tuning = {
       flying: ['flyers', 'flyer', 'fliers', 'flier', 'fly over', 'in the air', 'air force', 'skies'],
       evasion: ['evasive', 'unblockable creatures', 'cant be blocked'],
       drain: ['lose life', 'loses life', 'bleed', 'life loss', 'drain them', 'siphon'],
-      punish: ['hurt them', 'hurts them', 'that hurt', 'make them pay', 'tax them for'],
+      punish: ['hurt them', 'hurts them', 'that hurt', 'hurt', 'hurts', 'make them pay', 'tax them for'],
       give: ['give away', 'hand them', 'give them'],
       'give opponents': ['hand my opponents', 'hand opponents', 'hand the table', 'dump on my opponents', 'dump on', 'saddle them with', 'saddle my opponents with'],
       steal: ['nick', 'yoink', 'snatch', 'pilfer', 'take control', 'control magic', 'take their', 'swipe their'],
@@ -258,7 +258,7 @@ export const tuning = {
       planeswalker: ['walkers', 'planeswalkers', 'loyalty', 'ult them', 'ultimates'],
       vehicle: ['vehicles', 'crew', 'pilot'],
       stax: ['prison', 'lock pieces', 'lock the table', 'rule of law', 'hatebears', 'taxing', 'miserable', 'resource denial'],
-      'group hug': ['help the table', 'help the whole table', 'help everyone', 'everyone gets', 'whole table', 'gifts for all', 'make friends', 'so they like me', 'everybody gets', 'help my opponents'],
+      'group hug': ['help the table', 'help the whole table', 'help everyone', 'everyone gets cards', 'everyone gets stuff', 'everyone gets something', 'everyone gets extra', 'everyone gets more', 'gifts for all', 'make friends', 'so they like me', 'everybody gets cards', 'everybody gets stuff', 'everybody gets something', 'everybody gets extra', 'help my opponents'],
       spellslinger: ['prowess', 'magecraft', 'cast a lot of spells', 'instants and sorceries', 'instant and sorcery', 'every instant', 'noncreature spells'],
       'copy spell': ['fork', 'twincast', 'copy my spells', 'copy spells', 'cast them twice', 'cast twice', 'copy every instant'],
       ping: ['little damage', 'pingers', 'pinging', 'damage triggers', 'tim', 'tims'],
@@ -287,7 +287,7 @@ export const tuning = {
       'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
       'cheaper than': ['cheaper-than-mv'], 'less than their mana value': ['cheaper-than-mv'], 'less than its mana value': ['cheaper-than-mv'], 'alternate cost': ['cheaper-than-mv'], 'alternative cost': ['cheaper-than-mv'], 'alternate casting': ['cheaper-than-mv'], 'free spell': ['potentially-free'], 'free casting': ['potentially-free'],
       'steal': ['theft', 'threaten'], 'theft': ['theft'], 'borrow': ['threaten'], 'take their': ['theft', 'threaten'],
-      'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death': ['death-trigger'],
+      'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death$': ['death-trigger'], 'deaths$': ['death-trigger'],
       'landfall': ['landfall', 'lands-matter'], 'lands': ['lands-matter', 'extra-land'], 'extra land': ['extra-land'],
       'bounce': ['bounce'], 'return to hand': ['bounce'], 'blink': ['blink', 'flicker-creature'], 'flicker': ['blink', 'flicker-creature'],
       'clone': ['clone'], 'copy': ['copy', 'copy-spell'], 'reanimat': ['reanimate'], 'graveyard': ['self-mill', 'reanimate'], 'self-mill': ['self-mill'],
@@ -324,6 +324,9 @@ export const tuning = {
   // "Finish my deck": fills the open slots, spells first, then lands.
   finish: {
     promptFrom: 50, // deck size before Deck and Overview show a Finish My Deck button (Matt 2026-12-12)
+    // Each part of a goal gets at least minShare of the spells (all parts together at most maxTotal), unless it has had
+    // `skippedAt` more noes than yeses.
+    goalParts: { minShare: 0.1, maxTotal: 0.5, skippedAt: 2 },
     poolDepth: 250, // re-rank only the best N candidates after each pick (speed)
     nonbasicShareMono: 0.2, // share of open land slots given to nonbasic lands
     nonbasicShareMulti: 0.45,
@@ -650,6 +653,9 @@ export const tuning = {
     // Side themes: something you keep picking that isn't in your deck goal.
     goalRelaxAt: 2.5, // net skip pull on a goal mechanic that halves its goal boost (keep skipping goal cards and the goal backs off)...
     goalRelaxFloor: 0.25, // ...down to this share of the boost
+    // Goal turns: swipes pull toward one part of a goal, so the others could vanish before you ever saw them. A part of the
+    // goal unseen for `after` swipes gets one of every `every` cards. Each no it has had beyond its yeses makes it wait longer.
+    goalTurn: { every: 3, after: 6 },
     sideEvery: 4, // every Nth card comes from your strongest off-goal theme (0 = off)...
     sideMinAccepts: 1, // ...once you've picked this many of its cards recently
     sideMinIdf: 0.3, // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")

@@ -7,7 +7,7 @@ import type { Candidate } from '../sources/types';
 import type { Combo } from '../sources/spellbook';
 import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck, needsCleanWipe } from './stats';
-import { rank, scoreCard, deckFeatureCounts, spiceLevel, type Scored, type ScoreContext } from './score';
+import { rank, scoreCard, deckFeatureCounts, goalParts, inPart, spiceLevel, type Scored, type ScoreContext } from './score';
 import { popularityOf, themeFitOf, offThemeStaple, freeAllowance, uncappedRole, rampFits, commanderMvOf } from './staples';
 import { comboPieces, comboMode } from './combos';
 import { rolesOf, unconditionalWipe } from './roles';
@@ -108,11 +108,26 @@ export function planFinish(input: FinishInput): FinishPlan {
   };
   let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
   let leftovers: Scored[] = [];
+  // Every part of the goal keeps a small share of the spells, unless you kept skipping its cards.
+  const G = tuning.finish.goalParts;
+  const parts = goalParts(deck);
+  const partShare = parts.length > 1 ? Math.min(G.minShare, G.maxTotal / parts.length) : 0;
+  const mine = parts.filter((p) => p.net < G.skippedAt);
+  const partBehind = (ranked: Scored[]): Scored[] | undefined => {
+    if (!partShare) return undefined;
+    const spells = deck.cards.filter((c) => c.board === 'main').map((c) => cached(c.name)).filter((c): c is Card => !!c && !c.isLand);
+    for (const p of mine) {
+      if (spells.filter((c) => inPart(c, p)).length >= Math.floor(partShare * (spells.length + 1))) continue;
+      const own = ranked.filter((s) => inPart(s.card, p) && s.score > 0);
+      if (own.length) return own;
+    }
+    return undefined;
+  };
   for (let i = adds.length; i < spellsWanted; i++) {
     const isBlocked = blocker(deck, input, stats);
     // The deck cap (in rank's exclusions) keeps money back for every slot still to fill.
     const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    const choice = chooseSpell(ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats), free: freeRole });
+    const choice = chooseSpell(partBehind(ranked) ?? ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats), free: freeRole });
     if (!choice) break;
     const best = choice.s;
     if (choice.free) { staplesFree++; if (choice.free in freeLeft) freeLeft[choice.free]--; }
