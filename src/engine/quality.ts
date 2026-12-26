@@ -6,6 +6,7 @@ import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, card
 import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag, isBroadTheme } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
 import { ownCreatureTypes } from './tribes';
+import { bodyFeatures } from './goalBodies';
 import { meritOf, strengthIn, strengthOf, strengthWords, type Strength } from './strength';
 
 /**
@@ -157,7 +158,7 @@ function percentile(idx: PeerIndex, job: string, mv: number, m: number): number 
 export interface DeckThemes { keys: Map<string, string[]> } // theme key (or raw feature) -> the deck's features for it
 
 const themeKey = (f: string) => themeOfFeature(f) ?? f;
-const usable = (f: string) => /^(theme|otag|kw|sub):/.test(f);
+const usable = (f: string) => /^(theme|otag|kw|sub|body):/.test(f);
 
 const deckThemeCache = new WeakMap<Deck, DeckThemes>();
 const bySig = new Map<string, DeckThemes>();
@@ -227,6 +228,8 @@ function themeMatch(card: Card, key: string, feats: string[]): { v: number; leve
   const F = Q().fit;
   if (isThemeKey(key)) {
     const ts = themeScores(card).find((t) => t.key === key);
+    // The goal asked for creatures this size ("high mv creatures"), whatever their text says.
+    if (!ts && feats.some((f) => f.startsWith('body:')) && bodyFeatures(card).some((f) => feats.includes(f))) return { v: F.leans, level: 'leans' };
     if (!ts) return { v: 0, level: 'none' };
     if (ts.why.length === 1 && ts.why[0] === 'once') return { v: F.once, level: 'once' };
     if (definingThemes(card).includes(key)) return ts.score >= 2.5 ? { v: F.payoff, level: 'payoff' } : { v: F.leans, level: 'leans' };

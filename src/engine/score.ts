@@ -20,6 +20,7 @@ import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { tribePlural, ownCreatureTypes } from './tribes';
+import { goalFeaturesOn } from './goalBodies';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerSteps, type Grades, type PeerIndex } from './quality';
@@ -105,7 +106,7 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
   }
   const starred = new Set(deck.vision?.starred || []);
   for (const f of [...(deck.vision?.features || []), ...(deck.vision?.goalFeatures || [])]) {
-    const n = tuning.direction.seedCount * (starred.has(f) ? tuning.direction.perfectMultiplier : 1);
+    const n = tuning.direction.seedCount * (deck.vision?.goalLight?.includes(f) ? tuning.goal.feed.lightShare : 1) * (starred.has(f) ? tuning.direction.perfectMultiplier : 1);
     m.set(f, (m.get(f) || 0) + n);
   }
   return m;
@@ -189,7 +190,7 @@ function goalCardCount(deck: Deck, gf: string[]): number {
   for (const dc of deck.cards) {
     if (dc.board !== 'main') continue;
     const c = cached(dc.name);
-    if (c && !c.isLand && featuresOf(c).some((f) => gf.includes(f))) n += dc.qty;
+    if (c && !c.isLand && goalFeaturesOn(c, gf).some((f) => gf.includes(f))) n += dc.qty;
   }
   goalCountCache.set(deck, n);
   return n;
@@ -269,6 +270,7 @@ const rawFeatureLabel = (f: string) => {
   if (kind === 'mv') return `${v}-drops`;
   if (kind === 'otag' && themeOfFeature(f)) return themeLabel(themeOfFeature(f)!);
   if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
+  if (kind === 'body') return themeLabel(themeOfFeature(f)!);
   if (kind === 'theme') return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');
@@ -428,9 +430,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Deck goal: its mechanics lead the feed until the deck has plenty of them.
+  const light = new Set(ctx.deck.vision?.goalLight || []);
   const gf = (ctx.deck.vision?.goalFeatures || []).filter((f) => !f.startsWith('role:'));
   if (gf.length && !card.isLand) {
-    const hits = featuresOf(card).filter((f) => gf.includes(f));
+    const hits = goalFeaturesOn(card, gf).filter((f) => gf.includes(f));
     if (hits.length) {
       const G = tuning.goal.feed;
       const have = goalCardCount(ctx.deck, gf);
@@ -443,7 +446,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
         fade *= decoyRelax(hits, ctx.momentum.contrast); // its goal mechanic is the part of your picks you don't want on its own
       }
       // A specific goal mechanic (Donate, Pingers) leads over a common one that half the pool has (Tokens, Artifacts).
-      const spec = ctx.goalRarity ? Math.max(...hits.map(ctx.goalRarity)) : 1;
+      // One you asked for "a little" of (Blink in "some light blink") pulls gently, however many you have.
+      const spec = Math.max(...hits.map((f) => (ctx.goalRarity?.(f) ?? 1) * (light.has(f) ? G.lightShare : 1)));
       signals.goal = fade * spec;
       const names = full ? themeNames(hits, card, 2, true) : [];
       if (names.length) reasons.unshift(`On your goal: ${names.join(', ')}`);
@@ -489,11 +493,12 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Deck vision
   const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
   if (vf.length) {
-    const hits = featuresOf(card).filter((f) => vf.includes(f));
+    const hits = goalFeaturesOn(card, vf).filter((f) => vf.includes(f));
     const star = new Set(ctx.deck.vision?.starred || []);
     const starHits = hits.filter((f) => star.has(f));
     const normal = hits.filter((f) => !star.has(f));
-    if (normal.length) signals.vision = Math.min(1, normal.length / 2) * decoyRelax(normal, ctx.momentum?.contrast ?? undefined);
+    const picked = new Set(ctx.deck.vision?.features || []); // a theme your signpost picks or chips turned on counts in full
+    if (normal.length) signals.vision = Math.min(1, normal.reduce((n, f) => n + (light.has(f) && !picked.has(f) ? tuning.goal.feed.lightShare : 1), 0) / 2) * decoyRelax(normal, ctx.momentum?.contrast ?? undefined);
     if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
     if (hits.length && full) {
       const starred = themeNames(starHits, card, 3, true);

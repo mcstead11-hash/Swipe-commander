@@ -1,5 +1,6 @@
 import { ruleHides, ruleLean } from './rules';
 import { tuning } from '../config/tuning';
+import { bodyFeatures, goalFeaturesOn } from './goalBodies';
 import { TRIBE_TYPES, themeTuning } from '../config/themes';
 import { conceptFit, breaksConcept } from './concept';
 import { bracketPower, bracketHides } from './power';
@@ -17,7 +18,7 @@ import { wantsTribe } from './tribes';
 
 const mech = (c: Card) => new Set(featuresOf(c).filter(isMechanic));
 /** Did a pick match the goal? */
-export const hitsGoal = (c: Card, goal: string[]) => goal.some((g) => mech(c).has(g));
+export const hitsGoal = (c: Card, goal: string[]) => goalFeaturesOn(c, goal).some((f) => goal.includes(f));
 
 function similarity(a: Set<string>, b: Set<string>) {
   if (!a.size || !b.size) return 0;
@@ -351,7 +352,7 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
   const eligible = pool
     .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept) && !bracketHides(c, deck) && !ruleHides(c, deck))
     .map((c) => {
-      const f = mech(c);
+      const f = new Set([...mech(c), ...(seed.some((x) => x.startsWith('body:')) ? bodyFeatures(c) : [])]);
       const goalHits = seed.filter((x) => f.has(x)).length;
       let rej = 0;
       for (const x of f) rej += rejected.get(x) || 0;

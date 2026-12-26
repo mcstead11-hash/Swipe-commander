@@ -2,7 +2,11 @@ import { tuning } from '../config/tuning';
 import type { Card } from '../data/types';
 import { cached } from '../data/cards';
 import { themesOf, isBroadTheme, themeOfFeature } from './themes';
+import { cardStamp } from './roles';
 import { isWinTheme } from '../config/gamePlan';
+import { REAL_WORDS } from '../config/realWords';
+import { ABILITY_WORD, FILLER, GOAL_KEYWORDS, LIGHT, LIGHT_LEAD, LIGHT_START } from '../config/goalWords';
+import { THEMES, TRIBE_TYPES, EVERGREEN_KEYWORDS } from '../config/themes';
 
 export interface PlanStep { text: string; features: string[]; role: 'engine' | 'finisher' }
 
@@ -11,14 +15,51 @@ const FINISH = /\b(swing|win|kill (?:them|everyone|the table|people|opponents|my
 const strip = (p: string) => p.replace(/['\u2018\u2019]/g, '');
 const esc = (p: string) => p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-/** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. */
-function phraseFeatures(t: string): string[] {
-  const starts = (p: string) => new RegExp('(^|[^a-z])' + esc(strip(p))).test(t); // phrase at the start of a word
+/** Otags outside the phrase lists that Scryfall confirmed exist, from words people typed (engine/goalGuess.ts). */
+const learned = new Set<string>();
+export function learnOtags(tags: string[]): boolean {
+  const before = learned.size;
+  for (const t of tags) learned.add(t);
+  return learned.size > before;
+}
+
+/** Keyword abilities, by name: a theme's own ("cascade") reads as that theme, others as cards with the keyword ("haste"). */
+const KEYWORD_PHRASES: [string, string][] = [
+  ...THEMES.filter((d) => !d.broad).flatMap((d) => (d.keywords || []).map((k): [string, string] => [k.toLowerCase() + '$', 'theme:' + d.key])).filter(([k]) => !['support$', 'training$', 'sneak$'].includes(k)),
+  ...GOAL_KEYWORDS.map((k): [string, string] => [k + '$', 'kw:' + k]),
+];
+
+const phraseRes = new Map<string, RegExp>();
+/** Matches a phrase at the start of a word ("mill" in "milling"). A phrase ending in $ must be the whole word. */
+function phraseRe(p: string): RegExp {
+  let re = phraseRes.get(p);
+  if (!re) phraseRes.set(p, (re = new RegExp('(^|[^a-z])' + esc(strip(p.replace(/\$$/, ''))) + (p.endsWith('$') ? '(?![a-z])' : ''), 'g')));
+  re.lastIndex = 0;
+  return re;
+}
+
+/** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. `read` collects the matched stretches of it. */
+function phraseFeatures(t: string, read?: [number, number][]): string[] {
+  const starts = (p: string) => {
+    const re = phraseRe(p);
+    let any = false;
+    for (let m = re.exec(t); m; m = re.exec(t)) {
+      any = true;
+      if (!read) break;
+      read.push([m.index + m[1].length, m.index + m[0].length]);
+    }
+    return any;
+  };
   const found = new Map<string, number>(); // feature -> longest phrase that matched it (longer = more specific)
   const hit = (f: string, len: number) => found.set(f, Math.max(found.get(f) || 0, len));
   for (const [phrase, ts] of Object.entries(tuning.goal.otags)) if (starts(phrase)) ts.forEach((x) => hit('otag:' + x, phrase.length));
-  for (const tag of tuning.steering.otags) if (starts(tag.replace(/-/g, ' ')) || starts(tag)) hit('otag:' + tag, tag.length);
+  for (const tag of [...tuning.steering.otags, ...learned]) if (starts(tag.replace(/-/g, ' ')) || starts(tag)) hit('otag:' + tag, tag.length);
   for (const [phrase, feats] of Object.entries(tuning.goal.keywords)) if (starts(phrase)) feats.forEach((f) => hit(f, phrase.length));
+  for (const [phrase, f] of KEYWORD_PHRASES) if (starts(phrase)) hit(f, phrase.length - 1);
+  // Paying life isn't gaining it.
+  if (/\bpay\w* (?:my |own |some |all my )*life\b/.test(t) && !/gain|lifelink/.test(t)) found.delete('theme:lifegain');
+  // "big creatures" is about creatures, not X spells.
+  if (/\bbig creature|\bhigh mana value creature/.test(t) && !/\bbig (?:x )?spell|\bx spell/.test(t)) found.delete('theme:big');
   // Opponents' graveyards are something to hate, not to use.
   if (found.has('otag:graveyard-hate') && !/\b(my|mine|own)\b/.test(t)) for (const f of ['otag:self-mill', 'otag:reanimate', 'otag:recursion', 'theme:graveyard', 'otag:mill', 'theme:mill']) found.delete(f);
   // Most specific first; otags before text themes on ties.
@@ -69,21 +110,26 @@ function dist(a: string, b: string, max: number): number {
   return d[a.length][b.length];
 }
 
+/** A word without its ending, for comparing spellings ("sacraficing" -> "sacrafic"). */
+const base = (w: string) => w.replace(/(?:ings?|ers?|ed|es|e|s)$/, '');
+
 /** "sacrafice" -> "sacrifice", "vehicals" -> "vehicles": a word within one letter (two for long words) of exactly one deck word. */
-function fixWord(w: string): string {
+export function fixWord(w: string, spare: Set<string> = REAL_WORDS): string {
   const L = lex();
-  if (w.length < 5 || w.startsWith(CMDR) || L.words.has(w) || L.stems.some((s) => w.startsWith(s))) return w;
+  if (w.length < 5 || spare.has(w) || w.startsWith(CMDR) || L.words.has(w) || L.stems.some((s) => w.startsWith(s))) return w;
   // "cheaply", "passively": adverbs are never deck words, so never "fix" them into one ("cheat", "massive").
   if (/ly$/.test(w)) return w;
-  const max = w.length >= 8 ? 2 : 1;
-  let best = '', bestD = max + 1, tie = false;
+  let best = '', bestD = 3, tie = false;
+  const wb = base(w);
   for (const k of L.long) {
     if (k[0] !== w[0]) continue; // typos almost never change the first letter
-    // compare against the start of the word too, so "sacraficing" finds "sacrifice"
-    const d = Math.min(dist(w, k, max), w.length > k.length ? dist(w.slice(0, k.length), k, max) : max + 1);
-    if (d < bestD) { best = k; bestD = d; tie = false; } else if (d === bestD && k !== best) tie = true;
+    // Compared without their endings too, so "sacraficing" finds "sacrifice". Two letters off only in long words.
+    const kb = base(k), max = Math.min(w.length, k.length) >= 8 ? 2 : 1;
+    const d = Math.min(dist(w, k, max), wb.length >= 6 && kb.length >= 6 && dist(wb, kb, 1) <= 1 ? 1 : max + 1);
+    if (d > max) continue;
+    if (d < bestD) { best = k; bestD = d; tie = false; } else if (d === bestD && base(k) !== base(best)) tie = true;
   }
-  return bestD <= max && !tie ? best : w;
+  return best && !tie ? best : w;
 }
 
 /**
@@ -105,23 +151,102 @@ function forgetCommanders(t: string, commanders: string[]): string {
   }).replace(/(qqcmdr[a-d])(?: qqcmdr[a-d])+/g, '$1').replace(/\s+/g, ' ');
 }
 
-/** "fuel Kamber": the named commander's own themes (Kamber: opponents' creatures dying, Blood tokens). */
+/** A commander's own mechanics. Its unusual keywords count for what they do, so their reminder text is read too (web-slinging returns a creature to hand). */
+const mechCache = new Map<string, { c: Card; v: number; f: string[] }>();
+export function commanderMechanics(c: Card): string[] {
+  const hit = mechCache.get(c.name), v = cardStamp(c);
+  if (hit && hit.c === c && hit.v === v) return hit.f;
+  const plain = c.oracle.split('\n').map((l) => (EVERGREEN_KEYWORDS.some((k) => l.toLowerCase().startsWith(k)) ? l : l.replace(/[()]/g, ' '))).join('\n');
+  const keys = [...new Set([...themesOf(c), ...themesOf({ ...c, oracle: plain })])].filter((k) => !isBroadTheme(k));
+  const f = keys.map((k) => 'theme:' + k);
+  // "X is the mana value of the returned creature": bigger creatures make it better.
+  if (/mana value of (?:the|that) (?:[\w-]+ )?(?:creature|permanent)|(?:that|the) creatures? mana value|greatest mana value among creatures/.test(strip(c.oracle.toLowerCase()))) f.push('body:big');
+  mechCache.set(c.name, { c, v, f });
+  return f;
+}
+
+/** "fuel Kamber", "my commander's abilities": the commander's own mechanics (Kamber: opponents' creatures dying, Blood tokens). */
 function commanderSteps(p: string, commanders: string[]): string[] {
   const out: string[] = [];
   for (const m of p.matchAll(/qqcmdr([a-d])/g)) {
     const c = cached(commanders['abcd'.indexOf(m[1])] || '');
-    if (c) for (const k of themesOf(c)) if (!isBroadTheme(k) && !out.includes('theme:' + k)) out.push('theme:' + k);
+    if (c) for (const f of commanderMechanics(c)) if (!out.includes(f)) out.push(f);
   }
   return out;
+}
+
+const MINE = '(?:my|the|our|his|her|its|their|this)';
+const CMDRS = '(?:commanders?|generals?)';
+const ABOUT_CMDR = new RegExp(`\\b${MINE} ${CMDRS}(?: (?!and\\b|or\\b|with\\b|to\\b|then\\b)[a-z-]+){0,3}? ${ABILITY_WORD}\\b|\\b(?:what|whatever|how) ${MINE} ${CMDRS} (?:does|do|wants?|cares? about|works)\\b`, 'g');
+const WITH_CMDR = new RegExp(`\\b((?:build |built )?around|synerg\\w+ (?:with|for)|works? with|combos? with|triggers?|triggering|abuse|exploit|fuel|feed|enable|maximi[sz]e|take advantage of) ${MINE} ${CMDRS}\\b`, 'g');
+const GROW_CMDR = new RegExp(`\\b(?:pump|buff|boost|grow|strengthen|enhance|beef up|power up|juice up|bulk up|enlarge)(?:ing|s)? (?:up )?${MINE} ${CMDRS}\\b|\\bmake ${MINE} ${CMDRS} (?:big|bigger|huge|massive|strong|stronger|giant|lethal|a threat)\\b`, 'g');
+
+/**
+ * What the goal says about the commander without naming it. "My commander's web sling abilities", "build around my
+ * commander" and the name of one of its abilities all stand for what it does (the marker). "Buff my commander" is Voltron,
+ * never a team pump.
+ */
+function pointAtCommander(t: string, commanders: string[]): string {
+  if (!commanders.length) return t.replace(GROW_CMDR, ' voltron ');
+  const all = commanders.slice(0, 4).map((_, i) => CMDR + 'abcd'[i]).join(' ');
+  commanders.slice(0, 4).forEach((n, i) => {
+    for (const k of cached(n)?.keywords ?? []) {
+      const kw = strip(k.toLowerCase());
+      if (EVERGREEN_KEYWORDS.includes(kw) || themeOfFeature('kw:' + kw) || kw.length < 5) continue; // Landfall is already a theme of its own
+      const words = kw.split(/[^a-z]+/).filter(Boolean), last = words.pop()!;
+      const stem = last.replace(/(?:ing|ers?|ed|s)$/, '');
+      t = t.replace(new RegExp(`\\b${[...words, stem.length >= 3 ? stem : last].map(esc).join('[^a-z]*')}(?:ing|er|ed|s)*\\b(?: ${ABILITY_WORD}\\b)?`, 'g'), ` ${CMDR}${'abcd'[i]} `);
+    }
+  });
+  t = t.replace(/\s+/g, ' ')
+    .replace(new RegExp(`\\b${MINE} ${CMDRS} (${CMDR}[a-d])`, 'g'), '$1')
+    .replace(ABOUT_CMDR, ` ${all} `)
+    .replace(WITH_CMDR, `$1 ${all}`)
+    .replace(new RegExp(`\\b(?:pump|buff|boost|grow|strengthen|enhance|power up|beef up)(?:ing|s)? (?:up )?(?=${CMDR})`, 'g'), '');
+  return t.replace(GROW_CMDR, ' voltron ');
+}
+
+/* "high cmc", "7 drops", "expensive creatures" -> high mana value creatures (or big spells, when it says spells). */
+const HIGH = '(?:highe?r?|highest|big|bigger|biggest|large|huge|heavy|expensive|massive|top[- ]end)';
+const COST = '(?:mv|cmc|mana values?|converted mana costs?|mana costs?|casting costs?|costed|costs?)';
+const NOUN = '(?: (creatures?|spells?|instants?|sorcer(?:y|ies)|cards?|stuff|things?|permanents?))?';
+const HIGH_MV: RegExp[] = [
+  new RegExp(`\\b${HIGH}[- ]${COST}\\b${NOUN}`, 'g'),
+  new RegExp(`\\b(?:[6-9]|1[0-9]|six|seven|eight|nine|ten)(?:\\+|[- ]plus)?[- ](?:drops?|mana|${COST})\\b${NOUN}`, 'g'),
+  new RegExp(`\\b${COST} (?:of )?(?:[6-9]|1[0-9])(?:\\+| or (?:more|greater|higher|above))?${NOUN}`, 'g'),
+  /\b(?:expensive|costly|pricey|overcosted) (creatures?)\b/g,
+];
+const SPELLY = /^(?:spell|instant|sorcer)/;
+/** Paying less than the printed cost. "Cheap removal" is only an adjective, so "cheap" on its own never counts. */
+const LESS = /\b(?:for (?:cheap|less|free|nothing)|at a discount|on the cheap|cheaper|cheaply|discount(?:s|ed|ing)?|costs? (?:me )?(?:much |way |a lot )?less|cost reduc\w*|reduc\w+ (?:(?:the|their|its|my|creature|spell|casting|mana) )*costs?|(?:lower|cut|cutting|lowering) (?:(?:the|their|its|my|casting|mana) )*costs?|under ?cost(?:ed)?|without paying)\b/;
+const BIG = /\bhigh mana value creature|\bbig creature|\bbig (?:stuff|things?)\b/;
+const PLAYED = /\b(?:play|cast|creatures?|spells?|artifacts?|enchantments?|permanents?|things?|stuff|cards?|everything)\b/;
+
+/** Themes about one kind of counter -> the words the phrase lists know. */
+const COUNTER_WORDS: [string, string][] = [['counters', '+1/+1 counter'], ['minus-counters', '-1/-1 counter'], ['proliferate', 'proliferate'], ['time-counters', 'time counter'], ['experience', 'experience counter'], ['energy', 'energy'], ['poison', 'poison counter']];
+/** "counters" that isn't already a kind of counter and isn't countering something. */
+const BARE_COUNTER = /(^|[^a-z0-9/+-])(?<!\b(?:\d|time|poison|energy|charge|loyalty|lore|oil|shield|stun|rad|quest|verse|age|experience|level|finality|void|infect|toxic|minus|kinds of) )(counters?)(?= *(?:$|[^a-z ])| +(?!(?:their|theirs|everything|anything|every|all|each|target|it|them|that|those|what|whatever|whoever|opponents?|spells?|magic|war|wars|abilit\w+|enemy|anyone|everyone|people|of all|the) ?))/g;
+/** Which counters a bare "counters" means for this commander: its own kind, else +1/+1. Undefined when it could be counterspells. */
+function counterWord(commanders: string[]): { word: string; sure: boolean } {
+  const cs = commanders.map((n) => cached(n)).filter((c): c is Card => !!c);
+  const own = COUNTER_WORDS.find(([k]) => cs.some((c) => commanderMechanics(c).includes('theme:' + k)));
+  if (own) return { word: own[1], sure: true };
+  return { word: '+1/+1 counter', sure: !cs.some((c) => c.identity.includes('U')) };
 }
 
 /** Lower case, no apostrophes, commander names out, typos fixed, slang rewritten to the words the phrase lists know. */
 export function normalizeGoal(text: string, commanders: string[] = []): string {
   let t = strip(text.toLowerCase()).replace(/&/g, ' and ').replace(/\s+/g, ' ');
   t = forgetCommanders(t, commanders);
-  t = t.replace(/[a-z]+/g, fixWord);
+  t = pointAtCommander(t, commanders);
+  t = t.replace(/[a-z]+/g, (w) => fixWord(w));
+  t = pointAtCommander(t, commanders); // again, for a misspelt "comander"
+  for (const re of HIGH_MV) t = t.replace(re, (m: string, noun?: string) => (/^[^a-z]*(?:[6-9]|1\d|six|seven|eight|nine|ten)\S* mana$/.test(m) ? m : SPELLY.test(noun || '') ? 'big spell' : 'high mana value creatures'));
   const L = lex();
-  return t.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v));
+  t = t.replace(L.syn, (_m, pre: string, v: string) => pre + (L.synMap.get(v) ?? v));
+  t = t.replace(/\b(?:big|huge|giant|massive|enormous|gigantic) (?:(?!x\b|and\b|or\b|spells?\b)[a-z]+ )?(creatures?)\b/g, 'big $1');
+  if (/\bcounters?\b/.test(t)) t = t.replace(BARE_COUNTER, (_m, pre: string) => pre + counterWord(commanders).word);
+  return t.replace(/\s+/g, ' ').trim();
 }
 
 // "no sacrifice", "without combos", "I don't want to attack", "not by milling myself": what follows is unwanted.
@@ -134,7 +259,8 @@ const HATE: [RegExp, string][] = [[/^(?:otag:(?:self-mill|reanimate|recursion)|t
 const LEAD = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g;
 const SPLIT = /[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b/;
 
-export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; rest?: string } // rest: the normalized text minus give/kill-small parts
+export interface GoalRead { steps: PlanStep[]; avoid: string[]; tribes: string[]; rest?: string; light: string[]; unread: string[] }
+// rest: the normalized text minus give/kill-small parts. light: mechanics asked for only "a little". unread: words no list knows.
 
 /*
  * Two plan shapes the word lists can't read, because the object is the opposite of what you'd collect:
@@ -168,13 +294,49 @@ function shapedStep(clause: string): [PlanStep, string] | null {
   return null;
 }
 
+/** "high mv creatures for cheap": big creatures that cost less, things that cut costs, and ways to skip them. */
+function cheapLead(p: string, read: [number, number][]): string[] {
+  const m = LESS.exec(p);
+  if (!m || !PLAYED.test(p.replace(m[0], ' '))) return [];
+  const big = BIG.test(p);
+  if (!big && /^(?:cheaply|for (?:free|nothing)|without paying)$/.test(m[0])) return []; // "cheaply kill them"; free is Cheat Into Play already
+  read.push([m.index, m.index + m[0].length]);
+  return big ? ['body:discount', 'otag:cost-reducer', 'theme:cheat', 'body:big'] : ['otag:cost-reducer'];
+}
+
+const TRIBES = new Set(TRIBE_TYPES);
+/** Runs of words in one part of the goal that nothing matched and that aren't everyday words ("web sling"). */
+function unreadWords(p: string, read: [number, number][]): string[] {
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = () => { if (run.length) out.push(run.join(' ')); run = []; };
+  let prevEnd = -1;
+  for (const m of p.matchAll(/[a-z]+(?:-[a-z]+)*/g)) {
+    const at = m.index!, end = at + m[0].length;
+    const known = read.some(([a, b]) => a < end && b > at) || m[0].length < 3 || m[0].startsWith(CMDR) || /ly$/.test(m[0])
+      || m[0].split('-').every((w) => FILLER.has(w)) || singulars(m[0]).some((w) => TRIBES.has(w));
+    if (known || (run.length && at !== prevEnd + 1)) flush();
+    if (!known) { run.push(m[0]); prevEnd = end; }
+  }
+  flush();
+  return out;
+}
+
+const clauses = (t: string) => t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/);
+
 /** The phrase-list reading: steps, plus mechanics the text says no to. */
 export function phraseRead(text: string, commanders: string[] = []): GoalRead {
   const avoid = new Set<string>();
   const steps: PlanStep[] = [];
   const t = normalizeGoal(text, commanders);
   let rest = t;
-  for (let clause of t.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b/)) {
+  const unread: string[] = [], light = new Set<string>(), full = new Set<string>();
+  // What the goal plainly asks for stays wanted even if a "no" part touches it ("lifegain, but not the drain kind").
+  const asked = new Set(clauses(t).flatMap((c) => {
+    const n = NEGATE.exec(c), f = phraseFeatures(n ? c.slice(0, n.index) : c)[0];
+    return f ? [themeOfFeature(f) ?? f] : [];
+  }));
+  for (let clause of clauses(t)) {
     const shaped = NEGATE.test(clause) ? null : shapedStep(clause);
     if (shaped) { steps.push(shaped[0]); rest = rest.replace(clause, shaped[1]); clause = shaped[1]; }
     const neg = NEGATE.exec(clause);
@@ -189,15 +351,20 @@ export function phraseRead(text: string, commanders: string[] = []): GoalRead {
       const wanted: string[] = hate ? fs.filter((f) => DENIAL.has(f)) : [];
       for (const f of fs) {
         const h = hate && HATE.find(([re]) => re.test(f));
-        if (h) { if (!wanted.includes(h[1])) wanted.push(h[1]); avoid.add(f); } else if (!wanted.includes(f)) avoid.add(f);
+        if (h) { if (!wanted.includes(h[1])) wanted.push(h[1]); avoid.add(f); } else if (!wanted.includes(f) && (hate || !asked.has(themeOfFeature(f) ?? f) || themeOfFeature(f) === themeOfFeature(fs[0]))) avoid.add(f);
         if (hate && f === 'otag:graveyard-hate') ['otag:self-mill', 'otag:reanimate', 'otag:recursion', 'theme:graveyard'].forEach((x) => avoid.add(x));
       }
       if (wanted.length) steps.push({ text: rest.trim(), features: wanted, role: 'engine' });
     }
-    for (const p of pos.split(SPLIT).map((x) => x?.trim()).filter((x): x is string => !!x && x.length > 1)) {
+    for (const p of pos.replace(LIGHT_START, ' , $&').split(SPLIT).map((x) => x?.trim()).filter((x): x is string => !!x && x.length > 1)) {
       // The named commander's mechanics come right after the step's own lead, so goal searches reach them.
-      const own = phraseFeatures(p), cmd = commanderSteps(p, commanders);
-      const features = [...new Set([...own.slice(0, 1), ...cmd, ...own.slice(1)])].filter((f) => !avoid.has(f));
+      const read: [number, number][] = [];
+      const own = phraseFeatures(p, read), cmd = commanderSteps(p, commanders);
+      const lead = cheapLead(p, read);
+      const features = [...new Set([...lead, ...own.slice(0, 1), ...cmd, ...own.slice(1)])].filter((f) => !avoid.has(f));
+      const isLight = LIGHT.test(p) || LIGHT_LEAD.test(p);
+      features.forEach((f) => (isLight ? light : full).add(f));
+      unread.push(...unreadWords(p, read));
       if (features.length) steps.push({ text: p.replace(/qqcmdr[a-d]/g, 'your commander'), features, role: 'engine' });
     }
   }
@@ -209,7 +376,15 @@ export function phraseRead(text: string, commanders: string[] = []): GoalRead {
     const last = steps.filter(canWin).pop();
     if (last) last.role = 'finisher';
   }
-  return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [], rest };
+  return { steps: steps.map((x) => ({ ...x, features: x.features.filter((f) => !avoid.has(f)) })).filter((x) => x.features.length), avoid: [...avoid], tribes: [], rest,
+    light: full.size ? [...light].filter((f) => !full.has(f)) : [], unread: [...new Set(unread)] }; // nothing but light parts: then none of it is
+}
+
+/** The goal says plain "counters" and this blue commander uses none, so it could mean counterspells (read as +1/+1 until you say). */
+export function countersUnsure(text: string, commanders: string[] = []): string | undefined {
+  if (!/\bcounters?\b/i.test(text) || counterWord(commanders).sure) return undefined;
+  const t = strip(text.toLowerCase()).replace(/\s+/g, ' ');
+  return [...t.matchAll(BARE_COUNTER)][0]?.[2];
 }
 
 /** The goal as read by the phrase lists. `commanders`: the deck's commander names (left out of the reading). */
@@ -240,10 +415,13 @@ export function goalFeatures(text: string, pool: Card[] = [], given?: GoalRead, 
   const read = given || readGoal(text, commanders);
   const avoid = new Set(read.avoid);
   // Round-robin over the plan's steps so each step gets a mechanic near the front (goal searches and round 1 use the first few).
-  const steps = read.steps.map((x) => x.features);
-  for (let i = 0; steps.some((f) => f[i]); i++) for (const f of steps) if (f[i]) add(f[i]);
+  // A step you only want a little of gets its first mechanic in that round, and the rest at the very end.
+  const light = new Set(read.light);
+  const steps = read.steps.map((x) => x.features), main = steps.map((fs) => fs.filter((f, i) => !light.has(f) || i === 0));
+  for (let i = 0; main.some((f) => f[i]); i++) for (const f of main) if (f[i]) add(f[i]);
   // Phrases that span the clause split ("opponents stuff", "extra combat").
-  phraseFeatures(read.rest ?? normalizeGoal(text, commanders)).filter((f) => !avoid.has(f)).forEach(add);
+  phraseFeatures(read.rest ?? normalizeGoal(text, commanders)).filter((f) => !avoid.has(f) && !light.has(f)).forEach(add);
+  read.light.forEach(add);
   // Creature types: "elves" -> sub:elf, "zombies" -> sub:zombie, when cards with that type exist
   const subs = new Set(pool.flatMap((c) => (c.typeLine.split(' — ')[1] || '').toLowerCase().split(/\s+/).filter(Boolean)));
   for (const w of read.tribes) if (!pool.length || subs.has(w)) add('sub:' + w);
@@ -279,10 +457,10 @@ export function rankChips(chips: string[], commanders: Card[], pool: Card[], fea
 }
 
 /** The goal fields saved on a deck's vision. */
-export function goalVision(text: string, pool: Card[] = [], commanders: string[] = []): { goal?: string; goalFeatures: string[]; goalAvoid?: string[] } {
+export function goalVision(text: string, pool: Card[] = [], commanders: string[] = []): { goal?: string; goalFeatures: string[]; goalAvoid?: string[]; goalLight?: string[] } {
   const read = readGoal(text, commanders);
   const avoid = text.trim() ? read.avoid : [];
-  return { goal: text.trim() || undefined, goalFeatures: goalFeatures(text, pool, read), goalAvoid: avoid.length ? avoid : undefined };
+  return { goal: text.trim() || undefined, goalFeatures: goalFeatures(text, pool, read), goalAvoid: avoid.length ? avoid : undefined, goalLight: read.light.length ? read.light : undefined };
 }
 
 /** Chip text compared loosely: case, "&" vs "and", punctuation and a leading "Build around" don't matter. */

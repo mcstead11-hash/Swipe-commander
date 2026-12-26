@@ -15,7 +15,7 @@ const ATTACK = ['theme:attack', 'otag:anthem', 'otag:extra-combat'];
 export const GOAL_SET: GoalCase[] = [
   { text: 'Churn out an army of 1/1 soldiers, buff them with anthems and attack every turn', steps: [TOKENS, PUMP, ATTACK] },
   { text: 'Feed my creatures to sac outlets and make each opponent lose life whenever something dies', steps: [SAC, DRAIN] },
-  { text: 'Ramp hard early and drop enormous eldrazi', steps: [['otag:land-ramp', 'otag:mana-rock', 'otag:mana-dork', 'role:ramp'], ['theme:big', 'theme:cheat']] },
+  { text: 'Ramp hard early and drop enormous eldrazi', steps: [['otag:land-ramp', 'otag:mana-rock', 'otag:mana-dork', 'role:ramp'], ['theme:big', 'body:big', 'theme:cheat']] },
   { text: 'Dump creatures in my yard and reanimate the best one', steps: [['otag:self-mill', 'theme:graveyard', 'otag:discard'], ['otag:reanimate']] },
   { text: "Take control of my opponents' creatures and use them against them", steps: [['otag:theft', 'otag:threaten', 'theme:theft']] },
   { text: 'Hand my opponents cursed permanents that hurt them', steps: [['otag:donate', 'theme:gifts'], ['otag:punisher', 'theme:burn']] },

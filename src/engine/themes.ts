@@ -55,6 +55,7 @@ export function themeOfFeature(f: string): string | undefined {
   const i = f.indexOf(':');
   const kind = f.slice(0, i), v = f.slice(i + 1);
   if (kind === 'theme') return byKey.has(v) ? v : undefined;
+  if (kind === 'body') return 'big-creatures'; // engine/goalBodies.ts: big by size, not by its text
   if (kind === 'otag') return byOtag.get(v);
   if (kind === 'kw') return byKeyword.get(v);
   return undefined;

@@ -22,6 +22,10 @@
 - Help & FAQ (`src/content/help.ts`), What's New (`src/content/changes.ts`), Terms and About live in `src/content/` and feed both the app (Profile > Help) and the public help/whats-new/terms/about.html pages built by vite.config.ts. Privacy stays hand-written in public/privacy.html.
 - A user-visible feature or gesture change updates the matching Help answer in the same PR (tests/maturity.test.ts pins the swipe answer). Add a What's New entry (new date id, newest first) when a release is worth telling people about; it lights a dot on the Profile button for returning users.
 
+## The goal box (2026-12-26)
+- Rule-based reading in `src/engine/goal.ts`; words in `tuning.goal` and `src/config/goalWords.ts`. Fix a misread with a general rule and a line in `tests/goalReading.test.ts`, never for one sentence. Real words are never "typo-fixed" (`src/config/realWords.ts`, generated: re-run `tools/realWords/gen.ts` after adding many words).
+- It shows what it read, and words it doesn't know become "Did you mean?" from Scryfall's otags (`src/engine/goalGuess.ts`), never a silent guess and never a stop (Matt). The commander's own abilities count only when the goal points at them. "A little" is a gentler pull with no card count (`vision.goalLight`, `goal.feed.lightShare`).
+
 ## Reliability (2026-12-14)
 - Errors: `src/engine/errorLog.ts` sends crashes, uncaught errors, hung loads (`stuck`) and failed card sources to Supabase `public.app_errors` (insert-only). Matt reads `insights.errors`, `insights.errors_daily`, `insights.errors_recent`. Same privacy rule as feedback: app details only.
 - Every `<Loader>` offers Retry after `tuning.network.stuckAfterMs`; pass `onRetry` (else it reloads the page) and a `what` label. New loading states use Loader or `useStuck`, never a bare spinner.

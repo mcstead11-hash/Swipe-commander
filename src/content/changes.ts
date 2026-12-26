@@ -7,8 +7,10 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-26', date: 'December 26, 2026', title: 'Random Order in Free Swipe',
+    id: '2026-12-26', date: 'December 26, 2026', title: 'A Smarter Goal Box',
     items: [
+      'Your deck goal now shows what it understood as you type. Tap off anything you didn\'t mean.',
+      'It reads more of what you write: "high mv creatures for cheap", "my commander\'s abilities", "counter payoffs", and "a little blink" for a lighter touch. Unsure about a word? It asks "Did you mean?"',
       'Free Swipe can shuffle: set Sort By to Random and you get a new order every time you come back.',
     ],
   },

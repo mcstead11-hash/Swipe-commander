@@ -131,6 +131,7 @@ export interface DeckVision {
   passed?: string[]; // signpost cards shown but not picked: kept out of the feed for a while
   passedAt?: number; // deck.swipeCount when they were passed
   goalAvoid?: string[]; // mechanics the goal says no to
+  goalLight?: string[]; // goal mechanics asked for only "a little" ("some light blink"): a gentler push
 }
 
 export interface Deck {
@@ -325,6 +326,7 @@ export interface Settings {
 
 export interface DirectionDraft {
   goal: string;
+  goalOff?: string[]; // themes read from the goal that you tapped off (chip keys)
   goalDone: boolean;
   log: { shown: string[]; pick?: string | null; picks?: string[] }[]; // pick: drafts saved before multi-select
   options: string[];

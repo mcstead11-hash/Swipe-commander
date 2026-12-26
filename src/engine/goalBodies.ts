@@ -1,0 +1,33 @@
+import type { Card } from '../data/types';
+import { tuning } from '../config/tuning';
+import { featuresOf } from './roles';
+
+/**
+ * Goal mechanics about a card's size rather than its rules text: "high mana value creatures", and big creatures
+ * that can come down for less than they cost. No theme or Scryfall tag covers these, so they're read off the card.
+ * They only matter while the goal asks for them, and read as Big Creatures wherever a theme name shows.
+ */
+/** The card pays less than its printed cost: "costs {X} less", an alternative cost, or a keyword that does it. */
+const LESS = /\bthis spell costs [^.\n]*less to cast|rather than pay this spell's mana cost|\bwithout paying this spell's mana cost/i;
+const LESS_KEYWORDS = ['evoke', 'affinity', 'convoke', 'emerge', 'delve', 'improvise', 'dash', 'blitz', 'undaunted', 'surge', 'prowl', 'spectacle', 'offering', 'prototype'];
+
+export function bodyFeatures(c: Card): string[] {
+  const B = tuning.goal.bodies;
+  if (c.isLand || !/\bCreature\b/.test(c.typeLine.split(' // ')[0])) return [];
+  const out: string[] = [];
+  if (c.mv >= B.bigMv) out.push('body:big');
+  if (c.mv >= B.discountMv && (LESS.test(c.oracle) || c.keywords.some((k) => LESS_KEYWORDS.some((l) => k.toLowerCase().startsWith(l))))) out.push('body:discount');
+  return out;
+}
+
+/** Scryfall search for a body feature. */
+export function bodyQuery(f: string): string | null {
+  const B = tuning.goal.bodies;
+  if (f === 'body:big') return `(t:creature mv>=${B.bigMv})`;
+  if (f === 'body:discount') return `(t:creature mv>=${B.discountMv} ((o:"this spell costs" o:"less to cast") or o:"rather than pay this spell's mana cost" or ${LESS_KEYWORDS.slice(0, 8).map((k) => `keyword:${k}`).join(' or ')}))`;
+  return null;
+}
+
+/** Everything a goal can match on a card: its features plus its body ones (only worked out when the goal has any). */
+export const goalFeaturesOn = (c: Card, goal: string[]): string[] =>
+  goal.some((f) => f.startsWith('body:')) ? [...featuresOf(c), ...bodyFeatures(c)] : featuresOf(c);
