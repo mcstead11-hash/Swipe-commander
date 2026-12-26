@@ -84,7 +84,10 @@ function phraseFeatures(t: string, read: [number, number][] = []): string[] {
     hit('text:' + m[1].trim(), m[1].length);
     read.push([m.index, m.index + m[0].length]);
   }
-  for (const x of namedOtags(t, read)) { hit('otag:' + x.tag, x.to - x.from); read.push([x.from, x.to]); }
+  for (const x of namedOtags(t, read)) { 
+    hit('otag:' + x.tag, x.to - x.from); read.push([x.from, x.to]);
+    if (/^(?:tribal|typal)-/.test(x.tag)) found.delete('theme:tribal'); // it says which tribe
+  }
   // Paying life isn't gaining it.
   if (/\bpay\w* (?:my |own |some |all my )*life\b/.test(t) && !/gain|lifelink/.test(t)) found.delete('theme:lifegain');
   // "big creatures" is about creatures, not X spells.
