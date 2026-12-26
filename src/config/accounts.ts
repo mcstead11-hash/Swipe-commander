@@ -28,7 +28,7 @@ export const accounts = {
   /** "Are you a person?" checks on account calls (Cloudflare Turnstile, engine/captcha.ts). The site key is public;
    * its secret key belongs only in Supabase (Authentication > Attack Protection), never here. Empty = off.
    * Order matters: ship the site key first, then turn the check on in Supabase, or new visitors get no account. */
-  captcha: { siteKey: '', host: 'https://challenges.cloudflare.com', timeoutMs: 15_000 },
+  captcha: { siteKey: '0x4AAAAAAHDDhqvRgV84pTSW', host: 'https://challenges.cloudflare.com', timeoutMs: 15_000 },
   /** Publish, Browse Decks, likes and @username profiles (supabase/migrations/20261213b_public_decks.sql).
    * Stays off until that migration is applied, so nothing points at server functions that aren't there yet. */
   publicDecks: true,
