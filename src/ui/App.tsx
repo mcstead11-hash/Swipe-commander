@@ -205,8 +205,9 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [fromLink, setFromLink] = useState(isPublic(screen));
   const url = (path: string) => history.replaceState(history.state, '', path);
   const here = (): Crumb[] => (isPublic(screen) ? [...crumbs, { screen, share, pub: nav.pub }] : []);
-  const openShared = (id: string) => {
-    setCrumbs(here()); nav.setShare({ id }); url(shortLink(siteRoot(location), id)); setScreen('shared');
+  const [toComments, setToComments] = useState(false);
+  const openShared = (id: string, comments = false) => {
+    setToComments(comments); setCrumbs(here()); nav.setShare({ id }); url(shortLink(siteRoot(location), id)); setScreen('shared');
   };
   const openUser = (user: string) => { setCrumbs(here()); nav.setPub({ user }); url(profileLink(siteRoot(location), user)); setScreen('user'); };
   const [browseTab, setBrowseTab] = useState<BrowseTab>('top');
@@ -377,7 +378,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const fab = intro ? <Lazy quiet><Intro onDone={closeIntro} replay={screen === 'profile'} /></Lazy> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
   if (screen === 'shared' && share)
-    return <Lazy><SharedDeckScreen key={'id' in share ? share.id : 'packed'} share={share} backLabel={!crumbs.length ? 'Home' : crumbs[crumbs.length - 1].screen === 'browse' ? 'Browse' : 'Back'}
+    return <Lazy><SharedDeckScreen key={'id' in share ? share.id : 'packed'} share={share} toComments={toComments} backLabel={!crumbs.length ? 'Home' : crumbs[crumbs.length - 1].screen === 'browse' ? 'Browse' : 'Back'}
       onHome={backPublic}
       onProfile={openUser}
       onBuild={(commanders) => { setPreset({ commanders }); setScreen('new'); }}

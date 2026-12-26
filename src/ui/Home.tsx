@@ -21,6 +21,8 @@ import { StylePips } from './StylePips';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
 import { useOpenReports } from './Safety';
+import { newsPill } from '../engine/social';
+import { useSocialNews } from './Social';
 import type { BrowseTab } from '../engine/publicDecks';
 import { checkHome } from '../state/returns';
 
@@ -67,6 +69,7 @@ export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onU
   const style = styleProgress(decks, settings);
   const status = useAccount((s) => s.status);
   const [reports] = useOpenReports(); // moderators only
+  const talk = newsPill(useSocialNews(), reports); // reports, new comments, decks from builders you follow
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
   const closeSignIn = useCallback(() => setSignInOpen(false), []);
@@ -198,7 +201,7 @@ export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onU
         </section>
       )}
 
-      {onBrowse && <button className="hm-browse hm-last" onClick={() => onBrowse(reports ? 'reports' : undefined)}><Icon name="browse" size={18} /><span>Browse Decks</span>{!!reports && <b className="hm-free-count">{reports} {reports === 1 ? 'report' : 'reports'}</b>}<Icon name="chevron" size={16} /></button>}
+      {onBrowse && <button className="hm-browse hm-last" onClick={() => onBrowse(talk?.tab)}><Icon name="browse" size={18} /><span>Browse Decks</span>{talk && <b className="hm-free-count">{talk.text}</b>}<Icon name="chevron" size={16} /></button>}
 
       {reviewing && (
         <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}

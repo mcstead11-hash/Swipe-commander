@@ -53,6 +53,7 @@
 
 ## Reporting and blocking (2026-12-25)
 - Published decks and builder pages have a ⋯ menu (`src/ui/Safety.tsx`, `src/engine/safety.ts`, `supabase/migrations/20261225b_report_block.sql`). It shows only when `deck_page` / `public_profile` return `safety`. Moderators (`public.moderators`) work through Browse > Reports.
+- Comments and following (`src/ui/Social.tsx`, `src/engine/social.ts`, `supabase/migrations/20261226_comments_follows.sql`) share the blocks, mutes and Reports list above. Reported comments show there through `mod_comments`; `mod_open` counts all three kinds.
 - Any new place that shows other people's content needs Report, and must leave out blocked builders, decks that are down (`deck_down`) and suspended builders. A new server function that lists decks filters like `browse_decks` does.
 
 ## App Stats (2026-12-25)

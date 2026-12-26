@@ -5,6 +5,8 @@ import {
   readModReports, readNames, reasonsFor, reportSummary, REPORT_NOTE_MAX, safetyError,
   type ModReports, type Reason, type Report,
 } from '../engine/safety';
+import { readModComments, type ModComments } from '../engine/social';
+import { MutedBuilders, ReportedComments } from './Social';
 import { Icon } from './Icons';
 import { Loader } from './Loader';
 import { Sheet } from './Sheets';
@@ -143,17 +145,22 @@ function Notes({ reports }: { reports: Report[] }) {
 }
 
 /** Browse > Reports: what people reported, newest first, with what's been taken down below. Every action can be undone. */
-export function Reports({ onOpen, onUser, onCount }: { onOpen: (id: string) => void; onUser: (username: string) => void; onCount: (open: number) => void }) {
+export function Reports({ onOpen, onUser, onCount }: { onOpen: (id: string, comments?: boolean) => void; onUser: (username: string) => void; onCount: (open: number) => void }) {
   const [data, setData] = useState<ModReports>();
+  const [talk, setTalk] = useState<ModComments>({ reports: [], muted: [] });
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [say, setSay] = useState('');
   const load = useCallback(async () => {
     setFailed(false);
     try {
-      const got = readModReports(await (await acct()).modReports()) ?? { decks: [], builders: [], removed: [], suspended: [] };
+      const m = await acct();
+      const [reports, comments] = await Promise.all([m.modReports(), accounts.social ? m.modComments() : undefined]);
+      const said = readModComments(comments) ?? { reports: [], muted: [] };
+      setTalk(said);
+      const got = readModReports(reports) ?? { decks: [], builders: [], removed: [], suspended: [] };
       setData(got);
-      onCount(got.decks.length + got.builders.length);
+      onCount(got.decks.length + got.builders.length + said.reports.length);
     } catch { setFailed(true); }
   }, [onCount]);
   useEffect(() => { void load(); }, [load]);
@@ -171,7 +178,7 @@ export function Reports({ onOpen, onUser, onCount }: { onOpen: (id: string) => v
   return (
     <div className="reports">
       {say && <p className="muted small" role="status">{say}</p>}
-      {!data.decks.length && !data.builders.length && <p className="muted">No reports to look at.</p>}
+      {!data.decks.length && !data.builders.length && !talk.reports.length && <p className="muted">No reports to look at.</p>}
       {data.decks.map((d) => (
         <section key={d.id} className="panel">
           <button className="rep-open" onClick={() => onOpen(d.id)}><b>{d.name}</b><span className="muted small">Deck by {at(d.by)}{d.down ? ' · Out of Browse' : ''}</span></button>
@@ -194,6 +201,7 @@ export function Reports({ onOpen, onUser, onCount }: { onOpen: (id: string) => v
           </div>
         </section>
       ))}
+      <ReportedComments data={talk} busy={busy} act={act} onOpen={(id) => onOpen(id, true)} />
       {data.removed.length > 0 && (
         <><h5>Taken Down</h5><div className="panel">{data.removed.map((d) => (
           <div key={d.id} className="fav"><button className="link" onClick={() => onOpen(d.id)}>{d.name}</button>{btn('Put Back Up', (m) => m.modDeck(d.id, false), `${d.name} is back up.`)}</div>
@@ -204,6 +212,7 @@ export function Reports({ onOpen, onUser, onCount }: { onOpen: (id: string) => v
           <div key={b.who} className="fav"><span>{at(b.by)}</span>{btn('End Suspension', (m) => m.modBuilder(b.who, false), `${at(b.by)} is back.`)}</div>
         ))}</div></>
       )}
+      <MutedBuilders data={talk} busy={busy} act={act} />
     </div>
   );
 }

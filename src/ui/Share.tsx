@@ -21,6 +21,8 @@ import { CardImage } from './SwipeStack';
 import { groupCards, LandsTitle } from './DeckView';
 import { tappedSplit } from '../engine/tapped';
 import { noteShared } from './reshare';
+import { accounts } from '../config/accounts';
+import { Comments } from './Social';
 import { SafetyMenu } from './Safety';
 import { PublishPanel, useDeckMeta, DeckByline, Primer } from './Public';
 
@@ -166,8 +168,10 @@ async function loadShare(ref: ShareRef): Promise<Load> {
 /** The share the page was opened with, read once at start-up. */
 export const initialShare = (): ShareRef | undefined => (typeof location === 'undefined' ? undefined : shareRefOf(location));
 
-export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, backLabel = 'Home' }: {
+export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, onProfile, backLabel = 'Home' }: {
   share: ShareRef;
+  /** Opened from a comment: go straight to the comments. */
+  toComments?: boolean;
   onHome: () => void;
   /** Open a builder's @username profile. */
   onProfile?: (username: string) => void;
@@ -180,6 +184,8 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, ba
 }) {
   const shareId = 'id' in share ? share.id : undefined;
   const [meta, setMeta] = useDeckMeta(shareId);
+  const [comments, setComments] = useState<number>();
+  const commentsAt = useRef<HTMLDivElement>(null);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [, setCardsReady] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -250,7 +256,8 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, ba
           </div>
         </div>
       </header>
-      {shareId && meta?.listed && <DeckByline id={shareId} meta={meta} setMeta={setMeta} onProfile={(u) => onProfile?.(u)} />}
+      {shareId && meta?.listed && <DeckByline id={shareId} meta={meta} setMeta={setMeta} onProfile={(u) => onProfile?.(u)}
+        comments={comments} onComments={() => commentsAt.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />}
       {deck.themes.length > 0 && <div className="chips shared-themes">{deck.themes.map((t) => <span key={t} className="chip">{t}</span>)}</div>}
 
       <div className="shared-cta">
@@ -285,6 +292,9 @@ export function SharedDeckScreen({ share, onHome, onBuild, onCopy, onProfile, ba
           </section>
         ))}
       </div>
+      {accounts.social && shareId && meta?.listed && (
+        <div ref={commentsAt}><Comments id={shareId} myDeck={meta.mine} focus={toComments} onProfile={(u) => onProfile?.(u)} onTotal={setComments} /></div>
+      )}
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
           <div className="shared-card"><CardImage card={openCard} zoom /></div>

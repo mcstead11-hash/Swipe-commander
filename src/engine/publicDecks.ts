@@ -48,10 +48,10 @@ export interface MyShare { id: string; listed: boolean; primer?: string; likes: 
 export interface PublicProfile { username: string; avatar?: string; joined: number; mine: boolean; safety: boolean; blocked: boolean; likes: number; decks: DeckTile[] }
 
 export const PRIMER_MAX = 6000;
-export type BrowseTab = 'top' | 'new' | 'liked' | 'reports'; // reports: moderators only (ui/Safety.tsx)
+export type BrowseTab = 'top' | 'new' | 'following' | 'liked' | 'comments' | 'reports'; // reports: moderators only (ui/Safety.tsx)
 
 export const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : undefined);
-const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
+export const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
 export const ID = /^[A-Za-z0-9_-]{8}$/;
 const USER = /^[a-z0-9_]{3,20}$/;
 /** Pictures load only from this project's own avatars bucket. */

@@ -318,6 +318,7 @@ export interface Settings {
   deletedDecks?: Record<string, number>; // deck id -> when it was deleted, so sync doesn't bring it back
   startedAt?: number; // first time any deck was made; once set, Home never shows Get Started again (engine/intro.ts)
   newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
+  socialSeen?: { comments?: number; decks?: number }; // when Browse > Comments / Following were last opened (ui/Social.tsx), for the count on Home
   styleSeen?: number; // when Your Style was first opened after unlocking (engine/style.ts); keeps it open
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
   freeSaved?: string[]; // old: Free Swipe's saved cards, now the Saved list (engine/lists.ts carrySaved moves them)

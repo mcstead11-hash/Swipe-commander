@@ -9,6 +9,8 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-26', date: 'December 26, 2026', title: 'A Smarter Goal Box',
     items: [
+      'Comment on published decks, and follow builders to see their new decks in Browse. Home shows when there\'s something new.',
+      'See something nasty? Report a deck, builder or comment from its ⋯ menu, or block the person who posted it.',
       'Your deck goal now shows what it understood as you type. Tap off anything you didn\'t mean.',
       'It reads more of what you write: "high mv creatures for cheap", "my commander\'s abilities", "counter payoffs", and "a little blink" for a lighter touch. Unsure about a word? It asks "Did you mean?"',
       'Ask for several things and every one of them keeps coming up as you swipe, and gets a share when you tap Finish My Deck. Skip one a few times and it backs off.',

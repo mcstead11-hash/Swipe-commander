@@ -307,6 +307,24 @@ export const modReports = () => rpc('mod_reports');
 export const modDeck = (id: string, down: boolean) => rpc('mod_deck', { p_id: id, p_down: down });
 export const modBuilder = (who: string, suspend: boolean) => rpc('mod_builder', { p_who: who, p_suspend: suspend });
 
+/* ---------- comments and following (engine/social.ts) ---------- */
+
+export const commentsPage = (id: string, before?: number) => rpc('comments_page', { p_id: id, p_before: before ?? null });
+export const addComment = (id: string, body: string) => rpc('add_comment', { p_id: id, p_body: body });
+export const deleteComment = (comment: number) => rpc('delete_comment', { p_comment: comment });
+export const reportComment = async (comment: number) => { await needSession(); return rpc('report_comment', { p_comment: comment }); };
+export const setCommentsOff = (id: string, off: boolean) => rpc('set_comments_off', { p_id: id, p_off: off });
+export const builderState = (username: string) => rpc('builder_state', { p_username: username });
+export const followBuilder = (username: string, on: boolean) => rpc('follow_builder', { p_username: username, p_on: on });
+export const followingDecks = (offset = 0) => rpc('following_decks', { p_limit: 24, p_offset: offset });
+export const myComments = () => rpc('my_comments');
+/** Counts since the given times (ms). */
+export const socialNews = (comments: number, decks: number) => rpc('social_news', { p_comments: comments, p_decks: decks });
+/** Moderators only; null for everyone else. */
+export const modComments = () => rpc('mod_comments');
+export const modComment = (comment: number, keep: boolean) => rpc('mod_comment', { p_comment: comment, p_keep: keep });
+export const modMute = (username: string, on: boolean) => rpc('mod_mute', { p_username: username, p_on: on });
+
 /* ---------- App Stats (engine/appStats.ts): totals only Matt can read; the server decides ---------- */
 
 export const canSeeStats = async () => (await rpc('can_see_stats')) === true;
