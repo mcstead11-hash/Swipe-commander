@@ -108,7 +108,7 @@ export type DeckAction =
   | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; prevVision?: DeckVision }
   | { kind: 'keep'; name: string }
   /** Several cards edited at once on the Deck tab (engine/bulk.ts). `before` = every entry it touched, `after` = where they ended up. */
-  | { kind: 'bulk'; what: 'move' | 'remove' | 'tag' | 'untag'; to?: Board; tag?: string; count: number; before: DeckCard[]; after: Pick<DeckCard, 'name' | 'board'>[]; prevVision?: DeckVision };
+  | { kind: 'bulk'; what: 'move' | 'remove' | 'tag' | 'untag'; to?: Board; tag?: string; count: number; /** Basics taken out by a move with dropBasics. */ basics?: number; before: DeckCard[]; after: Pick<DeckCard, 'name' | 'board'>[]; prevVision?: DeckVision };
 
 /** A reusable bundle of cards (e.g. "Mana rocks"). Only cards in a deck's colors get added. */
 export interface CardPackage {
@@ -116,6 +116,7 @@ export interface CardPackage {
   name: string;
   cards: string[];
   updatedAt: number;
+  list?: boolean; // a loose list (engine/lists.ts) rather than a package
 }
 
 /** The idea behind a deck: cards picked in the direction rounds plus the mechanics inferred from them. */
@@ -130,6 +131,7 @@ export interface DeckVision {
   passed?: string[]; // signpost cards shown but not picked: kept out of the feed for a while
   passedAt?: number; // deck.swipeCount when they were passed
   goalAvoid?: string[]; // mechanics the goal says no to
+  goalLight?: string[]; // goal mechanics asked for only "a little" ("some light blink"): a gentler push
 }
 
 export interface Deck {
@@ -150,6 +152,7 @@ export interface Deck {
   budgetCard?: number; // in settings.currency
   budgetDeck?: number; // in settings.currency
   budgetSkipCommander?: boolean; // commander(s) don't count toward the deck budget (many budget challenges)
+  landTarget?: number; // lands you want in this deck; left out = the suggested number (engine/stats.ts landTarget)
   theme: string;
   cards: DeckCard[];
   /** Printings you chose, by card name (data/printings.ts): that card's picture, price and export line in this deck. */
@@ -176,14 +179,19 @@ export interface Deck {
   /** Set to Private by its owner: finishing it doesn't put it in Browse (engine/autoPublish.ts). Share links still work. */
   private?: boolean;
   revealSeen?: number; // when the finished-deck reveal was shown (engine/reveal.ts), so it shows once per deck
+  finishOffer?: boolean; // Finish My Deck was offered when picks dried up (once per deck, engine/finishOffer.ts)
   halfwayCheck?: boolean; // the halfway "Here's what your deck is about" check-in has been shown (once per deck)
   /** Deck value by day (engine/collection.ts notePoint), saved while the deck is open. */
   priceLog?: { d: string; v: number; c: Currency }[];
+  /** Games you logged with "How did it play?", oldest first (engine/games.ts). */
+  games?: PlayedGame[];
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;
   /** Learned change to the Quality bar per theme (engine/quality.ts): up when you pass on weak cards of a theme, down when you take them. */
   qualityBars?: Record<string, number>;
+  /** Learning notes shown (engine/learnNotes.ts): which, and the swipe number of the last one or of the last "You keep picking X" prompt. */
+  learnNotes?: { at?: number; shown: string[] };
   /** Per theme, a side you asked for more of ("More Enablers" / "More Payoffs"); left out = balanced automatically. */
   themeSteer?: Record<string, 'enabler' | 'payoff'>;
   mode: 'build' | 'upgrade';
@@ -199,10 +207,21 @@ export interface Deck {
   concept?: DeckConcept;
   /** Card changes over time, newest last (engine/versions.ts). */
   versions?: DeckVersion[];
+  /** Id of the list its commander was picked from: that list's other cards come up in the feed (engine/listFeed.ts). */
+  fromList?: string;
   /** Where this deck was forked from: a public deck's share id and its builder's @username. */
   forkedFrom?: { id: string; by?: string };
   createdAt: number;
   updatedAt: number;
+}
+
+/** What was wrong with a card that felt dead in a game. */
+export type DeadWhy = 'slow' | 'help' | 'weak';
+export interface PlayedGame {
+  at: number; // when it was logged; also its id
+  dead: { name: string; why?: DeadWhy }[];
+  good: string[]; // cards that carried
+  off?: string[]; // leans from this game you said no to (engine/games.ts Lean keys)
 }
 
 /** One card line that changed: name, board, and copies added (+) or removed (-). */
@@ -248,7 +267,38 @@ export interface RejectEntry {
   at: number; // last touched (ms), so the oldest drop off first
 }
 
+/** hide = never suggest, only = suggest nothing else, less / more = lower or higher in every feed. */
+export type RuleMode = 'hide' | 'only' | 'less' | 'more';
+/** One test in a rule. `q` = a Scryfall search whose card names are saved on the device; the rest are read off the card. */
+export type RuleCond = { label?: string } & (
+  | { k: 'name'; v: string[] }
+  | { k: 'q'; q: string }
+  | { k: 'color'; v: string } // w u b r g, c = colorless, m = multicolor
+  | { k: 'type'; v: string; not?: boolean }
+  | { k: 'kw'; v: string }
+  | { k: 'rarity'; v: string }
+  | { k: 'mv'; op: '>' | '>=' | '<' | '<=' | '='; n: number }
+  | { k: 'price'; op: '>' | '>=' | '<' | '<='; n: number; cur: Currency }
+  | { k: 'text'; v: string }
+  | { k: 'owned'; not?: boolean }
+  | { k: 'gc' } | { k: 'tapped' });
+/** All of its tests must pass. */
+export interface RulePart { conds: RuleCond[] }
+/** One test on the deck a rule is for. Brackets and color counts are lo..hi; `exact` colors = those and no others. */
+export type RuleDeckCond = { not?: boolean } & (
+  | { k: 'color'; v: string; exact?: boolean } // "u", "wu"; exact "" = colorless
+  | { k: 'colors'; lo: number; hi: number } | { k: 'bracket'; lo: number; hi: number }
+  | { k: 'commander' | 'deck'; v: string[]; label: string } // commander names / deck ids
+  | { k: 'theme'; v: string; label: string } // 'theme:tokens', 'sub:goblin', 'sub:' = any creature type
+  | { k: 'pauper' } | { k: 'budget' });
+/** The decks a rule is for: any group whose tests all pass (or, with `not`, every other deck). */
+export interface RuleDecks { any: RuleDeckCond[][]; not?: boolean }
+/** One of your own rules (Profile > My Rules, engine/rules.ts): covers a card any of `any` matches and none of `except` does. */
+export interface CardRule { id: string; text: string; mode: RuleMode; any: RulePart[]; except?: RulePart[]; decks?: RuleDecks[]; // left out = every deck
+  off?: boolean; at: number }
+
 export interface Settings {
+  rules?: CardRule[]; // your own rules, for every deck or the ones they name
   collectionOn: boolean;
   collection: string[]; // owned card names
   globalAffinity: Record<string, number>;
@@ -259,6 +309,7 @@ export interface Settings {
   profilePic?: string; // small square photo as a data URL (ui/avatarImage.ts); also uploaded to the account when signed in
   deckSite?: DeckSite; // where decks get exported to (default moxfield)
   cheaterStamps?: boolean; // Challenge Cheater stamps and the red Cheater pill (default on); off = cheats still recorded, just never shown
+  learnNotes?: boolean; // short notes on the swipe screen when your swipes change the feed (default on)
   guided?: boolean; // Guided mode (default on): deck checks, notes and nudges toward fixing gaps (engine/checks.ts)
   currency?: Currency; // prices and budget caps (default usd)
   corsProxy?: string; // link-import proxy, e.g. https://x.workers.dev/?url=
@@ -268,14 +319,17 @@ export interface Settings {
   startedAt?: number; // first time any deck was made; once set, Home never shows Get Started again (engine/intro.ts)
   newsSeen?: string; // id of the latest What's New entry opened (src/content/changes.ts); older = dot on the Profile button
   socialSeen?: { comments?: number; decks?: number }; // when Browse > Comments / Following were last opened (ui/Social.tsx), for the count on Home
+  styleSeen?: number; // when Your Style was first opened after unlocking (engine/style.ts); keeps it open
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
-  freeSaved?: string[]; // Free Swipe's saved cards, newest first (ui/FreeSwipe.tsx), waiting to be sent to a deck
-  freeTarget?: { deckId: string; board: Board }; // Free Swipe right swipes go straight into this deck (or its Maybe pile); unset = Saved
-  freeLast?: { q: string; colors: Color[]; order?: string; dir?: string }; // Free Swipe's last search, to pick up where you left off
+  freeSaved?: string[]; // old: Free Swipe's saved cards, now the Saved list (engine/lists.ts carrySaved moves them)
+  freeTarget?: { deckId: string; board: Board; listId?: string }; // Free Swipe right swipes go straight into this deck (or its Maybe pile), or this list; unset = the Saved list
+  freeTryHidden?: boolean; // Free Swipe's row of searches to tap is hidden
+  freeLast?: { q: string; colors: Color[]; order?: string; dir?: string; list?: { name: string; id?: string } }; // Free Swipe's last search, to pick up where you left off; list = the list a tapped search saves to
 }
 
 export interface DirectionDraft {
   goal: string;
+  goalOff?: string[]; // themes read from the goal that you tapped off (chip keys)
   goalDone: boolean;
   log: { shown: string[]; pick?: string | null; picks?: string[] }[]; // pick: drafts saved before multi-select
   options: string[];

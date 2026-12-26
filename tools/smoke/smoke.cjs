@@ -79,18 +79,42 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
     await page.locator('input').first().fill(COMMANDER);
     await until('commander search results', async () => (await page.locator('.pick-card').count()) > 0, 30_000);
     await tap('the commander', () => page.locator('.pick-card'));
-    await tap('Start Swiping (setup)', () => page.getByRole('button', { name: 'Start Swiping' }));
+    await tap('Next (setup)', () => page.getByRole('button', { name: 'Next', exact: true }));
     mark('commander picked');
 
     await until('goal step', async () => (await page.getByRole('button', { name: /^Next$/ }).count()) > 0, 30_000);
+    // "aikido" is a real Scryfall tag the word lists don't know; "outlaws" isn't a tag, so it falls back to card text.
+    // The goal box says what it read, and Scryfall answers the searches a goal makes (counts are logged).
+    const goalSearches = [];
+    page.on('response', async (r) => {
+      const q = /api\.scryfall\.com\/cards\/search/.test(r.url()) ? new URL(r.url()).searchParams.get('q') || '' : '';
+      if (/mv>=|cost-reducer|cheaper-than|potentially-free|aikido|outlaw|seismic|crime/.test(q)) goalSearches.push(`${q.slice(0, 160)} -> ${r.status()} ${await r.json().then((j) => `${j.total_cards ?? 0} cards ${(j.warnings || []).join(' ')}`, () => '')}`);
+    });
+    console.log('tag list:', await page.evaluate(() => fetch('otags.json').then((r) => r.json()).then((x) => `${x.length} tags, cheaper-than-mv ${x.includes('cheaper-than-mv')}`, () => 'none')));
+    await page.locator('.goal-step textarea').fill('high mv creatures for cheap and some light blink, aikido, outlaws, spells for free');
+    await until('what the goal was read as', async () => /Big Creatures/.test(await page.locator('.goal-read').innerText().catch(() => '')), 10_000);
+    await until('an answer about unknown words', async () => /Did you mean|Didn't catch/.test(await page.locator('.goal-guess').innerText().catch(() => '')), 30_000);
+    await page.waitForTimeout(12000);
+    await shot('0-goal');
+    console.log('goal box:', (await page.locator('.goal-read, .goal-guess').allInnerTexts()).join(' / ').replace(/\s+/g, ' '));
+    // Taking the suggestions: the goal text takes the words, and they show up as read.
+    for (const say of [/^Aikido$/, /Outlaw|^Cards That Say/i]) {
+      const chip = page.locator('.goal-guess .chip', { hasText: say }).first();
+      if (await chip.count()) await chip.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+    }
+    console.log('after taking suggestions:', await page.locator('.goal-step textarea').inputValue(), '/', (await page.locator('.goal-read').innerText()).replace(/\s+/g, ' '));
     await tap('Next (goal)', () => page.getByRole('button', { name: /^Next$/ }));
     await until('signpost cards', async () => (await page.locator('.direction-hit').count()) > 0);
     mark('signposts shown');
+    console.log(goalSearches.map((x) => '    ' + x).join('\n'));
     await shot('1-signposts');
 
     await tap('a signpost card', () => page.locator('.direction-hit'));
+    // On a first deck, Next goes straight to the summary; later decks have Skip Other Rounds.
     const skipRounds = page.getByRole('button', { name: /Skip Other Rounds/ });
     if (await skipRounds.count()) await skipRounds.click();
+    else await tap('Next (round 1)', () => page.getByRole('button', { name: /^Next \(/ }));
     await until('deck vision', async () => (await page.getByRole('button', { name: /Start Swiping/ }).count()) > 0, 30_000);
     await tap('Start Swiping (vision)', () => page.getByRole('button', { name: /Start Swiping/ }));
 

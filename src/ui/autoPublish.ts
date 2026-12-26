@@ -3,6 +3,7 @@ import type { Deck } from '../data/types';
 import { getCards } from '../data/cards';
 import { shareSnapshot } from '../engine/share';
 import { setWaiting, waitingDecks } from '../engine/autoPublish';
+import { readMyShare } from '../engine/publicDecks';
 import { useStore } from '../state/store';
 import { publishDeck, publishShare, useAccount } from '../state/account';
 import { noteShared } from './reshare';
@@ -36,9 +37,9 @@ export async function publishNow(id: string): Promise<void> {
   const shareId = await publishShare(id, shareSnapshot(cur, shareThemes(cur)));
   if (find(id)) patch(id, { shareId });
   if (gone()) return;
-  await publishDeck(id, true);
+  const got = readMyShare(await publishDeck(id, true));
   if (gone()) { await unlist(id); return; }
-  patch(id, { published: true });
+  patch(id, { published: got?.listed === false ? undefined : true }); // false: SwipeForge took it down
   noteShared(id);
 }
 
@@ -66,6 +67,19 @@ export function runWaiting(): Promise<void> {
     }
   })().finally(() => { running = undefined; });
   return running;
+}
+
+/** A deck whose delete was undone: call off taking it out of Browse, or put it back if that already happened. */
+export async function relist(id: string) {
+  setWaiting(id, undefined);
+  await running;
+  const deck = find(id);
+  if (!deck?.published) return;
+  try { await publishNow(id); } catch {
+    const uid = useAccount.getState().user?.id;
+    patch(id, { published: undefined });
+    if (uid) setWaiting(id, { uid, what: 'publish', shown: true });
+  }
 }
 
 /** Runs the waiting list when the reveal closes, on start-up and when the connection returns; only once synced, so a Private set elsewhere counts. */

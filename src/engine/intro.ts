@@ -23,8 +23,9 @@ export function showGetStarted(settings: Pick<Settings, 'startedAt'>, deckCount:
   return !settings.startedAt && deckCount === 0;
 }
 
-/** Tiles in order. The Home Screen tip only shows on iOS when the app isn't installed yet. */
-export function introTiles(env: IntroEnv): IntroTile[] {
+/** A new visitor gets just the moves (Matt 2026-12-25). Replaying it from Profile shows every tile; the Home Screen tip only on iOS when not installed. */
+export function introTiles(env: IntroEnv, replay = false): IntroTile[] {
+  if (!replay) return ['swipe', 'strong'];
   const tiles: IntroTile[] = ['welcome', 'swipe', 'strong', 'spice'];
   if (env.ios && !env.installed) tiles.push('install');
   return tiles;

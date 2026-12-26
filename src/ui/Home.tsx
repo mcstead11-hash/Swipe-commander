@@ -3,6 +3,7 @@ import { nicknameOf, commanderName } from '../engine/deckName';
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../state/store';
 import { useAccount } from '../state/account';
+import { Sheet } from './Sheets';
 import { accountsOn } from '../config/accounts';
 import type { Deck } from '../data/types';
 import { cached, withPrint } from '../data/cards';
@@ -14,10 +15,15 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { pickFor } from '../data/printings';
 import { GetStarted } from './GetStarted';
+import { listsOf } from '../engine/lists';
+import { styleProgress } from '../engine/style';
+import { StylePips } from './StylePips';
 import { showGetStarted } from '../engine/intro';
 import { NewCardsBar, NewCardsSheet } from './Returns';
-import { newsPill, type BrowseTab } from '../engine/social';
+import { useOpenReports } from './Safety';
+import { newsPill } from '../engine/social';
 import { useSocialNews } from './Social';
+import type { BrowseTab } from '../engine/publicDecks';
 import { checkHome } from '../state/returns';
 
 /** Commander art crops for a deck (both partners): the printing you chose; else Pauper decks show the uncommon one. */
@@ -57,11 +63,13 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
-  const { decks, deleteDeck, settings } = useStore();
-  const freeSaved = settings.freeSaved?.length || 0;
+export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onLists?: () => void; onStyle?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
+  const { decks, deleteDeck, deletedNow, undeleteDeck, forgetDeleted, settings, packages } = useStore();
+  const lists = listsOf(packages).length;
+  const style = styleProgress(decks, settings);
   const status = useAccount((s) => s.status);
-  const talk = newsPill(useSocialNews()); // new comments, decks from builders you follow
+  const [reports] = useOpenReports(); // moderators only
+  const talk = newsPill(useSocialNews(), reports); // reports, new comments, decks from builders you follow
   const signedOut = accountsOn() && (status === 'signedOut' || status === 'guest');
   const [signInOpen, setSignInOpen] = useState(false);
   const closeSignIn = useCallback(() => setSignInOpen(false), []);
@@ -75,9 +83,12 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
   const { resume, building, finished } = homeLists(decks);
   // New cards that fit and price drops, checked quietly in the background (state/returns.ts).
   useEffect(() => { if (decks.length) void checkHome(decks, settings); }, [decks.length]);
-  // Every deck can be deleted, the one in the resume card too (it never appears in the list below).
-  const deleteX = (d: Deck, className = '') => (
-    <button className={'hm-x ' + className} onClick={(e) => { e.stopPropagation(); if (confirm(`Delete ${d.name}?`)) deleteDeck(d.id); }} aria-label={`Delete ${d.name}`}>×</button>
+  // Delete sits a step away from the cards you tap to open, and can be undone (Matt 2026-12-25).
+  const [menuId, setMenuId] = useState<string>();
+  const menuDeck = decks.find((d) => d.id === menuId);
+  const lastDeleted = deletedNow[deletedNow.length - 1]?.deck;
+  const moreBtn = (d: Deck, className = '') => (
+    <button className={'hm-x ' + className} onClick={(e) => { e.stopPropagation(); setMenuId(d.id); }} aria-haspopup="dialog" aria-label={`Options for ${d.name}`}><Icon name="more" size={20} /></button>
   );
   const both = building.length > 0 && finished.length > 0;
   const shown = !both || filter === 'all' ? [...building, ...finished].sort(byLastChange) : filter === 'building' ? building : finished;
@@ -94,7 +105,7 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
         </span>
       </div>
       {size < 100 && <span className="deck-progress hm-progress"><span style={{ width: `${size}%` }} /></span>}
-      {deleteX(d)}
+      {moreBtn(d)}
       <NewCardsBar deck={d} onReview={() => setReview(d.id)} />
     </li>
   );
@@ -110,13 +121,16 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
 
       {showGetStarted(settings, decks.length) ? (
         // Never started anything: Get Started instead of the usual hero (Matt 2026-12-12).
-        <GetStarted onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
+        <>
+          <GetStarted onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
+          {onFree && <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span><Icon name="chevron" size={16} /></button>}
+        </>
       ) : (
         <>
       {resume ? (
         <section className="hm-resume" onClick={() => onOpen(resume.d.id, false)} aria-label={`Keep building ${resume.d.name}`}>
           <Art d={resume.d} className="hm-resume-art" />
-          {deleteX(resume.d, 'hm-resume-x')}
+          {moreBtn(resume.d, 'hm-resume-x')}
           <div className="hm-resume-body">
             <span className="hm-eyebrow">Pick up where you left off</span>
             <b className="hm-resume-name">{resume.d.name}</b>
@@ -141,15 +155,26 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
 
       <div className="hm-actions">
         <button className={'hm-act primary' + (resume ? '' : ' gold')} onClick={onNew}><Icon name="plus" /><b>New Deck</b></button>
+        {onFree && <button className="hm-act" onClick={onFree}><Icon name="swipe" /><b>Free Swipe</b></button>}
         <button className="hm-act" onClick={onUpgrade}><Icon name="upgrade" /><b>Upgrade / Finish</b></button>
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Challenge</b></button>
       </div>
         </>
       )}
-      {onFree && (
-        <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span>{freeSaved > 0 && <b className="hm-free-count">{freeSaved} saved</b>}<Icon name="chevron" size={16} /></button>
+      {onLists && (
+        <button className="hm-browse" onClick={onLists}>
+          <Icon name="list" size={18} /><span>Lists</span>{lists > 0 && <b className="hm-free-count">{lists}</b>}<Icon name="chevron" size={16} />
+        </button>
       )}
-      {onBrowse && <button className="hm-browse" onClick={() => onBrowse(talk?.tab)}><Icon name="browse" size={18} /><span>Browse Decks</span>{talk && <b className="hm-free-count">{talk.text}</b>}<Icon name="chevron" size={16} /></button>}
+
+      {onStyle && decks.length > 0 && (
+        <button className={'hm-browse' + (style.fresh ? ' hm-fresh' : '')} onClick={onStyle}>
+          <Icon name="stats" size={18} />
+          <span>Your Style{!style.open && <small className="muted">{style.left === 1 ? 'Finish 1 more deck to unlock' : `Finish ${style.left}${style.have ? ' more' : ''} decks to unlock`}</small>}</span>
+          {style.fresh ? <b className="news-pill">Unlocked</b> : !style.open && <StylePips have={style.have} need={style.need} />}
+          <Icon name="chevron" size={16} />
+        </button>
+      )}
 
       {signedOut && syncHint && decks.length > 0 && (
         <div className="hm-sync">
@@ -176,9 +201,26 @@ export function Home({ onBrowse, onFree, onProfile, onNew, onUpgrade, onChalleng
         </section>
       )}
 
+      {onBrowse && <button className="hm-browse hm-last" onClick={() => onBrowse(talk?.tab)}><Icon name="browse" size={18} /><span>Browse Decks</span>{talk && <b className="hm-free-count">{talk.text}</b>}<Icon name="chevron" size={16} /></button>}
+
       {reviewing && (
         <NewCardsSheet key={reviewing.id} deck={reviewing} onClose={() => setReview(undefined)} onCut={() => { setReview(undefined); onCut(reviewing.id); }}
           onOpenDeck={() => { setReview(undefined); onOpen(reviewing.id, false, 'overview'); }} />
+      )}
+
+      {menuDeck && (
+        <Sheet onClose={() => setMenuId(undefined)} title={menuDeck.name}>
+          <div className="sheet-actions">
+            <button className="btn danger" onClick={() => { setMenuId(undefined); deleteDeck(menuDeck.id); }}>Delete Deck</button>
+          </div>
+        </Sheet>
+      )}
+      {lastDeleted && (
+        <div className="hm-undo" role="status">
+          <span>Deleted {lastDeleted.name}</span>
+          <button className="link" onClick={() => undeleteDeck(lastDeleted.id)}>Undo</button>
+          <button className="hm-undo-x" aria-label="Hide" onClick={forgetDeleted}><Icon name="close" size={16} /></button>
+        </div>
       )}
 
       {signInOpen && (

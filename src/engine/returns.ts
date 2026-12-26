@@ -2,6 +2,7 @@ import { tuning } from '../config/tuning';
 import type { Board, Card, Color, Currency, Deck } from '../data/types';
 import type { PriceRow } from '../data/priceHistory';
 import { bracketHides } from './power';
+import { ruleHides } from './rules';
 import { cached, identityQuery, isBasic, norm } from '../data/cards';
 import { formatQuery } from './pauper';
 import { companionQuery } from './companion';
@@ -157,6 +158,8 @@ export function pending(deck: Deck, r: ReturnsResult | undefined, dismissed: Set
   const wanted = new Map(wantedCards(deck, collection).map((w) => [w.name, w.board]));
   const drops = r.cur !== cur ? [] : r.drops
     .filter((d) => wanted.has(d.name) && !dismissed.has(dropKey(d)))
+    // A card already in the 100 is yours; one still waiting to go in follows your rules.
+    .filter((d) => { const c = cached(d.name); return wanted.get(d.name) === 'main' || !c || !ruleHides(c, deck); })
     .map((d) => ({ ...d, board: wanted.get(d.name)! }))
     .slice(0, tuning.returns.dropsMax);
   return { fresh, drops };

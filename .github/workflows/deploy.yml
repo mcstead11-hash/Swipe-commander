@@ -12,7 +12,8 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Never cut off a publish that has reached GitHub Pages: a newer one waits its turn instead.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -25,6 +26,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Scryfall's list of card tags, for the goal box
+        continue-on-error: true
+        run: node tools/otags/fetch.mjs
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
       - run: npm run build
         env:
           SITE_URL: ${{ vars.SITE_URL }}

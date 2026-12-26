@@ -18,10 +18,12 @@ import { Sheet } from './Sheets';
 import { Icon } from './Icons';
 import { ManaCost } from './Mana';
 import { CardImage } from './SwipeStack';
-import { groupCards } from './DeckView';
+import { groupCards, LandsTitle } from './DeckView';
+import { tappedSplit } from '../engine/tapped';
 import { noteShared } from './reshare';
 import { accounts } from '../config/accounts';
 import { Comments } from './Social';
+import { SafetyMenu } from './Safety';
 import { PublishPanel, useDeckMeta, DeckByline, Primer } from './Public';
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
@@ -219,6 +221,7 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
 
   const main: DeckCard[] = deck.cards.map(([name, qty]) => ({ name, qty, board: 'main', addedBy: 'import' }));
   const groups = groupCards(main, 'type', 'mv');
+  const landSplit = tappedSplit({ commanders: deck.commanders, cards: main });
   // The builder's chosen printings: pictures only (App clears this when another screen shows).
   setPrintDeck(deck.prints && {
     commanders: deck.commanders, companion: deck.companion, cards: main,
@@ -238,7 +241,10 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
 
   return (
     <div className="deck-page shared-deck">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span></div>
+      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span>
+        {shareId && meta?.safety && !meta.mine && <SafetyMenu deckId={shareId} by={meta.by} blocked={meta.blocked} onBlocked={(blocked) => setMeta({ ...meta, blocked })}
+          mod={meta.mod ? { down: meta.down, onDown: (down) => setMeta({ ...meta, down }) } : undefined} />}
+      </div>
       <header className="deck-hero" role="button" aria-label={`Open ${deck.commanders[0]}`} onClick={() => setOpen(deck.commanders[0])}>
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">
@@ -271,7 +277,9 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
       <div className="deck-groups layout-list">
         {groups.map((g) => (
           <section key={g.key} className="deck-group">
-            <div className="group-head"><span>{g.key}</span><span className="group-count">{g.count}</span></div>
+            <div className="group-head">{g.key === 'Lands'
+              ? <LandsTitle count={g.count} split={landSplit} lands={g.count + landSplit.mdfc * tuning.lands.mdfcLandValue} />
+              : <><span>{g.key}</span><span className="group-count">{g.count}</span></>}</div>
             <ul className="deck-list">{g.cards.map((dc) => {
               const c = cached(dc.name);
               return (

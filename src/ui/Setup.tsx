@@ -1,7 +1,11 @@
+import { logStep } from '../engine/events';
+import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
 import { commanderQueryFor, isPauperCommander, looksPauper } from '../engine/pauper';
 import { MoneyInput } from './MoneyInput';
-import { useEffect, useState } from 'react';
+import { LandTarget } from './LandTarget';
+import { suggestedLands } from '../engine/stats';
+import { useEffect, useMemo, useState } from 'react';
 import { bracketHint, inferBracket } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
@@ -18,22 +22,63 @@ import { Icon } from './Icons';
 import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
 import { popularCommanders } from '../data/popular';
+import { ruleHides } from '../engine/rules';
+import { leads, listsOf, pairs } from '../engine/lists';
 
 /** Fallback checks on the device when the filtered commander search comes back empty. */
 export const regularCommander = (c: Card) => c.legalCommander && canBeCommander(c);
-const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.split(' // ')[0]) || /Background/.test(c.typeLine);
+export const pauperShape = (c: Card) => /Creature|Vehicle|Spacecraft/.test(c.typeLine.split(' // ')[0]) || /Background/.test(c.typeLine);
 
 /** How many card images to show in a picker's results. Fewer, bigger results read better than a long name list. */
 const PICK_RESULTS = 6;
 
-export function CardPicker({ label, value, onPick, query, keep, popular }: { label: string; value?: Card; onPick: (c?: Card) => void; query?: string; keep?: (c: Card) => boolean; popular?: boolean }) {
+/** Commanders on your lists that fit here, one tap away. With several lists, chips pick which one shows. */
+function FromLists({ fits, onPick }: { fits: (c: Card) => boolean; onPick: (c: Card, listId: string) => void }) {
+  const packages = useStore((s) => s.packages);
+  const lists = useMemo(() => listsOf(packages), [packages]);
+  const [db, setDb] = useState<Map<string, Card>>();
+  const [on, setOn] = useState<string>();
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    const names = lists.flatMap((l) => l.cards);
+    if (!names.length) return;
+    let live = true;
+    void getCards(names).then((m) => { if (live) setDb(m); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [lists]);
+  if (!db) return null;
+  const rows = lists.map((l) => ({ l, cards: l.cards.map((n) => db.get(norm(n))).filter((c): c is Card => !!c && fits(c)) })).filter((r) => r.cards.length).sort((a, b) => b.cards.length - a.cards.length);
+  const cur = rows.find((r) => r.l.id === on) || rows[0];
+  if (!cur) return null;
+  const shown = all ? cur.cards : cur.cards.slice(0, PICK_RESULTS);
+  return (
+    <>
+      <div className="muted small picker-popular">{rows.length > 1 ? 'From your lists' : `From ${cur.l.name}`}</div>
+      {rows.length > 1 && (
+        <div className="row wrap picker-lists">
+          {rows.map(({ l, cards }) => <button key={l.id} className={'chip small' + (l.id === cur.l.id ? ' on' : '')} aria-pressed={l.id === cur.l.id} onClick={() => { setOn(l.id); setAll(false); }}>{l.name} {cards.length}</button>)}
+        </div>
+      )}
+      <div className="pick-grid popular">
+        {shown.map((c) => (
+          <button key={c.name} className="pick-card" onClick={() => onPick(c, cur.l.id)} title={c.name}>
+            <Pic src={c.images[0]} alt={c.name} loading="lazy" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />
+          </button>
+        ))}
+      </div>
+      {cur.cards.length > shown.length && <button className="link small" onClick={() => setAll(true)}>Show All {cur.cards.length}</button>}
+    </>
+  );
+}
+
+export function CardPicker({ label, value, onPick, query, keep, popular, fromLists, near }: { label: string; value?: Card; onPick: (c?: Card, listId?: string) => void; query?: string; keep?: (c: Card) => boolean; popular?: boolean; /** Also offer cards from your lists that pass this. */ fromLists?: (c: Card) => boolean; /** Cards to offer first, like the legends already in the deck. */ near?: { label: string; cards: Card[] } }) {
   const [q, setQ] = useState('');
   // Before you type: a row of popular commanders to tap, for anyone who doesn't have a name in mind.
   const [pop, setPop] = useState<Card[]>([]);
   useEffect(() => {
     if (!popular) return setPop([]);
     let live = true;
-    void popularCommanders().then((cs) => { if (live) setPop(cs); });
+    void popularCommanders().then((cs) => { if (live) setPop(cs.filter((c) => !ruleHides(c))); });
     return () => { live = false; };
   }, [popular]);
   const [hits, setHits] = useState<string[]>([]);
@@ -67,7 +112,7 @@ export function CardPicker({ label, value, onPick, query, keep, popular }: { lab
   const settled = status.for === typed && status.state !== 'loading';
   const found = query ? cards.length : hits.length;
   const noun = /commander|partner|background|doctor|companion/i.test(label) ? 'Commanders' : 'Cards';
-  const pick = (c: Card) => { onPick(c); setQ(''); setHits([]); setCards([]); };
+  const pick = (c: Card, listId?: string) => { onPick(c, listId); setQ(''); setHits([]); setCards([]); };
   if (value) {
     return (
       <div className="picked">
@@ -97,6 +142,19 @@ export function CardPicker({ label, value, onPick, query, keep, popular }: { lab
           ))}
         </div>
       )}
+      {!!near?.cards.length && typed.length < 2 && (
+        <>
+          <div className="muted small picker-popular">{near.label}</div>
+          <div className="pick-grid popular">
+            {near.cards.map((c) => (
+              <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
+                <Pic src={c.images[0]} alt={c.name} loading="lazy" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {fromLists && typed.length < 2 && <FromLists fits={fromLists} onPick={pick} />}
       {popular && typed.length < 2 && pop.length > 0 && (
         <>
           <div className="muted small picker-popular">Popular this week</div>
@@ -120,6 +178,16 @@ export function CardPicker({ label, value, onPick, query, keep, popular }: { lab
   );
 }
 
+/** The second commander, when the first one allows one: a one-tap add for "Partner with X", else a search. */
+export function PartnerPicker({ first, value, onPick, pauper, fromLists, near }: { first: Card; value?: Card; onPick: (c?: Card) => void; pauper: boolean; fromLists: boolean; near?: { label: string; cards: Card[] } }) {
+  const pk = partnerKind(first);
+  if (!pk) return null;
+  if (pk.name && !value) return <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) onPick(c); }}>+ Add Partner: {pk.name}</button>;
+  // Pauper Commander: the second commander has to be a PDH commander too.
+  return <CardPicker label={value ? 'Partner' : pk.label + ' (optional)'} value={value} onPick={(c) => onPick(c)} near={near}
+    query={pauper ? `${pk.query} ${commanderQueryFor(true)}` : pk.query} fromLists={fromLists && !pauper ? (c) => pairs(first, c) : undefined} />;
+}
+
 /** Companion quick-pick: only companions that fit the commanders' colors and whose rule the commanders don't break. */
 function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; value?: Card; onPick: (c?: Card) => void }) {
   const [options, setOptions] = useState<Card[] | null>(null);
@@ -132,7 +200,7 @@ function CompanionPicker({ commanders, value, onPick }: { commanders: Card[]; va
     search(`keyword:companion id<=${ids}`, 1, 'edhrec').then((res) => {
       if (!live) return;
       // Yorion needs 20 extra cards, which Commander doesn't allow.
-      setOptions(res.filter((co) => co.name !== 'Yorion, Sky Nomad' && commanders.every((c) => !companionBlock(c, co.name))));
+      setOptions(res.filter((co) => co.name !== 'Yorion, Sky Nomad' && !ruleHides(co) && commanders.every((c) => !companionBlock(c, co.name))));
     });
     return () => { live = false; };
   }, [key, ids]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -217,7 +285,8 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
 
 /** New deck (build) or import an existing deck (upgrade). */
 /** Where New Deck starts when you come from a shared deck: its commanders, or its whole list. */
-export type NewDeckPreset = { commanders: string[] } | { imported: ParsedDeck; fork?: { id: string; by?: string } };
+/** `list`: the commander came off this list, so its other cards can come along. */
+export type NewDeckPreset = { commanders: string[]; list?: string } | { imported: ParsedDeck; fork?: { id: string; by?: string } };
 
 export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void; preset?: NewDeckPreset }) {
   const { createDeck, openDeck, updateDeck } = useStore();
@@ -230,6 +299,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [pauperOk, setPauperOk] = useState<boolean | null>(null); // is the picked commander allowed in Pauper Commander?
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
+  const [lands, setLands] = useState<number>(); // land target you picked; unset = suggested
   const [skipCmdr, setSkipCmdr] = useState(false);
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
@@ -237,12 +307,10 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [starting, setStarting] = useState(false);
   const [profile, setProfile] = useState<string | null>(null);
   const [nick, setNick] = useState('');
+  const [listId, setListId] = useState(preset && 'commanders' in preset ? preset.list : undefined);
   // An imported list under 100 cards is a deck to finish: build mode (the swipe feed). A full one is an Upgrade deck.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
-  const pk = cmdr ? partnerKind(cmdr) : null;
-  // Pauper Commander: the second commander has to be a PDH commander too.
-  const partnerQ = pk ? (pauper ? `${pk.query} ${commanderQueryFor(true)}` : pk.query) : '';
   // Scryfall's is:paupercommander knows who's allowed (uncommon creatures, Vehicles, Spacecraft, Backgrounds).
   useEffect(() => {
     setPauperOk(null);
@@ -311,8 +379,9 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     const created = createDeck({
       name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? 'best' : undefined,
-      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, importedFrom: imported?.source,
+      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, landTarget: lands, importedFrom: imported?.source,
       forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
+      fromList: deckMode === 'build' && !imported && !pauper ? listId : undefined,
       cards: imported
         ? importedCards(imported, (n) => skip.has(norm(n)))
         : [],
@@ -324,6 +393,8 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     await openDeck();
   };
 
+  useEffect(() => { if (mode === 'build') logStep('new'); }, [mode]);
+  useBack(profile !== null, () => setProfile(null), LEVEL.step);
   if (profile !== null) return <div className="pad setup"><ProfileImport initial={profile} onBack={() => setProfile(null)} onDone={onCancel} /></div>;
 
   return (
@@ -333,12 +404,9 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c) => { setCmdr(c); setSecond(undefined); }} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setCmdr(c); setSecond(undefined); setListId(l); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
-          {pk?.name && !second && (
-            <button className="btn ghost wide" onClick={async () => { const c = await getCard(pk.name!); if (c) setSecond(c); }}>+ Add Partner: {pk.name}</button>
-          )}
-          {pk && !(pk.name && !second) && <CardPicker label={second ? 'Partner' : pk.label + ' (optional)'} value={second} onPick={setSecond} query={partnerQ} />}
+          {cmdr && <PartnerPicker first={cmdr} value={second} onPick={setSecond} pauper={pauper} fromLists={mode === 'build'} />}
           {cmdr && (
             <label className="field">Nickname (optional)
               <input className="input" value={nick} maxLength={NICKNAME_MAX} onChange={(e) => setNick(e.target.value)}
@@ -376,6 +444,8 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
                   {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
               )}
             </div>}
+            <h5>Land target</h5>
+            <LandTarget value={lands} suggested={suggestedLands()} onChange={setLands} />
             <h5>Infinite combos (2-3 cards)</h5>
             <ComboChips value={combo} onChange={setCombo} />
           <div className="row">
@@ -386,7 +456,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
           </details>
           )}
           {err && <div className="error">{err}</div>}
-          <button className="btn wide" onClick={() => start()}>{deckMode === 'build' ? 'Start Swiping' : 'Start Upgrading'}</button>
+          <button className="btn wide" onClick={() => start()}>{mode === 'build' ? 'Next' : finishing ? 'Start Swiping' : 'Start Upgrading'}</button>
         </>
       )}
     </div>

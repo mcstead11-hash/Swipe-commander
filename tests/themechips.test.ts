@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { themeOptions, defaultThemesOn, visionThemeGroups, setThemeOn } from '../src/engine/direction';
+import { themeOptions, defaultThemesOn, startVision, visionThemeGroups, setThemeOn } from '../src/engine/direction';
 import { chipLabel, chipKey, rank } from '../src/engine/score';
+import { goalVision } from '../src/engine/goal';
 import { deckStats } from '../src/engine/stats';
 import { seedCards } from '../src/data/cards';
 import { card, deck, settings, baseline } from './fixtures';
@@ -25,8 +26,8 @@ describe('theme chips', () => {
     // A merged chip keeps every mechanic behind it, so steering loses nothing.
     expect(opts.find((o) => o.label === 'Blink')!.features).toEqual(expect.arrayContaining(['otag:blink', 'otag:flicker-creature']));
   });
-  it('starts with only two or three of the strongest on', () => {
-    const opts = themeOptions(GOAL, [], []);
+  it('of the themes read off picks, starts with only two or three of the strongest on', () => {
+    const opts = themeOptions(GOAL, [], []).map((o) => ({ ...o, goal: false }));
     const on = defaultThemesOn(opts);
     expect(on.size).toBeGreaterThanOrEqual(2);
     expect(on.size).toBeLessThanOrEqual(3);
@@ -35,11 +36,32 @@ describe('theme chips', () => {
   });
   it('a theme your picks keep showing beats a goal afterthought', () => {
     const sac = (n: number) => card('Sac ' + n, { oracle: 'Sacrifice a creature: Scry 1.' });
-    const opts = themeOptions(['theme:lifegain', 'otag:blink', 'theme:attack'], [sac(1), sac(2), sac(3)], []);
+    const opts = themeOptions(['theme:lifegain', 'otag:blink', 'theme:attack'], [sac(1), sac(2), sac(3)], []).map((o) => ({ ...o, goal: false }));
     const on = defaultThemesOn(opts);
     const sacKey = chipKey('theme:sacrifice');
     expect(on.has(sacKey)).toBe(true);
     expect(on.has(chipKey('theme:attack'))).toBe(false);
+  });
+});
+
+describe('what the goal asked for', () => {
+  it('stays on through Start Swiping, every part of it', () => {
+    const gv = goalVision('+1/+1 counters, landfall, theft and mill, a little blink');
+    const opts = themeOptions(gv.goalFeatures, [], []), on = defaultThemesOn(opts);
+    const v = startVision(gv, opts, (o) => on.has(o.key), []);
+    expect(v.goalFeatures).toEqual(gv.goalFeatures);
+    expect(v.offThemes).toBeUndefined();
+    expect(v.features).not.toContain('theme:blink'); // "a little" pulls through the goal only, at its gentler strength
+    expect(v.goalLight).toContain('theme:blink');
+  });
+  it('a chip you turn off is off, and a little becomes a lot when you pick it', () => {
+    const gv = goalVision('landfall and mill, a little blink');
+    const blinker = card('Blinker', { oracle: 'Exile target creature you control, then return that card to the battlefield under your control.' });
+    const opts = themeOptions(gv.goalFeatures, [blinker], []);
+    const v = startVision(gv, opts, (o) => o.key !== chipKey('theme:mill'), [blinker]);
+    expect(v.goalFeatures).not.toContain('theme:mill');
+    expect(v.offThemes).toContain('theme:mill');
+    expect(v.features).toContain('theme:blink');
   });
 });
 

@@ -8,7 +8,7 @@ import { comboMode } from './combos';
  * Read in Supabase: schema `insights` (see supabase/migrations).
  */
 
-export type EventKind = 'swipe' | 'love' | 'add' | 'remove' | 'cut' | 'undo' | 'finish' | 'deck_created' | 'deck_full' | 'deck_deleted' | 'deck_shared' | 'share_opened' | 'share_copied';
+export type EventKind = 'swipe' | 'love' | 'add' | 'remove' | 'cut' | 'undo' | 'finish' | 'deck_created' | 'deck_full' | 'deck_deleted' | 'deck_shared' | 'share_opened' | 'share_copied' | 'visit' | 'step';
 
 export interface AppEvent {
   kind: EventKind;
@@ -22,6 +22,9 @@ export interface AppEvent {
 const MAX_QUEUE = 500;
 let queue: AppEvent[] = [];
 let sender: ((batch: AppEvent[]) => Promise<void>) | undefined;
+/** The kind of place this visitor first came from (engine/visits.ts), sent with everything they do. */
+let source: string | undefined;
+export function setEventSource(s: string | undefined) { source = s; }
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** The deck context every event carries. */
@@ -36,9 +39,25 @@ export function deckContext(d?: Deck) {
 
 export const deckCount = (d: Deck) => d.cards.filter((c) => c.board === 'main').reduce((s, c) => s + c.qty, 0) + d.commanders.length;
 
+/** Our own checks (the Claude app's browser, automated ones) aren't people, so nothing they do is logged. */
+export const isTestBrowser = (nav: { userAgent?: string; webdriver?: boolean } | undefined = globalThis.navigator) =>
+  !!nav && (!!nav.webdriver || /\bClaude\/\d/.test(nav.userAgent || ''));
+
+/** Setup steps, in order: where people get to before their first swipe (insights.setup_steps). */
+export const SETUP_STEPS = ['intro', 'new', 'commander', 'goal', 'round1', 'round2', 'round3', 'vision'];
+const stepsLogged = new Set<string>();
+/** Each step once per deck (once per visit before there's a deck). */
+export function logStep(step: string, d?: Deck) {
+  const key = `${d?.id ?? ''}:${step}`;
+  if (stepsLogged.has(key)) return;
+  stepsLogged.add(key);
+  logEvent('step', d, { data: { step } });
+}
+
 export function logEvent(kind: EventKind, d?: Deck, extra: { card?: string; commander?: string; data?: AppEvent['data'] } = {}) {
+  if (isTestBrowser()) return;
   const ctx = deckContext(d);
-  queue.push({ kind, at: new Date().toISOString(), deck_id: ctx.deck_id, commander: ctx.commander ?? extra.commander, card: extra.card, data: { ...ctx.data, ...extra.data } });
+  queue.push({ kind, at: new Date().toISOString(), deck_id: ctx.deck_id, commander: ctx.commander ?? extra.commander, card: extra.card, data: { src: source, ...ctx.data, ...extra.data } });
   if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE); // offline for ages: keep the newest
   schedule();
 }
@@ -64,4 +83,4 @@ export function setEventSender(fn: ((batch: AppEvent[]) => Promise<void>) | unde
 
 /** For tests. */
 export const pendingEvents = () => queue;
-export const clearEvents = () => { queue = []; };
+export const clearEvents = () => { queue = []; stepsLogged.clear(); };

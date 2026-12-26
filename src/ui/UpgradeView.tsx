@@ -1,6 +1,7 @@
+import { useBack } from './back';
 import { useMemo, useState } from 'react';
 import { Loader } from './Loader';
-import { Cap } from './SwipeView';
+import { Cap } from './Cap';
 import { cached, fold } from '../data/cards';
 import type { Card } from '../data/types';
 import { rolesOf } from '../engine/roles';
@@ -68,6 +69,7 @@ function SwapView() {
   const [picker, setPicker] = useState(false);
   const [review, setReview] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  useBack(drawer, () => setDrawer(false));
   const goal = deck?.upgradeGoal && tuning.upgradeGoals[deck.upgradeGoal] ? deck.upgradeGoal : 'best';
   const pairs = useMemo(
     () => (deck && stats ? upgradePairs(goal, pool, poolCards, { deck, stats, baseline, settings }, identity, upgradeDismissed, 5) : []),
@@ -156,6 +158,7 @@ function SwapView() {
 /** Focus pill (like spice): what the swaps aim for. Best Swaps unless you pick another. */
 function FocusControl({ goal, onChange }: { goal: string; onChange: (k: string) => void }) {
   const [open, setOpen] = useState(false);
+  useBack(open, () => setOpen(false));
   return (
     <div className="spice">
       <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Focus: ${tuning.upgradeGoals[goal].label}. Tap to change.`}>

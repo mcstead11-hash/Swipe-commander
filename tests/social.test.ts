@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { ago, COMMENT_MAX, newsPill, readBuilder, readComment, readComments, readFollowing, readModQueue, readMyComments, readNames, readNews, socialError } from '../src/engine/social';
+import { ago, COMMENT_MAX, newsPill, readBuilder, readComment, readComments, readFollowing, readModComments, readMyComments, readNews, socialError } from '../src/engine/social';
 
 const row = { id: 7, body: ' Nice deck ', at: 5, by: 'rat_king', mine: false, owner: true };
 
@@ -22,22 +22,21 @@ describe('comments', () => {
 
   it('reads comments with their deck, and the report queue', () => {
     expect(readMyComments([{ ...row, deck: 'abcDEF12', deckName: 'Rats', myDeck: true }, { ...row, deck: 'bad' }])).toHaveLength(1);
-    expect(readModQueue(null)).toBeUndefined();
-    expect(readModQueue({ reports: [{ ...row, deck: 'abcDEF12', reports: 3, hidden: true }], muted: ['bad_one', 'No Good'] })).toMatchObject({ reports: [{ reports: 3, hidden: true }], muted: ['bad_one'] });
+    expect(readModComments(null)).toBeUndefined();
+    expect(readModComments({ reports: [{ ...row, deck: 'abcDEF12', reports: 3, hidden: true }], muted: ['bad_one', 'No Good'] })).toMatchObject({ reports: [{ reports: 3, hidden: true }], muted: ['bad_one'] });
   });
 
   it('allows the same length as the server', () => {
-    const sql = readFileSync(new URL('../supabase/migrations/20261224_comments_follows.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(new URL('../supabase/migrations/20261226_comments_follows.sql', import.meta.url), 'utf8');
     expect(sql).toContain(`char_length(body) between 1 and ${COMMENT_MAX}`);
   });
 });
 
 describe('following', () => {
-  it('reads builder state, followed decks and blocks', () => {
+  it('reads builder state and followed decks', () => {
     expect(readBuilder(null)).toBeUndefined();
-    expect(readBuilder({ followers: 3, following: true })).toEqual({ followers: 3, following: true, blocked: false });
+    expect(readBuilder({ followers: 3, following: true })).toEqual({ followers: 3, following: true });
     expect(readFollowing({ following: 2, decks: [{ id: 'abcDEF12', commanders: ['X'] }, 1] })).toMatchObject({ following: 2, decks: [{ id: 'abcDEF12' }] });
-    expect(readNames(['ok_name', 4])).toEqual(['ok_name']);
   });
 
   it('says the most important news on Home', () => {
@@ -45,7 +44,8 @@ describe('following', () => {
     expect(n({})).toBeUndefined();
     expect(n({ decks: 1 })).toEqual({ text: '1 new deck', tab: 'following' });
     expect(n({ decks: 4, comments: 2 })).toEqual({ text: '2 new comments', tab: 'comments' });
-    expect(n({ comments: 2, reports: 1 })).toEqual({ text: '1 report', tab: 'reports' });
+    expect(newsPill(readNews({ comments: 2 }), 1)).toEqual({ text: '1 report', tab: 'reports' });
+    expect(newsPill(undefined, 2)?.tab).toBe('reports'); // comments still loading
     expect(n({ comments: 250 })?.text).toBe('99+ new comments');
   });
 

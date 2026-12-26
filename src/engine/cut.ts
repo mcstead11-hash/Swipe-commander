@@ -9,6 +9,7 @@ import { targets, landTarget, fmt, type DeckStats } from './stats';
 import { popularityOf } from './staples';
 import { isStarPick, unstarVision } from './swipe';
 import { canHaveMany } from './copies';
+import { deadCount, goodCount, inGames } from './games';
 
 /**
  * Cut mode: once a deck is over 100, the Swipe tab shows the deck's own cards, the ones most worth
@@ -109,6 +110,10 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
       why = short.length
         ? `${roleLabel(short[0])}: you're at ${fmt(stats.roles[short[0]] ?? 0)} of ${fmt(want[short[0]])}, so cutting it opens a gap`
         : weakness(card, grades) ?? 'Good and on theme. A close call';
+      // How it did in the games you logged.
+      const G = tuning.games, dead = deadCount(deck, card.name);
+      keep += (Math.min(G.maxMarks, goodCount(deck, card.name)) - Math.min(G.maxMarks, dead)) * G.deadKeep;
+      if (dead && !short.length) why = `Felt dead in ${inGames(dead)}`;
     }
     if (isStarPick(deck, card.name)) { keep += C.starKeep; why = 'One of your star picks'; }
     out.push({ card, qty: dc.qty, keep, worth: base ?? keep, short, grades, why });

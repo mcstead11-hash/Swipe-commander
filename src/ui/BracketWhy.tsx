@@ -1,3 +1,4 @@
+import { useBack } from './back';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tuning } from '../config/tuning';
@@ -49,6 +50,7 @@ export function BracketPill({ deck, stats, className = '' }: { deck: Deck; stats
   const [open, setOpen] = useState<'hover' | 'tap' | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number; width: number }>();
   const btn = useRef<HTMLButtonElement>(null);
+  useBack(open === 'tap', () => setOpen(null));
   const leave = useRef<number>();
   useEffect(() => () => window.clearTimeout(leave.current), []);
   useEffect(() => {

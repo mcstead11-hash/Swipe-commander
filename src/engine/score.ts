@@ -11,7 +11,7 @@ import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles'
 import { themeOfFeature, themeLabel, isThemeKey, backsFeature, chipWord, themeOfWord } from './themes';
 export { backsFeature };
 import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats';
-import { isGenericStaple, isUbiquitous, isTutor } from './phase';
+import { answersGoal, isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf, popularityOf } from './staples';
 import { failedChecks, checksOf } from './checks';
 import { bracketPower, bracketOf, bracketHides, POWER_LABELS } from './power';
@@ -20,13 +20,16 @@ import { themeFitOf } from './staples';
 import type { Combo } from '../sources/spellbook';
 import { comboMode } from './combos';
 import { tribePlural, ownCreatureTypes } from './tribes';
+import { GOAL_READS, goalFeaturesOn } from './goalBodies';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
-import { gradeCard, gradeWords, peerIndex, type Grades, type PeerIndex } from './quality';
+import { gradeCard, gradeWords, peerSteps, type Grades, type PeerIndex } from './quality';
 import { balanceBoost } from './themeBalance';
 import { bigRampSignal, bigManaWords } from './ramp';
 import { conditionalRoles, roleWeight } from './reliable';
 import { rejectSteps, rejectCount } from './rejected';
+import { ruleHides, ruleLean } from './rules';
+import { deadCount, gameLean, inGames } from './games';
 
 export interface Scored {
   card: Card;
@@ -59,7 +62,7 @@ export interface ScoreContext {
  * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
  */
 export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
-  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut']);
+  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut', 'gameLean']);
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
@@ -103,7 +106,7 @@ export function deckFeatureCounts(deck: Deck, lookup: (n: string) => Card | unde
   }
   const starred = new Set(deck.vision?.starred || []);
   for (const f of [...(deck.vision?.features || []), ...(deck.vision?.goalFeatures || [])]) {
-    const n = tuning.direction.seedCount * (starred.has(f) ? tuning.direction.perfectMultiplier : 1);
+    const n = tuning.direction.seedCount * (deck.vision?.goalLight?.includes(f) ? tuning.goal.feed.lightShare : 1) * (starred.has(f) ? tuning.direction.perfectMultiplier : 1);
     m.set(f, (m.get(f) || 0) + n);
   }
   return m;
@@ -187,7 +190,7 @@ function goalCardCount(deck: Deck, gf: string[]): number {
   for (const dc of deck.cards) {
     if (dc.board !== 'main') continue;
     const c = cached(dc.name);
-    if (c && !c.isLand && featuresOf(c).some((f) => gf.includes(f))) n += dc.qty;
+    if (c && !c.isLand && goalFeaturesOn(c, gf).some((f) => gf.includes(f))) n += dc.qty;
   }
   goalCountCache.set(deck, n);
   return n;
@@ -198,6 +201,7 @@ export const featureLabel = (f: string) => (f.startsWith('sub:') ? tribePlural(f
 export const featureLabels = (fs: string[], max = Infinity): string[] => [...new Set(fs.map(featureLabel))].slice(0, max);
 /** Short Title Case label for a theme chip ("Mill", not "Mill cards"). */
 export const chipLabel = (f: string) => {
+  if (f.startsWith('text:')) return `Says "${f.slice(5)}"`; // the card's words, as written
   const t = themeOfFeature(f) ?? themeOfWord(plainChipLabel(f));
   return t ? themeLabel(t) : plainChipLabel(f);
 };
@@ -267,6 +271,9 @@ const rawFeatureLabel = (f: string) => {
   if (kind === 'mv') return `${v}-drops`;
   if (kind === 'otag' && themeOfFeature(f)) return themeLabel(themeOfFeature(f)!);
   if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
+  if (kind === 'text') return `says "${v}"`; // a word quoted in the goal
+  if (GOAL_READS[f]) return GOAL_READS[f].label;
+  if (kind === 'body') return v === 'discount' ? 'cheaper than MV' : themeLabel(themeOfFeature(f)!);
   if (kind === 'theme') return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');
@@ -306,6 +313,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
     const why = companionBlock(card, deck.companion, others);
     if (why) return 'companion';
   }
+  if (ruleHides(card, deck)) return 'your rule'; // Profile > My Rules (engine/rules.ts)
   if (bracketHides(card, deck)) return 'bracket'; // fast-mana Game Changers at 1-3 (engine/power.ts)
   if (breaksConcept(card, deck.concept)) return 'concept rule'; // your own bracket 1 rules (no rares, one set...)
   return overBudget(card, deck, stats, credit, credit > 0);
@@ -425,9 +433,10 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Deck goal: its mechanics lead the feed until the deck has plenty of them.
+  const light = new Set(ctx.deck.vision?.goalLight || []);
   const gf = (ctx.deck.vision?.goalFeatures || []).filter((f) => !f.startsWith('role:'));
   if (gf.length && !card.isLand) {
-    const hits = featuresOf(card).filter((f) => gf.includes(f));
+    const hits = goalFeaturesOn(card, gf).filter((f) => gf.includes(f));
     if (hits.length) {
       const G = tuning.goal.feed;
       const have = goalCardCount(ctx.deck, gf);
@@ -440,7 +449,8 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
         fade *= decoyRelax(hits, ctx.momentum.contrast); // its goal mechanic is the part of your picks you don't want on its own
       }
       // A specific goal mechanic (Donate, Pingers) leads over a common one that half the pool has (Tokens, Artifacts).
-      const spec = ctx.goalRarity ? Math.max(...hits.map(ctx.goalRarity)) : 1;
+      // One you asked for "a little" of (Blink in "some light blink") pulls gently, however many you have.
+      const spec = Math.max(...hits.map((f) => (ctx.goalRarity?.(f) ?? 1) * (light.has(f) ? G.lightShare : 1)));
       signals.goal = fade * spec;
       const names = full ? themeNames(hits, card, 2, true) : [];
       if (names.length) reasons.unshift(`On your goal: ${names.join(', ')}`);
@@ -463,22 +473,35 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Things the goal says no to ("no sacrifice", "stop their recursion").
   const avoid = ctx.deck.vision?.goalAvoid || [];
   if (avoid.length && !card.isLand) {
-    const hits = featuresOf(card).filter((f) => avoid.includes(f));
+    const hits = goalFeaturesOn(card, avoid).filter((f) => avoid.includes(f));
     if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${themeNames(hits, card, 1)[0] ?? featureLabel(hits[0])}`); }
   }
 
+  // Your own Show More / Show Less rules.
+  const lean = ruleLean(card, ctx.deck);
+  if (lean) { signals.rule = lean; full && reasons.push(lean > 0 ? 'You asked for more of these' : 'You asked for fewer of these'); }
   // You've said no to it in other decks too: a little lower for each one (never hidden).
   const rej = rejectSteps(ctx.settings, card.name);
   if (rej) { signals.rejected = rej; full && reasons.push(`You've passed on it in ${rejectCount(ctx.settings.rejected?.[card.name])} decks`); }
 
+  // Your games with this deck ("How did it play?").
+  if (ctx.deck.games?.length) {
+    const g = gameLean(card, ctx.deck);
+    if (g.value) signals.gameLean = g.value;
+    if (full && g.from) reasons.push(`Like ${g.from}, which carried a game`);
+    const dead = deadCount(ctx.deck, card.name);
+    if (dead) { signals.playedDead = Math.min(tuning.games.maxMarks, dead); full && reasons.push(`Felt dead in ${inGames(dead)}`); }
+  }
+
   // Deck vision
   const vf = [...(ctx.deck.vision?.features || []), ...(ctx.deck.vision?.goalFeatures || [])];
   if (vf.length) {
-    const hits = featuresOf(card).filter((f) => vf.includes(f));
+    const hits = goalFeaturesOn(card, vf).filter((f) => vf.includes(f));
     const star = new Set(ctx.deck.vision?.starred || []);
     const starHits = hits.filter((f) => star.has(f));
     const normal = hits.filter((f) => !star.has(f));
-    if (normal.length) signals.vision = Math.min(1, normal.length / 2) * decoyRelax(normal, ctx.momentum?.contrast ?? undefined);
+    const picked = new Set(ctx.deck.vision?.features || []); // a theme your signpost picks or chips turned on counts in full
+    if (normal.length) signals.vision = Math.min(1, normal.reduce((n, f) => n + (light.has(f) && !picked.has(f) ? tuning.goal.feed.lightShare : 1), 0) / 2) * decoyRelax(normal, ctx.momentum?.contrast ?? undefined);
     if (starHits.length) signals.visionPerfect = Math.min(1, starHits.length / 2);
     if (hits.length && full) {
       const starred = themeNames(starHits, card, 3, true);
@@ -553,7 +576,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   }
 
   // Phasing: hold back generic staples early, let them in later (synergistic ones first).
-  if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme)) {
+  if (ctx.phase !== undefined && isGenericStaple(card, cand, !!signals.theme || answersGoal(card, ctx.deck))) {
     const P = tuning.phasing;
     signals.staplePhase = 1;
     const tutor = isTutor(card);
@@ -674,7 +697,7 @@ export function finish<T>(g: Generator<void, T>): T {
  */
 export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: ScoreContext, identity: string[], sliceMs = Infinity): Generator<void, Scored[]> {
   if (ctx.momentum === undefined) ctx = { ...ctx, momentum: momentum(ctx.deck, cards) ?? null };
-  if (!ctx.peers) ctx = { ...ctx, peers: peerIndex(cards, pool) };
+  if (!ctx.peers) ctx = { ...ctx, peers: yield* peerSteps(cards, pool, sliceMs) };
   if (!ctx.identity) ctx = { ...ctx, identity };
   if (!ctx.goalRarity && ctx.deck.vision?.goalFeatures?.length) ctx = { ...ctx, goalRarity: featureRarity(cards, tuning.goal.feed.rareShare, tuning.goal.feed.commonFloor) };
   // Score everything without the "why" text, then fill it in for the top of the list (all anyone reads).
@@ -692,7 +715,7 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 }
 
 /** Which rule picked a feed card (for the admin steering log). */
-export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'goalTurn' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
 
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the
@@ -712,6 +735,47 @@ export function pickNext(
   let r = rng() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < top.length; i++) if ((r -= weights[i]) <= 0) return top[i];
   return top[0];
+}
+
+/** One part of the goal: its mechanics, swipes since you last saw one of its cards, and how many more noes than yeses it has had. */
+export interface GoalPart { features: string[]; ago: number; net: number }
+
+/** The parts of the goal and how your swipes treated each. Parts wanted only "a little", and ones turned off, don't count. */
+export function goalParts(deck: Deck): GoalPart[] {
+  const v = deck.vision;
+  if (!v?.goalFeatures?.length) return [];
+  const out = new Set([...(v.goalLight ?? []), ...(v.offThemes ?? []), ...(v.goalAvoid ?? [])].map(chipKey));
+  const byKey = new Map<string, GoalPart>();
+  for (const f of v.goalFeatures) {
+    const k = chipKey(f), p = byKey.get(k);
+    if (p) p.features.push(f); else if (!out.has(k)) byKey.set(k, { features: [f], ago: Infinity, net: 0 });
+  }
+  const parts = [...byKey.values()];
+  let ago = 0;
+  for (let i = deck.history.length - 1; i >= 0; i--) {
+    const a = deck.history[i];
+    if (a.kind !== 'swipe') continue;
+    const c = cached(a.name);
+    if (c) {
+      for (const p of parts) {
+        if (!inPart(c, p)) continue;
+        p.ago = Math.min(p.ago, ago);
+        p.net += a.dir === 'left' ? 1 : a.dir === 'right' ? -1 : 0;
+      }
+    }
+    ago++;
+  }
+  for (const p of parts) p.ago = Math.min(p.ago, ago);
+  return parts;
+}
+export const inPart = (c: Card, p: GoalPart) => goalFeaturesOn(c, p.features).some((f) => p.features.includes(f));
+
+/** Parts of the goal the feed has left unseen too long (tuning.steering.goalTurn), most overdue first. The first part asked for comes up sooner. */
+export function goalPartsDue(deck: Deck): GoalPart[] {
+  const parts = goalParts(deck), G = tuning.steering.goalTurn;
+  if (parts.length < 2) return [];
+  return parts.map((p, i) => ({ p, late: p.ago / ((i ? G.after : G.leadAfter) * (1 + Math.max(0, p.net))) }))
+    .filter((x) => x.late >= 1).sort((a, b) => b.late - a.late).map((x) => x.p);
 }
 
 /**
@@ -739,6 +803,14 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
       const off = ranked.filter((r) => !r.signals.goal);
       const pick = pickNext(off, rng, 0, 1, tuning.feed.sampleTopN * 2);
       if (pick) { if (why) why.reason = 'offGoal'; return pick; }
+    }
+  }
+  // Goal turn: a part of the goal you haven't seen in a while gets its best card.
+  const G = S.goalTurn;
+  if (G.every > 0 && n % G.every === 0) {
+    for (const part of goalPartsDue(deck)) {
+      const pick = ranked.find((r) => !r.card.isLand && r.signals.goal && inPart(r.card, part));
+      if (pick) { if (why) Object.assign(why, { reason: 'goalTurn', detail: part.features[0] }); return pick; }
     }
   }
   // Split probe: after a pick with several themes, its themes take turns, then lean toward the one you take.

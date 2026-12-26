@@ -132,6 +132,16 @@ describe('feedback worker', () => {
     expect((calls[5].init.headers as Record<string, string>).Authorization).toBe('Bearer secret');
   });
 
+  it('can file into a separate private repo instead', async () => {
+    const env = { GITHUB_TOKEN: 't', GITHUB_REPO: 'mcstead11-hash/swipeforge-feedback' };
+    const res = await handleFeedback(post({ ...good, images: [{ type: 'image/jpeg', data: jpeg }] }), env, Date.UTC(2026, 11, 8));
+    expect(res.status).toBe(200);
+    expect(calls.every((c) => c.url.startsWith('https://api.github.com/repos/mcstead11-hash/swipeforge-feedback/'))).toBe(true);
+    expect(JSON.parse(String(calls.at(-1)!.init.body)).body).toMatch(/https:\/\/github\.com\/mcstead11-hash\/swipeforge-feedback\/blob\/feedback-uploads\/feedback\/2026-12\/.+-1\.jpg\?raw=true/);
+    const get = await handleFeedback(new Request('https://w.example/feedback', { headers: { Origin: origin } }), env);
+    expect(await get.json()).toEqual({ ready: true, private: true });
+  });
+
   it('formats ideas and defuses mentions', () => {
     const { title, body, labels } = issueFor({ kind: 'idea', message: '@octocat please add a dark mode | now\nsecond line', context: { place: 'a|b' } });
     expect(labels).toEqual(['idea', 'from-app']);

@@ -18,7 +18,7 @@ describe('fast start (first cards while the pool loads)', () => {
 
   it('an urgent Scryfall request goes ahead of searches already queued', async () => {
     const was = { gap: tuning.network.scryfallLimitedGapMs, d: tuning.network.scryfallDelayMs };
-    tuning.network.scryfallLimitedGapMs = 5; tuning.network.scryfallDelayMs = 0;
+    tuning.network.scryfallLimitedGapMs = 50; tuning.network.scryfallDelayMs = 0; // wide enough that a busy machine queues all five before the second may start
     const order: string[] = [];
     globalThis.fetch = (async (u: string) => { order.push(String(u).split('q=')[1] || 'collection'); return new Response('{}', { status: 200 }); }) as typeof fetch;
     const jobs = [1, 2, 3, 4].map((i) => scryfallFetch(`https://api.scryfall.com/cards/search?q=s${i}`));

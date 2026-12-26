@@ -8,7 +8,8 @@ import { recordVersion, cardsAt } from '../engine/versions';
 import { refreshPicks } from '../data/printSearch';
 import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
-import { STARTER_PACKAGES } from '../engine/packages';
+import { carrySaved } from '../engine/lists';
+import { startedFrom } from '../engine/listFeed';
 import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
@@ -25,7 +26,7 @@ import { deckStats } from '../engine/stats';
 import { hasType } from '../engine/analytics';
 import { swipeDeck, swipeSignal, starVision, unstarVision } from '../engine/swipe';
 import { adminOn, addEntry, describeSwipe } from '../engine/steerLog';
-import { gradeCard, peerIndex } from '../engine/quality';
+import { gradeCard, peerIndexNow } from '../engine/quality';
 import { applyAdds } from '../engine/finish';
 import { lookupOtags, tagPool, membersOf } from '../engine/otags';
 import { bumpOtagVersion, momentum } from '../engine/steer';
@@ -33,6 +34,7 @@ import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
 import { cutFrom } from '../engine/cut';
+import { identityOf, undoCommanders, withCommanders } from '../engine/commander';
 import { applyBulk, undoBulk, type BulkOp, type CardRef } from '../engine/bulk';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
 import { logEvent, deckCount } from '../engine/events';
@@ -75,8 +77,16 @@ interface Actions {
   hydrate(): Promise<void>;
   createDeck(d: Partial<Deck> & { commanders: string[] }): Deck;
   deleteDeck(id: string): void;
+  /** Decks deleted since the app opened, newest last, so Home can offer Undo. Never saved. */
+  deletedNow: { deck: Deck; index: number }[];
+  /** Undo a delete: the deck comes back as it was, on every device, and to Browse if it was there. */
+  undeleteDeck(id: string): void;
+  /** Stop offering Undo. */
+  forgetDeleted(): void;
   openDeck(id?: string): Promise<void>;
   updateDeck(patch: Partial<Deck>, deckId?: string): void; // deckId left out = the open deck
+  /** Give the open deck new commander(s) and reload its suggestions (engine/commander.ts). Returns its undo. */
+  changeCommanders(next: Card[]): () => void;
   /** Put the deck's cards back to how they were right after version `index` (engine/versions.ts). */
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
@@ -108,6 +118,8 @@ interface Actions {
   /** Takes the ★ off a star pick (no longer a perfect fit). */
   unstar(name: string): void;
   swapCard(outName: string, inName: string): void;
+  /** Takes back one swap, even when other changes came after it. */
+  undoSwap(outName: string, inName: string): void;
   undo(): void;
   acceptUpgrade(cut: string, add: string): void;
   rejectUpgrade(cut: string, add: string): void;
@@ -119,7 +131,8 @@ interface Actions {
   removeFavorite(id: string): Promise<void>;
   updateSettings(patch: Partial<Settings>): void;
   replaceAll(p: Partial<Persisted>): void;
-  savePackage(p: { id?: string; name: string; cards: string[] }): void;
+  /** `list`: a loose list (engine/lists.ts) instead of a package. The newest change goes first. */
+  savePackage(p: { id?: string; name: string; cards: string[]; list?: boolean }): void;
   deletePackage(id: string): void;
   applyPackage(pkgName: string, names: string[]): Promise<void>;
   applyFinish(adds: { name: string; qty: number }[], cuts?: string[]): void;
@@ -259,16 +272,19 @@ export const useStore = create<Store>((set, get) => {
   };
 
   return {
-    decks: [], favorites: [], packages: STARTER_PACKAGES, baseline: emptyBaseline, settings: defaultSettings,
+    deletedNow: [],
+    decks: [], favorites: [], packages: [], baseline: emptyBaseline, settings: defaultSettings,
     pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
       void requestPersistence();
       const saved = await kvGet<Persisted>('app', 'state');
-      if (saved) set({ ...saved, decks: (saved.decks || []).map((d) => (d.vision ? { ...d, vision: cleanVision(d.vision) } : d)), packages: saved.packages ?? STARTER_PACKAGES, settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
+      if (saved) set({ ...saved, decks: (saved.decks || []).map((d) => (d.vision ? { ...d, vision: cleanVision(d.vision) } : d)), packages: saved.packages ?? [], settings: { ...defaultSettings, ...saved.settings }, baseline: saved.baseline || emptyBaseline });
       // Anyone who already has decks has started (Get Started is only for people who never have).
       { const st = get(); if (!st.settings.startedAt && st.decks.length) set({ settings: { ...st.settings, startedAt: Date.now() } }); }
+      // Free Swipe's Saved pile is a list now: carry over what was in it.
+      { const st = get(); if (st.settings.freeSaved) { set({ packages: carrySaved(st.packages, st.settings.freeSaved), settings: { ...st.settings, freeSaved: undefined } }); persist(); } }
       // Role counting has changed since this baseline was learned: relearn it quietly.
       if (get().favorites.length && get().baseline.version !== BASELINE_VERSION) {
         computeBaseline(get().favorites).then((baseline) => { set({ baseline }); persist(); }).catch(() => {});
@@ -280,10 +296,10 @@ export const useStore = create<Store>((set, get) => {
     createDeck(partial) {
       const d: Deck = {
         id: uid(), name: partial.name || partial.commanders.join(' + '), commanders: partial.commanders,
-        companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander,
+        companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander, landTarget: partial.landTarget,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(), bracketRules: BRACKET_RULES,
-        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom,
+        spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom, fromList: partial.fromList,
       };
       if (d.cards.length) d.versions = recordVersion(undefined, [], d.cards);
       const settings = get().settings;
@@ -293,22 +309,37 @@ export const useStore = create<Store>((set, get) => {
       return d;
     },
 
+    changeCommanders(next) {
+      const before = deck();
+      if (!before || !next.length) return () => undefined;
+      const after = withCommanders(before, next, get().poolCards);
+      mutateDeck(() => after);
+      set({ identity: identityOf(next) });
+      void get().openDeck();
+      return () => {
+        mutateDeck((d) => undoCommanders(d, before, after), true, before.id);
+        if (get().currentDeckId === before.id) void get().openDeck();
+      };
+    },
+
     restoreVersion(index) {
       const cur = deck();
       const v = cur?.versions?.[index];
       if (!cur || !v) return;
-      const cards = cardsAt(cur, index);
+      const cards = cardsAt(cur, index).filter((c) => !cur.commanders.includes(c.name) || cur.cards.some((x) => x.name === c.name)); // it may lead the deck now
       const versions = recordVersion(cur.versions, cur.cards, cards, Date.now(), v.at);
       mutateDeck((d) => ({ ...d, cards, versions, cutKept: undefined }));
     },
 
     deleteDeck(id) {
-      const gone = get().decks.find((d) => d.id === id);
+      const index = get().decks.findIndex((d) => d.id === id);
+      const gone = get().decks[index];
+      if (gone) set({ deletedNow: [...get().deletedNow, { deck: gone, index }] });
       logEvent('deck_deleted', gone);
       // A deleted deck leaves Browse too (now, or once the account server can be reached).
       if (gone?.shareId || gone?.published) void import('./account').then(async ({ useAccount }) => {
         const uid = useAccount.getState().user?.id;
-        if (!uid) return;
+        if (!uid || get().decks.some((d) => d.id === id)) return; // undone already
         setWaiting(id, { uid, what: 'unlist' });
         await (await import('../ui/autoPublish')).runWaiting();
       }).catch(() => undefined);
@@ -317,6 +348,23 @@ export const useStore = create<Store>((set, get) => {
       set({ decks: get().decks.filter((d) => d.id !== id), currentDeckId: get().currentDeckId === id ? undefined : get().currentDeckId, settings: { ...get().settings, deletedDecks } });
       persist();
     },
+
+    undeleteDeck(id) {
+      const was = get().deletedNow.find((x) => x.deck.id === id);
+      if (!was) return;
+      const deletedNow = get().deletedNow.filter((x) => x !== was);
+      if (get().decks.some((d) => d.id === id)) return set({ deletedNow }); // a sync already brought it back
+      const { [id]: deletedAt = 0, ...deletedDecks } = get().settings.deletedDecks || {};
+      // Newer than the delete, so other devices take the deck over the delete they may already have.
+      const back = { ...was.deck, updatedAt: Math.max(Date.now(), deletedAt + 1) };
+      const decks = [...get().decks];
+      decks.splice(was.index, 0, back);
+      set({ decks, deletedNow, settings: { ...get().settings, deletedDecks } });
+      persist();
+      if (back.shareId || back.published) void import('../ui/autoPublish').then((m) => m.relist(id)).catch(() => undefined);
+    },
+
+    forgetDeleted() { set({ deletedNow: [] }); },
 
     async openDeck(id) {
       if (id) set({ currentDeckId: id });
@@ -349,6 +397,9 @@ export const useStore = create<Store>((set, get) => {
         if (!current()) return abandon();
         progress(gen, 0.15);
         signpostStep(0.15);
+        // Cards on the list the commander came from come up in the feed; look up any not saved yet, without holding it up.
+        const listed = (startedFrom(d, get().packages)?.cards || []).filter((n) => !cached(n));
+        if (listed.length) void getCards(listed).then(() => { if (current()) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
         const ctx = sourceCtx()!;
@@ -491,7 +542,7 @@ export const useStore = create<Store>((set, get) => {
     swipe(name, dir, strong = false, copies = 1) {
       // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
       const sc = cached(name), { pool, poolCards } = get();
-      const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndex(poolCards, pool)) : undefined;
+      const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndexNow(poolCards, pool)) : undefined;
       const settingsBefore = get().settings;
       const r = swipeDeck(deck()!, settingsBefore, name, dir, strong, grades);
       if (adminOn()) addEntry(describeSwipe(sc, name, dir, strong, deck()!, r.deck, settingsBefore, r.settings, momentum(r.deck, poolCards)));
@@ -673,6 +724,16 @@ export const useStore = create<Store>((set, get) => {
       });
     },
 
+    undoSwap(outName, inName) {
+      const d = deck();
+      const i = d ? d.history.map((h) => h.kind === 'swap' && h.out.name === outName && h.inName === inName).lastIndexOf(true) : -1;
+      const h = d?.history[i];
+      if (!d || h?.kind !== 'swap' || !d.cards.some((c) => c.name === inName && c.board === h.out.board)) return;
+      const { affinity, global } = applyLearning(h.features, -tuning.learning.swapIn);
+      set({ settings: { ...get().settings, globalAffinity: global } });
+      mutateDeck((x) => ({ ...x, affinity, cards: x.cards.map((c) => (c.name === inName && c.board === h.out.board ? h.out : c)), history: x.history.filter((_, j) => j !== i) }));
+    },
+
     undo() {
       const d = deck();
       const last = d?.history[d.history.length - 1];
@@ -750,6 +811,8 @@ export const useStore = create<Store>((set, get) => {
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
       }
       if ((last.kind === 'swipe' || last.kind === 'add') && last.basicCut) cards = restoreBasic(cards, last.basicCut);
+      // A card that has since become the commander doesn't come back into the 99.
+      cards = cards.filter((c) => !d.commanders.includes(c.name) || d.cards.some((x) => x.name === c.name));
       set({ settings: { ...settings, globalAffinity: global } });
       mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, history: d.history.slice(0, -1) }));
     },
@@ -858,7 +921,7 @@ export const useStore = create<Store>((set, get) => {
     },
 
     savePackage(p) {
-      const pkg: CardPackage = { id: p.id || uid(), name: p.name.trim() || 'Untitled package', cards: [...new Set(p.cards)], updatedAt: Date.now() };
+      const pkg: CardPackage = { id: p.id || uid(), name: p.name.trim() || (p.list ? 'Untitled list' : 'Untitled package'), cards: [...new Set(p.cards)], updatedAt: Date.now(), ...(p.list ? { list: true } : {}) };
       const rest = get().packages.filter((x) => x.id !== pkg.id);
       set({ packages: [pkg, ...rest] });
       persist();

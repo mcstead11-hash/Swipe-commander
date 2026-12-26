@@ -110,6 +110,8 @@ export const SIGNAL_WORDS: Record<string, [string, string]> = {
   curveOver: ['', 'Mana curve is crowded here'], checkGap: ['Fixes something the deck is missing', ''],
   themeBalance: ['Evens out payoffs and enablers', 'You have plenty of this side already'], owned: ['You own it', ''],
   nearBudget: ['', 'Close to your budget limit'], budgetPace: ['', 'Pricey for where your budget is'], noRole: ['', 'Doesn\'t do a job the deck needs'],
+  rule: ['Your rules ask for more of these', 'Your rules ask for fewer of these'],
+  gameLean: ['Like cards that carried your games', 'As slow as cards that felt dead'], playedDead: ['', 'Felt dead in your games'],
   rejected: ['', 'You\'ve passed on it in other decks'], recentSimilar: ['', 'Too much like cards just shown'], extraCounter: ['', 'Deck already has enough counterspells'],
   bigRamp: ['Big ramp for a big-mana deck', 'Small ramp in a big-mana deck'], rampMisfit: ['', 'Wrong kind of ramp for this deck'],
   stapleCap: ['', 'Deck already has its share of generic staples'], staplePhase: ['', 'Generic staple, held back until the theme is set'],
@@ -138,9 +140,11 @@ export function pickSentence(why: PickWhy | undefined, spiceName: string): strin
     case 'wildcard': return `A wildcard from further down the list, to keep things varied (your spice is ${spiceName}).`;
     case 'roleGap': return `Your deck is short on ${roleName(why.detail || '')}, so this slot went to the best ${roleName(why.detail || '')} card.`;
     case 'sideTheme': return `Every few cards, one comes from a side theme you keep picking: ${label(why.detail || '')}.`;
+    case 'goalTurn': return `Part of your goal you haven't seen in a while: ${label(why.detail || '')}.`;
     case 'offGoal': return 'Every few cards, one comes from outside your goal, so you can find a side theme.';
     case 'probe': return `Checking which part of your last pick you liked: ${label(why.detail || '')}.`;
     case 'maybe': return 'Back from your Maybe pile, since the deck is nearly done.';
+    case 'list': return `It's on ${why.detail || 'the list'}, where this commander came from.`;
     case 'landSlot': return 'This was a land slot. Every so often the feed shows a land.';
     case 'mdfcSlot': return 'This was a land slot, and this card can be played as a land.';
     case 'fallback': return 'Nothing better was left to show.';

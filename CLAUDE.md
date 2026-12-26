@@ -22,6 +22,15 @@
 - Help & FAQ (`src/content/help.ts`), What's New (`src/content/changes.ts`), Terms and About live in `src/content/` and feed both the app (Profile > Help) and the public help/whats-new/terms/about.html pages built by vite.config.ts. Privacy stays hand-written in public/privacy.html.
 - A user-visible feature or gesture change updates the matching Help answer in the same PR (tests/maturity.test.ts pins the swipe answer). Add a What's New entry (new date id, newest first) when a release is worth telling people about; it lights a dot on the Profile button for returning users.
 
+## The goal box (2026-12-26)
+- Rule-based reading in `src/engine/goal.ts`; words in `tuning.goal` and `src/config/goalWords.ts`. Fix a misread with a general rule and a line in `tests/goalReading.test.ts`, never for one sentence. Real words are never "typo-fixed" (`src/config/realWords.ts`, generated: re-run `tools/realWords/gen.ts` after adding many words).
+- It shows what it read, and words it doesn't know become "Did you mean?" from Scryfall's otags, or failing a tag, cards whose text says the word (`src/engine/goalGuess.ts`; it goes in the goal in quotes and reads as `text:`), never a silent guess and never a stop (Matt). The commander's own abilities count only when the goal points at them. "A little" is a gentler pull with no card count (`vision.goalLight`, `goal.feed.lightShare`).
+- Tag names are never guessed or remembered: each deploy fetches Scryfall's full list (`tools/otags/fetch.mjs` -> `otags.json`) and the goal box matches against it. "Big creatures for cheap" means creatures that cost less than their own mana value (`otag:cheaper-than-mv`), not cost reducers (Matt).
+- Idioms and whole phrases ("gain control of", "no cards in hand") are `REWRITES` in `goalWords.ts`, applied before synonyms.
+- Ideas no tag or theme covers (small creatures, small evasive ones, spells for one creature, everyone draws, punish drawing) are `GOAL_READS` in `goalBodies.ts`: a test read off the card, plus its Scryfall search. They only matter while the goal asks for them.
+- Everything typed in the goal starts on and stays through the feed (`startVision`); only themes read off picks start at the 2 strongest. A part unseen for a while gets a turn (`goalPartsDue`, `tuning.steering.goalTurn`), Finish keeps a share for each part (`tuning.finish.goalParts`), and both back off a part the player keeps skipping. A card that answers the goal is never held back as a staple (`answersGoal`). `tests/goalStartToEnd.test.ts` covers the whole path on sample cards.
+- Themes that are on sit under Looking For (solid, ✓); ideas you could add sit under Add More (+). A theme is never in both.
+
 ## Reliability (2026-12-14)
 - Errors: `src/engine/errorLog.ts` sends crashes, uncaught errors, hung loads (`stuck`) and failed card sources to Supabase `public.app_errors` (insert-only). Matt reads `insights.errors`, `insights.errors_daily`, `insights.errors_recent`. Same privacy rule as feedback: app details only.
 - Every `<Loader>` offers Retry after `tuning.network.stuckAfterMs`; pass `onRetry` (else it reloads the page) and a `what` label. New loading states use Loader or `useStuck`, never a bare spinner.
@@ -31,3 +40,30 @@
 ## How good a card is (2026-12-23)
 - "Good" and "bad" never rest on EDHREC alone (Matt: "I don't want this to become an EDHREC simulator"). Quality is mostly `src/engine/strength.ts` (what the text does for its mana, and whether the deck has the cards it needs; numbers in `src/config/strength.ts`), with play data as the smaller share (`playShare`). Anything that ranks best or worst cards uses `gradeCard` or `merit` (`src/engine/quality.ts`), not `edhrecRank` or inclusion.
 - When a card is misjudged, fix the general rule in `config/strength.ts`, never the named card, and add it to `tests/strengthCards.ts`.
+
+## How did it play? (2026-12-25)
+- Finished decks log games from the Deck tab (never Home, per Matt). Marks live on `deck.games`; every effect on suggestions, swaps and Cut mode is worked out from them in `src/engine/games.ts` (numbers in `tuning.games`), never written into `affinity`, so removing a game removes its effect. Swaps only happen on a swipe.
+- Find Replacement and the after-game swaps share `src/engine/replace.ts`.
+
+## The browser's Back (2026-12-25)
+- Back steps back inside the app (`src/ui/back.ts`, one history entry per open layer). `<Sheet>` handles itself; any other overlay, popover or sub-page calls `useBack`, and a new screen in App.tsx gets a line in `stepsIn` and `back`. Never call `history.pushState` elsewhere.
+
+## Learning notes (2026-12-25)
+- The swipe screen sometimes says how your swipes changed the feed (`src/engine/learnNotes.ts`, `src/ui/LearnNote.tsx`, limits in `tuning.learnNotes`). A note may only state something the engine really did: tie any new kind to a signal strong enough to move the feed (mana value isn't, so there's no note about it), and test it.
+
+## Reporting and blocking (2026-12-25)
+- Published decks and builder pages have a ⋯ menu (`src/ui/Safety.tsx`, `src/engine/safety.ts`, `supabase/migrations/20261225b_report_block.sql`). It shows only when `deck_page` / `public_profile` return `safety`. Moderators (`public.moderators`) work through Browse > Reports.
+- Comments and following (`src/ui/Social.tsx`, `src/engine/social.ts`, `supabase/migrations/20261226_comments_follows.sql`) share the blocks, mutes and Reports list above. Reported comments show there through `mod_comments`; `mod_open` counts all three kinds.
+- Any new place that shows other people's content needs Report, and must leave out blocked builders, decks that are down (`deck_down`) and suspended builders. A new server function that lists decks filters like `browse_decks` does.
+
+## App Stats (2026-12-25)
+- Profile > App Stats shows totals across everyone, for Matt only (`src/ui/AppStats.tsx`, `src/engine/appStats.ts`, `supabase/migrations/20261225c_app_stats.sql`). Who may see it is decided in the database (`insights.viewers`), never only in the app. The row shows only when `can_see_stats()` says yes.
+- Show how many people are behind each figure. Totals only: never account ids, emails or deck names. Event rows come from people's devices, so never cast their `data` without checking it.
+
+## Challenge never rolls the #1 theme (2026-12-25)
+- No random roll pairs a commander (or its partner) with its #1 theme, only the #1 (Matt). Rules in `src/engine/challenge.ts` (`topThemeOf`), names in `tuning.challenge.themeMeans`: a new wheel theme needs a row there. Dragging to it by hand is still allowed (a cheat, as before).
+
+## Setup and the first deck (2026-12-25)
+- A first deck (`isFirstDeck`) stops after the first round with a pick, with the others one tap away; a Challenge skips the goal question (`challengeSkipsGoal`, Tribal and bracket 1 still ask). New visitors see two intro tiles; the rest are in the replay.
+- Setup progress is logged with `logStep` (`SETUP_STEPS` in `src/engine/events.ts`, view `insights.setup_steps`). A new setup screen gets a step in both. Nothing is logged from our own test browsers (`isTestBrowser`), so don't count on events when checking the live site from the Claude app.
+- Finish My Deck is offered once when picks dry up (`src/engine/finishOffer.ts`): a sheet after a swipe, never a button on the swipe screen.

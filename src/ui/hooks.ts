@@ -17,6 +17,7 @@ import { featureRarity, momentum, sideTheme, promptAllowed } from '../engine/ste
 import { biggestGap } from '../engine/balance';
 import { landShare, pickLandSlot, onThemeLand, varietyLand } from '../engine/landFeed';
 import { maybeShare, maybeCandidates } from '../engine/maybeFeed';
+import { listedCards, listTurn, startedFrom } from '../engine/listFeed';
 import { resurfaceAllowed } from '../engine/resurface';
 import type { Color } from '../data/types';
 import { Reranker } from './rerank';
@@ -171,7 +172,7 @@ type Ranking = ReturnType<typeof computeRank> extends Generator<void, infer R> ?
 
 const feedKeyOf = (filter: FeedFilter) => filter.kind + ':' + (filter.kind === 'role' ? filter.role : filter.kind === 'type' ? filter.type : '');
 /** Remembering which card is on screen (deck.pinned) doesn't change the ranking, so it doesn't count as a change. */
-const IGNORE = new Set(['pinned', 'updatedAt']);
+const IGNORE = new Set(['pinned', 'updatedAt', 'learnNotes']);
 function sameDeck(a: Deck, b: Deck) {
   if (a === b) return true;
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Deck>;
@@ -185,7 +186,7 @@ function useFeedInner(filter: FeedFilter) {
   // Which rule picked each card (admin steering log only).
   const pickWhy = useRef(new Map<string, PickWhy>());
   const { deck, stats } = useStats();
-  const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos } = useStore();
+  const { pool, poolCards, landCards, poolVersion, baseline, settings, identity, combos, packages } = useStore();
   const narrowedTo = filter.kind === 'role' ? filter.role : filter.kind === 'type' ? filter.type : undefined;
   const feedKey = feedKeyOf(filter);
   const key = deck ? deck.id + ':' + feedKey : '';
@@ -222,7 +223,7 @@ function useFeedInner(filter: FeedFilter) {
   }, deps);
 
   return useMemo(() => {
-    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', combosFor: () => [] as Combo[], side: undefined, fromMaybe: false, whyPicked: (_: string) => undefined as PickWhy | undefined };
+    if (!deck || !stats || !ranking.current) return { ranked: [] as Scored[], current: undefined, next: [] as Scored[], status: null, flagsFor: () => [] as string[], comboFor: () => '', combosFor: () => [] as Combo[], side: undefined, momentum: undefined, fromMaybe: false, whyPicked: (_: string) => undefined as PickWhy | undefined };
     const { ranked, ctxM, gapRole, land, lands: rankedLands, mdfcs, byName } = ranking.current.r;
     const status = bracketStatus(deck, stats, combos.included);
     const sp = spiceOf(deck);
@@ -235,6 +236,11 @@ function useFeedInner(filter: FeedFilter) {
       ? maybeCandidates(deck, stats, identity).map((c) => scoreCard(c, pool.get(c.name), ctxM, false)).sort((a, b) => b.score - a.score).map((s) => s.card.name)
       : [];
     const maybeSet = new Set(maybes);
+    // The commander came from one of your lists: that list's other cards get a turn now and then, best-scoring first.
+    const fromList = filter.kind === 'main' || lands ? startedFrom(deck, packages) : undefined;
+    const listed = fromList
+      ? listedCards(deck, packages, stats, identity, lands).map((c) => scoreCard(c, pool.get(c.name), ctxM, false)).sort((a, b) => b.score - a.score).map((s) => s.card.name)
+      : [];
     const ok = new Map<string, boolean>();
     const valid = (n: string) => {
       if (maybeSet.has(n)) return true;
@@ -259,6 +265,11 @@ function useFeedInner(filter: FeedFilter) {
     const pickAt = (taken: Set<string>, offset: number) => {
       const got = (n: string | undefined, w: PickWhy) => { if (n) pickWhy.current.set(n, w); return n; };
       const avail = ranked.filter((r) => !taken.has(r.card.name));
+      // List slot: its own roll per deck and swipe position.
+      if (listed.length && listTurn(deck, n0 + offset)) {
+        const li = listed.find((n) => !taken.has(n));
+        if (li) return got(li, { reason: 'list', detail: fromList!.name });
+      }
       if (lands) {
         // Now and then a spell // land card (its own roll per swipe position, so undo lands on the same answer).
         if (mdfcs.length && seeded((n0 + offset + 1) * 31337 + 7)() < tuning.lands.mdfcTabShare) {
@@ -300,7 +311,10 @@ function useFeedInner(filter: FeedFilter) {
       return got(avail.find((r) => valid(r.card.name))?.card.name, { reason: 'fallback' });
     };
     const q = feedQueue(pin.current, { key, histLen: deck.history.length, valid, pick, fresh: upToDate, buffer: Math.min(2, Math.max(1, tuning.feed.buffer)), saved: deck.pinned?.[feedKey], acted: actedOn(deck) });
-    const scored = (n: string) => byName.get(n) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
+    const scored = (n: string): Scored | undefined => {
+      const s = byName.get(n) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
+      return s && fromList?.cards.includes(n) ? { ...s, reasons: [`On your list: ${fromList.name}`, ...s.reasons] } : s;
+    };
     const current = q.current ? scored(q.current) : undefined;
     const next = q.queue.map(scored).filter((s): s is Scored => !!s);
     const flagsFor = (c: Card) => bracketFlags(c, deck, stats, status, combos.almost);
@@ -310,9 +324,9 @@ function useFeedInner(filter: FeedFilter) {
     const side = cand && promptAllowed(deck, cand.feature) ? cand : undefined;
     const fromMaybe = !!current && maybeSet.has(current.card.name);
     const whyPicked = (n: string) => pickWhy.current.get(n);
-    return { ranked, current, next, status, flagsFor, comboFor, combosFor, feedKey, side, fromMaybe, whyPicked };
+    return { ranked, current, next, status, flagsFor, comboFor, combosFor, feedKey, side, fromMaybe, whyPicked, momentum: m };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deck, stats, ranking.current, upToDate, key, combos, identity]);
+  }, [deck, stats, ranking.current, upToDate, key, combos, identity, packages]);
 }
 
 export function useFeed(filter: FeedFilter) {

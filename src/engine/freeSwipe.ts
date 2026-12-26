@@ -10,7 +10,7 @@ import { THEMES } from '../config/themes';
  */
 
 /** Phrases that mean a Scryfall tag or filter. Longest phrases first, so "spot removal" wins over "removal". */
-const PHRASES: [RegExp, string][] = [
+export const PHRASES: [RegExp, string][] = [
   [/\bmana (?:rocks?|artifacts?)\b/, 'otag:mana-rock'],
   [/\bmana (?:dorks?|creatures?|elves)\b/, 'otag:mana-dork'],
   [/\b(?:land ramp|ramp lands?)\b/, 'otag:land-ramp'],
@@ -69,7 +69,7 @@ const TYPES: [RegExp, string][] = [
   [/\blands?\b/, 't:land'],
 ];
 
-const COLOR_WORDS: Record<string, string> = {
+export const COLOR_WORDS: Record<string, string> = {
   white: 'w', blue: 'u', black: 'b', red: 'r', green: 'g', colorless: 'c',
   azorius: 'wu', dimir: 'ub', rakdos: 'br', gruul: 'rg', selesnya: 'gw', orzhov: 'wb', izzet: 'ur', golgari: 'bg', boros: 'rw', simic: 'gu',
   esper: 'wub', grixis: 'ubr', jund: 'brg', naya: 'rgw', bant: 'gwu', abzan: 'wbg', jeskai: 'urw', sultai: 'bgu', mardu: 'rwb', temur: 'gur',
@@ -79,7 +79,7 @@ const STOP = new Set(('a an the and or of for to in on with that which who i im 
   'cards card deck decks fit fits fitting into color colors colour identity mono only just like similar stuff things ones type types spells spell mana commander edh').split(' '));
 
 const IRREGULAR: Record<string, string> = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', werewolves: 'werewolf', mice: 'mouse', fungi: 'fungus', sphinxes: 'sphinx', foxes: 'fox', allies: 'ally', harpies: 'harpy', dryads: 'dryad', octopuses: 'octopus', thopters: 'thopter' };
-const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') ? w.slice(0, -1) : w);
+export const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') ? w.slice(0, -1) : w);
 
 /**
  * Deck themes by name ("lifegain", "spellslinger", "aristocrats", "goad"): their curated Scryfall
@@ -88,7 +88,7 @@ const singular = (w: string) => IRREGULAR[w] || (w.length > 3 && w.endsWith('s')
  * one-word names after them, so "lands" stays a card type.
  */
 const THEME_SKIP = new Set(['big', 'cheat', 'attack', 'copy', 'chaos', 'lands', 'spells', 'flash', 'untap', 'party']);
-const THEME_ALIASES: [string, string][] = (() => {
+export const THEME_ALIASES: [string, string][] = (() => {
   const out = new Map<string, string>();
   const put = (name: string, query: string) => {
     const n = name.toLowerCase().replace(/[^a-z0-9+/ -]+/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
@@ -101,7 +101,7 @@ const THEME_ALIASES: [string, string][] = (() => {
   put('life gain', THEMES.find((t) => t.key === 'lifegain')?.query || '');
   return [...out.entries()].filter(([, q]) => q).sort((a, b) => b[0].length - a[0].length);
 })();
-const themeRe = (name: string) => new RegExp(`(?<![\\w+/-])${name.replace(/[+/]/g, (c) => `\\${c}`)}(?:s|es)?(?![\\w+/-])`);
+export const themeRe = (name: string) => new RegExp(`(?<![\\w+/-])${name.replace(/[+/]/g, (c) => `\\${c}`)}(?:s|es)?(?![\\w+/-])`);
 
 /** WUBRG order, so "id<=ub" reads the way Scryfall prints it. */
 const WUBRG = 'wubrgc';
@@ -115,7 +115,7 @@ const sortColors = (s: string) => [...new Set(s)].sort((a, b) => WUBRG.indexOf(a
  */
 export function plainToScryfall(text: string): string {
   if (isSyntaxQuery(text)) return text.trim();
-  let t = ` ${text.toLowerCase().replace(/[’']/g, '').replace(/[,.;!?]/g, ' ')} `;
+  let t = ` ${text.toLowerCase().replace(/[’']/g, '').replace(/[,;!?]|\.(?!\d)/g, ' ')} `;
   const parts: string[] = [];
   const take = (re: RegExp, out: string | ((m: RegExpMatchArray) => string)) => {
     const g = new RegExp(re.source, 'g');
@@ -125,7 +125,7 @@ export function plainToScryfall(text: string): string {
       return ' ';
     });
   };
-  take(/(?:under|below|less than|<)\s*\$\s*(\d+(?:\.\d+)?)|(?:under|below|less than)\s*(\d+(?:\.\d+)?)\s*(?:dollars?|bucks|usd)/, (m) => `usd<${m[1] ?? m[2]}`);
+  take(/(?:under|below|less than|<)\s*\$\s*(\d*\.?\d+)|(?:under|below|less than)\s*(\d*\.?\d+)\s*(?:dollars?|bucks|usd)/, (m) => `usd<${amount(m[1] ?? m[2])}`);
   take(/\b(\d+)\s*(?:mana|mv|cmc|drops?)\b|\b(\d+)-drops?\b/, (m) => `mv=${m[1] ?? m[2]}`);
   for (const [re, out] of PHRASES) take(re, out);
   for (const [name, q] of THEME_ALIASES) if (name.includes(' ')) take(themeRe(name), q);
@@ -145,11 +145,6 @@ export function plainToScryfall(text: string): string {
 /** The colors picked on the color row, as a Scryfall identity cap (none picked = any colors). */
 export function colorScope(colors: Color[]): string {
   return colors.length ? `id<=${colors.join('').toLowerCase()}` : '';
-}
-
-/** Free Swipe's saved cards, newest first, no repeats. */
-export function saveCard(saved: string[], name: string): string[] {
-  return [name, ...saved.filter((n) => n !== name)];
 }
 
 export interface Placed { cards: DeckCard[]; added: string[]; offColor: string[]; had: string[] }
@@ -182,7 +177,7 @@ export type Compare = '=' | '<' | '>' | '<=' | '>=' | '!=';
 export type ColorMatch = '=' | '>=' | '<=';
 export type Rarity = 'c' | 'u' | 'r' | 'm';
 export type PriceKey = 'usd' | 'eur';
-export type SortKey = 'edhrec' | 'name' | 'cmc' | 'usd' | 'released' | 'rarity' | 'color' | 'power' | 'toughness' | 'artist';
+export type SortKey = 'edhrec' | 'random' | 'name' | 'cmc' | 'usd' | 'released' | 'rarity' | 'color' | 'power' | 'toughness' | 'artist';
 export type SortDir = 'auto' | 'asc' | 'desc';
 /** A type or criterion chip: `not` turns it into an exclusion, like Scryfall's is / not toggle. */
 export type Chip = { value: string; not?: boolean };
@@ -191,6 +186,8 @@ export interface AdvancedForm {
   name: string;
   text: string;
   types: Chip[];
+  /** A type typed but not added as a chip yet. It still counts. */
+  typing: string;
   colors: string[]; // w u b r g c
   colorMatch: ColorMatch;
   identity: string[]; // w u b r g c
@@ -209,7 +206,7 @@ export interface AdvancedForm {
 }
 
 export const emptyAdvanced = (): AdvancedForm => ({
-  name: '', text: '', types: [], colors: [], colorMatch: '>=', identity: [], mana: '',
+  name: '', text: '', types: [], typing: '', colors: [], colorMatch: '>=', identity: [], mana: '',
   stats: [{ key: 'mv', cmp: '=', value: '' }], sets: '', block: '', rarity: [], criteria: [],
   prices: [{ key: 'usd', cmp: '<', value: '' }], artist: '', flavor: '', lore: '', order: 'edhrec', dir: 'auto',
 });
@@ -238,7 +235,17 @@ const quote = (s: string) => (/^[\w{}/+-]+$/.test(s) ? s : `"${s.replace(/"/g, '
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 const anyOf = (xs: string[]) => (xs.length > 1 ? `(${xs.join(' or ')})` : xs[0] || '');
 const colorCode = (cs: string[]) => sortColors(cs.filter((c) => c !== 'c').join('')) || (cs.includes('c') ? 'c' : '');
-const num = (v: string) => /^-?\d+(\.\d+)?$|^\*$|^X$/i.test(v.trim());
+/**
+ * A typed amount as Scryfall reads it, however it was typed: ".25", "$2", "2." and "0,25" all count.
+ * Empty when it isn't a number, and the field is then left out of the search.
+ */
+const amount = (v: string) => {
+  let s = v.replace(/[\s$€]/g, '');
+  s = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? s.replace(/^\./, '0.').replace(/\.$/, '') : '';
+};
+/** A stat can also be negative, * or X. */
+const statValue = (v: string) => (/^(-\d+(\.\d+)?|\*|X)$/i.test(v.trim()) ? v.trim() : amount(v));
 
 /**
  * The advanced search form as one Scryfall search, the same way Scryfall's own advanced search page
@@ -249,18 +256,20 @@ export function advancedQuery(f: AdvancedForm): string {
   for (const w of words(f.name)) parts.push(`name:${quote(w)}`);
   if (f.text.trim()) parts.push(`o:${quote(f.text.trim())}`);
   for (const t of f.types) if (t.value.trim()) parts.push(`${t.not ? '-' : ''}t:${quote(t.value.trim().toLowerCase())}`);
+  const typing = f.typing.trim().toLowerCase();
+  if (typing && !f.types.some((t) => t.value.trim().toLowerCase() === typing)) parts.push(`t:${quote(typing)}`);
   const cc = colorCode(f.colors);
   if (cc) parts.push(`c${f.colorMatch}${cc}`);
   const id = colorCode(f.identity);
   if (id) parts.push(id === 'c' ? 'id=c' : `id<=${id}`);
   if (f.mana.trim()) parts.push(`m:${f.mana.replace(/\s+/g, '')}`);
-  for (const s of f.stats) if (num(s.value)) parts.push(`${s.key}${s.cmp}${s.value.trim()}`);
+  for (const s of f.stats) { const v = statValue(s.value); if (v) parts.push(`${s.key}${s.cmp}${v}`); }
   const sets = f.sets.split(/[\s,]+/).filter(Boolean).map((s) => `s:${s.toLowerCase()}`);
   if (sets.length) parts.push(anyOf(sets));
   if (f.block.trim()) parts.push(`b:${quote(f.block.trim().toLowerCase())}`);
   if (f.rarity.length) parts.push(anyOf(f.rarity.map((r) => `r:${r}`)));
   for (const c of f.criteria) parts.push(`${c.not ? '-' : ''}${c.value}`);
-  for (const p of f.prices) if (/^\d+(\.\d+)?$/.test(p.value.trim())) parts.push(`${p.key}${p.cmp}${p.value.trim()}`);
+  for (const p of f.prices) { const v = amount(p.value); if (v) parts.push(`${p.key}${p.cmp}${v}`); }
   if (f.artist.trim()) parts.push(`a:${quote(f.artist.trim())}`);
   if (f.flavor.trim()) parts.push(`ft:${quote(f.flavor.trim())}`);
   if (f.lore.trim()) parts.push(`lore:${quote(f.lore.trim())}`);
@@ -276,5 +285,25 @@ export function advancedSearch(f: AdvancedForm): { q: string; colors: Color[]; o
   const onlyC = f.identity.length === 1 && f.identity[0] === 'c';
   const q = advancedQuery({ ...f, identity: onlyC ? ['c'] : [] });
   const colors = (['W', 'U', 'B', 'R', 'G'] as Color[]).filter((c) => f.identity.includes(c.toLowerCase()));
-  return { q, colors, ...(f.order !== 'edhrec' ? { order: f.order } : {}), ...(f.dir !== 'auto' ? { dir: f.dir } : {}) };
+  return { q, colors, ...(f.order !== 'edhrec' ? { order: f.order } : {}), ...(f.dir !== 'auto' && f.order !== 'random' ? { dir: f.dir } : {}) };
+}
+
+/** An "or" outside quotes and brackets, which would swallow whatever is joined after it. */
+const looseOr = (q: string) => {
+  let s = q.replace(/"[^"]*"/g, ' ');
+  for (let prev = ''; prev !== s;) { prev = s; s = s.replace(/\([^()]*\)/g, ' '); }
+  return /\bor\b/i.test(s);
+};
+
+/**
+ * The search box and the form as one search: cards must match both. The box alone runs as typed.
+ * Commander colors alone search every card that fits them (the color row does the capping).
+ * Empty q = nothing filled in.
+ */
+export function boxAndForm(box: string, f: AdvancedForm): ReturnType<typeof advancedSearch> {
+  const form = advancedSearch(f);
+  const typed = plainToScryfall(box);
+  if (!form.q) return { ...form, q: typed ? box.trim() : form.colors.length ? 'f:commander' : '' };
+  if (!typed) return form;
+  return { ...form, q: `${looseOr(typed) ? `(${typed})` : typed} ${form.q}` };
 }

@@ -43,9 +43,17 @@ const siteUrlFiles = (): Plugin => {
   };
 };
 
+// Built page only (the dev server needs inline scripts): scripts run only from this site's own files, so text
+// from other people can never run as code. The JSON-LD block is data, not a script, and isn't affected.
+const scriptPolicy = (): Plugin => ({
+  name: 'script-policy',
+  apply: 'build',
+  transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" } }],
+});
+
 // base './' so the build works from GitHub Pages or any subfolder.
 export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version), __BUILD_LABEL__: JSON.stringify(buildLabel) },
-  plugins: [react(), versionFile(), siteUrlFiles()],
+  plugins: [react(), versionFile(), siteUrlFiles(), scriptPolicy()],
 });

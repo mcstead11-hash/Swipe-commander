@@ -93,13 +93,15 @@ export function checkMessage(message: string): string {
   return '';
 }
 
-/** Is the worker's feedback route switched on? false when it's unreachable or has no token yet. */
-export async function feedbackReady(url = tuning.feedback.url): Promise<boolean> {
+/** Is the worker's feedback route switched on (false when it's unreachable or has no token yet), and do reports go to a private place? */
+export async function feedbackStatus(url = tuning.feedback.url): Promise<{ ready: boolean; private: boolean }> {
+  const off = { ready: false, private: false };
   try {
     const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) return false;
-    return !!(await res.json()).ready;
-  } catch { return false; }
+    if (!res.ok) return off;
+    const s = await res.json();
+    return { ready: !!s.ready, private: s.private === true };
+  } catch { return off; }
 }
 
 export async function sendFeedback(report: { kind: FeedbackKind; message: string; context: FeedbackContext; images: FeedbackPicture[]; website?: string }, url = tuning.feedback.url): Promise<{ ok: true; number: number } | { ok: false; error: string }> {

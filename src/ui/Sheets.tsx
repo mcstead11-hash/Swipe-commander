@@ -1,16 +1,20 @@
+import { Cap } from './Cap';
 import { formatBlock, isPauper } from '../engine/pauper';
-import { priceLabel, priceOf, budgetWarning, currency, money } from '../engine/budget';
+import { priceLabel, budgetWarning, currency, money } from '../engine/budget';
 import { priceHistory, priceMove } from '../data/priceHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
+import { useBack } from './back';
 import type { Board, Card } from '../data/types';
 import { tuning } from '../config/tuning';
 import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, fold, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
 import { rolesOf } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
-import { scoreCard, excluded, gradeLines, type Scored } from '../engine/score';
+import { gradeLines, type Scored } from '../engine/score';
 import type { Side } from '../engine/themeBalance';
+import { replacements } from '../engine/replace';
 import { useStore } from '../state/store';
+import { listsOf } from '../engine/lists';
 import { useStats } from './hooks';
 import { ManaCost, ManaText } from './Mana';
 import { canPick, printLabel, shownPick } from '../data/printings';
@@ -25,6 +29,7 @@ export function Sheet({ onClose, children, title }: { onClose: () => void; child
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; on: boolean } | null>(null);
   const [dy, setDy] = useState(0);
+  useBack(true, onClose);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);
@@ -89,6 +94,20 @@ function OwnedNote({ name }: { name: string }) {
 }
 
 const PrintPicker = lazyNamed(() => import('./PrintPicker'), 'PrintPicker');
+
+const ListPicker = lazyNamed(() => import('./ListPicker'), 'ListPicker');
+
+/** Any card, anywhere: keep it on one of your lists. */
+function SaveToList({ name }: { name: string }) {
+  const [open, setOpen] = useState(false);
+  const on = useStore((s) => listsOf(s.packages).filter((l) => l.cards.includes(name)).length);
+  return (
+    <>
+      <button className="btn ghost" onClick={() => setOpen(true)}>{on ? `✓ On ${on === 1 ? 'a List' : `${on} Lists`}` : 'Save to a List'}</button>
+      {open && <Lazy quiet><ListPicker names={[name]} onClose={() => setOpen(false)} /></Lazy>}
+    </>
+  );
+}
 
 /** For cards in the open deck: which printing it shows, and a button to choose another. */
 function PrintingLine({ card }: { card: Card }) {
@@ -165,6 +184,7 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
       )}
       <div className="sheet-actions">
         {actions}
+        <SaveToList name={raw.name} />
         {card.scryfallUri && <a className="btn ghost" href={card.scryfallUri} target="_blank" rel="noreferrer">Scryfall</a>}
       </div>
     </div>
@@ -298,28 +318,16 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
   const [i, setI] = useState(0);
   const [detail, setDetail] = useState(false);
   const original = cached(name);
-  const stack = useMemo(() => {
-    if (!deck || !stats || !original) return [];
-    const roles = rolesOf(original);
-    const was = priceOf(original);
-    const maxPrice = (priceOf(original, undefined, null) ?? 1) * tuning.swap.priceFactor + tuning.swap.priceSlack;
-    const src = original.isLand ? landCards : poolCards;
-    return src
-      .filter((c) => c.name !== original.name && !excluded(c, deck, stats, identity, was ?? 0)) // the swapped-out card's price is freed
-      .filter((c) => original.isLand || Math.abs(c.mv - original.mv) <= tuning.swap.mvRange)
-      .filter((c) => (priceOf(c) ?? 0) <= maxPrice)
-      .filter((c) => !roles.length || rolesOf(c).some((r) => roles.includes(r)))
-      .map((c) => scoreCard(c, pool.get(c.name), { deck, stats, baseline, settings }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, tuning.swap.size);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
+  const stack = useMemo(
+    () => (deck && stats && original ? replacements(original, { deck, stats, baseline, settings, identity, pool, poolCards, landCards }) : []),
+    [name], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   if (!original) return null;
   const cur = stack[i];
   return (
     <Sheet onClose={onClose} title={`Replace ${original.name}`}>
       <div className="muted small center">Same job, similar cost. Swipe right to swap in for {original.name}.</div>
-      <div className="swap-stage">
+      <div className="swap-stage" onTouchStart={(e) => e.stopPropagation()}>
         {cur ? (
           <SwipeStack
             card={cur.card}
@@ -337,8 +345,8 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
       </div>
       {cur && (
         <div className="swipe-buttons">
-          <button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button>
-          <button className="round yes" onClick={() => swipeVia('right')} aria-label="Replace">✓</button>
+          <Cap label="Next"><button className="round" onClick={() => swipeVia('left')} aria-label="Next">✕</button></Cap>
+          <Cap label="Replace"><button className="round yes" onClick={() => swipeVia('right')} aria-label="Replace">✓</button></Cap>
         </div>
       )}
       {cur && <KeyHint left="Next" right="Replace" maybe={false} undo={false} />}

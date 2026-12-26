@@ -1,6 +1,7 @@
 import { isPauper, exportPrinting } from '../engine/pauper';
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
+import { LandTarget } from './LandTarget';
 import { BudgetTracker } from './Budget';
 import { money } from '../engine/budget';
 import { guidedOn } from '../engine/checks';
@@ -9,7 +10,7 @@ import { bracketHint } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { spiceLevel } from '../engine/score';
 import { useStore } from '../state/store';
-import { deckNotes, bracketStatus } from '../engine/stats';
+import { deckNotes, bracketStatus, suggestedLands } from '../engine/stats';
 import { exportText, SITE_INFO } from '../engine/importExport';
 import { cached } from '../data/cards';
 import { useStats } from './hooks';
@@ -31,6 +32,7 @@ import { BracketWhyBody } from './BracketWhy';
 import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
 import { deckName, nicknameOf, NICKNAME_MAX, commanderName } from '../engine/deckName';
 import type { Deck } from '../data/types';
+import { CommanderRow, OffColorBox } from './ChangeCommander';
 
 /** Rename a deck; clearing it goes back to the commander's name. */
 function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) => void }) {
@@ -111,6 +113,8 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
         <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
         <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
       </div>
+      <CommanderRow key={`cmdr-${deck.id}`} deck={deck} />
+      <OffColorBox deck={deck} />
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
         <button className="finish-banner" onClick={() => setFinishing(true)}>✨ Finish My Deck</button>
       )}
@@ -186,6 +190,9 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
       <div className="field">Spice
         <div className="muted small">How adventurous your suggestions are</div>
         <SpiceSteps level={spiceLevel(deck)} onChange={(n) => updateDeck({ spice: n })} />
+      </div>
+      <div className="field">Land target
+        <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} />
       </div>
       <div className="field">Infinite combos (2-3 cards)
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />

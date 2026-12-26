@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { plainToScryfall, colorScope, saveCard, placeCards, advancedQuery, advancedSearch, emptyAdvanced } from '../src/engine/freeSwipe';
-import { sentNote } from '../src/ui/FreeSwipe';
+import { plainToScryfall, colorScope, placeCards, advancedQuery, advancedSearch, emptyAdvanced, boxAndForm } from '../src/engine/freeSwipe';
+import { sentNote } from '../src/ui/SendToDeck';
 import { HELP } from '../src/content/help';
 import { CHANGES } from '../src/content/changes';
 import { card, deck } from './fixtures';
@@ -46,9 +46,6 @@ describe('Free Swipe plain words', () => {
 });
 
 describe('Free Swipe saved list and Send to Deck', () => {
-  test('saving puts the card first, once', () => {
-    expect(saveCard(['A', 'B'], 'B')).toEqual(['B', 'A']);
-  });
   test('cards go in, off-color and repeats stay out, deck takes them off Maybe', () => {
     const d = deck({ commanders: ['Cmdr'], cards: [{ name: 'Had', qty: 1, board: 'main', addedBy: 'swipe' }, { name: 'Maybe', qty: 1, board: 'maybe', addedBy: 'swipe' }] });
     const cards = [card('Rock'), card('Red', { identity: ['R'] }), card('Had'), card('Maybe', { identity: ['U'] })];
@@ -66,7 +63,7 @@ describe('Free Swipe saved list and Send to Deck', () => {
     expect(r.had).toEqual(['Had']);
   });
   test('one plain line after sending', () => {
-    expect(sentNote('Urza', 'main', 3, 1, 0)).toBe("Added 3 to Urza. 1 isn't in its colors, so it stays saved.");
+    expect(sentNote('Urza', 'main', 3, 1, 0)).toBe("Added 3 to Urza. 1 isn't in its colors.");
     expect(sentNote('Urza', 'maybe', 0, 0, 2)).toBe("Nothing new for Urza's Maybe pile. 2 were already there.");
   });
 });
@@ -93,6 +90,19 @@ describe('Free Swipe advanced search', () => {
     };
     expect(advancedQuery(f)).toBe('name:fire o:"draw a card" t:creature -t:goblin c<=ur m:{R}{R} mv<=3 (s:mh3 or s:cmm) (r:r or r:m) is:mdfc -is:funny usd<5 a:"Rebecca Guay" lore:Jhoira');
   });
+  test('two prices make a range, and a price counts however it is typed', () => {
+    const prices = (...vs: string[]) => advancedQuery({ ...emptyAdvanced(), prices: vs.map((value, i) => ({ key: 'usd' as const, cmp: i ? '>' as const : '<' as const, value })) });
+    expect(prices('2', '.25')).toBe('usd<2 usd>0.25');
+    expect(prices('$2.', '0,25')).toBe('usd<2 usd>0.25');
+    expect(prices('1,000', ' 15.00 ')).toBe('usd<1000 usd>15.00');
+    expect(prices('.', 'abc')).toBe('');
+    const stat = (value: string) => advancedQuery({ ...emptyAdvanced(), stats: [{ key: 'pow', cmp: '=', value }] });
+    expect(['-1', '*', 'x', '3', ''].map(stat)).toEqual(['pow=-1', 'pow=*', 'pow=x', 'pow=3', '']);
+  });
+  test('cents in the search box', () => {
+    expect(plainToScryfall('under $1.50')).toBe('usd<1.50');
+    expect(plainToScryfall('elves under $.50.')).toBe('usd<0.50 (t:elf or o:elf)');
+  });
   test('commander colors go to the color row; colorless alone stays in the search', () => {
     expect(advancedSearch({ ...emptyAdvanced(), text: 'flying', identity: ['u', 'w'] })).toEqual({ q: 'o:flying', colors: ['W', 'U'] });
     expect(advancedSearch({ ...emptyAdvanced(), types: [{ value: 'Artifact' }], identity: ['c'] })).toEqual({ q: 't:artifact id=c', colors: [] });
@@ -103,5 +113,36 @@ describe('Free Swipe advanced search', () => {
   test('built search counts as Scryfall syntax, so it runs as typed', () => {
     const q = advancedQuery({ ...emptyAdvanced(), name: 'elf', types: [{ value: 'Creature' }] });
     expect(plainToScryfall(q)).toBe(q);
+  });
+});
+
+describe('Free Swipe search box and form together', () => {
+  const elf = { ...emptyAdvanced(), types: [{ value: 'Elf' }] };
+  test('the box alone is enough, and runs as typed', () => {
+    expect(boxAndForm('t:vehicle t:legendary', emptyAdvanced()).q).toBe('t:vehicle t:legendary');
+    expect(boxAndForm(' cheap removal ', emptyAdvanced()).q).toBe('cheap removal');
+  });
+  test('the form alone is enough', () => {
+    expect(boxAndForm('', elf).q).toBe('t:elf');
+    expect(boxAndForm('', { ...emptyAdvanced(), typing: 'Elf' }).q).toBe('t:elf');
+    expect(boxAndForm('', { ...emptyAdvanced(), identity: ['u'] })).toEqual({ q: 'f:commander', colors: ['U'] });
+  });
+  test('both filled: cards match both', () => {
+    expect(boxAndForm('t:legendary', elf).q).toBe('t:legendary t:elf');
+    expect(boxAndForm('cheap removal', elf).q).toBe('otag:removal mv<=2 t:elf');
+  });
+  test('an "or" in the box stays in the box', () => {
+    expect(boxAndForm('t:vehicle or t:saga', elf).q).toBe('(t:vehicle or t:saga) t:elf');
+    expect(boxAndForm('goblins', elf).q).toBe('(t:goblin or o:goblin) t:elf');
+    expect(boxAndForm('o:"one or more"', elf).q).toBe('o:"one or more" t:elf');
+  });
+  test('every joined search runs as Scryfall syntax', () => {
+    for (const f of [{ artist: 'Magali' }, { lore: 'Jhoira' }, { flavor: 'Kjeldor' }, { block: 'isd' }, { mana: '{W}' }, { sets: 'mh3' }]) {
+      const { q } = boxAndForm('goblins', { ...emptyAdvanced(), ...f });
+      expect(plainToScryfall(q)).toBe(q);
+    }
+  });
+  test('nothing filled in: no search', () => {
+    expect(boxAndForm('  ', emptyAdvanced()).q).toBe('');
   });
 });

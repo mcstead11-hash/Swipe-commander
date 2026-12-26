@@ -3,24 +3,24 @@ import { accounts } from '../config/accounts';
 import { useAccount } from '../state/account';
 import { useStore } from '../state/store';
 import {
-  ago, COMMENT_MAX, COMMENT_PAGE, readBuilder, readComment, readComments, readModQueue, readMyComments, readNames, readNews, socialError,
-  type BuilderState, type CommentOnDeck, type CommentPage, type DeckComment, type ModQueue, type SocialNews,
+  ago, COMMENT_MAX, COMMENT_PAGE, readBuilder, readComment, readComments, readMyComments, readNews, socialError,
+  type BuilderState, type CommentOnDeck, type CommentPage, type DeckComment, type ModComments, type SocialNews,
 } from '../engine/social';
 import { Icon } from './Icons';
 import { Loader } from './Loader';
 import { SignInSheet, UsernameEditor } from './Account';
 
 /**
- * Comments on published decks, following and blocking (Matt 2026-12-24). In-app only: no email or push.
+ * Comments on published decks and following builders (Matt 2026-12-24). In-app only: no email or push.
  * Every comment has a ⋯ menu: remove (your comment or your deck), report, block. Reports reach moderators
- * in Browse > Reports.
+ * in Browse > Reports, with the ones on decks and builders (ui/Safety.tsx).
  */
 
 const acct = () => import('../state/account');
 
 export function PubAvatar({ name, src, size = 28 }: { name: string; src?: string; size?: number }) {
   return src
-    ? <img className="pub-avatar" src={src} alt="" width={size} height={size} />
+    ? <img className="pub-avatar" src={src} alt="" referrerPolicy="no-referrer" width={size} height={size} />
     : <span className="pub-avatar pub-avatar-letter" style={{ width: size, height: size, fontSize: size * 0.45 }} aria-hidden>{name[0]?.toUpperCase()}</span>;
 }
 
@@ -45,13 +45,12 @@ function CommentRow({ c, myDeck, member, onProfile, onGone, onBlocked, onSignIn 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const act = async (go: () => Promise<unknown>, done: () => void) => {
-    if (!member) { onSignIn(); return; }
     setBusy(true); setErr('');
     try { await go(); done(); } catch (e) { setErr(socialError(e)); setBusy(false); }
   };
   const remove = () => { if (confirm('Delete this comment?')) void act(async () => (await acct()).deleteComment(c.id), () => onGone('Comment deleted.')); };
   const report = () => void act(async () => (await acct()).reportComment(c.id), () => onGone('Reported. You won’t see it again.'));
-  const block = () => { if (!member || confirm(`Block @${c.by}? They can’t comment on your decks or follow you.`)) void act(async () => (await acct()).blockBuilder(c.by, true), onBlocked); };
+  const block = () => { if (!member) { onSignIn(); return; } if (confirm(`Block @${c.by}? They can’t comment on your decks or follow you.`)) void act(async () => (await acct()).blockBuilder(c.by, true), onBlocked); };
   return (
     <li className="cm">
       <button className="cm-face" onClick={() => onProfile(c.by)} aria-label={`@${c.by}`}><PubAvatar name={c.by} src={c.avatar} size={30} /></button>
@@ -187,10 +186,10 @@ export function Comments({ id, myDeck, focus, onProfile, onTotal }: {
   );
 }
 
-/* ---------- follow and block on a builder's page ---------- */
+/* ---------- Follow on a builder's page ---------- */
 
-/** Follower count plus where you stand with this builder. undefined until loaded, or when the server can't say. */
-export function useBuilder(name: string) {
+/** Follower count, and whether you follow this builder. undefined until loaded, or when the server can't say. */
+export function useBuilder(name: string, blocked?: boolean) {
   const member = useAccount((s) => s.status === 'signedIn');
   const [b, setB] = useState<BuilderState>();
   useEffect(() => {
@@ -199,52 +198,26 @@ export function useBuilder(name: string) {
     setB(undefined);
     acct().then((m) => m.builderState(name)).then((raw) => { if (live) setB(readBuilder(raw)); }).catch(() => undefined);
     return () => { live = false; };
-  }, [name, member]);
+  }, [name, member, blocked]); // a block ends the follow
   return [b, setB] as const;
 }
 
-export function BuilderActions({ name, state, onChange }: { name: string; state: BuilderState; onChange: (b: BuilderState) => void }) {
+export function FollowButton({ name, state, onChange }: { name: string; state: BuilderState; onChange: (b: BuilderState) => void }) {
   const member = useAccount((s) => s.status === 'signedIn');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const signIn = useSignIn();
-  const run = async (go: () => Promise<void>) => {
+  const follow = async () => {
     if (!member) { signIn.ask(); return; }
     setBusy(true); setNote('');
-    try { await go(); } catch (e) { setNote(socialError(e)); } finally { setBusy(false); }
-  };
-  const follow = () => run(async () => { const b = readBuilder(await (await acct()).followBuilder(name, !state.following)); if (b) onChange(b); });
-  const block = () => {
-    if (member && !state.blocked && !confirm(`Block @${name}? They can’t comment on your decks or follow you.`)) return;
-    void run(async () => { const m = await acct(); await m.blockBuilder(name, !state.blocked); const b = readBuilder(await m.builderState(name)); if (b) onChange(b); });
+    try { const b = readBuilder(await (await acct()).followBuilder(name, !state.following)); if (b) onChange(b); } catch (e) { setNote(socialError(e)); } finally { setBusy(false); }
   };
   return (
     <div className="pub-user-acts">
-      {!state.blocked && <button className={'btn' + (state.following ? ' ghost' : '')} aria-pressed={state.following} disabled={busy} onClick={() => void follow()}>{state.following ? 'Following' : 'Follow'}</button>}
-      <button className="btn ghost" disabled={busy} onClick={block}>{state.blocked ? 'Unblock' : 'Block'}</button>
+      <button className={'btn' + (state.following ? ' ghost' : '')} aria-pressed={state.following} disabled={busy} onClick={() => void follow()}>{state.following ? 'Following' : 'Follow'}</button>
       {note && <span className="muted small" role="status">{note}</span>}
       {signIn.sheet}
     </div>
-  );
-}
-
-/** Profile > Advanced: people you blocked, with a way back. Nothing when there are none. */
-export function BlockedBuilders() {
-  const [names, setNames] = useState<string[]>([]);
-  useEffect(() => {
-    if (!accounts.social) return;
-    let live = true;
-    acct().then((m) => m.myBlocks()).then((raw) => { if (live) setNames(readNames(raw)); }).catch(() => undefined);
-    return () => { live = false; };
-  }, []);
-  if (!names.length) return null;
-  const unblock = async (n: string) => { try { await (await acct()).blockBuilder(n, false); setNames((l) => l.filter((x) => x !== n)); } catch { /* still listed: try again */ } };
-  return (
-    <>
-      <b>Blocked Builders</b>
-      {names.map((n) => <div key={n} className="fav"><span>@{n}</span><button className="link" onClick={() => void unblock(n)}>Unblock</button></div>)}
-      <hr className="rule" />
-    </>
   );
 }
 
@@ -291,40 +264,36 @@ export function MyComments({ onOpen }: { onOpen: (id: string) => void }) {
   return <ul className="cm-list">{data.map((c) => <OnDeck key={c.id} c={c} onOpen={onOpen} />)}</ul>;
 }
 
-/* ---------- Browse > Reports (moderators) ---------- */
+/* ---------- the comments part of Browse > Reports (ui/Safety.tsx) ---------- */
 
-export function Reports({ onOpen }: { onOpen: (id: string) => void }) {
-  const { data, setData, failed, retry } = useLoad<ModQueue>(async () => readModQueue(await (await acct()).modQueue()) ?? { reports: [], muted: [] });
-  const [err, setErr] = useState('');
-  if (failed) return <LoadFailed what="reports" retry={retry} />;
-  if (!data) return <Loader what="reports" onRetry={retry} />;
-  const run = async (go: () => Promise<unknown>, next: ModQueue) => { setErr(''); try { await go(); setData(next); } catch (e) { setErr(socialError(e)); } };
-  const without = (id: number) => data.reports.filter((r) => r.id !== id);
+type Act = (go: (m: Awaited<ReturnType<typeof acct>>) => Promise<unknown>, done: string) => Promise<void>;
+export function ReportedComments({ data, busy, act, onOpen }: { data: ModComments; busy: boolean; act: Act; onOpen: (id: string) => void }) {
   return (
     <>
-      {err && <p className="muted small" role="status">{err}</p>}
-      {!data.reports.length && <p className="muted">No reports to look at.</p>}
-      <ul className="cm-list">
-        {data.reports.map((c) => (
-          <OnDeck key={c.id} c={c} onOpen={onOpen}>
-            <p className="muted small">{c.reports} {c.reports === 1 ? 'report' : 'reports'} · {c.hidden ? 'Hidden for now' : 'Still showing'}</p>
-            <div className="cm-menu">
-              <button className="btn ghost small" onClick={() => void run(async () => (await acct()).modComment(c.id, true), { ...data, reports: without(c.id) })}>Keep</button>
-              <button className="btn ghost small" onClick={() => void run(async () => (await acct()).modComment(c.id, false), { ...data, reports: without(c.id) })}>Remove</button>
-              {!c.mine && <button className="btn ghost small" onClick={() => {
-                if (confirm(`Remove this and mute @${c.by}? All their comments disappear and they can’t post more.`))
-                  void run(async () => { const m = await acct(); await m.modMute(c.by, true); await m.modComment(c.id, false); }, { reports: without(c.id), muted: [c.by, ...data.muted.filter((n) => n !== c.by)] });
-              }}>Remove and Mute</button>}
-            </div>
-          </OnDeck>
-        ))}
-      </ul>
-      {data.muted.length > 0 && (
-        <><h5>Muted</h5>{data.muted.map((n) => (
-          <div key={n} className="fav"><span>@{n}</span><button className="link" onClick={() => void run(async () => (await acct()).modMute(n, false), { ...data, muted: data.muted.filter((x) => x !== n) })}>Unmute</button></div>
-        ))}</>
-      )}
+      {data.reports.map((c) => (
+        <section key={c.id} className="panel">
+          <button className="rep-open" onClick={() => onOpen(c.deck)}><b>@{c.by}</b><span className="muted small">Comment on {c.deckName}{c.hidden ? ' · Hidden' : ''}</span></button>
+          <p className="small rep-text">{c.body}</p>
+          <p className="muted small">{c.reports} {c.reports === 1 ? 'report' : 'reports'}</p>
+          <div className="rep-acts">
+            <button className="btn ghost small" disabled={busy} onClick={() => void act((m) => m.modComment(c.id, true), 'Kept the comment.')}>Keep</button>
+            <button className="btn ghost small" disabled={busy} onClick={() => void act((m) => m.modComment(c.id, false), 'Removed the comment.')}>Remove</button>
+            {!c.mine && <button className="btn ghost small" disabled={busy} onClick={() => {
+              if (confirm(`Remove this and mute @${c.by}? All their comments disappear and they can’t post more.`)) void act(async (m) => { await m.modMute(c.by, true); await m.modComment(c.id, false); }, `Muted @${c.by}.`);
+            }}>Remove and Mute</button>}
+          </div>
+        </section>
+      ))}
     </>
+  );
+}
+
+export function MutedBuilders({ data, busy, act }: { data: ModComments; busy: boolean; act: Act }) {
+  if (!data.muted.length) return null;
+  return (
+    <><h5>Muted</h5><div className="panel">{data.muted.map((n) => (
+      <div key={n} className="fav"><span>@{n}</span><button className="btn ghost small" disabled={busy} onClick={() => void act((m) => m.modMute(n, false), `@${n} can comment again.`)}>Unmute</button></div>
+    ))}</div></>
   );
 }
 

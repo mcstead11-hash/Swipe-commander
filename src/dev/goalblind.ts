@@ -12,7 +12,7 @@ const PUMP = ['otag:anthem'];
 const ATK = ['theme:attack', 'otag:anthem', 'otag:extra-combat', 'otag:attack-trigger', 'theme:voltron'];
 
 const RAMP = ['otag:land-ramp', 'otag:mana-rock', 'otag:mana-dork', 'role:ramp', 'otag:ritual', 'otag:cost-reducer'];
-const BIG = ['theme:big', 'theme:cheat'];
+const BIG = ['theme:big', 'body:big', 'theme:cheat'];
 const DRAW = ['role:draw', 'otag:card-advantage', 'otag:impulse-draw', 'otag:cantrip', 'otag:loot', 'otag:wheel'];
 
 export const GOAL_BLIND: GoalCase[] = [
@@ -28,7 +28,7 @@ export const GOAL_BLIND: GoalCase[] = [
   { text: 'soul sisters style: gain small bits of life constantly and win off it', steps: [['otag:synergy-lifegain', 'otag:lifegain-matters', 'theme:lifegain']] },
   { text: 'play two or three lands a turn and get rewarded for it', steps: [['otag:extra-land', 'otag:lands-matter', 'otag:landfall', 'theme:landfall']] },
   { text: 'one giant creature wearing every sword and kill with commander dmg', steps: [['theme:voltron', 'otag:synergy-equipment', 'theme:equipment']] },
-  { text: 'crank out treasure every turn and spend it on giant x spells', steps: [['theme:artifact-tokens'], ['theme:big']] },
+  { text: 'crank out treasure every turn and spend it on giant x spells', steps: [['theme:artifact-tokens'], ['theme:big', 'body:big']] },
   { text: 'refill everyones hand all the time and punish card draw', steps: [['otag:wheel', 'otag:group-hug'], DRAIN] },
   { text: 'constellation: triggers whenever enchantments enter', steps: [['otag:enchantress', 'otag:synergy-enchantment', 'theme:enchantments']] },
   { text: 'take additional combat phases and win in one big turn', steps: [['otag:extra-combat']] },
@@ -49,7 +49,7 @@ export const GOAL_BLIND: GoalCase[] = [
   { text: 'swords to plowshares everything, control the game, win with one bomb', steps: [['role:removal', 'otag:spot-removal', 'role:wipe', 'otag:board-wipe']] },
   { text: 'turn my artifacts into creatures and attack', steps: [['theme:animate'], ATK] },
   { text: 'spell copy deck, fork and twincast everything', steps: [['otag:copy-spell', 'otag:copy', 'theme:copy']] },
-  { text: 'big hasty dragons', steps: [['theme:dragons', 'theme:flying', 'theme:big']] },
+  { text: 'big hasty dragons', steps: [['theme:dragons', 'theme:flying', 'theme:big', 'body:big']] },
   // negations
   { text: 'Go wide but I hate sac outlets', steps: [TOK], not: ['otag:sacrifice-outlet'] },
   { text: 'no land destruction, no stax, just friendly ramp into big stuff', steps: [RAMP, BIG], not: ['otag:tax', 'theme:stax'] },

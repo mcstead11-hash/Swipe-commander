@@ -5,7 +5,7 @@ import type { Combo } from '../sources/spellbook';
 import type { CommanderAverage } from '../sources/edhrec';
 import { cached, isBasic } from '../data/cards';
 import { deckThemes, analyze, type ThemeRow } from './analytics';
-import { roleFits, targets, type DeckStats } from './stats';
+import { roleFits, targets, suggestedLands, type DeckStats } from './stats';
 import { relevantCombos } from './combos';
 import { gamePlan, type PlanLine } from './gamePlan';
 import { themeFeaturesOf } from './direction';
@@ -157,7 +157,7 @@ export function buildReveal(input: RevealInput): Reveal {
 
   // Compare: lands, curve and creatures against EDHREC's average deck for this commander; roles against typical counts.
   const compare: CompareRow[] = [];
-  const typLands = avg?.lands ?? t.lands;
+  const typLands = avg?.lands ?? suggestedLands(stats);
   compare.push({ label: 'Lands', yours: one(stats.lands), typical: one(typLands), diff: diffOf(stats.lands, typLands, R().compare.nearLands) });
   const typMv = avg && curveAvg(avg.curve) ? curveAvg(avg.curve) : curveAvg(t.curve);
   if (typMv) compare.push({ label: 'Avg Mana Value', yours: stats.avgMv.toFixed(2), typical: typMv.toFixed(2), diff: diffOf(stats.avgMv, typMv, R().compare.nearMv) });

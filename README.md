@@ -92,7 +92,7 @@ A Home tile, off the main flow. It rolls a random legal commander (Scryfall `/ca
 
 ## Playtest hand
 
-On the Deck tab. Draws 7 from the 99 (commanders excluded), London mulligan (redraw 7, tap cards to bottom), draw the next card, reset. Shows lands in hand.
+On the Deck tab. Draws 7 from the 99 (commanders excluded), New Hand for a fresh 7, Draw a Card to start turn 1 (no mulligan rules). Shows lands in hand.
 
 ## Tuning
 

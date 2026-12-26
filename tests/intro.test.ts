@@ -7,11 +7,14 @@ describe('intro tiles', () => {
     expect(shouldShowIntro({ introSeen: 1 }, 0)).toBe(false);
     expect(shouldShowIntro({}, 3)).toBe(false);
   });
-  it('adds the Home Screen tip only on iOS when not installed', () => {
+  it('shows a new visitor only the moves', () => {
+    expect(introTiles({ ios: true, installed: false })).toEqual(['swipe', 'strong']);
+  });
+  it('replays every tile, with the Home Screen tip only on iOS when not installed', () => {
     const base = ['welcome', 'swipe', 'strong', 'spice'];
-    expect(introTiles({ ios: false, installed: false })).toEqual(base);
-    expect(introTiles({ ios: true, installed: true })).toEqual(base);
-    expect(introTiles({ ios: true, installed: false })).toEqual([...base, 'install']);
+    expect(introTiles({ ios: false, installed: false }, true)).toEqual(base);
+    expect(introTiles({ ios: true, installed: true }, true)).toEqual(base);
+    expect(introTiles({ ios: true, installed: false }, true)).toEqual([...base, 'install']);
   });
 });
 
@@ -36,6 +39,8 @@ describe('intro copy matches the app', () => {
     expect(how.yes).toMatch(/hold add/i);
     expect(how.maybe).toMatch(/swipe down/i);
     expect(how.no).toMatch(/hold skip/i);
+    const { COPY } = await import('../src/ui/Intro');
+    expect(COPY.strong.body).toMatch(/hold it to save it to a list/i); // hold the card (ui/HoldMenu.tsx)
   });
   it('uses the same stamp names as the swipe screen', async () => {
     const { MARKS } = await import('../src/ui/SwipeStack');

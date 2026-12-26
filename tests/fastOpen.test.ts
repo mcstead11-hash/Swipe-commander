@@ -16,7 +16,7 @@ const raw = (name: string) => ({ name, id: name, oracle_id: name, type_line: 'Cr
 describe('Scryfall rate limits', () => {
   it('spaces card searches and collection lookups to Scryfall’s 2 a second (by start time)', async () => {
     const was = tuning.network.scryfallLimitedGapMs;
-    tuning.network.scryfallLimitedGapMs = 60;
+    tuning.network.scryfallLimitedGapMs = 120;
     const starts: { url: string; at: number }[] = [];
     globalThis.fetch = (async (u: string) => { starts.push({ url: String(u), at: Date.now() }); return new Response('{}', { status: 200 }); }) as typeof fetch;
     await Promise.all([
@@ -27,9 +27,9 @@ describe('Scryfall rate limits', () => {
     ]);
     tuning.network.scryfallLimitedGapMs = was;
     const limited = starts.filter((s) => !s.url.includes('autocomplete'));
-    for (let i = 1; i < limited.length; i++) expect(limited[i].at - limited[i - 1].at).toBeGreaterThanOrEqual(55);
+    for (let i = 1; i < limited.length; i++) expect(limited[i].at - limited[i - 1].at).toBeGreaterThanOrEqual(110);
     // Autocomplete has the looser 10-a-second limit, so it doesn't wait out the search gap.
-    expect(starts[1].at - starts[0].at).toBeLessThan(55);
+    expect(starts[1].at - starts[0].at).toBeLessThan(110);
   });
 
   it('after a 429, holds every request until the wait is over', async () => {

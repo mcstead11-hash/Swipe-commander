@@ -1,9 +1,9 @@
 /**
- * Comments on published decks, following and blocking builders (Matt 2026-12-24).
- * Server side: supabase/migrations/20261224_comments_follows.sql. Like engine/publicDecks.ts, everything here
+ * Comments on published decks and following builders (Matt 2026-12-24). Blocking lives in engine/safety.ts.
+ * Server side: supabase/migrations/20261226_comments_follows.sql. Like engine/publicDecks.ts, everything here
  * was written by other people, so it is checked field by field; comments are only ever shown as plain text.
  */
-import { avatarOk, num, readTiles, str, username, SHARE_ID, type DeckTile } from './publicDecks';
+import { avatarOk, ID, num, readTiles, str, username, type BrowseTab, type DeckTile } from './publicDecks';
 
 export const COMMENT_MAX = 500;
 /** What the server hands out per page of comments. */
@@ -22,9 +22,9 @@ export interface DeckComment {
 export interface CommentPage { off: boolean; total: number; comments: DeckComment[] }
 /** A comment in Browse > Comments or the report queue, with the deck it's on. */
 export interface CommentOnDeck extends DeckComment { deck: string; deckName: string; myDeck: boolean; reports: number; hidden: boolean }
-export interface BuilderState { followers: number; following: boolean; blocked: boolean }
-export interface SocialNews { comments: number; decks: number; reports: number; mod: boolean }
-export interface ModQueue { reports: CommentOnDeck[]; muted: string[] }
+export interface BuilderState { followers: number; following: boolean }
+export interface SocialNews { comments: number; decks: number }
+export interface ModComments { reports: CommentOnDeck[]; muted: string[] }
 
 type Row = Record<string, unknown>;
 const obj = (x: unknown): Row | undefined => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Row) : undefined);
@@ -45,20 +45,20 @@ export function readComments(raw: unknown): CommentPage | undefined {
 
 function readOnDeck(raw: unknown): CommentOnDeck | undefined {
   const c = readComment(raw), r = obj(raw);
-  if (!c || !r || typeof r.deck !== 'string' || !SHARE_ID.test(r.deck)) return undefined;
+  if (!c || !r || typeof r.deck !== 'string' || !ID.test(r.deck)) return undefined;
   return { ...c, deck: r.deck, deckName: str(r.deckName, 80) ?? 'a deck', myDeck: r.myDeck === true, reports: num(r.reports), hidden: r.hidden === true };
 }
 export const readMyComments = (raw: unknown): CommentOnDeck[] => list(raw, readOnDeck);
 
 /** undefined = not a moderator. */
-export function readModQueue(raw: unknown): ModQueue | undefined {
+export function readModComments(raw: unknown): ModComments | undefined {
   const r = obj(raw);
   return r && { reports: list(r.reports, readOnDeck), muted: list(r.muted, username) };
 }
 
 export function readBuilder(raw: unknown): BuilderState | undefined {
   const r = obj(raw);
-  return r && { followers: num(r.followers), following: r.following === true, blocked: r.blocked === true };
+  return r && { followers: num(r.followers), following: r.following === true };
 }
 
 export function readFollowing(raw: unknown): { following: number; decks: DeckTile[] } {
@@ -68,18 +68,14 @@ export function readFollowing(raw: unknown): { following: number; decks: DeckTil
 
 export function readNews(raw: unknown): SocialNews {
   const r = obj(raw);
-  return { comments: num(r?.comments), decks: num(r?.decks), reports: num(r?.reports), mod: r?.mod === true };
+  return { comments: num(r?.comments), decks: num(r?.decks) };
 }
 
-export const readNames = (raw: unknown): string[] => list(raw, username);
-
-export type BrowseTab = 'top' | 'new' | 'following' | 'liked' | 'comments' | 'reports';
-
 /** The one thing worth saying on Home's Browse row, and the tab it opens. Reports first: someone may be hurting. */
-export function newsPill(n: SocialNews | undefined): { text: string; tab: BrowseTab } | undefined {
-  if (!n) return undefined;
+export function newsPill(n: SocialNews | undefined, reports = 0): { text: string; tab: BrowseTab } | undefined {
   const say = (k: number, one: string) => `${k > 99 ? '99+' : k} ${one}${k === 1 ? '' : 's'}`;
-  if (n.reports) return { text: say(n.reports, 'report'), tab: 'reports' };
+  if (reports) return { text: say(reports, 'report'), tab: 'reports' };
+  if (!n) return undefined;
   if (n.comments) return { text: say(n.comments, 'new comment'), tab: 'comments' };
   if (n.decks) return { text: say(n.decks, 'new deck'), tab: 'following' };
   return undefined;

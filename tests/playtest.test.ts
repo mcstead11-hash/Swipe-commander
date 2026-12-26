@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addCounters, addTokens, draw, inZone, keep, move, mulligan, newGame, nextTurn, play, playZone, removeTokens, stacks, taxOf, toggleTap } from '../src/engine/playtest';
+import { addCounters, addTokens, draw, inZone, move, newGame, nextTurn, play, playZone, removeTokens, stacks, startGame, taxOf, toggleTap } from '../src/engine/playtest';
 
 const pool = Array.from({ length: 99 }, (_, i) => `Card ${i}`);
 let seed = 1;
@@ -13,22 +13,14 @@ describe('Playtester', () => {
     expect(inZone(s, 'library')).toHaveLength(92);
     expect(s.turn).toBe(0);
   });
-  it('London mulligan: first one free, then one card to the bottom per mulligan', () => {
-    let s = mulligan(newGame(pool, [], rand), rand);
-    expect(s.toBottom).toBe(0);
-    expect(keep(s).turn).toBe(1);
-    s = mulligan(s, rand);
-    expect(inZone(s, 'hand')).toHaveLength(7);
-    expect(s.toBottom).toBe(1);
-    expect(keep(s, []).turn).toBe(0); // must pick the card first
-    const pick = inZone(s, 'hand')[0];
-    const k = keep(s, [pick.uid]);
-    expect(k.turn).toBe(1);
-    expect(inZone(k, 'hand')).toHaveLength(7); // kept 6, plus turn 1's draw
-    expect(inZone(k, 'library').at(-1)?.uid).toBe(pick.uid);
+  it('starts turn 1 with a draw, and only once', () => {
+    const s = startGame(newGame(pool, [], rand));
+    expect(s.turn).toBe(1);
+    expect(inZone(s, 'hand')).toHaveLength(8);
+    expect(startGame(s)).toBe(s);
   });
   it('plays, taps and untaps on the next turn, which also draws', () => {
-    let s = keep(newGame(pool, [], rand));
+    let s = startGame(newGame(pool, [], rand));
     const c = inZone(s, 'hand')[0];
     s = toggleTap(move(s, c.uid, 'battlefield'), c.uid);
     expect(inZone(s, 'battlefield')[0].tapped).toBe(true);
@@ -41,7 +33,7 @@ describe('Playtester', () => {
   it('sends instants and sorceries to the graveyard, and spell // land cards wherever you play them', () => {
     expect(playZone('Instant')).toBe('graveyard');
     expect(playZone('Creature — Elf // Sorcery')).toBe('battlefield');
-    let s = keep(newGame(pool, [], rand));
+    let s = startGame(newGame(pool, [], rand));
     const [a, b] = inZone(s, 'hand');
     s = play(play(s, a.uid, 'Sorcery // Land'), b.uid, 'Sorcery // Land', true);
     expect(inZone(s, 'graveyard').map((c) => c.uid)).toEqual([a.uid]);
@@ -49,7 +41,7 @@ describe('Playtester', () => {
     expect(inZone(move(s, b.uid, 'hand'), 'hand').at(-1)?.back).toBe(false);
   });
   it('puts cards on top or bottom of the library', () => {
-    let s = keep(newGame(pool, [], rand));
+    let s = startGame(newGame(pool, [], rand));
     const [a, b] = inZone(s, 'hand');
     s = move(move(s, a.uid, 'library', 'top'), b.uid, 'library', 'bottom');
     expect(inZone(s, 'library')[0].uid).toBe(a.uid);
@@ -57,7 +49,7 @@ describe('Playtester', () => {
     expect(inZone(draw(s), 'hand').at(-1)?.uid).toBe(a.uid);
   });
   it('adds commander tax each time the commander goes home', () => {
-    let s = keep(newGame(pool, ['Meren'], rand));
+    let s = startGame(newGame(pool, ['Meren'], rand));
     const m = inZone(s, 'command')[0];
     s = move(s, m.uid, 'battlefield');
     expect(taxOf(s, 'Meren')).toBe(0);
@@ -69,7 +61,7 @@ describe('Playtester', () => {
 });
 
 describe('Playtest tokens and counters', () => {
-  const start = () => keep(newGame(pool, [], rand));
+  const start = () => startGame(newGame(pool, [], rand));
   it('makes tokens with their own ids, and alike ones share a stack', () => {
     let s = addTokens(addTokens(start(), { name: 'Goblin', tokenId: 'g' }, 5), { name: 'Treasure', tokenId: 't' });
     expect(new Set(s.cards.map((c) => c.uid)).size).toBe(s.cards.length);

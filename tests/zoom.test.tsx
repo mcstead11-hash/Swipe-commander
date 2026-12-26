@@ -21,6 +21,12 @@ describe('tap to magnify on small cards', () => {
     expect(css).toMatch(/\.card-img \{[^}]*pointer-events: none/);
     expect(css).toMatch(/\.zoomable \{ display: block;/);
   });
+  it('a card picture keeps its card shape in any view that only sets a width', () => {
+    const css = readFileSync('src/ui/styles.css', 'utf8');
+    // The <img> has a height attribute, so the shared rule has to undo it or the card floats in a too-tall box.
+    expect(renderToStaticMarkup(<CardImage card={card} />)).toContain('height="680"');
+    expect(css).toMatch(/^\.card-img \{ height: auto;[^}]*aspect-ratio: 488 \/ 680/m);
+  });
   it('the card details sheet thumbnail magnifies', () => {
     expect(readFileSync('src/ui/Sheets.tsx', 'utf8')).toContain('<CardImage card={card} className="thumb" zoom />');
   });

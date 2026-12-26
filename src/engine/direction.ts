@@ -1,4 +1,6 @@
+import { ruleHides, ruleLean } from './rules';
 import { tuning } from '../config/tuning';
+import { goalFeaturesOn } from './goalBodies';
 import { TRIBE_TYPES, themeTuning } from '../config/themes';
 import { conceptFit, breaksConcept } from './concept';
 import { bracketPower, bracketHides } from './power';
@@ -10,12 +12,13 @@ import { isMechanic, chipKey, chipLabel } from './score';
 import { merit } from './quality';
 import { isGenericStaple } from './phase';
 import { steerFeatures } from './steer';
+import { wantsTribe } from './tribes';
 
 /** Deck direction rounds: pick 1 of 3 cards per round to set the deck's idea. */
 
 const mech = (c: Card) => new Set(featuresOf(c).filter(isMechanic));
 /** Did a pick match the goal? */
-export const hitsGoal = (c: Card, goal: string[]) => goal.some((g) => mech(c).has(g));
+export const hitsGoal = (c: Card, goal: string[]) => goalFeaturesOn(c, goal).some((f) => goal.includes(f));
 
 function similarity(a: Set<string>, b: Set<string>) {
   if (!a.size || !b.size) return 0;
@@ -25,11 +28,11 @@ function similarity(a: Set<string>, b: Set<string>) {
 }
 
 /** How much a card says "this is what the deck is about": synergy, theme-ness, not a staple. */
-export function directionScore(c: Card, cand?: Candidate) {
+export function directionScore(c: Card, cand?: Candidate, onGoal = false) {
   const s = cand?.signals || {};
   let v = (s['edhrec.synergy'] ?? 0) * 3 + (s['edhrec.inclusion'] ?? 0) + (s['spellbook.combo'] ?? 0) + (s['edhrec.theme'] ?? 0);
   v += Math.min(1, mech(c).size / 4) * 0.5;
-  if (isGenericStaple(c, cand)) v -= 3;
+  if (isGenericStaple(c, cand, onGoal)) v -= 3;
   // A theme's flag-bearer should be a card worth playing, not its weakest example.
   if (tuning.quality.on) v += (merit(c, s) - 0.5) * tuning.quality.signpostWeight;
   return v;
@@ -113,7 +116,7 @@ export function sharedTribes(picks: Card[], commanders: Card[], perfect: Set<str
 }
 
 /** One theme chip on the deck vision screen: near-duplicate mechanics merged under one label. */
-export interface ThemeOption { key: string; label: string; features: string[]; weight: number; starred: boolean }
+export interface ThemeOption { key: string; label: string; features: string[]; weight: number; starred: boolean; goal?: boolean /* the goal asks for it */ }
 
 /**
  * The theme chips offered after the signpost rounds: goal mechanics plus the
@@ -133,7 +136,7 @@ export function themeOptions(goalFeats: string[], picks: Card[], commanders: Car
     const l = chipLabel(f);
     if (!g.label || l.length < g.label.length) g.label = l; // "Blink" over "Flicker Creature"
   };
-  goalFeats.filter(isChipFeature).forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); });
+  goalFeats.filter(isChipFeature).forEach((f, i) => { const g = get(chipKey(f)); addF(g, f); g.goalW = Math.max(g.goalW, D.goalThemeWeight / (1 + i * 0.5)); g.goal = true; });
   for (const v of visionFeatures(picks, commanders, perfect).groups) {
     const g = get(v.key);
     v.features.forEach((f) => addF(g, f));
@@ -144,6 +147,21 @@ export function themeOptions(goalFeats: string[], picks: Card[], commanders: Car
     .map(({ goalW, ...g }) => ({ ...g, weight: g.weight + goalW }))
     .sort((a, b) => Number(b.starred) - Number(a.starred) || b.weight - a.weight)
     .slice(0, D.themeOptions);
+}
+
+/**
+ * The vision Start Swiping saves: the goal's reading and the themes left on. A part you only want "a little" of steers
+ * through the goal alone (its gentler pull) unless one of your picks has it or you turned its chip on yourself.
+ */
+export function startVision(gv: Pick<DeckVision, 'goal' | 'goalFeatures' | 'goalAvoid' | 'goalLight'>, opts: ThemeOption[], isOn: (o: ThemeOption) => boolean, picks: Card[], extra: { goalOff?: string[]; perfect?: string[]; asked?: (o: ThemeOption) => boolean } = {}): DeckVision {
+  const on = opts.filter(isOn), light = new Set(gv.goalLight), counts = chipPickCounts(opts, picks);
+  const off = new Set([...opts.filter((o) => !isOn(o)).flatMap((o) => o.features), ...(extra.goalOff || [])]);
+  const full = (o: ThemeOption) => !!counts.get(o.key) || !!extra.asked?.(o);
+  return {
+    picks: picks.map((p) => p.name), perfect: extra.perfect || [], starred: on.filter((o) => o.starred).flatMap((o) => o.features), ...gv,
+    features: on.flatMap((o) => (full(o) ? o.features : o.features.filter((f) => !light.has(f)))),
+    goalFeatures: (gv.goalFeatures || []).filter((f) => !off.has(f)), offThemes: off.size ? [...off] : undefined,
+  };
 }
 
 /** A saved vision's theme chips, on and off, merged the same way as on the vision screen. */
@@ -175,14 +193,14 @@ export function setThemeOn(v: DeckVision, features: string[], on: boolean): Deck
 }
 
 /**
- * Which theme chips start on: the strongest two, a third only if it's nearly
- * as strong as the top one, plus anything you starred. Fewer is better: the rest
+ * Which theme chips start on: everything the goal asks for (it was lit in the goal box, so it stays lit), then of the
+ * themes read off your picks the strongest two, a third only if it's nearly as strong as the top one, plus anything you starred. Fewer is better: the rest
  * are a tap away and an unselected theme never hides cards.
  */
 export function defaultThemesOn(opts: ThemeOption[]): Set<string> {
   const D = tuning.direction;
   const top = opts[0]?.weight || 0;
-  return new Set(opts.filter((o, i) => o.starred || i < D.themesOn || (i < D.themesOnMax && o.weight >= top * D.extraThemeAt)).map((o) => o.key));
+  return new Set(opts.filter((o, i) => o.goal || o.starred || i < D.themesOn || (i < D.themesOnMax && o.weight >= top * D.extraThemeAt)).map((o) => o.key));
 }
 
 /**
@@ -287,7 +305,7 @@ export function cleanVision(v: DeckVision): DeckVision {
   return { ...v, features, starred, offThemes, goalFeatures };
 }
 /** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
-export const isChipFeature = (f: string) => f.startsWith('sub:') || !!themeOfFeature(f);
+export const isChipFeature = (f: string) => f.startsWith('sub:') || f.startsWith('text:') || f.startsWith('body:') || !!themeOfFeature(f);
 
 const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);
 /** Mechanics that can stand for a deck direction (otags, themes, cared-about tribes, non-evergreen keywords). */
@@ -347,9 +365,9 @@ export function rejectedFeatures(log: DirectionRound[]): Map<string, number> {
 export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Card[], shown: Set<string>, deck: Deck, perfect: Set<string> = new Set(), rng: () => number = Math.random, seed: string[] = [], rejected: Map<string, number> = new Map()): Card[] {
   const D = tuning.direction;
   const eligible = pool
-    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept) && !bracketHides(c, deck))
+    .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept) && !bracketHides(c, deck) && !ruleHides(c, deck))
     .map((c) => {
-      const f = mech(c);
+      const f = new Set([...mech(c), ...goalFeaturesOn(c, seed).filter((x) => x.startsWith('body:') || x.startsWith('text:'))]);
       const goalHits = seed.filter((x) => f.has(x)).length;
       let rej = 0;
       for (const x of f) rej += rejected.get(x) || 0;
@@ -357,7 +375,7 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
       // Bracket 1: cards that fit the concept lead, and power cards sit back.
       const concept = conceptFit(c, deck.concept).value * tuning.concept.roundBoost;
       const power = deck.bracket <= 2 ? Math.min(0, bracketPower(c, deck).value) * 0.5 : 0;
-      return { c, base: directionScore(c, cands.get(c.name)) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty + concept + power, f };
+      return { c, base: directionScore(c, cands.get(c.name), goalHits > 0) + rng() * D.roundNoise + goalHits * tuning.goal.roundBoost - penalty + concept + power + ruleLean(c, deck) * tuning.rules.roundLean, f };
     })
     .filter((x) => x.f.size > 0)
     .sort((a, b) => b.base - a.base)
@@ -459,3 +477,16 @@ export function chipPickCounts(options: { key: string; features: string[] }[], p
   }
   return out;
 }
+
+/** Nothing in it yet: still being set up. */
+const untouched = (d: Deck) => !d.cards.length && !d.swipeCount;
+
+/** The only deck someone has, still being set up. Its direction stops after the first round with a pick (Matt 2026-12-25). */
+export const isFirstDeck = (deck: Deck, decks: Deck[]) => untouched(deck) && decks.every((d) => d.id === deck.id);
+
+/**
+ * A fresh Challenge deck skips the goal question: the wheel picked the theme (Matt 2026-12-25). Tribal still asks,
+ * because the goal step is where you say which creature type, and so does bracket 1, which asks for a concept.
+ */
+export const challengeSkipsGoal = (deck: Deck) =>
+  !!deck.challenge && !!deck.vision?.goal && !wantsTribe(deck.vision.goal) && deck.bracket !== 1 && untouched(deck) && !deck.directionDraft;
