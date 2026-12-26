@@ -272,6 +272,7 @@ export const tuning = {
       discard: ['chuck my hand', 'chuck my whole hand', 'pitch', 'dump my hand', 'empty my hand', 'discard my hand'],
       'artifact token': ['clues', 'treasures', 'food tokens', 'blood tokens', 'map tokens'],
       cheat: ['for free', 'put into play', 'sneak attack', 'cheat out', 'cheating'],
+      'free spells': ['spells for free', 'spells without paying'],
       'extra turn': ['additional turns', 'extra turns', 'take another turn'],
       animate: ['manlands', 'into creatures', 'become creatures', 'turn my artifacts into', 'turn my lands into', 'animated'],
       aristocrat: ['aristocrats', 'death triggers', 'blood artist'],
@@ -284,7 +285,7 @@ export const tuning = {
     otags: {
       // "give ... opponents" is read in engine/goal.ts (shapedStep): "give my creatures flying" isn't donate.
       'donat': ['donate'], 'gift': ['donate'], "opponents stuff": ['donate'], 'opponents things': ['donate'], 'hand out': ['donate'],
-      'cheaper than': ['cheaper-than-mv'], 'less than their mana value': ['cheaper-than-mv'], 'less than its mana value': ['cheaper-than-mv'], 'alternate cost': ['cheaper-than-mv'], 'alternative cost': ['cheaper-than-mv'], 'alternate casting': ['cheaper-than-mv'], 'free spell': ['potentially-free'], 'spells for free': ['potentially-free'], 'free casting': ['potentially-free'],
+      'cheaper than': ['cheaper-than-mv'], 'less than their mana value': ['cheaper-than-mv'], 'less than its mana value': ['cheaper-than-mv'], 'alternate cost': ['cheaper-than-mv'], 'alternative cost': ['cheaper-than-mv'], 'alternate casting': ['cheaper-than-mv'], 'free spell': ['potentially-free'], 'free casting': ['potentially-free'],
       'steal': ['theft', 'threaten'], 'theft': ['theft'], 'borrow': ['threaten'], 'take their': ['theft', 'threaten'],
       'sacrific': ['sacrifice-outlet', 'death-trigger'], 'aristocrat': ['sacrifice-outlet', 'death-trigger'], 'dies': ['death-trigger'], 'death': ['death-trigger'],
       'landfall': ['landfall', 'lands-matter'], 'lands': ['lands-matter', 'extra-land'], 'extra land': ['extra-land'],

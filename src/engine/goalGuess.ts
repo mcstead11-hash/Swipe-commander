@@ -57,7 +57,7 @@ export function loadAllOtags(): Promise<boolean> {
   }).catch(() => { tagList = null; return false; }));
 }
 
-const SIDE = /^(?:synergy|typal|gives|gains)-|-matters?$/;
+const SIDE = /^(?:synergy|typal|tribal|gives|gains)-|-matters?$/;
 /** Real tags that share the phrase's words, closest first: most of its words, then the fewest other words. */
 export function tagsLike(phrase: string, tags: Iterable<string> = allOtags()): string[] {
   const rs = [...new Set(phrase.split(/[^a-z]+/).filter((w) => w.length >= 4).map(root))].filter((r) => r.length >= 3);
@@ -68,7 +68,10 @@ export function tagsLike(phrase: string, tags: Iterable<string> = allOtags()): s
     const n = rs.filter((r) => parts.includes(r)).length;
     if (n) found.push({ tag, n, extra: parts.length - n });
   }
-  return found.sort((a, b) => b.n - a.n || a.extra - b.extra || a.tag.length - b.tag.length).map((x) => x.tag);
+  // typal-outlaw and tribal-outlaw are one tag under two names.
+  const once = new Set<string>();
+  return found.sort((a, b) => b.n - a.n || a.extra - b.extra || a.tag.length - b.tag.length).map((x) => x.tag)
+    .filter((t) => { const k = t.replace(/^typal-/, 'tribal-'); return !once.has(k) && !!once.add(k); });
 }
 
 const asked = new Map<string, Promise<number>>();

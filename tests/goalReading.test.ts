@@ -241,6 +241,11 @@ describe("Scryfall's full tag list", () => {
     setAllOtags(TAGS);
     expect(tagsLike('outlaws')).toEqual(['typal-outlaw', 'outlaw-tribal-lord', 'affinity-for-outlaws']);
     expect(tagsLike('crimes')).toEqual([]);
+    expect(tagsLike('outlaws', ['tribal-outlaw', 'typal-outlaw'])).toHaveLength(1); // one tag, two names
+    setAllOtags(['tribal-outlaw', 'typal-outlaw']);
+    expect(f('typal outlaw')).toEqual(['otag:tribal-outlaw']);
+    expect(f('spells for free')).toContain('otag:potentially-free');
+    setAllOtags(TAGS);
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ total_cards: 40 }), { status: 200 }));
     expect((await liveGuesses(['outlaws'])).map((g) => g.otag)).toEqual(['typal-outlaw', 'outlaw-tribal-lord']);
   }, 30_000);
