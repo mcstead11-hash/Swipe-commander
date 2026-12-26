@@ -36,13 +36,13 @@ function nearby(phrase: string): Guess[] {
   return out;
 }
 
-/** Tag names worth asking Scryfall about, most specific first: "web sling" -> web-sling, sling, slings... */
+/** Tag names worth asking Scryfall about, likeliest first and every word early: "daring crimes" -> daring-crimes, daring, crimes, synergy-daring, synergy-crime... */
 export function tagNames(phrase: string): string[] {
   const ws = phrase.split(/[^a-z]+/).filter(Boolean);
-  const forms = (w: string) => [w, w.endsWith('s') ? w.slice(0, -1) : w + 's'];
-  const whole = ws.join('-');
-  const out = ws.length > 1 ? [...forms(whole), `synergy-${whole}`] : [];
-  for (const w of ws) if (w.length >= 4) out.push(...forms(w), `synergy-${w.replace(/s$/, '')}`, `${w}-matters`);
+  const one = (w: string) => (w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+  const forms = ws.filter((w) => w.length >= 4).map((w) => [one(w), `synergy-${one(w)}`, w, `${one(w)}s`, `${one(w)}-matters`]);
+  const out = ws.length > 1 ? [ws.join('-')] : [];
+  for (let i = 0; i < 5; i++) for (const f of forms) out.push(f[i]);
   return [...new Set(out)];
 }
 
@@ -54,7 +54,7 @@ function tagSize(tag: string): Promise<number> {
     const key = 'otag-size:' + tag;
     const hit = await kvGet<{ at: number; n: number }>('meta', key);
     if (hit && Date.now() - hit.at < tuning.goal.guess.keepDays * 86400e3) return hit.n;
-    const res = await scryfallFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(`otag:${tag} f:commander`)}`);
+    const res = await scryfallFetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(`otag:${tag} f:commander`)}`, undefined, { urgent: true }); // ahead of the deck's own loading: someone is looking at the box
     // An unknown tag is either "nothing found", a refused search, or ignored with a warning (which would match every card).
     if (!res.ok && res.status !== 404 && res.status !== 400) throw new Error('no answer');
     const json = res.ok ? await res.json() as { total_cards?: number; warnings?: string[] } : {};
@@ -88,16 +88,18 @@ export function quickGuesses(goal: string, unread: string[], commanders: string[
 /** Suggestions from Scryfall's otags, for the parts the quick ones didn't cover. Never throws. */
 export async function tagGuesses(unread: string[]): Promise<Guess[]> {
   const G = tuning.goal.guess;
+  const names = unread.map((p) => tagNames(p));
   const out: Guess[] = [];
   let left = G.lookups;
-  for (const p of unread) {
-    for (const tag of tagNames(p)) {
+  // Turn by turn over the parts, so one long part doesn't use up every lookup.
+  for (let i = 0; names.some((n) => i < n.length); i++) {
+    for (const [k, p] of unread.entries()) {
+      const tag = names[k][i];
+      if (!tag || out.some((g) => g.from === p)) continue;
       if (left-- <= 0) return out;
       try {
-        if ((await tagSize(tag)) < G.minCards) continue;
+        if ((await tagSize(tag)) >= G.minCards) out.push({ from: p, say: tag.replace(/-/g, ' '), label: title(tag.replace(/^synergy-/, '')), otag: tag });
       } catch { return out; }
-      out.push({ from: p, say: tag.replace(/-/g, ' '), label: title(tag.replace(/^synergy-/, '')), otag: tag });
-      break; // the most specific tag that exists is enough
     }
   }
   return out;

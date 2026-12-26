@@ -87,12 +87,12 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
     const goalSearches = [];
     page.on('response', async (r) => {
       const q = /api\.scryfall\.com\/cards\/search/.test(r.url()) ? new URL(r.url()).searchParams.get('q') || '' : '';
-      if (/mv>=|cost-reducer|otag:(crimes?|seismic)/.test(q)) goalSearches.push(`${q.slice(0, 90)} -> ${r.status()} ${await r.json().then((j) => `${j.total_cards ?? 0} cards ${(j.warnings || []).join(' ')}`, () => '')}`);
+      if (/mv>=|cost-reducer|otag:(synergy-)?(crime|outlaw|seismic)/.test(q)) goalSearches.push(`${q.slice(0, 90)} -> ${r.status()} ${await r.json().then((j) => `${j.total_cards ?? 0} cards ${(j.warnings || []).join(' ')}`, () => '')}`);
     });
-    await page.locator('.goal-step textarea').fill('high mv creatures for cheap and some light blink, seismic crimes');
+    await page.locator('.goal-step textarea').fill('high mv creatures for cheap and some light blink, outlaws, seismic crimes');
     await until('what the goal was read as', async () => /Big Creatures/.test(await page.locator('.goal-read').innerText().catch(() => '')), 10_000);
     await until('an answer about unknown words', async () => /Did you mean|Didn't catch/.test(await page.locator('.goal-guess').innerText().catch(() => '')), 30_000);
-    await page.waitForTimeout(6000);
+    await page.waitForTimeout(12000);
     await shot('0-goal');
     console.log('goal box:', (await page.locator('.goal-read, .goal-guess').allInnerTexts()).join(' / ').replace(/\s+/g, ' '));
     await tap('Next (goal)', () => page.getByRole('button', { name: /^Next$/ }));

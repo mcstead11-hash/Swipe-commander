@@ -167,6 +167,6 @@ describe('words it does not know', () => {
     expect(f(applyGuess('Lots of wobbles', got[0]))).toContain('otag:wobble');
   }, 30_000);
   it('names the tags most specific first', () => {
-    expect(tagNames('web slings')[0]).toBe('web-slings');
+    expect(tagNames('daring crimes').slice(0, 5)).toEqual(['daring-crimes', 'daring', 'crime', 'synergy-daring', 'synergy-crime']);
   });
 });
