@@ -14,6 +14,7 @@ export const CHANGES: Release[] = [
       'Ask for several things and every one of them keeps coming up as you swipe, and gets a share when you tap Finish My Deck. Skip one a few times and it backs off.',
       'Free Swipe can shuffle: set Sort By to Random and you get a new order every time you come back.',
       'Start a deck from a commander on one of your lists and the list\'s other cards that fit come up as you swipe.',
+      'See something nasty in Browse? Tap ⋯ on a deck or a builder\'s page to report it, or to block the builder.',
     ],
   },
   {
