@@ -6,7 +6,7 @@ import { featuresOf, rolesOf, steeringFeatures, caresAboutType, indexStamp, card
 import { themeScores, definingThemes, themeOfFeature, isThemeKey, themeLabel, isWeakOtag, isBroadTheme } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
 import { ownCreatureTypes } from './tribes';
-import { bodyFeatures } from './goalBodies';
+import { bodyFeatures, goalFeaturesOn } from './goalBodies';
 import { meritOf, strengthIn, strengthOf, strengthWords, type Strength } from './strength';
 
 /**
@@ -240,7 +240,7 @@ function themeMatch(card: Card, key: string, feats: string[]): { v: number; leve
     if (featuresOf(card).includes(key)) return { v: F.tribeBody, level: 'body' };
     return { v: 0, level: 'none' };
   }
-  const mine = featuresOf(card);
+  const mine = goalFeaturesOn(card, feats);
   return feats.some((f) => mine.includes(f)) ? { v: F.tag, level: 'tag' } : { v: 0, level: 'none' };
 }
 /** Enablers count as fitting the theme they make happen. */
