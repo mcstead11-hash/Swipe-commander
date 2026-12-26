@@ -1,0 +1,27 @@
+# Temporary, read-only: runs the goal pressure test on live card data. Removed before this branch merges.
+name: Goal check (live card data)
+on:
+  push:
+    branches: [claude/project-thread-bfy6qt]
+    paths: ['.github/workflows/goalcheck.yml', 'tools/goalcheck/**']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        ids: ['spider karador edric', 'vito daretti gaaiv', 'zada marchesa arcades', 'wilhelt isshin prosper', 'yeva brudiclad sram', 'tatsumasa nekusar toxrill']
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm i --no-save react-test-renderer@18.3.1
+      - run: node tools/otags/fetch.mjs
+      - name: Run
+        run: |
+          for i in ${{ matrix.ids }}; do LIVE=1 timeout 700 npx vite-node tools/goalcheck/run.tsx $i 60 || echo "FAILED $i"; done
