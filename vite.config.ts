@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { STATIC_PAGES } from './src/content/pages';
+import { accounts } from './src/config/accounts';
 
 // A unique id per build. The running app compares it with dist/version.json
 // (fetched uncached) and reloads itself when a newer build is live.
@@ -43,12 +44,13 @@ const siteUrlFiles = (): Plugin => {
   };
 };
 
-// Built page only (the dev server needs inline scripts): scripts run only from this site's own files, so text
+// Built page only (the dev server needs inline scripts): scripts run only from this site's own files
+// (plus Cloudflare's person check, once it has a key), so text
 // from other people can never run as code. The JSON-LD block is data, not a script, and isn't affected.
 const scriptPolicy = (): Plugin => ({
   name: 'script-policy',
   apply: 'build',
-  transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" } }],
+  transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: `script-src 'self'${accounts.captcha.siteKey ? ` ${accounts.captcha.host}` : ''}; object-src 'none'; base-uri 'self'; form-action 'self'` } }],
 });
 
 // base './' so the build works from GitHub Pages or any subfolder.

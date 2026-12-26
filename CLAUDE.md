@@ -15,6 +15,10 @@
 - Don't auto-implement anything from a report, bugs included (Matt 2026-12-08: "just log bugs"). Log and triage only: keep a running list of bugs and ideas for Matt, he approves or declines each one, and his answer goes on the issue as the `approved` / `declined` label. Work starts only on `approved` issues; after one ships, close it with a comment saying what shipped.
 - Context sent is app-only (version, screen trail, device, browser, recent error messages; commander and deck size/mode/bracket/spice only when the report starts from a deck screen). It is sent but not shown on the form (Matt 2026-12-12). Never add names, deck names, decklists, collection or tokens.
 
+## Person check on account calls (2026-12-26)
+- `src/engine/captcha.ts` (Cloudflare Turnstile), off while `accounts.captcha.siteKey` is empty. Any new Supabase call that signs someone in or sends an email (`signIn*`, `signUp`, `resend`, `reset*`, OTP) passes `captchaToken()`; `captchaToken(true)` for calls the visitor didn't ask for, which never show anything.
+- Order: ship the site key, check it live, then Matt turns it on in Supabase. The secret key never goes in the repo. When the key ships, add Cloudflare Turnstile to `public/privacy.html`.
+
 ## First-run intro tiles
 - The intro (src/ui/Intro.tsx `COPY` and `MOVES`) teaches the swipe gestures, stamp names and spice. Any change to a gesture, a stamp label (`MARKS` in SwipeStack.tsx), the action bar or the new-deck spice level must update that copy in the same PR. tests/intro.test.ts fails when they drift.
 

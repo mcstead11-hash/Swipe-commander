@@ -23,6 +23,7 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
   if (process.env.MOCK) await require(path.resolve(process.env.MOCK)).install(ctx);
   // No guest account or activity log for the robot: it would show up in the insights as a real visitor.
   await ctx.route(/supabase\.co\/(auth|rest)\/v1\//, (r) => r.abort());
+  await ctx.route(/challenges\.cloudflare\.com/, (r) => r.abort()); // the person check can't pass a robot
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', (e) => problems.push('Page error: ' + e.message));

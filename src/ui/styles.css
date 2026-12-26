@@ -2315,3 +2315,9 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .as-ends { display: flex; justify-content: space-between; }
 .as-card { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 5px 0; }
 .as-card span:last-child { flex: none; }
+
+/* "Are you a person?" check: always laid out (the check has to run somewhere), only seen when it needs a tap. */
+.human-check { position: fixed; inset: 0; z-index: 901; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; }
+.human-check.on { opacity: 1; pointer-events: auto; background: rgba(0,0,0,.62); }
+.human-check-card { width: min(340px, calc(100vw - 16px)); padding: 18px 16px; border-radius: 18px; background: var(--panel); text-align: center; box-shadow: var(--shadow-2); }
+.human-check-box { min-height: 65px; margin: 12px 0 8px; display: flex; justify-content: center; }
