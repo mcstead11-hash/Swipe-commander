@@ -270,6 +270,7 @@ const rawFeatureLabel = (f: string) => {
   if (kind === 'mv') return `${v}-drops`;
   if (kind === 'otag' && themeOfFeature(f)) return themeLabel(themeOfFeature(f)!);
   if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
+  if (kind === 'text') return `says "${v}"`; // a word quoted in the goal
   if (kind === 'body') return themeLabel(themeOfFeature(f)!);
   if (kind === 'theme') return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
@@ -470,7 +471,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   // Things the goal says no to ("no sacrifice", "stop their recursion").
   const avoid = ctx.deck.vision?.goalAvoid || [];
   if (avoid.length && !card.isLand) {
-    const hits = featuresOf(card).filter((f) => avoid.includes(f));
+    const hits = goalFeaturesOn(card, avoid).filter((f) => avoid.includes(f));
     if (hits.length) { signals.goalAvoid = 1; full && reasons.push(`Your goal says no to ${themeNames(hits, card, 1)[0] ?? featureLabel(hits[0])}`); }
   }
 

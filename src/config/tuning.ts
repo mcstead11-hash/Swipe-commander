@@ -161,7 +161,7 @@ export const tuning = {
     bodies: { bigMv: 6, discountMv: 5 },
     // Words the goal can't read are looked up as Scryfall otags (engine/goalGuess.ts): at most this many lookups per pause
     // in typing, and a tag needs this many Commander cards to be offered.
-    guess: { waitMs: 900, lookups: 8, minCards: 8, shown: 3, keepDays: 30 },
+    guess: { waitMs: 900, lookups: 8, minCards: 8, maxTextCards: 1500, shown: 3, keepDays: 30 }, // maxTextCards: a word on more cards than this says nothing about a deck
     // Quick chips: real Commander archetypes. Each inserts its label into the goal text, which goal.otags/keywords map to mechanics
     // (a test checks every chip finds at least one otag). The goal step ranks them by fit with your commander and pool.
     chips: ['Tokens', 'Aristocrats', '+1/+1 Counters', 'Landfall', 'Spellslinger', 'Artifacts', 'Enchantress', 'Voltron', 'Reanimator',

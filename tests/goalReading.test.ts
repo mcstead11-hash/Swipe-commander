@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { goalFeatures, goalVision, normalizeGoal, phraseRead, fixWord, countersUnsure } from '../src/engine/goal';
-import { applyGuess, quickGuesses, tagGuesses, tagNames, takeGuess } from '../src/engine/goalGuess';
-import { bodyFeatures } from '../src/engine/goalBodies';
+import { applyGuess, liveGuesses, quickGuesses, tagGuesses, tagNames, takeGuess } from '../src/engine/goalGuess';
+import { bodyFeatures, goalFeaturesOn } from '../src/engine/goalBodies';
 import { goalQueries } from '../src/sources/goal';
 import { chipLabel, rank, deckFeatureCounts } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';
@@ -168,5 +168,35 @@ describe('words it does not know', () => {
   }, 30_000);
   it('names the tags most specific first', () => {
     expect(tagNames('daring crimes').slice(0, 5)).toEqual(['daring-crimes', 'daring', 'crime', 'synergy-daring', 'synergy-crime']);
+  });
+});
+
+describe('words found in card text', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('offers cards that say the word when no tag has its name', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      const q = new URL(url).searchParams.get('q')!;
+      const n = q.startsWith('o:"bandit"') ? 60 : q.startsWith('o:"spork"') ? 9000 : q.startsWith('otag:zork ') || q.startsWith('o:"zork"') ? 30 : 0;
+      return new Response(JSON.stringify(n ? { total_cards: n } : {}), { status: n ? 200 : 404 });
+    });
+    const got = await liveGuesses(['bandits', 'zork']);
+    expect(got.map((g) => g.label)).toEqual(['Cards That Say "bandit"', 'Zork']); // a tag beats plain text
+    expect(applyGuess('tokens and Bandits', got[0])).toBe('tokens and "bandit"');
+    expect(await liveGuesses(['sporks'])).toEqual([]); // on too many cards to mean anything
+  }, 30_000);
+  it('reads quoted words, iPhone quotes too', () => {
+    for (const g of ['tokens and "outlaw"', 'tokens and \u201cOutlaw\u201d']) {
+      expect(f(g), g).toEqual(expect.arrayContaining(['theme:tokens', 'text:outlaw']));
+      expect(phraseRead(g).unread, g).toEqual([]);
+    }
+    expect(f('"blink"')).toEqual(f('blink')); // a theme in quotes is still the theme
+    expect(goalVision('tokens, no "outlaw"').goalAvoid).toEqual(['text:outlaw']);
+    expect(chipLabel('text:outlaw')).toBe('Says "outlaw"');
+    expect(goalQueries(['text:outlaw'])).toEqual(['o:"outlaw"']);
+  });
+  it('matches the rules text, not reminder text', () => {
+    const says = (oracle: string) => goalFeaturesOn(card('T' + oracle, { oracle }), ['text:outlaw']).includes('text:outlaw');
+    expect(says('Whenever one or more outlaws you control attack, draw a card.')).toBe(true);
+    expect(says('Flying (Pirates are outlaws.)')).toBe(false);
   });
 });

@@ -83,18 +83,26 @@ const WAIT_MS = 90_000; // longest any step may take before the run counts as hu
     mark('commander picked');
 
     await until('goal step', async () => (await page.getByRole('button', { name: /^Next$/ }).count()) > 0, 30_000);
+    // "aikido" is a real Scryfall tag the word lists don't know; "outlaws" isn't a tag, so it falls back to card text.
     // The goal box says what it read, and Scryfall answers the searches a goal makes (counts are logged).
     const goalSearches = [];
     page.on('response', async (r) => {
       const q = /api\.scryfall\.com\/cards\/search/.test(r.url()) ? new URL(r.url()).searchParams.get('q') || '' : '';
-      if (/mv>=|cost-reducer|otag:(synergy-)?(crime|outlaw|seismic)/.test(q)) goalSearches.push(`${q.slice(0, 90)} -> ${r.status()} ${await r.json().then((j) => `${j.total_cards ?? 0} cards ${(j.warnings || []).join(' ')}`, () => '')}`);
+      if (/mv>=|cost-reducer|aikido|outlaw|seismic|crime/.test(q)) goalSearches.push(`${q.slice(0, 90)} -> ${r.status()} ${await r.json().then((j) => `${j.total_cards ?? 0} cards ${(j.warnings || []).join(' ')}`, () => '')}`);
     });
-    await page.locator('.goal-step textarea').fill('high mv creatures for cheap and some light blink, outlaws, seismic crimes');
+    await page.locator('.goal-step textarea').fill('high mv creatures for cheap and some light blink, aikido, outlaws');
     await until('what the goal was read as', async () => /Big Creatures/.test(await page.locator('.goal-read').innerText().catch(() => '')), 10_000);
     await until('an answer about unknown words', async () => /Did you mean|Didn't catch/.test(await page.locator('.goal-guess').innerText().catch(() => '')), 30_000);
     await page.waitForTimeout(12000);
     await shot('0-goal');
     console.log('goal box:', (await page.locator('.goal-read, .goal-guess').allInnerTexts()).join(' / ').replace(/\s+/g, ' '));
+    // Taking the suggestions: the goal text takes the words, and they show up as read.
+    for (const say of [/^Aikido$/, /^Cards That Say/]) {
+      const chip = page.locator('.goal-guess .chip', { hasText: say }).first();
+      if (await chip.count()) await chip.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+    }
+    console.log('after taking suggestions:', await page.locator('.goal-step textarea').inputValue(), '/', (await page.locator('.goal-read').innerText()).replace(/\s+/g, ' '));
     await tap('Next (goal)', () => page.getByRole('button', { name: /^Next$/ }));
     await until('signpost cards', async () => (await page.locator('.direction-hit').count()) > 0);
     mark('signposts shown');

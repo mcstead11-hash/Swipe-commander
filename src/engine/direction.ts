@@ -1,6 +1,6 @@
 import { ruleHides, ruleLean } from './rules';
 import { tuning } from '../config/tuning';
-import { bodyFeatures, goalFeaturesOn } from './goalBodies';
+import { goalFeaturesOn } from './goalBodies';
 import { TRIBE_TYPES, themeTuning } from '../config/themes';
 import { conceptFit, breaksConcept } from './concept';
 import { bracketPower, bracketHides } from './power';
@@ -290,7 +290,7 @@ export function cleanVision(v: DeckVision): DeckVision {
   return { ...v, features, starred, offThemes, goalFeatures };
 }
 /** A feature that can be a theme chip: a taxonomy theme (or a tag/keyword that maps to one) or a creature type. */
-export const isChipFeature = (f: string) => f.startsWith('sub:') || !!themeOfFeature(f);
+export const isChipFeature = (f: string) => f.startsWith('sub:') || f.startsWith('text:') || !!themeOfFeature(f);
 
 const EVERGREEN = new Set(['kw:flying', 'kw:haste', 'kw:vigilance', 'kw:trample', 'kw:reach', 'kw:defender', 'kw:deathtouch', 'kw:lifelink', 'kw:menace', 'kw:first strike', 'kw:double strike', 'kw:hexproof', 'kw:indestructible', 'kw:flash', 'kw:ward', 'kw:enchant', 'kw:equip', 'theme:etb', 'theme:draw', 'theme:transform']);
 /** Mechanics that can stand for a deck direction (otags, themes, cared-about tribes, non-evergreen keywords). */
@@ -352,7 +352,7 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
   const eligible = pool
     .filter((c) => !c.isLand && !shown.has(c.name) && !deck.commanders.includes(c.name) && !breaksConcept(c, deck.concept) && !bracketHides(c, deck) && !ruleHides(c, deck))
     .map((c) => {
-      const f = new Set([...mech(c), ...(seed.some((x) => x.startsWith('body:')) ? bodyFeatures(c) : [])]);
+      const f = new Set([...mech(c), ...goalFeaturesOn(c, seed).filter((x) => x.startsWith('body:') || x.startsWith('text:'))]);
       const goalHits = seed.filter((x) => f.has(x)).length;
       let rej = 0;
       for (const x of f) rej += rejected.get(x) || 0;

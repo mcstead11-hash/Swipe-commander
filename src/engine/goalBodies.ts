@@ -28,6 +28,20 @@ export function bodyQuery(f: string): string | null {
   return null;
 }
 
-/** Everything a goal can match on a card: its features plus its body ones (only worked out when the goal has any). */
-export const goalFeaturesOn = (c: Card, goal: string[]): string[] =>
-  goal.some((f) => f.startsWith('body:')) ? [...featuresOf(c), ...bodyFeatures(c)] : featuresOf(c);
+/**
+ * Words no theme or tag covers, put in quotes in the goal ("outlaw"): `text:outlaw` is every card whose rules text says
+ * so. Reminder text doesn't count, the same as Scryfall's own text search.
+ */
+const textRes = new Map<string, RegExp>();
+export function saysText(c: Card, f: string): boolean {
+  let re = textRes.get(f);
+  if (!re) textRes.set(f, (re = new RegExp('\\b' + f.slice(5).replace(/[^a-z0-9]+/gi, '[^a-z0-9]+'), 'i')));
+  return re.test(c.oracle.replace(/\([^)]*\)/g, ''));
+}
+export const textQuery = (f: string) => `o:"${f.slice(5)}"`;
+
+/** Everything a goal can match on a card: its features plus its body and quoted-word ones (only worked out when the goal has any). */
+export function goalFeaturesOn(c: Card, goal: string[]): string[] {
+  const says = goal.filter((f) => f.startsWith('text:') && saysText(c, f)), body = goal.some((f) => f.startsWith('body:'));
+  return says.length || body ? [...new Set([...featuresOf(c), ...(body ? bodyFeatures(c) : []), ...says])] : featuresOf(c);
+}

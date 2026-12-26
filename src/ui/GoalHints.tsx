@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { phraseRead } from '../engine/goal';
-import { applyGuess, quickGuesses, tagGuesses, takeGuess, type Guess } from '../engine/goalGuess';
+import { applyGuess, quickGuesses, liveGuesses, takeGuess, type Guess } from '../engine/goalGuess';
 import { chipKey, chipLabel, featureLabel } from '../engine/score';
 
 /** What the goal was read as, one chip per theme: tap one off if that's not what you meant. */
@@ -46,7 +46,7 @@ export function GoalGuesses({ goal, commanders, onTake }: { goal: string; comman
     const t = setTimeout(() => {
       setSettled(key);
       const ask = unread.filter((p) => !quick.some((g) => g.from === p));
-      if (ask.length) void tagGuesses(ask).then((list) => { if (live) setTags({ key, list }); });
+      if (ask.length) void liveGuesses(ask).then((list) => { if (live) setTags({ key, list }); });
     }, tuning.goal.guess.waitMs);
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

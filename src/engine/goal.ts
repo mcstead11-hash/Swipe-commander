@@ -38,6 +38,7 @@ function phraseRe(p: string): RegExp {
   return re;
 }
 
+const QUOTED = /"\s*([a-z][a-z' -]{2,39})"/g;
 /** Mechanics one phrase asks for: Scryfall otags first, then text themes. `t` is normalized text. `read` collects the matched stretches of it. */
 function phraseFeatures(t: string, read?: [number, number][]): string[] {
   const starts = (p: string) => {
@@ -56,6 +57,12 @@ function phraseFeatures(t: string, read?: [number, number][]): string[] {
   for (const tag of [...tuning.steering.otags, ...learned]) if (starts(tag.replace(/-/g, ' ')) || starts(tag)) hit('otag:' + tag, tag.length);
   for (const [phrase, feats] of Object.entries(tuning.goal.keywords)) if (starts(phrase)) feats.forEach((f) => hit(f, phrase.length));
   for (const [phrase, f] of KEYWORD_PHRASES) if (starts(phrase)) hit(f, phrase.length - 1);
+  // A quoted word no list knows ('"outlaw"') is cards whose text says it. A quoted theme ("blink") is still the theme.
+  for (const m of t.matchAll(QUOTED)) {
+    if (m[1].includes(CMDR) || phraseFeatures(m[1]).length) continue;
+    hit('text:' + m[1].trim(), m[1].length);
+    read?.push([m.index, m.index + m[0].length]);
+  }
   // Paying life isn't gaining it.
   if (/\bpay\w* (?:my |own |some |all my )*life\b/.test(t) && !/gain|lifelink/.test(t)) found.delete('theme:lifegain');
   // "big creatures" is about creatures, not X spells.
@@ -236,10 +243,10 @@ function counterWord(commanders: string[]): { word: string; sure: boolean } {
 
 /** Lower case, no apostrophes, commander names out, typos fixed, slang rewritten to the words the phrase lists know. */
 export function normalizeGoal(text: string, commanders: string[] = []): string {
-  let t = strip(text.toLowerCase()).replace(/&/g, ' and ').replace(/\s+/g, ' ');
+  let t = strip(text.toLowerCase()).replace(/[\u201c\u201d]/g, '"').replace(/&/g, ' and ').replace(/\s+/g, ' ');
   t = forgetCommanders(t, commanders);
   t = pointAtCommander(t, commanders);
-  t = t.replace(/[a-z]+/g, (w) => fixWord(w));
+  t = t.replace(/"[^"]*"|[a-z]+/g, (w) => (w[0] === '"' ? w : fixWord(w))); // quoted words are meant as written
   t = pointAtCommander(t, commanders); // again, for a misspelt "comander"
   for (const re of HIGH_MV) t = t.replace(re, (m: string, noun?: string) => (/^[^a-z]*(?:[6-9]|1\d|six|seven|eight|nine|ten)\S* mana$/.test(m) ? m : SPELLY.test(noun || '') ? 'big spell' : 'high mana value creatures'));
   const L = lex();
