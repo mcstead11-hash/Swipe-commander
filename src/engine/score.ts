@@ -271,7 +271,7 @@ const rawFeatureLabel = (f: string) => {
   if (kind === 'otag' && themeOfFeature(f)) return themeLabel(themeOfFeature(f)!);
   if (kind === 'otag') return v.startsWith('synergy-') ? `${v.slice(8)}s matter` : v.replace(/-/g, ' ');
   if (kind === 'text') return `says "${v}"`; // a word quoted in the goal
-  if (kind === 'body') return themeLabel(themeOfFeature(f)!);
+  if (kind === 'body') return v === 'discount' ? 'cheaper than MV' : themeLabel(themeOfFeature(f)!);
   if (kind === 'theme') return isThemeKey(v) ? themeLabel(v) : `${v} cards`;
   if (kind === 'sub' || kind === 'kw') return `${v} cards`;
   return v + (kind === 'type' ? 's' : '');

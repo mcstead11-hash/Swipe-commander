@@ -25,6 +25,8 @@
 ## The goal box (2026-12-26)
 - Rule-based reading in `src/engine/goal.ts`; words in `tuning.goal` and `src/config/goalWords.ts`. Fix a misread with a general rule and a line in `tests/goalReading.test.ts`, never for one sentence. Real words are never "typo-fixed" (`src/config/realWords.ts`, generated: re-run `tools/realWords/gen.ts` after adding many words).
 - It shows what it read, and words it doesn't know become "Did you mean?" from Scryfall's otags, or failing a tag, cards whose text says the word (`src/engine/goalGuess.ts`; it goes in the goal in quotes and reads as `text:`), never a silent guess and never a stop (Matt). The commander's own abilities count only when the goal points at them. "A little" is a gentler pull with no card count (`vision.goalLight`, `goal.feed.lightShare`).
+- Tag names are never guessed or remembered: each deploy fetches Scryfall's full list (`tools/otags/fetch.mjs` -> `otags.json`) and the goal box matches against it. "Big creatures for cheap" means creatures that cost less than their own mana value (`otag:cheaper-than-mv`), not cost reducers (Matt).
+- Themes that are on sit under Looking For (solid, ✓); ideas you could add sit under Add More (+). A theme is never in both.
 
 ## Reliability (2026-12-14)
 - Errors: `src/engine/errorLog.ts` sends crashes, uncaught errors, hung loads (`stuck`) and failed card sources to Supabase `public.app_errors` (insert-only). Matt reads `insights.errors`, `insights.errors_daily`, `insights.errors_recent`. Same privacy rule as feedback: app details only.

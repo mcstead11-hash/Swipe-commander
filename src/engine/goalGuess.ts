@@ -3,7 +3,7 @@ import { THEMES } from '../config/themes';
 import { scryfallFetch } from '../data/http';
 import { kvGet, kvSet } from '../data/cache';
 import { textQuery } from './goalBodies';
-import { countersUnsure, learnOtags, phraseRead } from './goal';
+import { allOtags, countersUnsure, learnOtags, phraseRead, setAllOtags } from './goal';
 
 /**
  * "Did you mean?" for parts of a goal the word lists don't know (Matt 2026-12-26). Where it looks:
@@ -45,6 +45,30 @@ export function tagNames(phrase: string): string[] {
   const out = ws.length > 1 ? [ws.join('-')] : [];
   for (let i = 0; i < 5; i++) for (const f of forms) out.push(f[i]);
   return [...new Set(out)];
+}
+
+let tagList: Promise<boolean> | null = null;
+/** Scryfall's full list of card tags, once per visit. Without it (dev, offline) names are guessed one at a time. */
+export function loadAllOtags(): Promise<boolean> {
+  return (tagList ??= fetch('otags.json').then((r) => r.json()).then((x: unknown) => {
+    if (!Array.isArray(x) || !x.length) return false;
+    setAllOtags(x.filter((t): t is string => typeof t === 'string'));
+    return true;
+  }).catch(() => { tagList = null; return false; }));
+}
+
+const SIDE = /^(?:synergy|typal|gives|gains)-|-matters?$/;
+/** Real tags that share the phrase's words, closest first: most of its words, then the fewest other words. */
+export function tagsLike(phrase: string, tags: Iterable<string> = allOtags()): string[] {
+  const rs = [...new Set(phrase.split(/[^a-z]+/).filter((w) => w.length >= 4).map(root))].filter((r) => r.length >= 3);
+  const found: { tag: string; n: number; extra: number }[] = [];
+  if (rs.length) for (const tag of tags) {
+    if (tag.startsWith('hate-')) continue; // stops the thing, the opposite of wanting it
+    const parts = tag.replace(SIDE, '').split('-').map(root);
+    const n = rs.filter((r) => parts.includes(r)).length;
+    if (n) found.push({ tag, n, extra: parts.length - n });
+  }
+  return found.sort((a, b) => b.n - a.n || a.extra - b.extra || a.tag.length - b.tag.length).map((x) => x.tag);
 }
 
 const asked = new Map<string, Promise<number>>();
@@ -100,20 +124,22 @@ async function textGuess(phrase: string): Promise<Guess | null> {
 export async function liveGuesses(unread: string[]): Promise<Guess[]> {
   const parts = unread.slice(0, tuning.goal.guess.shown);
   const [tags, texts] = await Promise.all([tagGuesses(parts), Promise.all(parts.map(textGuess))]);
-  return parts.flatMap((p, i) => tags.find((g) => g.from === p) ?? texts[i] ?? []);
+  return parts.flatMap((p, i) => { const t = tags.filter((g) => g.from === p); return t.length ? t : texts[i] ?? []; });
 }
 
 /** The tag half of it. */
 export async function tagGuesses(unread: string[]): Promise<Guess[]> {
   const G = tuning.goal.guess;
-  const names = unread.map((p) => tagNames(p));
+  const real = allOtags().size > 0; // names off the real list only need their size checked, and may offer a choice
+  const names = unread.map((p) => (real ? tagsLike(p) : tagNames(p)));
+  const each = real ? G.perWord : 1;
   const out: Guess[] = [];
   let left = G.lookups;
   // Turn by turn over the parts, so one long part doesn't use up every lookup.
   for (let i = 0; names.some((n) => i < n.length); i++) {
     for (const [k, p] of unread.entries()) {
       const tag = names[k][i];
-      if (!tag || out.some((g) => g.from === p)) continue;
+      if (!tag || out.filter((g) => g.from === p).length >= each) continue;
       if (left-- <= 0) return out;
       try {
         if ((await searchSize('otag:' + tag)) >= G.minCards) out.push({ from: p, say: tag.replace(/-/g, ' '), label: title(tag.replace(/^synergy-/, '')), otag: tag });

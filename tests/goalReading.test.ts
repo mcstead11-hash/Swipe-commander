@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { goalFeatures, goalVision, normalizeGoal, phraseRead, fixWord, countersUnsure } from '../src/engine/goal';
-import { applyGuess, liveGuesses, quickGuesses, tagGuesses, tagNames, takeGuess } from '../src/engine/goalGuess';
+import { goalFeatures, goalVision, setAllOtags, normalizeGoal, phraseRead, fixWord, countersUnsure } from '../src/engine/goal';
+import { applyGuess, liveGuesses, quickGuesses, tagGuesses, tagNames, tagsLike, takeGuess } from '../src/engine/goalGuess';
 import { bodyFeatures, goalFeaturesOn } from '../src/engine/goalBodies';
 import { goalQueries } from '../src/sources/goal';
+import { addCardOtags } from '../src/engine/roles';
+import { readTags } from '../tools/otags/fetch.mjs';
 import { chipLabel, rank, deckFeatureCounts } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';
 import { staplePhase } from '../src/engine/phase';
@@ -41,7 +43,9 @@ describe('typo fixer', () => {
 describe('the whole sentence', () => {
   const v = goalVision(GOAL, [], [BEN]);
   it('reads every part', () => {
-    expect(v.goalFeatures).toEqual(expect.arrayContaining(['body:discount', 'body:big', 'otag:cost-reducer', 'theme:counters', 'theme:bounce', 'theme:blink', 'theme:creature-etb']));
+    expect(v.goalFeatures).toEqual(expect.arrayContaining(['body:discount', 'body:big', 'theme:counters', 'theme:bounce', 'theme:blink', 'theme:creature-etb']));
+    expect(v.goalFeatures[0]).toBe('body:discount');
+    expect(v.goalFeatures).not.toContain('otag:cost-reducer'); // makes other spells cheaper, not what these creatures cost
     expect(v.goalFeatures).not.toContain('theme:attack');
     expect(v.goalFeatures).not.toContain('otag:anthem');
     expect(phraseRead(GOAL, [BEN]).unread).toEqual([]);
@@ -198,5 +202,50 @@ describe('words found in card text', () => {
     const says = (oracle: string) => goalFeaturesOn(card('T' + oracle, { oracle }), ['text:outlaw']).includes('text:outlaw');
     expect(says('Whenever one or more outlaws you control attack, draw a card.')).toBe(true);
     expect(says('Flying (Pirates are outlaws.)')).toBe(false);
+  });
+});
+
+describe('creatures cheaper than their mana value', () => {
+  const big = (name: string, keywords: string[] = []) => { const c = card(name, { mv: 7, typeLine: 'Creature — Beast', keywords }); addCardOtags(name, ['cheaper-than-mv']); return c; };
+  it('uses the Scryfall tag, minus cards you only cycle or discard', () => {
+    expect(goalQueries(['body:discount'])[0]).toMatch(/^\(t:creature mv>=5 otag:cheaper-than-mv .*-keyword:cycling/);
+    expect(bodyFeatures(big('Morpher', ['Morph']))).toContain('body:discount');
+    expect(bodyFeatures(big('Cycler', ['Cycling']))).not.toContain('body:discount');
+    expect(bodyFeatures(big('Landcycler', ['Forestcycling']))).not.toContain('body:discount');
+    expect(chipLabel('body:discount')).toBe('Cheaper Than MV');
+  });
+  it('cost reducers come along only when you say so', () => {
+    expect(f('big creatures for cheap')).not.toContain('otag:cost-reducer');
+    expect(f('reduce the cost of my big creatures')).toContain('otag:cost-reducer');
+    expect(f('spells cheaper than mv')).toContain('otag:cheaper-than-mv');
+  });
+  it('a two-faced card does not make "creature" a creature type', () => {
+    const pool = [card('Two', { typeLine: 'Creature — Elf // Creature — Horror' })];
+    expect(goalFeatures('horror creatures', pool)).toContain('sub:horror');
+    expect(goalFeatures('horror creatures', pool)).not.toContain('sub:creature');
+  });
+});
+
+describe("Scryfall's full tag list", () => {
+  afterEach(() => { setAllOtags([]); vi.unstubAllGlobals(); });
+  const TAGS = ['aikido', 'attack-trigger', 'counter', 'counter-doubler', 'counter-movement', 'fling', 'hate-crime', 'outlaw-tribal-lord', 'typal-outlaw', 'affinity-for-outlaws', 'win-condition', 'elf'];
+  it('reads a tag the goal names', () => {
+    setAllOtags(TAGS);
+    expect(f('aikido and flings')).toEqual(expect.arrayContaining(['otag:aikido', 'otag:fling']));
+    expect(f('counter doublers')).toContain('otag:counter-doubler');
+    expect(f('elves with counters')).not.toContain('otag:elf');
+    expect(f('+1/+1 counters')).not.toContain('otag:counter');
+    expect(phraseRead('aikido').unread).toEqual([]);
+  });
+  it('suggests real tags that share a word, never ones against it', async () => {
+    setAllOtags(TAGS);
+    expect(tagsLike('outlaws')).toEqual(['typal-outlaw', 'outlaw-tribal-lord', 'affinity-for-outlaws']);
+    expect(tagsLike('crimes')).toEqual([]);
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ total_cards: 40 }), { status: 200 }));
+    expect((await liveGuesses(['outlaws'])).map((g) => g.otag)).toEqual(['typal-outlaw', 'outlaw-tribal-lord']);
+  }, 30_000);
+  it('is read off Scryfall\'s page', () => {
+    expect(readTags('<a href="/search?q=arttag%3Acat">cat</a><a href="/search?q=oracletag%3Aaikido">aikido</a><a href="/search?q=oracletag%3Acycle-dmu-lord">x</a>')).toEqual(['aikido']);
+    expect(readTags('<h2>A</h2><p><a href="#">artsy</a></p><h2>A (functional)</h2><p><a href="#">abrade</a></p>')).toEqual(['abrade']);
   });
 });
