@@ -8,7 +8,7 @@ const COLOR_BOXES: [string, string][] = [['w', 'White'], ['u', 'Blue'], ['b', 'B
 const COMPARES: [Compare, string][] = [['=', 'equal to'], ['<', 'less than'], ['>', 'greater than'], ['<=', 'less than or equal to'], ['>=', 'greater than or equal to'], ['!=', 'not equal to']];
 const STATS: [StatKey, string][] = [['mv', 'Mana Value'], ['pow', 'Power'], ['tou', 'Toughness'], ['loy', 'Loyalty']];
 const RARITIES: [Rarity, string][] = [['c', 'Common'], ['u', 'Uncommon'], ['r', 'Rare'], ['m', 'Mythic Rare']];
-const SORTS: [SortKey, string][] = [['edhrec', 'EDHREC Rank'], ['name', 'Name'], ['cmc', 'Mana Value'], ['usd', 'Price: USD'], ['released', 'Release Date'], ['rarity', 'Rarity'], ['color', 'Color'], ['power', 'Power'], ['toughness', 'Toughness'], ['artist', 'Artist Name']];
+const SORTS: [SortKey, string][] = [['edhrec', 'EDHREC Rank'], ['random', 'Random'], ['name', 'Name'], ['cmc', 'Mana Value'], ['usd', 'Price: USD'], ['released', 'Release Date'], ['rarity', 'Rarity'], ['color', 'Color'], ['power', 'Power'], ['toughness', 'Toughness'], ['artist', 'Artist Name']];
 const DIRS: [SortDir, string][] = [['auto', 'Auto'], ['asc', 'Ascending'], ['desc', 'Descending']];
 
 /** A row of the form: label on the left (stacked on phones), the field, then a short hint. */
@@ -186,7 +186,7 @@ export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose 
           <select className="input" value={f.order} onChange={(e) => set('order', e.target.value as SortKey)} aria-label="Sort by">
             {SORTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
-          <select className="input" value={f.dir} onChange={(e) => set('dir', e.target.value as SortDir)} aria-label="Sort direction">
+          <select className="input" value={f.order === 'random' ? 'auto' : f.dir} disabled={f.order === 'random'} onChange={(e) => set('dir', e.target.value as SortDir)} aria-label="Sort direction">
             {DIRS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
         </div>
