@@ -1153,7 +1153,6 @@ export const tuning = {
   /* ---------- "How did it play?": games you log (engine/games.ts) ---------- */
   games: {
     step: 0.34, // how much one game pushes a lean (weights.gameLean); three games in a row reach the full weight
-    askStep: 1, // ...and what you typed ("needs haste enablers") counts in full right away
     noteLength: 200,
     notesShown: 3, // Stats > Game Nights: latest notes
     findCards: 24, // Find Cards: how many come up

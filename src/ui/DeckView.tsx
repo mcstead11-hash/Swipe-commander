@@ -38,6 +38,7 @@ import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
 import { ownedSet, owns } from '../engine/collection';
 import { canLogGames } from '../engine/games';
+import { DeckNotesRow } from './DeckNotes';
 
 /* ---------- grouping (like a deck site: by type, mana value or job) ---------- */
 
@@ -266,6 +267,7 @@ export function DeckView() {
   const [openBoard, setOpenBoard] = useState<DeckCard['board'] | null>(null);
   const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
   const [swap, setSwap] = useState<string | null>(null);
+  const [finding, setFinding] = useState<number>(); // Find Cards for a note
   const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share' | 'games'>(null);
   const [menu, setMenu] = useState<null | 'add' | 'view' | 'more'>(null);
   const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
@@ -394,6 +396,7 @@ export function DeckView() {
       {!picks && stats.size >= 100 && (
         <button className="finish-banner" onClick={() => setSheet('games')}>🎲 How Did It Play?</button>
       )}
+      {!picks && <DeckNotesRow key={deck.id} deck={deck} onFind={setFinding} />}
 
       <div className="deck-toolbar">
         <label className="deck-filter">
@@ -482,6 +485,7 @@ export function DeckView() {
       {sheet === 'finish' && <Lazy quiet><FinishSheet onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'playtest' && <PlaytestSheet onClose={() => setSheet(null)} />}
       {sheet === 'games' && <Lazy quiet><GamesSheet onClose={() => setSheet(null)} /></Lazy>}
+      {finding && <Lazy quiet><GamesSheet find={finding} onClose={() => setFinding(undefined)} /></Lazy>}
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>

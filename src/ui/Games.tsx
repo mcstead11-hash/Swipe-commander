@@ -4,7 +4,6 @@ import { useStore } from '../state/store';
 import { cached, fold } from '../data/cards';
 import type { Card, Deck, DeadWhy, PlayedGame } from '../data/types';
 import { addGame, editGame, gameLeans, markable, setWhy, wantsOf } from '../engine/games';
-import { noteReads } from '../engine/gameNote';
 import { askedCards, replaceLine, replacements } from '../engine/replace';
 import { cutOrder } from '../engine/cut';
 import { tuning } from '../config/tuning';
@@ -39,8 +38,8 @@ export function byType(cards: Card[]): [string, Card[]][] {
 /**
  * "How did it play?" (Matt 2026-12-25): tap the cards that felt dead or carried, swipe in replacements for the dead
  * ones, then see what changed. Nothing leaves the deck without a swipe. Saving happens before the swaps, so closing
- * partway keeps the game. You can also type what the deck needs (Matt 2026-12-27): what the app can read brings up
- * cards for it (Find Cards), and the words are kept either way. `find` opens a saved game's Find Cards.
+ * partway keeps the game. You can also leave a note (Matt 2026-12-27): it's only saved, and shows on the Deck tab
+ * and Stats. `find` opens Find Cards for a saved note, which only ever happens from there.
  */
 export function GamesSheet({ find, onClose }: { find?: number; onClose: () => void }) {
   const { deck } = useStats();
@@ -65,7 +64,7 @@ export function GamesSheet({ find, onClose }: { find?: number; onClose: () => vo
     updateDeck({ games: addGame(deck.games, { at, dead: dead.map((name) => ({ name })), good: names('good'), ...(note.trim() ? { note: note.trim() } : {}) }) });
     drafts.delete(deck.id);
     setGameId(at); setQueue(dead); setOf(dead.length);
-    setStep(!swapNow ? 'done' : dead.length ? 'swap' : 'find');
+    setStep(swapNow && dead.length ? 'swap' : 'done');
   };
   const edit = (fn: (g: PlayedGame) => PlayedGame) => updateDeck({ games: editGame(deck.games, gameId, fn) });
   const next = () => { const rest = queue.slice(1); setQueue(rest); if (!rest.length) setStep('done'); };
@@ -84,7 +83,7 @@ export function GamesSheet({ find, onClose }: { find?: number; onClose: () => vo
           <FindAsked game={game} onDone={() => setStep('done')} onSwap={(out, into) => { swapCard(out, into); setSwaps([...swaps, { out, in: into }]); }} />
         )}
         {step === 'done' && game && (
-          <Recap game={game} swaps={swaps} onFind={() => setStep('find')}
+          <Recap game={game} swaps={swaps} 
             onUndo={(s) => { undoSwap(s.out, s.in); setSwaps(swaps.filter((x) => x !== s)); }}
             onSwap={(name) => { setQueue([name]); setOf(1); setStep('swap'); }}
             onOff={(key) => edit((g) => ({ ...g, off: [...(g.off || []), key] }))}
@@ -104,8 +103,6 @@ function PickCards({ deck, marks, note, onNote, onMarks, onSave }: { deck: Deck;
   const count = (m: Mark) => Object.keys(marks).filter((n) => marks[n] === m && inDeck.has(n)).length;
   const dead = count('dead'), good = count('good');
   const tap = (n: string) => { const { [n]: was, ...rest } = marks; onMarks(was === brush ? rest : { ...rest, [n]: brush }); };
-  const reads = noteReads(note), wants = reads.some((r) => r.up);
-  const readOut = gameLeans({ at: 0, dead: [], good: [], note });
   const q = fold(filter);
   const shownGroups = groups.map(([k, cards]) => [k, q ? cards.filter((c) => fold(c.name).includes(q)) : cards] as const).filter(([, c]) => c.length);
   const openCard = open ? cached(open) : undefined;
@@ -115,10 +112,7 @@ function PickCards({ deck, marks, note, onNote, onMarks, onSave }: { deck: Deck;
       <p className="gp-sub">Tap the cards that stood out. Hold one to read it.</p>
       <div className="gp-note">
         <input className="input" value={note} maxLength={tuning.games.noteLength} onChange={(e) => onNote(e.target.value)} enterKeyHint="done"
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} placeholder="Missing anything? Like “needs haste enablers”" aria-label="What does this deck need?" />
-        <div className="small muted" aria-live="polite">
-          {readOut.length ? readOut.map((l) => <span key={l.key} className="gp-read"><i className={l.up ? 'up' : 'down'} aria-label={l.up ? 'More' : 'Fewer'}>{l.up ? '↑' : '↓'}</i> {l.label}</span>) : note.trim() ? 'Saved as a note.' : null}
-        </div>
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} placeholder="Add a note, like “needs haste enablers”" aria-label="Add a note" />
       </div>
       <div className="gp-bar">
         <div className="gp-brush" role="radiogroup" aria-label="Mark cards as">
@@ -157,7 +151,6 @@ function PickCards({ deck, marks, note, onNote, onMarks, onSave }: { deck: Deck;
       <div className="gp-foot">
         <button className="btn" disabled={!dead && !good && !note.trim()} onClick={() => onSave(false)}>Save</button>
         {dead > 0 && <button className="btn" onClick={() => onSave(true)}>See Swaps for {dead}</button>}
-        {!dead && wants && <button className="btn" onClick={() => onSave(true)}>Find Cards</button>}
       </div>
       {openCard && <Sheet onClose={() => setOpen(undefined)}><CardDetails card={openCard} /></Sheet>}
     </>
@@ -279,12 +272,12 @@ function FindAsked({ game, onDone, onSwap }: { game: PlayedGame; onDone: () => v
   );
 }
 
-function Recap({ game, swaps, onFind, onUndo, onSwap, onOff, onClose }: { game: PlayedGame; swaps: { out: string; in: string }[]; onFind: () => void; onUndo: (s: { out: string; in: string }) => void; onSwap: (name: string) => void; onOff: (key: string) => void; onClose: () => void }) {
+function Recap({ game, swaps, onUndo, onSwap, onOff, onClose }: { game: PlayedGame; swaps: { out: string; in: string }[]; onUndo: (s: { out: string; in: string }) => void; onSwap: (name: string) => void; onOff: (key: string) => void; onClose: () => void }) {
   const leans = gameLeans(game).filter((l) => !game.off?.includes(l.key));
   const kept = game.dead.filter((d) => !swaps.some((s) => s.out === d.name));
   return (
     <>
-      <h3 className="gp-title">{swaps.length ? `${swaps.length} Card${swaps.length === 1 ? '' : 's'} Swapped` : 'Game Saved'}</h3>
+      <h3 className="gp-title">{swaps.length ? `${swaps.length} Card${swaps.length === 1 ? '' : 's'} Swapped` : game.dead.length || game.good.length ? 'Game Saved' : 'Note Saved'}</h3>
       {game.note && <p className="gp-said">“{game.note}”</p>}
       {(swaps.length > 0 || kept.length > 0) && (
         <ul className="gp-list">
@@ -309,10 +302,7 @@ function Recap({ game, swaps, onFind, onUndo, onSwap, onOff, onClose }: { game: 
           </ul>
         </div>
       )}
-      <div className="gp-end">
-        {wantsOf(game).length > 0 && <button className="btn ghost" onClick={onFind}>Find Cards</button>}
-        <button className="btn" onClick={onClose}>Done</button>
-      </div>
+      <button className="btn wide" onClick={onClose}>Done</button>
     </>
   );
 }
