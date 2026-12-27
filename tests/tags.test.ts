@@ -43,7 +43,7 @@ describe('Your own tags and categories', () => {
     const mox = exportText(['Atraxa'], cards, 'moxfield');
     expect(mox).not.toContain('#Ramp');
     const plain = exportText(['Atraxa'], cards, 'plain', 'Lurrus');
-    expect(plain).toBe('1 Atraxa\n\n1 Sol Ring');
+    expect(plain).toBe('1 Sol Ring\n\n1 Atraxa');
     for (const t of [arch, mox, plain]) expect(t).not.toMatch(/Grizzly|Forest|board/i);
     expect(boardText(cards, 'maybe')).toBe('1 Forest');
     expect(boardText(cards, 'side')).toBe('1 Grizzly Bears');
@@ -54,7 +54,7 @@ describe('Your own tags and categories', () => {
     expect(p.commanders).toEqual(['Tymna', 'Thrasios']);
     expect(p.cards.map((c) => c.name)).toEqual(['A', 'B', 'C']);
     expect(parseText('1 A\n1 B\n1 C\n\n1 D\n1 E\n1 F').commanders).toEqual([]);
-    expect(parseText('1 A\n\n1 B\n1 C\n1 D\n\n1 E').commanders).toEqual([]);
+    expect(parseText('1 A\n1 B\n1 C\n\n1 D\n\n1 E').commanders).toEqual([]);
   });
   it('suggests the deck\'s tags, most used first', () => {
     expect(deckTags({ cards: [dc('A', ['Draw']), dc('B', ['Ramp']), dc('C', ['Ramp'])] })).toEqual(['Ramp', 'Draw']);

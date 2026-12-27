@@ -171,7 +171,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
       <div className="row wrap">
         <button className="btn" onClick={() => setSharing(true)}>🔗 Share Deck</button>
         <button className="btn ghost" onClick={openSite}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
-        <button className="btn ghost" onClick={() => copy('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
+        <button className="btn ghost" onClick={() => copy('plain')}>{copied === 'plain' ? 'Copied' : 'Copy for Cockatrice / Text'}</button>
         {hasMaybe && <button className="btn ghost" onClick={() => copy('maybe')}>{copied === 'maybe' ? 'Copied' : 'Copy Maybe Pile'}</button>}
         {hasSide && <button className="btn ghost" onClick={() => copy('side')}>{copied === 'side' ? 'Copied' : 'Copy Sideboard'}</button>}
       </div>

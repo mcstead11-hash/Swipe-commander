@@ -10,7 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-27', date: 'December 27, 2026', title: 'Cleaner Deck Copies',
     items: [
       'Copying a deck now copies only the deck. Your Maybe pile and Sideboard stay out, with their own copy buttons on Overview.',
-      'Copy as Text is on the Deck tab too, with no heading lines, so other sites don\'t read them as cards.',
+      'Playing on Cockatrice? Copy for Cockatrice / Text (Deck tab > More) has no heading lines to show up as cards, and your commander lands in the sideboard.',
     ],
   },
   {
