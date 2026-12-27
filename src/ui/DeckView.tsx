@@ -281,7 +281,7 @@ export function DeckView() {
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
-  const { copy, copied, label: siteLabel, hasMaybe, hasSide } = useCopyDeck();
+  const { copy, copied, label: siteLabel } = useCopyDeck();
   // Select mode: null = off, else the picked entries (refKey). Picks survive a filter change, so you can gather from several.
   const [picks, setPicks] = useState<Set<string> | null>(null);
   const pick = (cards: DeckCard[], on: boolean) => setPicks((s) => { const n = new Set(s); for (const c of cards) if (on) n.add(refKey(c)); else n.delete(refKey(c)); return n; });
@@ -417,8 +417,6 @@ export function DeckView() {
           <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
           <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={() => copy()} />
           <MenuItem icon="📄" title="Copy as Text" sub="Just the deck, for any other site" onClick={() => copy('plain')} />
-          {hasMaybe && <MenuItem icon="📄" title="Copy Maybe Pile" sub="Not part of the deck copy" onClick={() => copy('maybe')} />}
-          {hasSide && <MenuItem icon="📄" title="Copy Sideboard" sub="Not part of the deck copy" onClick={() => copy('side')} />}
           <MenuItem icon="🃏" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
           {canLogGames(deck, stats.size) && <MenuItem icon="🎲" title="How Did It Play?" sub="Swap the cards that let you down" onClick={() => setSheet('games')} />}
           <BuyMissingItems onPick={() => setMenu(null)} />
@@ -437,7 +435,7 @@ export function DeckView() {
           ))}
         </div>
       )}
-      {copied && <p className="deck-note small" role="status">✓ {copied === 'site' ? `Copied. Paste it into ${siteLabel}.` : copied === 'plain' ? 'Copied the deck.' : copied === 'maybe' ? 'Copied your Maybe pile.' : 'Copied your Sideboard.'}</p>}
+      {copied && <p className="deck-note small" role="status">✓ {copied === 'site' ? `Copied. Paste it into ${siteLabel}.` : 'Copied the deck.'}</p>}
       {last?.kind === 'bulk' && !picks && <p className="small deck-note">{bulkLabel(last)} · <button className="link" onClick={undo}>Undo</button></p>}
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
       {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}

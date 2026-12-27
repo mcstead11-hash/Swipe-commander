@@ -9,7 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-27', date: 'December 27, 2026', title: 'Cleaner Deck Copies',
     items: [
-      'Copying a deck now copies only the deck. Your Maybe pile and Sideboard stay out, with their own copy buttons under More on the Deck tab.',
+      'Copying a deck now copies only the deck. Your Maybe pile and Sideboard stay out, with their own copy buttons on Overview.',
       'Copy as Text is on the Deck tab too, with no heading lines, so other sites don\'t read them as cards.',
     ],
   },
