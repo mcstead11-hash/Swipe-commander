@@ -426,11 +426,11 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
     <div className="app">
-      <header className={'topbar' + (feedTab ? ' bare' : '')}>
+      <header className={'topbar' + (feedTab || tab === 'lands' ? ' bare' : '')}>
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {note ? <LearnNoteLine /> : stats && <span className="muted small">{stats.size}/100 · {fmt(stats.lands)} lands{feedTab && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small">{stats.size}/100{tab !== 'lands' && ` · ${fmt(stats.lands)} lands`}{feedTab && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {feedTab && <SpiceControl />}

@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-26', date: 'December 26, 2026', title: 'A Smarter Goal Box',
     items: [
+      'Bigger cards on the Lands tab too. Your land count and basics now sit in one bar: tap it to change them or auto-fill.',
       'Comment on published decks, and follow builders to see their new decks in Browse. Home shows when there\'s something new.',
       'See something nasty? Report a deck, builder or comment from its ⋯ menu, or block the person who posted it.',
       'Your deck goal now shows what it understood as you type. Tap off anything you didn\'t mean.',

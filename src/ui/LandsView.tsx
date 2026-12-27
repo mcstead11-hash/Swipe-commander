@@ -8,6 +8,7 @@ import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { FinishOffer } from './FinishOffer';
 import { Cap } from './Cap';
+import { Icon } from './Icons';
 import { cached, isBasic } from '../data/cards';
 import { CardList } from './CardList';
 import { deckBasicNeeds, type NeedGroup } from '../engine/basicNeeds';
@@ -20,6 +21,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   const { identity, swipe, undo, setQty, updateDeck } = useStore();
   const feed = useFeed({ kind: 'lands' });
   const [details, setDetails] = useState(false);
+  const [editing, setEditing] = useState(false); // land target and basics
   const [showNeeds, setShowNeeds] = useState(false);
   const [needCard, setNeedCard] = useState<string | null>(null);
   // `stats` too: it refreshes when card data finishes loading.
@@ -46,49 +48,32 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   const openNeed = needCard ? cached(needCard) : undefined;
 
   const toGo = Math.max(0, Math.ceil(want - stats.lands - 1e-9));
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  // Same idea as the Swipe tab's one bar: the counts take a single row, everything you set is in the sheet behind it.
   return (
     <div className="lands">
       {note && toGo > 0 && (
         <div className="lands-nudge lands-arrived" role="status">
-          <span>Your spells are in, so it's land time. {toGo} to go.</span>
+          <span>Land time! {toGo} to go.</span>
           {onBack && <button className="link" onClick={onBack}>Back to Spells</button>}
           {onHideNote && <button className="link muted" onClick={onHideNote} aria-label="Hide">✕</button>}
         </div>
       )}
-      <div className="pad tight">
-        <div className="land-top">
-          <div className="land-summary">
-            <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} have={fmt(stats.lands)} />
-            {stats.mdfcs > 0 && <div className="muted small">Includes {stats.mdfcs} spell/land card{stats.mdfcs > 1 ? 's' : ''}</div>}
-          </div>
-          {needs.total > 0 && (
-            <button className={'chip small needs-basics' + (short ? ' short' : '')} onClick={() => setShowNeeds(true)}>
-              {needs.total} Need{needs.total === 1 ? 's' : ''} Basics ›
-            </button>
-          )}
-        </div>
-        <div className="basics">
-          {basics.map((b, i) => (
-            <div key={b} className="basic">
-              <span>{b}{!!needs.types[identity[i]] && <small className="muted">{needs.types[identity[i]]!.cards.length} need{needs.types[identity[i]]!.cards.length === 1 ? 's' : ''} it</small>}</span>
-              <button onClick={() => setQty(b, qty(b) - 1)}>−</button>
-              <b>{qty(b)}</b>
-              <button onClick={() => setQty(b, qty(b) + 1)}>+</button>
-            </div>
-          ))}
-          <button className="btn ghost small" onClick={autoBasics}>Auto-Fill Basics</button>
-        </div>
-        <div className="muted small land-sources">
-          <span>Sources:</span>
-          {identity.length ? identity.map((c) => <span key={c} className="src-color"><ManaSymbol s={c} className="inline" /> {fmt(stats.sources[c])} ({stats.pips[c]} pips)</span>) : <span>colorless</span>}
-        </div>
-      </div>
+      <button className={'land-bar' + (basics.length > 4 ? ' five' : '')} onClick={() => setEditing(true)} aria-haspopup="dialog"
+        aria-label={`${fmt(stats.lands)} of ${want} lands. ${basics.map((b) => `${b} ${qty(b)}`).join(', ')}. Tap to change.`}>
+        <span className="lb-count"><b>{fmt(stats.lands)}</b>/{want}<span className="lb-word"> lands</span></span>
+        <span className="lb-basics">
+          {basics.length < 4 && <span className="muted">Basics</span>}
+          {basics.map((b, i) => <span key={b} className="lb-basic"><ManaSymbol s={identity[i] ?? 'C'} className="inline" />{qty(b)}</span>)}
+        </span>
+        <Icon name="down" size={16} />
+      </button>
       <div className="swipe-view">
         <SwipeStack
           card={cur?.card}
           upcoming={ranked.filter((r) => r !== cur).slice(0, 3).map((r) => r.card)}
           onTap={() => setDetails(true)}
-          onSwipe={(dir) => cur && swipe(cur.card.name, dir)}
+          onSwipe={(dir) => { if (cur) { swipe(cur.card.name, dir); onHideNote?.(); } }}
           onUndo={undo}
           overlay={<div className="empty-note">No more nonbasic lands to suggest.</div>}
         />
@@ -100,7 +85,40 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
         </div>
         <KeyHint />
       </div>
-      <FinishOffer paused={details || showNeeds} />
+      <FinishOffer paused={details || showNeeds || editing} />
+      {editing && (
+        <Sheet onClose={() => setEditing(false)} title="Your Lands">
+          <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} have={fmt(stats.lands)} />
+          {stats.mdfcs > 0 && <div className="muted small">Includes {plural(stats.mdfcs, 'spell/land card', 'spell/land cards')}</div>}
+          <div className="basics">
+            {basics.map((b, i) => {
+              const c = identity[i];
+              const need = c && needs.types[c];
+              return (
+                <div key={b} className="basic">
+                  <ManaSymbol s={c ?? 'C'} className="inline" />
+                  <div className="basic-name">
+                    <span>{b}</span>
+                    {c && <small className="muted">{plural(stats.pips[c], 'pip', 'pips')} · {fmt(stats.sources[c])} {stats.sources[c] === 1 ? 'source' : 'sources'}</small>}
+                    {need && <small className={need.short ? 'short' : 'muted'}>{plural(need.cards.length, 'card needs', 'cards need')} it</small>}
+                  </div>
+                  <button onClick={() => setQty(b, qty(b) - 1)} disabled={!qty(b)} aria-label={`One fewer ${b}`}>−</button>
+                  <b aria-live="polite">{qty(b)}</b>
+                  <button onClick={() => setQty(b, qty(b) + 1)} aria-label={`One more ${b}`}>+</button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="land-actions">
+            <button className="btn" onClick={autoBasics}>Auto-Fill Basics</button>
+            {needs.total > 0 && (
+              <button className={'btn ghost needs-basics' + (short ? ' short' : '')} onClick={() => setShowNeeds(true)}>
+                {needs.total} Need{needs.total === 1 ? 's' : ''} Basics ›
+              </button>
+            )}
+          </div>
+        </Sheet>
+      )}
       {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
       {showNeeds && needs.total > 0 && (
         <Sheet onClose={() => setShowNeeds(false)} title="Cards That Need Basics">
