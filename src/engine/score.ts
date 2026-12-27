@@ -551,7 +551,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
   const price = priceOf(card);
   if (ctx.deck.budgetDeck && price) {
     // Scaled to what's left per open slot, so on a $15 deck a $1 card is already a big ask.
-    const even = Math.max(0.01, evenShare(ctx.deck, ctx.stats));
+    const even = Math.max(0.01, evenShare(ctx.deck, ctx.stats, card));
     if (price > even * tuning.budget.priceyEvenShares) signals.nearBudget = Math.min(1, price / (even * tuning.budget.paceFullShares));
     const pace = budgetPace(card, ctx.deck, ctx.stats);
     if (pace) signals.budgetPace = pace;

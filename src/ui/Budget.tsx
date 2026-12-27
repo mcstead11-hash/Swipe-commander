@@ -37,7 +37,7 @@ export function BudgetTracker({ deck, stats, detailed, onOpenCard }: { deck: Dec
   );
 }
 
-/** Spend of target for the top bar's small line on the swipe screen. The tracker itself is under the pepper. */
+/** Spend of target for the top bar's small line on the Swipe and Lands tabs. The tracker itself is under the pepper, and in Your Lands. */
 export function BudgetFigure({ deck, stats }: { deck: Deck; stats: BudgetView }) {
   const t = budgetTrack(deck, stats);
   if (!t) return null;

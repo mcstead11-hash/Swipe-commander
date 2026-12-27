@@ -96,9 +96,19 @@ export interface BudgetView { price: number; size: number; lands: number; picked
  */
 export const openSpellSlots = (st: BudgetView) => Math.max(0, 100 - st.size - Math.max(0, (st.pickedLands ?? tuning.lands.target) - st.lands));
 
-/** What's left of the deck budget for each open nonland slot. */
-export const evenShare = (deck: Deck, st: BudgetView) =>
-  deck.budgetDeck ? Math.max(0, deck.budgetDeck - st.price) / Math.max(1, openSpellSlots(st)) : Infinity;
+/** Lands still to come that will likely cost money: nonbasics, tuning.budget.landBuyShare of the lands missing. */
+export const openLandBuys = (st: BudgetView) =>
+  Math.round(Math.max(0, (st.pickedLands ?? tuning.lands.target) - st.lands) * tuning.budget.landBuyShare);
+
+/**
+ * What's left of the deck budget for each slot still to buy. A spell shares it with the other open nonland
+ * slots; a land (or spell // land card) also with the nonbasics still to come. Without those, the money left
+ * once spells are full looked like it was all for one land, so no land ever counted as pricey.
+ */
+export const evenShare = (deck: Deck, st: BudgetView, card?: Pick<Card, 'isLand' | 'isMdfcLand'>) =>
+  deck.budgetDeck
+    ? Math.max(0, deck.budgetDeck - st.price) / Math.max(1, openSpellSlots(st) + (card?.isLand || card?.isMdfcLand ? openLandBuys(st) : 0))
+    : Infinity;
 
 /**
  * The most one card can cost right now under the deck cap (feeds, Finish, Upgrade):
@@ -143,7 +153,7 @@ export function budgetPace(card: Card, deck: Deck, st: BudgetView): number {
   if (!deck.budgetDeck || !p) return 0;
   const B = tuning.budget;
   const ahead = st.price / deck.budgetDeck - st.size / 100;
-  const even = evenShare(deck, st);
+  const even = evenShare(deck, st, card);
   if (ahead <= 0 || p <= even * B.paceFreeShares) return 0;
   return Math.min(1, ahead / B.paceFullAhead) * Math.min(1, p / (even * B.paceFullShares));
 }
@@ -152,8 +162,12 @@ export function budgetPace(card: Card, deck: Deck, st: BudgetView): number {
 export function priceTone(card: Card, deck: Deck, st: BudgetView): 'pricey' | null {
   const p = priceOf(card);
   if (p == null || !deck.budgetDeck) return null;
-  return p > evenShare(deck, st) * tuning.budget.priceyEvenShares || budgetPace(card, deck, st) > 0 ? 'pricey' : null;
+  return p > evenShare(deck, st, card) * tuning.budget.priceyEvenShares || budgetPace(card, deck, st) > 0 ? 'pricey' : null;
 }
+
+/** The price tag on a swipe card (Swipe and Lands tabs). Budget decks only: undefined for the rest. */
+export const priceTag = (card: Card, deck: Deck, st: BudgetView): { text: string; pricey: boolean } | undefined =>
+  hasBudget(deck) ? { text: priceLabel(card), pricey: priceTone(card, deck, st) === 'pricey' } : undefined;
 
 /** A short warning for adding a card by hand (search): only your actual caps; adds are allowed, just flagged. */
 export function budgetWarning(card: Card, deck: Deck, deckPrice: number): string | null {
