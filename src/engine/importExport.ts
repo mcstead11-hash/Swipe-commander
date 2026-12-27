@@ -65,15 +65,14 @@ export function parseText(text: string): ParsedDeck {
   const out: ParsedDeck = { name: 'Imported deck', commanders: [], cards: [], maybe: [] };
   let section: 'main' | 'commander' | 'maybe' | 'side' | 'companion' | 'skip' = 'main';
   const side: ParsedCard[] = [];
-  // Our own plain copy has no headings: one or two commanders, a blank line, then the deck.
+  // Our own plain copy has no headings: the deck, a blank line, then one or two commanders.
   const blocks = text.trim().split(/\r?\n\s*\r?\n/).map((b) => b.split(/\r?\n/).map((l) => l.trim()));
-  const plain = blocks.length === 2 && blocks[0].length <= 2 && blocks[1].length > 2
-    && blocks[0].every((l) => /^1x?\s/.test(l)) && blocks[1].every((l) => LINE.test(l));
-  if (plain) section = 'commander';
+  const plain = blocks.length === 2 && blocks[1].length <= 2 && blocks[0].length > 2
+    && blocks[1].every((l) => /^1x?\s/.test(l)) && blocks[0].every((l) => LINE.test(l));
   let started = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) { if (started && plain) section = 'main'; continue; }
+    if (!line) { if (started && plain) section = 'commander'; continue; }
     started = true;
     const header = line.replace(/^\/\/\s*|^#+\s*/, '').replace(/:$/, '').toLowerCase();
     if (/^(commanders?|command zone)\b/.test(header) && !LINE.test(line)) { section = 'commander'; continue; }
@@ -182,7 +181,8 @@ export function boardText(cards: { name: string; qty: number; board?: string }[]
 
 /**
  * The deck itself: commanders and the main board. Sideboard and Maybe cards are never in it (see `boardText`).
- * 'plain' has no heading lines, because many sites read "Commander" as a card: commanders, a blank line, the rest.
+ * 'plain' has no heading lines, because apps like Cockatrice read "Commander" as a card: the deck, one blank line,
+ * then the commanders. Cockatrice puts whatever follows a lone blank line in the sideboard, where commanders go.
  * `printing`: a set and collector number per card, for printings you chose and for Pauper Commander decks (the
  * common printing, uncommon for commanders), written the way Moxfield and Archidekt read them: "1 Opt (DMU) 60".
  */
@@ -213,5 +213,5 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
     ].join('\n');
   }
   // A companion sits outside the 100 and can't be marked without a heading, so it's left out here.
-  return [...commanders.map((n) => `1 ${n}`), '', ...main.map(line)].join('\n');
+  return [...main.map(line), '', ...commanders.map((n) => `1 ${n}`)].join('\n');
 }

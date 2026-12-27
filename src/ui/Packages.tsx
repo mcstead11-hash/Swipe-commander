@@ -22,7 +22,8 @@ export function PackageEditor({ pkg, initial, onClose }: { pkg?: CardPackage; in
   const [note, setNote] = useState('');
   const [name, setName] = useState(pkg?.name || '');
   const [text, setText] = useState((pkg?.cards || initial || []).join('\n'));
-  const names = parseText(text).cards.map((c) => c.name);
+  // A package has no commander, so blank lines mean nothing here.
+  const names = parseText(text.replace(/\n\s*\n/g, '\n')).cards.map((c) => c.name);
   const count = names.length;
   /** Pasted names can be spelled loosely; a list keeps the real ones, so nothing lands on it twice. */
   const openLists = async () => {

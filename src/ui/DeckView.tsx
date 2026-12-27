@@ -415,8 +415,8 @@ export function DeckView() {
         {picks ? <button className="tool-btn primary select-done" onClick={() => setPicks(null)}>Done</button> : <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
           <MenuItem icon="☑" title="Select Cards" sub="Tag, move or remove several" onClick={() => { setHover(null); setPicks(new Set()); }} />
           <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
-          <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Deck list in its import format" onClick={() => copy()} />
-          <MenuItem icon="📄" title="Copy as Text" sub="Just the deck, for any other site" onClick={() => copy('plain')} />
+          <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Marks your commander for its import" onClick={() => copy()} />
+          <MenuItem icon="📄" title="Copy for Cockatrice / Text" sub="Plain list, no headings" onClick={() => copy('plain')} />
           <MenuItem icon="🃏" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
           {canLogGames(deck, stats.size) && <MenuItem icon="🎲" title="How Did It Play?" sub="Swap the cards that let you down" onClick={() => setSheet('games')} />}
           <BuyMissingItems onPick={() => setMenu(null)} />
@@ -435,7 +435,7 @@ export function DeckView() {
           ))}
         </div>
       )}
-      {copied && <p className="deck-note small" role="status">✓ {copied === 'site' ? `Copied. Paste it into ${siteLabel}.` : 'Copied the deck.'}</p>}
+      {copied && <p className="deck-note small" role="status">✓ {copied === 'site' ? `Copied. Paste it into ${siteLabel}.` : 'Copied. Paste it into Cockatrice or anywhere else.'}</p>}
       {last?.kind === 'bulk' && !picks && <p className="small deck-note">{bulkLabel(last)} · <button className="link" onClick={undo}>Undo</button></p>}
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
       {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
