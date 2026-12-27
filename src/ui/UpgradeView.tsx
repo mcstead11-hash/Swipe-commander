@@ -182,8 +182,9 @@ function FocusControl({ goal, onChange }: { goal: string; onChange: (k: string) 
 }
 
 /** Every card in the deck, grouped by role, searchable: pick what to cut. */
-function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose, lands }: {
+export function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose, lands, singles }: {
   addCard?: Card; onPick?: (name: string) => void; need?: number; suggested?: string[]; onCut?: (names: string[]) => void; onClose: () => void; lands?: boolean;
+  singles?: boolean; // one-copy cards only, for a one-for-one swap
 }) {
   const [marked, setMarked] = useState<string[]>([]);
   const multi = !!onCut;
@@ -196,7 +197,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose, 
   const [sort, setSort] = useState<'role' | 'mv' | 'color' | 'type'>('role');
   if (!deck) return null;
   const cards = deck.cards
-    .filter((c) => c.board === 'main' && !deck.commanders.includes(c.name))
+    .filter((c) => c.board === 'main' && !deck.commanders.includes(c.name) && (!singles || c.qty === 1))
     .map((c) => cached(c.name))
     .filter((c): c is Card => !!c && (lands || !c.isLand))
     .filter((c) => !fold(q) || fold(c.name).includes(fold(q)));
@@ -241,7 +242,7 @@ function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, onClose, 
           </button>
         </div>
       )}
-      {multi && !q.trim() && suggested.length > 0 && (
+      {!q.trim() && suggested.length > 0 && (
         <section>
           <h5>Suggested cuts <span className="muted">{need ? 'Weakest for your goal' : 'Weakest in the deck'}</span></h5>
           {suggested.map((n) => cached(n)).filter((c): c is Card => !!c).map((c) => row(c))}

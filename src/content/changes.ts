@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-27', date: 'December 27, 2026', title: 'Cleaner Deck Copies',
     items: [
+      'How Did It Play? takes notes: type what the deck was missing, like "needs haste enablers", and get cards for it. The cards are now listed by type, A to Z.',
       'Copying a deck now copies only the deck. Your Maybe pile and Sideboard stay out, with their own copy buttons on Overview.',
       'Playing on Cockatrice? Copy for Cockatrice / Text (Deck tab > More) has no heading lines to show up as cards, and your commander lands in the sideboard.',
     ],

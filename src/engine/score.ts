@@ -489,6 +489,7 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     const g = gameLean(card, ctx.deck);
     if (g.value) signals.gameLean = g.value;
     if (full && g.from) reasons.push(`Like ${g.from}, which carried a game`);
+    if (full && g.asked) reasons.push(`You asked for it after a game: ${g.asked}`);
     const dead = deadCount(ctx.deck, card.name);
     if (dead) { signals.playedDead = Math.min(tuning.games.maxMarks, dead); full && reasons.push(`Felt dead in ${inGames(dead)}`); }
   }

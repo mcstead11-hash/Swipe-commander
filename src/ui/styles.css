@@ -2148,6 +2148,16 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 /* "How did it play?" (ui/Games.tsx) and Stats > Game Nights */
 .gp-title { margin: 0; font: 700 22px/1.2 var(--display); }
 .gp-sub { margin: 2px 0 10px; color: var(--muted); font-size: 14px; }
+.gp-note { margin: 0 0 6px; }
+.gp-note > div { min-height: 20px; padding: 4px 2px 0; }
+.gp-read { margin-right: 12px; }
+.gp-read i, .gp-lean i { font-style: normal; font-weight: 800; color: var(--yes); }
+.gp-read i.down { color: var(--no); }
+.gp-said { margin: 6px 0 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.gp-end { display: flex; gap: 8px; margin-top: 12px; }
+.gp-end .btn { flex: 1 1 0; }
+.gp-x { flex: none; min-width: 40px; min-height: 40px; color: var(--muted); }
+.gp-list li > .gp-who:first-child { flex: 1; overflow-wrap: anywhere; font-size: 14.5px; }
 .gp-bar { position: sticky; top: 26px; z-index: 2; margin: 0 -16px; padding: 4px 16px 8px; background: var(--panel); }
 .gp-brush { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .gp-brush button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px; border-radius: 12px; background: var(--panel-2); color: var(--muted); font-weight: 600; box-shadow: inset 0 0 0 1px var(--hairline); }
@@ -2175,9 +2185,9 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .gp-out > span:last-child, .gp-who { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .gp-why { display: flex; flex-wrap: wrap; gap: 7px; margin: 5px 0 0; }
 .gp-line { min-height: 20px; margin-top: 9px; text-align: center; }
-.sheet .gp-swap .swap-stage { height: min(42vh, 400px); }
-.sheet .gp-swap .swap-stage .stack { min-height: 0; margin-top: 4px; }
-.gp-swap .swipe-buttons { padding: 8px 0 2px; }
+.sheet :is(.gp-swap, .gp-find) .swap-stage { height: min(42vh, 400px); }
+.sheet :is(.gp-swap, .gp-find) .swap-stage .stack { min-height: 0; margin-top: 4px; }
+:is(.gp-swap, .gp-find) .swipe-buttons { padding: 8px 0 2px; }
 .gp-keep { display: block; margin: 0 auto; }
 .gp-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .gp-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
@@ -2188,7 +2198,7 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .gp-lean ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .gp-lean li { display: flex; align-items: center; gap: 9px; font-size: 14.5px; }
 .gp-lean li > span { flex: 1; min-width: 0; }
-.gp-lean i { width: 14px; font-style: normal; font-weight: 800; color: var(--yes); }
+.gp-lean i { width: 14px; }
 .gp-lean i.down { color: var(--no); }
 .gp-lean button { min-width: 40px; min-height: 40px; color: var(--muted); }
 .gp-nights { margin: 0 0 14px; padding: 13px 14px 10px; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); }

@@ -221,6 +221,7 @@ export interface PlayedGame {
   at: number; // when it was logged; also its id
   dead: { name: string; why?: DeadWhy }[];
   good: string[]; // cards that carried
+  note?: string; // what you typed about it (engine/gameNote.ts reads it)
   off?: string[]; // leans from this game you said no to (engine/games.ts Lean keys)
 }
 
