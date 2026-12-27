@@ -8,6 +8,7 @@ import { scoreCard } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';
 import { tuning } from '../src/config/tuning';
 import type { DeckCard, PlayedGame } from '../src/data/types';
+import { byType } from '../src/ui/Games';
 import { card, deck, baseline, settings } from './fixtures';
 
 const main = (name: string, qty = 1): DeckCard => ({ name, qty, board: 'main', addedBy: 'swipe' });
@@ -97,6 +98,12 @@ describe('How did it play?', () => {
     expect(canLogGames(d, 99)).toBe(false);
     expect(canLogGames(d, 100)).toBe(true);
     expect(canLogGames({ ...d, games: [game(1)] }, 99)).toBe(true);
+  });
+
+  it('groups the cards to mark by type, A to Z inside each', () => {
+    const of = (n: string, typeLine: string, mv = 2) => card(n, { typeLine, mv, isLand: /Land/.test(typeLine) });
+    const got = byType([of('Zed', 'Creature — Elf'), of('Bog', 'Land'), of('Blade', 'Artifact — Equipment', 9), of('Aura', 'Enchantment — Aura'), of('Golem', 'Artifact Creature — Golem', 7), of('Axe', 'Artifact — Equipment'), of('Zap', 'Instant'), of('Plan', 'Sorcery')]);
+    expect(got.map(([k, cs]) => [k, ...cs.map((c) => c.name)])).toEqual([['Creatures', 'Golem', 'Zed'], ['Instants', 'Zap'], ['Sorceries', 'Plan'], ['Artifacts', 'Axe', 'Blade'], ['Enchantments', 'Aura'], ['Lands', 'Bog']]);
   });
 
   it('Game Nights lists only cards still in the deck, most often first', () => {
