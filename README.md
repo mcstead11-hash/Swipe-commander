@@ -8,7 +8,7 @@ Build and tune Commander decks one card at a time by swiping. Phone-first web ap
 
 - **Swipe tab:** card image only. Right adds, left skips, up sends it to the maybe pile, ↺ undoes. Tap the card for the drill-down: why it was suggested, role tags, price, stats and the score breakdown.
 - **Roles tab:** fill bars for ramp, draw, removal, wipes, tutors, counters, protection and recursion against your targets. Tap one to swipe only that role.
-- **Lands tab:** basics +/- (or fill by pips), a swipe feed of nonbasic lands, and a note on spell/land double-faced cards, which count as half a land.
+- **Lands tab:** a swipe feed of nonbasic lands, with one bar above it for the land count and basics (tap for the land target, basics +/- and fill by pips).
 - **Deck tab:** clean list. Tap a card for details. Long-press for a swap stack of replacements with the same role, similar mana value and price.
 - **Overview tab:** notes like "light on draw", role counts vs. your baseline, mana curve vs. target, color pips vs. sources, bracket status, combos in the deck, export.
 - **Upgrade mode:** import a deck, pick a goal (power up, power down, cut cost, theme shift), and swipe through cut/add pairs.
