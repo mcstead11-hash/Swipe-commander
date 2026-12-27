@@ -3,6 +3,7 @@ import type { Baseline, Card, Color, DeadWhy, Deck, Settings } from '../data/typ
 import type { Candidate } from '../sources/types';
 import { priceOf } from './budget';
 import { deadCount } from './games';
+import { goalFeaturesOn } from './goalBodies';
 import { gradeCard, type PeerIndex } from './quality';
 import { conditionalRoles } from './reliable';
 import { rolesOf } from './roles';
@@ -50,6 +51,15 @@ export function replacements(original: Card, ctx: ReplaceContext, why?: DeadWhy)
     .map((c) => scoreCard(c, ctx.pool.get(c.name), ctx))
     .sort((a, b) => b.score - a.score)
     .slice(0, S.size);
+}
+
+/** Find Cards for what a game's note asked for: the best fits for each part, taking turns so one doesn't crowd out the rest. */
+export function askedCards(wants: string[], ctx: ReplaceContext): Scored[] {
+  const open = ctx.poolCards.filter((c) => !c.isLand && !excluded(c, ctx.deck, ctx.stats, ctx.identity) && !deadCount(ctx.deck, c.name));
+  const lists = wants.map((f) => open.filter((c) => goalFeaturesOn(c, [f]).includes(f)).map((c) => scoreCard(c, ctx.pool.get(c.name), ctx)).sort((a, b) => b.score - a.score));
+  const out = new Map<string, Scored>();
+  for (let i = 0; out.size < tuning.games.findCards && lists.some((l) => l[i]); i++) for (const l of lists) if (l[i] && !out.has(l[i].card.name)) out.set(l[i].card.name, l[i]);
+  return [...out.values()].slice(0, tuning.games.findCards);
 }
 
 /** "Removal · 5 less mana": the job both cards do and how the cost changes. */

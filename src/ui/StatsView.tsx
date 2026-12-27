@@ -43,6 +43,7 @@ export function StatsView() {
   const [card, setCard] = useState<string | null>(null);
   const [swap, setSwap] = useState<string | null>(null);
   const [logging, setLogging] = useState(false);
+  const [finding, setFinding] = useState<number>(); // Find Cards for a game's note
   const [swipeRole, setSwipeRole] = useState<string | null>(null);
   const [swipeType, setSwipeType] = useState<string | null>(null);
   const [picked, setCurveTypes] = useState<string[]>([]);
@@ -101,8 +102,9 @@ export function StatsView() {
 
   return (
     <div className="pad">
-      <GameNights key={deck.id} deck={deck} onAdd={() => setLogging(true)} onSwap={setSwap} onOpenCard={setCard} />
+      <GameNights key={deck.id} deck={deck} onAdd={() => setLogging(true)} onFind={setFinding} onSwap={setSwap} onOpenCard={setCard} />
       {logging && <Lazy quiet><GamesSheet onClose={() => setLogging(false)} /></Lazy>}
+      {finding && <Lazy quiet><GamesSheet find={finding} onClose={() => setFinding(undefined)} /></Lazy>}
       {swap && <SwapSheet name={swap} onClose={() => setSwap(null)} />}
       <p className="muted small">{baseline.deckCount ? `Compared with your ${baseline.deckCount} favorite decks.` : 'Compared with typical Commander decks.'} Tap a row for its cards.</p>
 

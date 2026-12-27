@@ -20,13 +20,15 @@ const front = (c: Card) => c.typeLine.split(' // ')[0];
 const small = (c: Card) => /\bCreature\b/.test(front(c)) && c.mv <= tuning.goal.bodies.smallMv && (Number(c.power) || 0) <= tuning.goal.bodies.smallPower;
 const EVASIVE = ['flying', 'shadow', 'horsemanship', 'fear', 'intimidate', 'skulk', 'menace'];
 const plain = (c: Card) => c.oracle.replace(/\([^)]*\)/g, '');
+/** Its text with "~" for its own name. */
+const ownName = (c: Card) => plain(c).split(c.name.split(' // ')[0]).join('~').split(c.name.split(',')[0]).join('~');
 /** "Whenever a player draws a card, ...": the whole sentence. */
 const DRAW_TRIGGER = /whenever (?:an opponent|a player|each player|that player)[^.,]*\bdraws?\b[^.]*\./gi;
 const SELF_UNBLOCKED = /(?:^|\n|\. )(?:[^.\n]*, )?(?:this creature|~)[^.\n]* can't be blocked/i;
 export const GOAL_READS: Record<string, { label: string; test: (c: Card) => boolean; query: () => string }> = {
   'body:small': { label: 'small creatures', test: small, query: () => `(t:creature mv<=${tuning.goal.bodies.smallMv} pow<=${tuning.goal.bodies.smallPower})` },
   'body:sneaky': { label: 'small evasive creatures',
-    test: (c) => small(c) && (c.keywords.some((k) => EVASIVE.includes(k.toLowerCase())) || SELF_UNBLOCKED.test(plain(c).split(c.name.split(' // ')[0]).join('~').split(c.name.split(',')[0]).join('~'))),
+    test: (c) => small(c) && (c.keywords.some((k) => EVASIVE.includes(k.toLowerCase())) || SELF_UNBLOCKED.test(ownName(c))),
     query: () => `(t:creature mv<=${tuning.goal.bodies.smallMv} pow<=${tuning.goal.bodies.smallPower} (${EVASIVE.map((k) => `keyword:${k}`).join(' or ')} or o:"can't be blocked"))` },
   // Spells that go on one creature to help it, not ones that shrink or kill it.
   'body:one-target': { label: 'one-creature spells',
@@ -40,10 +42,28 @@ export const GOAL_READS: Record<string, { label: string; test: (c: Card) => bool
     query: () => '(o:"whenever an opponent draws" or o:"whenever a player draws" or o:"cards in that player\'s hand" or o:"cards in their hand")' },
 };
 
+/**
+ * Cards that hand a keyword to your creatures ("haste enablers"), rather than ones that only have it themselves. "It
+ * gains haste" about the one creature a card brings back doesn't count.
+ */
+const GIVES = 'body:gives-';
+const GIVEN = ['haste', 'trample', 'flying', 'deathtouch', 'lifelink', 'vigilance', 'menace', 'first strike', 'double strike', 'hexproof', 'indestructible'];
+for (const k of GIVEN) {
+  const re = new RegExp(`\\b(?:creatures?|permanents?|commanders?)\\b[^.\\n~]*\\b(?:have|has|gains?)\\b[^.\\n]*\\b${k}\\b`, 'i');
+  GOAL_READS[`body:gives-${k.replace(' ', '-')}`] = { label: `${k} enablers`,
+    test: (c) => re.test(ownName(c).replace(/this creature/gi, '~').replace(/creatures? your opponents control/gi, '')),
+    query: () => `(o:"${k}" (o:"creatures you control" or o:"creature you control" or o:"target creature" or o:"equipped creature" or o:"enchanted creature" or o:"creatures have" or o:"creatures gain"))` };
+}
+/** "haste enablers", "gives trample" -> the feature above. */
+export function givesBody(words: string): string | undefined {
+  const k = GIVEN.find((x) => new RegExp(`\\b${x}\\b`).test(words));
+  return k && /\b(?:enablers?|enabling|givers?|gives?|giving|grants?|granting)\b/.test(words) ? `body:gives-${k.replace(' ', '-')}` : undefined;
+}
+
 export function bodyFeatures(c: Card): string[] {
   if (c.isLand) return [];
   let r = reads.get(c);
-  if (!r) reads.set(c, (r = Object.keys(GOAL_READS).filter((k) => GOAL_READS[k].test(c))));
+  if (!r) reads.set(c, (r = Object.keys(GOAL_READS).filter((k) => !k.startsWith(GIVES) && GOAL_READS[k].test(c))));
   return [...sizeFeatures(c), ...r];
 }
 const reads = new WeakMap<Card, string[]>(); // off the card's own text and size, so they never change
@@ -81,6 +101,6 @@ export const textQuery = (f: string) => `o:"${f.slice(5)}"`;
 
 /** Everything a goal can match on a card: its features plus its body and quoted-word ones (only worked out when the goal has any). */
 export function goalFeaturesOn(c: Card, goal: string[]): string[] {
-  const says = goal.filter((f) => f.startsWith('text:') && saysText(c, f)), body = goal.some((f) => f.startsWith('body:'));
+  const says = goal.filter((f) => (f.startsWith('text:') && saysText(c, f)) || (f.startsWith(GIVES) && !c.isLand && !!GOAL_READS[f]?.test(c))), body = goal.some((f) => f.startsWith('body:') && !f.startsWith(GIVES));
   return says.length || body ? [...new Set([...featuresOf(c), ...(body ? bodyFeatures(c) : []), ...says])] : featuresOf(c);
 }
