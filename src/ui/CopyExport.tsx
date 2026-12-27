@@ -1,21 +1,26 @@
 import { exportPrinting } from '../engine/pauper';
 import { useState } from 'react';
-import { exportText, SITE_INFO } from '../engine/importExport';
+import { boardText, exportText, SITE_INFO } from '../engine/importExport';
 import { useDeck, useStore } from '../state/store';
 
-/** Copies the deck to the clipboard in the chosen deck site's import format, commander marked. */
+/** site = your deck site's import format; plain = just the cards, for anywhere else; maybe / side = that pile alone. */
+export type CopyKind = 'site' | 'plain' | 'maybe' | 'side';
+
+/** Copies the deck (commanders + main board only) to the clipboard, or one of its side piles on its own. */
 export function useCopyDeck() {
   const deck = useDeck();
   const site = useStore((s) => s.settings.deckSite ?? 'moxfield');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<CopyKind | null>(null);
   const label = SITE_INFO[site].label;
-  const copy = async () => {
+  const copy = async (kind: CopyKind = 'site') => {
     if (!deck) return;
-    const text = exportText(deck.commanders, deck.cards, site, deck.companion, exportPrinting(deck));
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    const text = kind === 'maybe' || kind === 'side' ? boardText(deck.cards, kind)
+      : exportText(deck.commanders, deck.cards, kind === 'site' ? site : 'plain', deck.companion, exportPrinting(deck));
+    try { await navigator.clipboard.writeText(text); setCopied(kind); setTimeout(() => setCopied(null), 2500); }
     catch { window.prompt('Copy your list', text); }
   };
-  return { copy, copied, label, ready: !!deck };
+  const has = (board: 'maybe' | 'side') => !!deck?.cards.some((c) => c.board === board);
+  return { copy, copied, label, ready: !!deck, hasMaybe: has('maybe'), hasSide: has('side') };
 }
 
 /** Copy the deck to the clipboard in the chosen deck site's import format, commander marked. */
@@ -24,7 +29,7 @@ export function CopyExport({ compact }: { compact?: boolean }) {
   if (!ready) return null;
   return (
     <div className={'row copy-export' + (compact ? ' compact' : '')}>
-      <button className="btn ghost wide" onClick={copy}>{copied ? `✓ Copied, paste into ${label}` : `📋 Copy for ${label}`}</button>
+      <button className="btn ghost wide" onClick={() => copy()}>{copied ? `✓ Copied, paste into ${label}` : `📋 Copy for ${label}`}</button>
     </div>
   );
 }

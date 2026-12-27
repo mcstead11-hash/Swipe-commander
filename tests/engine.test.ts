@@ -31,10 +31,10 @@ describe('import/export', () => {
     expect(d.cards[0].name).toBe('Sol Ring');
   });
   it('round-trips plain export', () => {
-    const txt = exportText(['Cmdr'], [{ name: 'Sol Ring', qty: 1, board: 'main' }], 'plain');
+    const txt = exportText(['Cmdr'], [{ name: 'Sol Ring', qty: 1, board: 'main' }, { name: 'Forest', qty: 2 }, { name: 'Harmonize', qty: 1 }], 'plain');
     const back = parseText(txt);
     expect(back.commanders).toEqual(['Cmdr']);
-    expect(back.cards).toEqual([{ name: 'Sol Ring', qty: 1 }]);
+    expect(back.cards).toEqual([{ name: 'Sol Ring', qty: 1 }, { name: 'Forest', qty: 2 }, { name: 'Harmonize', qty: 1 }]);
   });
 });
 

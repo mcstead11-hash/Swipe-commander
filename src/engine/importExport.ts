@@ -65,9 +65,16 @@ export function parseText(text: string): ParsedDeck {
   const out: ParsedDeck = { name: 'Imported deck', commanders: [], cards: [], maybe: [] };
   let section: 'main' | 'commander' | 'maybe' | 'side' | 'companion' | 'skip' = 'main';
   const side: ParsedCard[] = [];
+  // Our own plain copy has no headings: one or two commanders, a blank line, then the deck.
+  const blocks = text.trim().split(/\r?\n\s*\r?\n/).map((b) => b.split(/\r?\n/).map((l) => l.trim()));
+  const plain = blocks.length === 2 && blocks[0].length <= 2 && blocks[1].length > 2
+    && blocks[0].every((l) => /^1x?\s/.test(l)) && blocks[1].every((l) => LINE.test(l));
+  if (plain) section = 'commander';
+  let started = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line) { if (started && plain) section = 'main'; continue; }
+    started = true;
     const header = line.replace(/^\/\/\s*|^#+\s*/, '').replace(/:$/, '').toLowerCase();
     if (/^(commanders?|command zone)\b/.test(header) && !LINE.test(line)) { section = 'commander'; continue; }
     if (/^sideboard\b/.test(header) && !LINE.test(line)) { section = 'side'; continue; }
@@ -168,15 +175,20 @@ export const SITE_INFO = {
   archidekt: { label: 'Archidekt', open: 'https://archidekt.com/sandbox', linkHint: 'archidekt.com/decks/…' },
 } as const;
 
+/** Just the cards on one side board, one per line: Maybe and Sideboard are copied on their own, never with the deck. */
+export function boardText(cards: { name: string; qty: number; board?: string }[], board: 'maybe' | 'side'): string {
+  return cards.filter((c) => c.board === board).map((c) => `${c.qty} ${c.name}`).join('\n');
+}
+
 /**
+ * The deck itself: commanders and the main board. Sideboard and Maybe cards are never in it (see `boardText`).
+ * 'plain' has no heading lines, because many sites read "Commander" as a card: commanders, a blank line, the rest.
  * `printing`: a set and collector number per card, for printings you chose and for Pauper Commander decks (the
  * common printing, uncommon for commanders), written the way Moxfield and Archidekt read them: "1 Opt (DMU) 60".
  */
 export function exportText(commanders: string[], cards: { name: string; qty: number; board?: string; tags?: string[] }[], style: 'moxfield' | 'archidekt' | 'plain', companion?: string,
   printing?: (name: string, asCommander: boolean) => { set: string; number?: string } | null | undefined): string {
   const main = cards.filter((c) => (c.board ?? 'main') === 'main');
-  const maybe = cards.filter((c) => c.board === 'maybe');
-  const side = cards.filter((c) => c.board === 'side');
   const at = (name: string, cmdr = false) => {
     const p = style !== 'plain' ? printing?.(name, cmdr) : null;
     return p?.set ? `${name} (${p.set.toUpperCase()})${p.number ? ' ' + p.number : ''}` : name;
@@ -188,8 +200,6 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
       ...(companion ? [`1 ${at(companion)} [Companion]`] : []),
       // Archidekt reads "[Ramp,Draw]" as categories, the first being the card's main one.
       ...main.map((c) => (c.tags?.length ? `${line(c)} [${c.tags.map((t) => t.replace(/[[\],{}]/g, '')).join(',')}]` : line(c))),
-      ...side.map((c) => `${line(c)} [Sideboard{noDeck}{noPrice}]`),
-      ...maybe.map((c) => `${line(c)} [Maybeboard{noDeck}{noPrice}]`),
     ].join('\n');
   }
   if (style === 'moxfield') {
@@ -200,15 +210,8 @@ export function exportText(commanders: string[], cards: { name: string; qty: num
       'COMMANDER:',
       ...commanders.map((n) => `1 ${at(n, true)}`),
       ...(companion ? ['', 'COMPANION:', `1 ${at(companion)}`] : []),
-      ...(side.length ? ['', 'SIDEBOARD:', ...side.map(line)] : []),
-      ...(maybe.length ? ['', 'MAYBEBOARD:', ...maybe.map(line)] : []),
     ].join('\n');
   }
-  return [
-    'Commander', ...commanders.map((n) => `1 ${n}`),
-    ...(companion ? ['', 'Companion', `1 ${companion}`] : []),
-    '', 'Deck', ...main.map(line),
-    ...(side.length ? ['', 'Sideboard', ...side.map(line)] : []),
-    ...(maybe.length ? ['', 'Maybeboard', ...maybe.map(line)] : []),
-  ].join('\n');
+  // A companion sits outside the 100 and can't be marked without a heading, so it's left out here.
+  return [...commanders.map((n) => `1 ${n}`), '', ...main.map(line)].join('\n');
 }

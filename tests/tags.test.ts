@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { groupCards } from '../src/ui/DeckView';
-import { exportText, importedCards, lineTags, parseText } from '../src/engine/importExport';
+import { boardText, exportText, importedCards, lineTags, parseText } from '../src/engine/importExport';
 import { deckTags } from '../src/ui/Tags';
 import { card } from './fixtures';
 import type { DeckCard } from '../src/data/types';
@@ -36,15 +36,25 @@ describe('Your own tags and categories', () => {
   it('still reads a lone MTGO sideboard card as the commander', () => {
     expect(parseText('1 Sol Ring\n\nSideboard\n1 Atraxa').commanders).toEqual(['Atraxa']);
   });
-  it('exports sideboard sections and Archidekt categories', () => {
+  it('exports only the deck: no Sideboard or Maybe cards, no headings in plain text', () => {
     const cards = [dc('Sol Ring', ['Ramp']), dc('Grizzly Bears', undefined, 'side'), dc('Forest', undefined, 'maybe')];
     const arch = exportText(['Atraxa'], cards, 'archidekt');
     expect(arch).toContain('1 Sol Ring [Ramp]');
-    expect(arch).toContain('1 Grizzly Bears [Sideboard{noDeck}{noPrice}]');
     const mox = exportText(['Atraxa'], cards, 'moxfield');
-    expect(mox).toContain('SIDEBOARD:\n1 Grizzly Bears');
     expect(mox).not.toContain('#Ramp');
-    expect(exportText(['Atraxa'], cards, 'plain')).toContain('Sideboard\n1 Grizzly Bears');
+    const plain = exportText(['Atraxa'], cards, 'plain', 'Lurrus');
+    expect(plain).toBe('1 Atraxa\n\n1 Sol Ring');
+    for (const t of [arch, mox, plain]) expect(t).not.toMatch(/Grizzly|Forest|board/i);
+    expect(boardText(cards, 'maybe')).toBe('1 Forest');
+    expect(boardText(cards, 'side')).toBe('1 Grizzly Bears');
+  });
+  it('reads its own plain copy back, partners included, and leaves other lists alone', () => {
+    const cards = ['A', 'B', 'C'].map((n) => dc(n));
+    const p = parseText(exportText(['Tymna', 'Thrasios'], cards, 'plain'));
+    expect(p.commanders).toEqual(['Tymna', 'Thrasios']);
+    expect(p.cards.map((c) => c.name)).toEqual(['A', 'B', 'C']);
+    expect(parseText('1 A\n1 B\n1 C\n\n1 D\n1 E\n1 F').commanders).toEqual([]);
+    expect(parseText('1 A\n\n1 B\n1 C\n1 D\n\n1 E').commanders).toEqual([]);
   });
   it('suggests the deck\'s tags, most used first', () => {
     expect(deckTags({ cards: [dc('A', ['Draw']), dc('B', ['Ramp']), dc('C', ['Ramp'])] })).toEqual(['Ramp', 'Draw']);
