@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { noteReads } from '../src/engine/gameNote';
 import { bodyQuery, goalFeaturesOn } from '../src/engine/goalBodies';
-import { gameLean, gameLeans, wantsOf } from '../src/engine/games';
+import { deckNotes, gameLean, gameLeans, wantsOf } from '../src/engine/games';
 import { card, deck } from './fixtures';
 
 const read = (t: string) => noteReads(t).map((r) => (r.up ? '+' : '-') + r.f).join(' ');
@@ -44,13 +44,12 @@ describe('After-game notes', () => {
     expect(bodyQuery('body:gives-double-strike')).toContain('o:"double strike"');
   });
 
-  it('steers suggestions in full until turned off, and the note alone steers nothing', () => {
+  it('is only a note: it steers nothing, and Find Cards knows what it asks for', () => {
     const g = { at: 1, dead: [], good: [], note: 'needs haste enablers, less ramp' };
-    const fervor = card('Gn Fervor', { oracle: 'Creatures you control have haste.' });
-    expect(gameLeans(g).map((l) => [l.key, l.label])).toEqual([['want:body:gives-haste', 'Haste Enablers'], ['less:role:ramp', 'Ramp']]);
-    expect(gameLean(fervor, deck({ games: [g] }))).toMatchObject({ value: 1, asked: 'Haste Enablers' });
-    expect(gameLean(fervor, deck({ games: [{ ...g, off: ['want:body:gives-haste'] }] })).value).toBe(0);
+    const d = deck({ games: [g, { at: 2, dead: [], good: [] }, { ...g, at: 3, note: 'fun night' }] });
+    expect(gameLeans(g)).toEqual([]);
+    expect(gameLean(card('Gn Fervor', { oracle: 'Creatures you control have haste.' }), d).value).toBe(0);
     expect(wantsOf(g)).toEqual(['body:gives-haste']);
-    expect(gameLean(fervor, deck({ games: [{ ...g, note: 'fun night' }] })).value).toBe(0);
+    expect(deckNotes(d).map((x) => x.note)).toEqual(['fun night', 'needs haste enablers, less ramp']);
   });
 });

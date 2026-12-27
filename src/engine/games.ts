@@ -3,9 +3,7 @@ import type { Card, Deck, DeadWhy, PlayedGame } from '../data/types';
 import { cached } from '../data/cards';
 import { definingThemes, themeLabel, themesOf } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
-import { goalFeaturesOn } from './goalBodies';
 import { noteReads } from './gameNote';
-import { chipLabel } from './score';
 
 /**
  * "How did it play?" (Matt 2026-12-25): after a game you mark the cards that felt dead or carried. The marks live on
@@ -33,10 +31,6 @@ export function gameLeans(g: PlayedGame, lookup: Lookup = cached): Lean[] {
     const t = d.why === 'help' && c ? definingThemes(c, 3).find((k) => hasBalance(k) && sidesOf(c, k).includes('payoff') && !sidesOf(c, k).includes('enabler')) : undefined;
     if (t) add({ key: 'side:' + t, up: true, label: `${themeLabel(t)} enablers`, from: d.name });
   }
-  for (const { f, up } of noteReads(g.note)) {
-    if (f.startsWith('slow:')) add({ key: f, up, label: `Cards at ${f.slice(5)}+ mana`, from: '' });
-    else add({ key: (up ? 'want:' : 'less:') + f, up, label: chipLabel(f), from: '' });
-  }
   const slow = g.dead.map((d) => (d.why === 'slow' ? lookup(d.name) : undefined)).filter((c): c is Card => !!c && !c.isLand && c.mv >= tuning.games.slowFrom);
   if (slow.length) {
     const low = slow.reduce((a, b) => (b.mv < a.mv ? b : a));
@@ -45,8 +39,10 @@ export function gameLeans(g: PlayedGame, lookup: Lookup = cached): Lean[] {
   return [...out.values()];
 }
 
-/** The mechanics a game's note asked for, without the ones you turned off. */
-export const wantsOf = (g: PlayedGame | undefined): string[] => (g ? noteReads(g.note).filter((r) => r.up && !g.off?.includes('want:' + r.f)).map((r) => r.f) : []);
+/** What a game's note asks for. A note is only a note (Matt 2026-12-27): it steers nothing, and this is read only for Find Cards. */
+export const wantsOf = (g: PlayedGame | undefined): string[] => noteReads(g?.note).filter((r) => r.up).map((r) => r.f);
+/** Games with a note, newest first. */
+export const deckNotes = (deck: Pick<Deck, 'games'>): PlayedGame[] => (deck.games || []).filter((g) => g.note).reverse();
 
 const leansCache = new WeakMap<PlayedGame[], Lean[]>();
 /** Every lean from the latest games, once per game it came up in, without the ones you turned off. */
@@ -66,12 +62,11 @@ function fits(card: Card, key: string): boolean {
   const [kind, v] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
   if (kind === 'theme') return themesOf(card).includes(v);
   if (kind === 'side') return sidesOf(card, v).includes('enabler');
-  if (kind === 'want' || kind === 'less') return goalFeaturesOn(card, [v]).includes(v);
   return card.mv >= +v;
 }
 
-/** How your games lean on this card, -1 to 1, with the card, or the thing you asked for, behind the strongest push up. */
-export function gameLean(card: Card, deck: Deck, lookup: Lookup = cached): { value: number; from?: string; asked?: string } {
+/** How your games lean on this card, -1 to 1, with the card behind the strongest push up. */
+export function gameLean(card: Card, deck: Deck, lookup: Lookup = cached): { value: number; from?: string } {
   if (card.isLand) return { value: 0 };
   const G = tuning.games;
   const counts = new Map<string, { n: number; l: Lean }>();
@@ -80,15 +75,13 @@ export function gameLean(card: Card, deck: Deck, lookup: Lookup = cached): { val
     const c = counts.get(l.key);
     if (c) c.n++; else counts.set(l.key, { n: 1, l });
   }
-  let up = 0, down = 0, best: Lean | undefined;
+  let up = 0, down = 0, from: string | undefined;
   for (const { n, l } of counts.values()) {
-    const push = n * (/^(?:want|less):/.test(l.key) ? G.askStep : G.step);
-    if (l.up) { if (push > up) { up = push; best = l; } }
-    else down += push;
+    if (l.up) { if (n * G.step > up) { up = n * G.step; from = l.from; } }
+    else down += n * G.step;
   }
   const value = Math.min(1, up) - Math.min(1, down);
-  if (value <= 0 || !best) return { value };
-  return best.key.startsWith('want:') ? { value, asked: best.label } : { value, from: best.from };
+  return { value, from: value > 0 ? from : undefined };
 }
 
 export const deadCount = (deck: Pick<Deck, 'games'>, name: string) => (deck.games || []).reduce((n, g) => n + (g.dead.some((d) => d.name === name) ? 1 : 0), 0);
