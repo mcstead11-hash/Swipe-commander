@@ -6,7 +6,7 @@ import { upgradePairs } from '../src/engine/upgrade';
 import { planFinish, applyAdds } from '../src/engine/finish';
 import { planPackage } from '../src/engine/packages';
 import { breaksConcept, conceptFilters } from '../src/engine/concept';
-import { parseMoney, priceInfo, priceLabel, setCurrency, budgetWarning, overBudget, maxCardPrice, priceTone, budgetPace } from '../src/engine/budget';
+import { parseMoney, priceInfo, priceLabel, setCurrency, budgetWarning, overBudget, maxCardPrice, priceTone, priceTag, budgetPace } from '../src/engine/budget';
 import { tuning } from '../src/config/tuning';
 import type { Card } from '../src/data/types';
 import type { Candidate } from '../src/sources/types';
@@ -202,6 +202,24 @@ describe('budget caps in the feed', () => {
     expect(priceTone(card('Ten', { priceUsd: 10 }), dk, st)).toBe('pricey');
     expect(priceTone(card('Two', { priceUsd: 2 }), dk, st)).toBeNull();
     expect(priceTone(card('Ten', { priceUsd: 10 }), d(), st)).toBeNull(); // no deck cap
+  });
+
+  it('lands: once spells are full, what is left is split over the nonbasics still to come', () => {
+    // 62 spells in, no lands yet, $45 left of $80: 38 lands to go, about 17 of them nonbasic, so about $2.65 each.
+    const filler = { name: 'Cheap Spell', qty: 60, board: 'main' as const, addedBy: 'swipe' as const };
+    const dk = d({ budgetDeck: 80, cards: [filler, { name: 'Two Spell', qty: 1, board: 'main', addedBy: 'swipe' }] }); // $35 spent
+    const st = deckStats(dk);
+    expect(st.size).toBe(62);
+    const L = { typeLine: 'Land', isLand: true };
+    const [cheapLand, dearLand] = [card('Cheap Land', { ...L, priceUsd: 0.5 }), card('Dear Land', { ...L, priceUsd: 11 })];
+    expect(priceTone(dearLand, dk, st)).toBe('pricey');
+    expect(priceTone(cheapLand, dk, st)).toBeNull();
+    expect(priceTag(cheapLand, dk, st)).toEqual({ text: '$0.50', pricey: false });
+    expect(priceTag(dearLand, d(), st)).toBeUndefined(); // no budget, no tag
+    expect(excluded(dearLand, dk, st, ['G'])).toBeNull(); // leaned away from, not hidden: it's inside the caps
+    const ctx = { deck: dk, stats: st, baseline, settings };
+    const gap = (c: typeof ctx) => scoreCard(cheapLand, undefined, c).score - scoreCard(dearLand, undefined, c).score;
+    expect(gap(ctx) - gap({ ...ctx, deck: d({ cards: dk.cards }) })).toBeGreaterThan(0.9);
   });
 
   it('search warns only for your actual caps, not the feed ceiling', () => {

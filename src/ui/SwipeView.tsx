@@ -1,4 +1,4 @@
-import { hasBudget, priceLabel, priceTone } from '../engine/budget';
+import { priceTag } from '../engine/budget';
 import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
 import { Loader } from './Loader';
@@ -100,7 +100,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
   const pillFlags = merged ? flags.filter((f) => f !== 'Two-card combo') : flags;
   const combo = merged ? '⚠ ' + comboText : comboText;
   // Budget decks only: the price, quietly, on the card's corner.
-  const price = cur && deck && stats && hasBudget(deck) ? { text: priceLabel(cur.card), pricey: priceTone(cur.card, deck, stats) === 'pricey' } : undefined;
+  const price = cur && deck && stats ? priceTag(cur.card, deck, stats) : undefined;
   return (
     <div className="swipe-view">
       {/* The main feed's spice sits in the app's top bar (App.tsx). */}

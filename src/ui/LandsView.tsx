@@ -4,6 +4,8 @@ import { landTarget, suggestedLands, fmt } from '../engine/stats';
 import { LandTarget } from './LandTarget';
 import { ManaSymbol } from './Mana';
 import { useStats, useFeed } from './hooks';
+import { BudgetTracker } from './Budget';
+import { priceTag } from '../engine/budget';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { FinishOffer } from './FinishOffer';
@@ -72,6 +74,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
         <SwipeStack
           card={cur?.card}
           upcoming={ranked.filter((r) => r !== cur).slice(0, 3).map((r) => r.card)}
+          price={cur && priceTag(cur.card, deck, stats)}
           onTap={() => setDetails(true)}
           onSwipe={(dir) => { if (cur) { swipe(cur.card.name, dir); onHideNote?.(); } }}
           onUndo={undo}
@@ -117,6 +120,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
               </button>
             )}
           </div>
+          <BudgetTracker deck={deck} stats={stats} />
         </Sheet>
       )}
       {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
