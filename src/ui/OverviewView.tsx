@@ -1,4 +1,4 @@
-import { isPauper, exportPrinting } from '../engine/pauper';
+import { isPauper } from '../engine/pauper';
 import { SpiceSteps } from './Spice';
 import { MoneyInput } from './MoneyInput';
 import { LandTarget } from './LandTarget';
@@ -11,7 +11,8 @@ import { tuning } from '../config/tuning';
 import { spiceLevel } from '../engine/score';
 import { useStore } from '../state/store';
 import { deckNotes, bracketStatus, suggestedLands } from '../engine/stats';
-import { exportText, SITE_INFO } from '../engine/importExport';
+import { SITE_INFO } from '../engine/importExport';
+import { useCopyDeck } from './CopyExport';
 import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { VisionSummary } from './Direction';
@@ -86,7 +87,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
   const { baseline, combos, updateDeck, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
   const site = settings.deckSite ?? 'moxfield';
-  const [copied, setCopied] = useState('');
+  const { copy, copied, hasMaybe, hasSide } = useCopyDeck();
   const [finishing, setFinishing] = useState(false);
   const [why, setWhy] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -96,12 +97,7 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
   const status = bracketStatus(deck, stats, combos.included);
   const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
 
-  const doExport = async (style: 'site' | 'plain') => {
-    const text = exportText(deck.commanders, deck.cards, style === 'site' ? site : 'plain', deck.companion, exportPrinting(deck));
-    try { await navigator.clipboard.writeText(text); setCopied(style); } catch { setCopied(''); window.prompt('Copy your list', text); }
-    if (style === 'site') window.open(SITE_INFO[site].open, '_blank');
-    setTimeout(() => setCopied(''), 2500);
-  };
+  const openSite = async () => { await copy('site'); window.open(SITE_INFO[site].open, '_blank'); };
 
   return (
     <div className="pad">
@@ -174,8 +170,10 @@ export function OverviewView({ onEditVision, onOpenStats, onReveal, onCut }: { o
       <h5>Share & Export</h5>
       <div className="row wrap">
         <button className="btn" onClick={() => setSharing(true)}>🔗 Share Deck</button>
-        <button className="btn ghost" onClick={() => doExport('site')}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
-        <button className="btn ghost" onClick={() => doExport('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
+        <button className="btn ghost" onClick={openSite}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
+        <button className="btn ghost" onClick={() => copy('plain')}>{copied === 'plain' ? 'Copied' : 'Copy as Text'}</button>
+        {hasMaybe && <button className="btn ghost" onClick={() => copy('maybe')}>{copied === 'maybe' ? 'Copied' : 'Copy Maybe Pile'}</button>}
+        {hasSide && <button className="btn ghost" onClick={() => copy('side')}>{copied === 'side' ? 'Copied' : 'Copy Sideboard'}</button>}
       </div>
       <p className="muted small">Share makes a link and an image. Open copies the list and opens {SITE_INFO[site].label}.</p>
       {sharing && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSharing(false)} /></Lazy>}

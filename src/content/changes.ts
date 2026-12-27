@@ -7,6 +7,13 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-27', date: 'December 27, 2026', title: 'Cleaner Deck Copies',
+    items: [
+      'Copying a deck now copies only the deck. Your Maybe pile and Sideboard stay out, with their own copy buttons on Overview.',
+      'Copy as Text is on the Deck tab too, with no heading lines, so other sites don\'t read them as cards.',
+    ],
+  },
+  {
     id: '2026-12-26', date: 'December 26, 2026', title: 'A Smarter Goal Box',
     items: [
       'Bigger cards on the Lands tab too. Your land count and basics now sit in one bar: tap it to change them or auto-fill.',
