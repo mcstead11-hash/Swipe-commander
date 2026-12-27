@@ -2169,8 +2169,7 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .gp-mark { position: absolute; right: 5px; bottom: 5px; width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #160b07; background: var(--yes); }
 .gp-tile.dead .gp-mark { background: var(--no); }
 .gp-foot { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 2; display: flex; gap: 8px; margin: 12px -16px calc(-20px - env(safe-area-inset-bottom)); padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--hairline); }
-.gp-foot .btn { flex: 1; }
-.gp-foot .btn.ghost { flex: 0 0 auto; }
+.gp-foot .btn { flex: 1 1 0; } /* Save and See Swaps the same size: swapping is never pushed (Matt 2026-12-27) */
 .gp-out { display: flex; align-items: center; gap: 11px; margin: 0 40px 8px 0; }
 .gp-out .gp-art { width: 66px; filter: saturate(.45); }
 .gp-out > span:last-child, .gp-who { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }

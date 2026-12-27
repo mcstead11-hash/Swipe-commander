@@ -8,6 +8,7 @@ import { replaceLine, replacements } from '../engine/replace';
 import { peerIndex } from '../engine/quality';
 import { longPress, useStats } from './hooks';
 import { CardDetails, Sheet } from './Sheets';
+import { groupOf } from './DeckView';
 import { SwipeStack, swipeVia, KeyHint } from './SwipeStack';
 import { CardArt } from './CardArt';
 import { Icon } from './Icons';
@@ -19,9 +20,16 @@ type Marks = Record<string, Mark>;
 const drafts = new Map<string, Marks>();
 
 const WHYS: [DeadWhy, string][] = [['slow', 'Too Slow'], ['help', 'Needed Help'], ['weak', 'Too Weak']];
-const GROUPS: [string, (c: Card) => boolean][] = [
-  ['Lands', (c) => c.isLand], ['Creatures', (c) => /Creature/.test(c.typeLine.split(' // ')[0])], ['Other Spells', () => true],
-];
+/** One group per card type, in the Deck tab's order, A to Z inside each (Matt 2026-12-27). */
+export function byType(cards: Card[]): [string, Card[]][] {
+  const groups = new Map<string, { order: number; cards: Card[] }>();
+  for (const c of cards) {
+    const { key, order } = groupOf(c, 'type');
+    if (!groups.has(key)) groups.set(key, { order, cards: [] });
+    groups.get(key)!.cards.push(c);
+  }
+  return [...groups].sort((a, b) => a[1].order - b[1].order).map(([k, g]) => [k, g.cards.sort((a, b) => a.name.localeCompare(b.name))]);
+}
 
 /**
  * "How did it play?" (Matt 2026-12-25): tap the cards that felt dead or carried, swipe in replacements for the dead
@@ -80,18 +88,13 @@ function PickCards({ deck, marks, onMarks, onSave }: { deck: Deck; marks: Marks;
   const [brush, setBrush] = useState<Mark>('dead');
   const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<string>();
-  const groups = useMemo(() => {
-    const out: Record<string, Card[]> = { Creatures: [], 'Other Spells': [], Lands: [] };
-    for (const c of markable(deck)) out[GROUPS.find(([, is]) => is(c))![0]].push(c);
-    for (const l of Object.values(out)) l.sort((a, b) => b.mv - a.mv || a.name.localeCompare(b.name));
-    return out;
-  }, [deck]);
-  const inDeck = new Set(Object.values(groups).flat().map((c) => c.name));
+  const groups = useMemo(() => byType(markable(deck)), [deck]);
+  const inDeck = new Set(groups.flatMap(([, cards]) => cards.map((c) => c.name)));
   const count = (m: Mark) => Object.keys(marks).filter((n) => marks[n] === m && inDeck.has(n)).length;
   const dead = count('dead'), good = count('good');
   const tap = (n: string) => { const { [n]: was, ...rest } = marks; onMarks(was === brush ? rest : { ...rest, [n]: brush }); };
   const q = fold(filter);
-  const shownGroups = Object.entries(groups).map(([k, cards]) => [k, q ? cards.filter((c) => fold(c.name).includes(q)) : cards] as const).filter(([, c]) => c.length);
+  const shownGroups = groups.map(([k, cards]) => [k, q ? cards.filter((c) => fold(c.name).includes(q)) : cards] as const).filter(([, c]) => c.length);
   const openCard = open ? cached(open) : undefined;
   return (
     <>
@@ -132,8 +135,8 @@ function PickCards({ deck, marks, onMarks, onSave }: { deck: Deck; marks: Marks;
         {!shownGroups.length && <p className="muted small">No cards match.</p>}
       </div>
       <div className="gp-foot">
-        {dead > 0 && <button className="btn ghost" onClick={() => onSave(false)}>Just Save</button>}
-        <button className="btn" disabled={!dead && !good} onClick={() => onSave(true)}>{dead ? `See Swaps for ${dead}` : 'Save'}</button>
+        <button className="btn" disabled={!dead && !good} onClick={() => onSave(false)}>Save</button>
+        {dead > 0 && <button className="btn" onClick={() => onSave(true)}>See Swaps for {dead}</button>}
       </div>
       {openCard && <Sheet onClose={() => setOpen(undefined)}><CardDetails card={openCard} /></Sheet>}
     </>
