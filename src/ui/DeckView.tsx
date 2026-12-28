@@ -1,3 +1,4 @@
+import { FinishButton } from './FinishButton';
 import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
 import { isPauper, legalInPauper } from '../engine/pauper';
@@ -241,7 +242,7 @@ function Menu({ label, icon, open, setOpen, align = 'right', children, primary }
 function MenuItem({ icon, title, sub, onClick }: { icon: string; title: string; sub?: string; onClick: () => void }) {
   return (
     <button className="menu-item" role="menuitem" data-close onClick={onClick}>
-      <span className="menu-icon" aria-hidden>{icon}</span>
+      <span className="menu-icon" aria-hidden><Icon name={icon} size={20} /></span>
       <span><b>{title}</b>{sub && <span className="muted small">{sub}</span>}</span>
     </button>
   );
@@ -391,11 +392,11 @@ export function DeckView() {
       {companionWarning}
       {pauperWarning}
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
-        <button className="finish-banner" onClick={() => setSheet('finish')}>✨ Finish My Deck</button>
+        <FinishButton open={100 - stats.size} onClick={() => setSheet('finish')} />
       )}
 
       {!picks && stats.size >= 100 && (
-        <button className="finish-banner" onClick={() => setSheet('games')}>🎲 How Did It Play?</button>
+        <button className="finish-banner" onClick={() => setSheet('games')}><Icon name="dice" size={16} /> How Did It Play?</button>
       )}
       {!picks && <DeckNotesRow key={deck.id} deck={deck} onFind={setFinding} />}
 
@@ -406,10 +407,10 @@ export function DeckView() {
           {filter && <button className="link" aria-label="Clear filter" onClick={() => setFilter('')}><Icon name="close" size={14} /></button>}
         </label>
         {!picks && <Menu label="Add" icon="plus" primary open={menu === 'add'} setOpen={(v) => setMenu(v ? 'add' : null)}>
-          <MenuItem icon="🎯" title="Find What I'm Looking For" sub="Search a card, get more like it" onClick={() => setSheet('find')} />
-          <MenuItem icon="＋" title="Search a Card" sub="By name or Scryfall search" onClick={() => setSheet('search')} />
-          <MenuItem icon="📦" title="Add a Package or List" sub="Cards you've saved together" onClick={() => setSheet('packages')} />
-          <MenuItem icon="✨" title="Finish My Deck" sub="Fill the open slots to 100" onClick={() => setSheet('finish')} />
+          <MenuItem icon="target" title="Find What I'm Looking For" sub="Search a card, get more like it" onClick={() => setSheet('find')} />
+          <MenuItem icon="plus" title="Search a Card" sub="By name or Scryfall search" onClick={() => setSheet('search')} />
+          <MenuItem icon="box" title="Add a Package or List" sub="Cards you've saved together" onClick={() => setSheet('packages')} />
+          <MenuItem icon="spark" title="Finish My Deck" sub="Fill the open slots to 100" onClick={() => setSheet('finish')} />
         </Menu>}
         <Menu label="View Options" icon="view" open={menu === 'view'} setOpen={(v) => setMenu(v ? 'view' : null)}>
           <Choice label="View" value={prefs.layout} options={[['list', 'List'], ['grid', 'Grid'], ['stacks', 'Stacks']]} onChange={(layout) => setPrefs({ layout })} />
@@ -417,12 +418,12 @@ export function DeckView() {
           <Choice label="Sort By" value={prefs.sort} options={[['mv', 'Mana Value'], ['name', 'Name']]} onChange={(sort) => setPrefs({ sort })} />
         </Menu>
         {picks ? <button className="tool-btn primary select-done" onClick={() => setPicks(null)}>Done</button> : <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
-          <MenuItem icon="☑" title="Select Cards" sub="Tag, move or remove several" onClick={() => { setHover(null); setPicks(new Set()); }} />
-          <MenuItem icon="🔗" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
-          <MenuItem icon="📋" title={`Copy for ${siteLabel}`} sub="Marks your commander for its import" onClick={() => copy()} />
-          <MenuItem icon="📄" title="Copy for Cockatrice / Text" sub="Plain list, no headings" onClick={() => copy('plain')} />
-          <MenuItem icon="🃏" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
-          {canLogGames(deck, stats.size) && <MenuItem icon="🎲" title="How Did It Play?" sub="Swap the cards that let you down" onClick={() => setSheet('games')} />}
+          <MenuItem icon="check" title="Select Cards" sub="Tag, move or remove several" onClick={() => { setHover(null); setPicks(new Set()); }} />
+          <MenuItem icon="share" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
+          <MenuItem icon="clipboard" title={`Copy for ${siteLabel}`} sub="Marks your commander for its import" onClick={() => copy()} />
+          <MenuItem icon="doc" title="Copy for Cockatrice / Text" sub="Plain list, no headings" onClick={() => copy('plain')} />
+          <MenuItem icon="card" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
+          {canLogGames(deck, stats.size) && <MenuItem icon="dice" title="How Did It Play?" sub="Swap the cards that let you down" onClick={() => setSheet('games')} />}
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>}
       </div>

@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { priceTag } from '../engine/budget';
 import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
@@ -169,13 +170,13 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
           have={new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)])} />
       )}
       {details && cur && (
-        <Sheet onClose={() => setDetails(false)}>
+        <Sheet side onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={cur} flags={flags} actions={
             <>
               <div className="details-swipe">
                 <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('left'); }}>✕ Skip</button>
                 <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('right'); }}>✓ Add</button>
-                <button className="btn" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}>🎯 Add + More Like This</button>
+                <button className="btn with-icon" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}><Icon name="target" size={18} /> Add + More Like This</button>
               </div>
               <button className="btn ghost back-to-swipe" onClick={() => setDetails(false)}>Back to Swiping</button>
             </>

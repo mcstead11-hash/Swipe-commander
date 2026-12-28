@@ -2391,6 +2391,55 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .bracket-pill { position: relative; }
 .notes-more { align-self: flex-start; }
 
+/* ---------- Approved design ideas (Matt 2026-12-28) ---------- */
+.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.with-icon .icon, .menu-icon .icon { flex: none; }
+.menu-icon { display: inline-grid; place-items: center; color: var(--accent); }
+b.with-icon .icon { color: var(--accent); }
+.finish-banner:has(.icon) { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 36px; }
+
+/* Finish My Deck: a full button on Deck and Overview */
+.finish-go { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 420px; margin: 12px auto; padding: 11px 16px; text-align: left; font-size: 16px; }
+.finish-go small { display: block; font-size: 12px; font-weight: 500; font-family: var(--font); }
+
+/* "Heavy" and "above your bracket" get their own gold; blue stays the Maybe color. */
+:root { --heavy: #f2cf5b; }
+.bar-fill.over { background: var(--heavy); }
+.level.heavy { background: color-mix(in srgb, var(--heavy) 15%, transparent); color: var(--heavy); }
+.bracket-status.over { border-color: var(--heavy); }
+
+.cmdr-cost { display: flex; margin-top: 4px; }
+
+/* Card rounds on phones: a 2 by 2 grid. Three cards, and your own card in the fourth place. */
+@media (max-width: 699px) and (orientation: portrait) {
+  .direction-screen.trio { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr 1fr; gap: 0 10px; height: 100%; padding-inline: 12px; }
+  .trio > :is(.subhead, .direction-q, .direction-hint) { grid-column: 1 / -1; }
+  .trio > .subhead { padding-inline: 0; }
+  .trio > .direction-hint { margin: 0 0 8px; }
+  .trio > .direction-row { display: contents; }
+  .trio .direction-card { width: 100%; justify-content: flex-start; gap: 5px; min-width: 0; }
+  .trio .direction-hit { width: min(100%, calc((100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 2 * .716)); }
+  .trio .direction-name { height: auto; -webkit-line-clamp: 1; line-clamp: 1; }
+  .trio .card-themes { height: 1.3em; -webkit-line-clamp: 1; line-clamp: 1; margin: 0; }
+  .trio .direction-card .perfect-btn { width: auto; min-height: 32px; padding: 6px 14px; }
+  .trio > .direction-foot { position: relative; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); max-width: none; }
+  .trio > .direction-foot > .input { min-height: 96px; padding-inline: 8px; border: 1.5px dashed var(--line); text-align: center; background: transparent; }
+  .trio > .direction-foot > .list { /* upward, clear of the keyboard */ position: absolute; z-index: 5; bottom: calc(100% + 2px); left: 0; right: 0; margin: 0; max-height: 264px; overflow-y: auto; background: var(--panel); box-shadow: var(--shadow-2); }
+  .trio > .direction-foot > .row { flex-direction: column; align-items: stretch; margin-top: auto; }
+  .trio > .direction-foot > .row > .btn { flex: none; }
+}
+
+/* Computers: details open beside the card, and the tabs sit together under it. */
+@media (min-width: 700px) {
+  .tabbar { justify-content: center; }
+  .tabbar button { flex: 0 1 132px; }
+}
+@media (min-width: 1240px) {
+  .sheet-backdrop.beside { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; align-items: center; justify-content: flex-start; animation: none; }
+  .beside > .sheet { margin: 0 0 0 calc(50% + 300px); width: min(440px, calc(50% - 324px)); max-height: calc(100vh - 150px); border-radius: 18px; border: 1px solid var(--hairline); box-shadow: var(--shadow-2); animation: enter .18s var(--ease); }
+  .beside .sheet-handle { display: none; }
+}
+
 /* ---------- Add a Card ---------- */
 /* Full height from the start, so the box stays put above the phone keyboard while results come and go. */
 .sheet.tall { height: 88vh; }

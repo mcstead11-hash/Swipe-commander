@@ -60,7 +60,7 @@ function Boxes({ list, on, onChange, symbols }: { list: [string, string][]; on: 
  * search, together with whatever is in the search box above it; Games and Formats are left out because Free Swipe always searches
  * Commander-legal paper cards.
  */
-export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose }: {
+export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose, closeLabel = 'Back to Swiping' }: {
   /** What's typed in the search box above the form. */
   box: string;
   form: AdvancedForm;
@@ -68,7 +68,7 @@ export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose 
   onSearch: () => void;
   onClear: () => void;
   /** Back to the cards; left out when there's no search to go back to. */
-  onClose?: () => void;
+  onClose?: () => void; closeLabel?: string;
 }) {
   const f = form;
   const set = <K extends keyof AdvancedForm>(k: K, v: AdvancedForm[K]) => setForm({ ...f, [k]: v });
@@ -89,7 +89,7 @@ export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose 
     <form className="sform" onSubmit={(e) => { e.preventDefault(); addType(); onSearch(); }}>
       <div className="sform-top">
         <h2>Advanced Search</h2>
-        {onClose && <button type="button" className="link muted" onClick={onClose}>Back to Swiping</button>}
+        {onClose && <button type="button" className="link muted" onClick={onClose}>{closeLabel}</button>}
       </div>
       <p className="muted small">Always Commander-legal paper cards.</p>
 

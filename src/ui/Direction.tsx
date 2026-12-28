@@ -388,14 +388,14 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }
 
   return (
-    <div className="direction-screen">
+    <div className={'direction-screen' + (options.length === 3 ? ' trio' : '')}>
       <div className="subhead">
         <span className="subhead-left">{home}{round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}</span>
         <span>Round {round + 1}{first && !moreRounds ? '' : ` of ${D.rounds}`}</span>
         <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
       </div>
       <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
-      <p className="muted small center">Tap to pick, hold to read.</p>
+      <p className="muted small center direction-hint">Tap to pick, hold to read.</p>
       {(
         <div className="direction-row">
           {options.map((c) => (
@@ -413,7 +413,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         </div>
       )}
       <div className="pad tight direction-foot">
-        <input className="input" placeholder="Add a card you have in mind…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" placeholder="Add your own card" value={q} onChange={(e) => setQ(e.target.value)} />
         {hits.length > 0 && (
           <ul className="list">
             {hits.slice(0, 6).map((h) => <li key={h} onClick={async () => { const c = await getCard(h); if (c) addOwn(c); }}>{h}</li>)}

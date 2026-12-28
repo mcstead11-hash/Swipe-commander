@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { useEffect, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { autocomplete, getCard, cached } from '../data/cards';
@@ -46,7 +47,7 @@ export function LookingForSheet({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <label className="toggle small" style={{ width: '100%' }}><input type="checkbox" checked={add} onChange={(e) => setAdd(e.target.checked)} />Also add it to the deck</label>
-            <button className="btn" onClick={async () => { await superLike(preview.name, add); onClose(); }}>🎯 This Is What I'm Looking For</button>
+            <button className="btn with-icon" onClick={async () => { await superLike(preview.name, add); onClose(); }}><Icon name="target" size={18} /> This Is What I'm Looking For</button>
             <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>
           </>
         } />

@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { useBack } from './back';
 import { useMemo, useState } from 'react';
 import { Loader } from './Loader';
@@ -88,7 +89,7 @@ function SwapView() {
       </div>
       {goal === 'custom' && <UpgradeGoalText />}
       {stats && stats.size < 100 && (
-        <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · ✨ Finish My Deck</button>
+        <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · <Icon name="spark" size={16} /> Finish My Deck</button>
       )}
       {stats && stats.size > 100 && (
         <button className="finish-banner over" onClick={() => setReview(true)}>{stats.size}/100 · ✂ Choose {stats.size - 100} Cut{stats.size - 100 > 1 ? 's' : ''}</button>
@@ -145,7 +146,7 @@ function SwapView() {
           onCut={(names) => { names.forEach((n) => removeCard(n)); setReview(false); }} onClose={() => setReview(false)} />
       )}
       {details && pair && (
-        <Sheet onClose={() => setDetails(false)}>
+        <Sheet side onClose={() => setDetails(false)}>
           <CardDetails card={pair.add.card} scored={pair.add} />
           <h5>Replacing</h5>
           {cutCard && <CardDetails card={cutCard} scored={cutName === pair.cut.card.name ? pair.cut : undefined} />}
@@ -162,7 +163,7 @@ function FocusControl({ goal, onChange }: { goal: string; onChange: (k: string) 
   return (
     <div className="spice">
       <button className={'spice-btn' + (open ? ' on' : '')} onClick={() => setOpen(!open)} aria-label={`Focus: ${tuning.upgradeGoals[goal].label}. Tap to change.`}>
-        <span aria-hidden>🎯</span><span>{tuning.upgradeGoals[goal].label}</span>
+        <Icon name="target" size={16} /><span>{tuning.upgradeGoals[goal].label}</span>
       </button>
       {open && (
         <>

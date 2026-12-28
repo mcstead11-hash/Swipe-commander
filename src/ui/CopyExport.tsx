@@ -29,7 +29,7 @@ export function CopyExport({ compact }: { compact?: boolean }) {
   if (!ready) return null;
   return (
     <div className={'row copy-export' + (compact ? ' compact' : '')}>
-      <button className="btn ghost wide" onClick={() => copy()}>{copied ? `✓ Copied, paste into ${label}` : `📋 Copy for ${label}`}</button>
+      <button className="btn ghost wide" onClick={() => copy()}>{copied ? `✓ Copied, paste into ${label}` : `Copy for ${label}`}</button>
     </div>
   );
 }

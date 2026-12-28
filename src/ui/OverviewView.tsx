@@ -1,6 +1,6 @@
+import { FinishButton } from './FinishButton';
 import { isPauper } from '../engine/pauper';
 import { BudgetTracker } from './Budget';
-import { money } from '../engine/budget';
 import { guidedOn } from '../engine/checks';
 import { useState } from 'react';
 import { tuning } from '../config/tuning';
@@ -8,7 +8,6 @@ import { useStore } from '../state/store';
 import { deckNotes, bracketStatus, suggestedLands } from '../engine/stats';
 import { SITE_INFO } from '../engine/importExport';
 import { useCopyDeck } from './CopyExport';
-import { cached } from '../data/cards';
 import { useStats } from './hooks';
 import { VisionSummary } from './Direction';
 import { ComboSheet } from './ComboSheet';
@@ -42,34 +41,23 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
   if (!deck || !stats) return null;
   const notes = guidedOn(settings) ? deckNotes(stats, baseline, identity) : [];
   const status = bracketStatus(deck, stats, combos.included);
-  const cmdrMv = deck.commanders.map((n) => cached(n)?.mv ?? 0);
 
   const openSite = async () => { await copy('site'); window.open(SITE_INFO[site].open, '_blank'); };
 
   return (
     <div className="pad">
-      <div className="overview-top">
-        <div><b>{stats.size}</b><span className="muted">/100 cards</span></div>
-        {deck.budgetDeck
-          ? <div><b className={stats.price > deck.budgetDeck ? 'over-budget' : undefined}>{money(Math.abs(deck.budgetDeck - stats.price), undefined, 0)}</b><span className="muted">{stats.price > deck.budgetDeck ? ' over budget' : ' left'}</span></div>
-          : <div><b>{money(stats.price, undefined, 0)}</b><span className="muted"> total</span></div>}
-        <div><b>{stats.avgMv.toFixed(2)}</b><span className="muted"> avg MV</span></div>
-        <div><b>{cmdrMv.join(' + ')}</b><span className="muted"> commander MV</span></div>
-      </div>
       <CommanderRow key={`cmdr-${deck.id}`} deck={deck} />
       <OffColorBox deck={deck} />
       <button className="hm-browse ds-row" onClick={onSettings}>
         <Icon name="view" size={18} /><span>Deck Settings<small className="muted">{settingsLine(deck, suggestedLands(stats))}</small></span><Icon name="chevron" size={16} />
       </button>
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
-        <button className="finish-banner" onClick={() => setFinishing(true)}>✨ Finish My Deck</button>
+        <FinishButton open={100 - stats.size} onClick={() => setFinishing(true)} />
       )}
       {onReveal && stats.size === 100 && (
-        <button className="finish-banner" onClick={onReveal}>✨ See Your Deck Reveal</button>
+        <button className="finish-banner" onClick={onReveal}><Icon name="spark" size={16} /> See Your Deck Reveal</button>
       )}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
-
-      <ForThisDeck deck={deck} stats={stats} onCut={onCut} />
 
       {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 
@@ -77,10 +65,13 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
 
       {notes.length > 0 && (
         <>
+          <h5>Worth a Look</h5>
           <ul className="notes">{(allNotes ? notes : notes.slice(0, NOTES)).map((n) => <li key={n}>{n}</li>)}</ul>
           {!allNotes && notes.length > NOTES && <button className="link small notes-more" onClick={() => setAllNotes(true)}>Show {notes.length - NOTES} More</button>}
         </>
       )}
+
+      <ForThisDeck deck={deck} stats={stats} onCut={onCut} />
 
       {isPauper(deck) ? (
         <>
@@ -91,7 +82,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
         <>
         <h5>Bracket</h5>
         <div className={'bracket-status ' + (status.within ? 'ok' : 'over')}>
-          {status.within ? `Within bracket ${deck.bracket}.` : `Above bracket ${deck.bracket}: ${status.problems.join('; ')}. Flags are off.`}
+          {status.within ? `Within your target of ${deck.bracket}.` : `Above your target of ${deck.bracket}: ${status.problems.join('; ')}. Bracket warnings are off.`}
           <button className="link small bwhy-toggle" onClick={() => setWhy(!why)} aria-expanded={why}>Why Bracket {taggedBracket(deck.bracket, bracketWhy(deck, stats, combos.included).cards, stats.size)}? {why ? '▴' : '▾'}</button>
         </div>
         {why && <div className="bwhy-inline"><BracketWhyBody deck={deck} stats={stats} /></div>}
@@ -115,7 +106,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
 
       <h5>Share & Export</h5>
       <div className="row wrap">
-        <button className="btn" onClick={() => setSharing(true)}>🔗 Share Deck</button>
+        <button className="btn with-icon" onClick={() => setSharing(true)}><Icon name="share" size={18} /> Share Deck</button>
         <button className="btn ghost" onClick={openSite}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
         <button className="btn ghost" onClick={() => copy('plain')}>{copied === 'plain' ? 'Copied' : 'Copy for Cockatrice / Text'}</button>
         {hasMaybe && <button className="btn ghost" onClick={() => copy('maybe')}>{copied === 'maybe' ? 'Copied' : 'Copy Maybe Pile'}</button>}

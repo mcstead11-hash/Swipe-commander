@@ -40,8 +40,10 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   // Random order stays on until another sort is picked, so coming back never deals the same cards (Matt 2026-12-26).
   const wasRandom = settings.freeLast?.order === 'random';
   const [run, setRun] = useState<Run | undefined>(start ? { q: start, colors: [], ...(wasRandom ? { order: 'random' } : {}) } : settings.freeLast && onList ? { ...settings.freeLast, list: undefined } : settings.freeLast);
-  // Opens on Advanced Search, like Scryfall's page (Matt 2026-12-16); a search swaps it for the cards.
-  const [adv, setAdv] = useState(!start);
+  // Opens on the search box and a few ideas (Matt 2026-12-28), or on the Advanced form if you used that last
+  // (Matt 2026-12-16 wanted it up front). A search swaps either for the cards.
+  const [adv, setAdv] = useState(!start && !!settings.freeForm);
+  const [ideas, setIdeas] = useState(!start && !settings.freeForm);
   const [advForm, setAdvForm] = useState<AdvancedForm>(() => ({ ...emptyAdvanced(), identity: colors.map((c) => c.toLowerCase()), ...(wasRandom ? { order: 'random' as const } : {}) }));
   /** Goes up when a search is run again, so random order reshuffles. */
   const [deal, setDeal] = useState(0);
@@ -72,7 +74,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   const [fresh, setFresh] = useState<string>();
   const [naming, setNaming] = useState(false);
   /** A tapped search saves to its own list for as long as that search is up, also made on the first save. */
-  const own: Run['list'] = fresh ? { name: fresh } : adv ? undefined : run?.list;
+  const own: Run['list'] = fresh ? { name: fresh } : adv || ideas ? undefined : run?.list;
   const ownList = own && (lists.find((l) => l.id === own.id) || lists.find((l) => l.name.toLowerCase() === own.name.toLowerCase()));
   const targetDeck = !own && target && !target.listId ? decks.find((d) => d.id === target.deckId) : undefined;
   /** The list right swipes go on: the picked one, else Saved (made on the first save). */
@@ -94,7 +96,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     void getCards(d.commanders).then((m) => {
       const id = [...new Set(d.commanders.flatMap((n) => [...m.values()].find((c) => c.name === n)?.identity || []))];
       const next = COLORS.filter((c) => id.includes(c));
-      if (next.length) { setColors(next); setAdvForm((f) => ({ ...f, identity: next.map((x) => x.toLowerCase()) })); if (run && !adv) go(text, next, { order: run.order, dir: run.dir }); }
+      if (next.length) { setColors(next); setAdvForm((f) => ({ ...f, identity: next.map((x) => x.toLowerCase()) })); if (run && !adv && !ideas) go(text, next, { order: run.order, dir: run.dir }); }
     });
   };
 
@@ -134,6 +136,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     const next: Run = { q: q.trim(), colors: c, ...sort };
     setText(next.q);
     setRun(next.q ? next : undefined);
+    setIdeas(!next.q && !adv);
     updateSettings({ freeLast: next.q ? next : undefined });
   };
   /** Random order carries over to the next search; other sorts are for one search. */
@@ -142,7 +145,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     const next = colors.includes(c) ? colors.filter((x) => x !== c) : COLORS.filter((x) => x === c || colors.includes(x));
     setColors(next);
     setAdvForm((f) => ({ ...f, identity: [...next.map((x) => x.toLowerCase()), ...(f.identity.includes('c') && !next.length ? ['c'] : [])] }));
-    if (run && !adv) go(text, next, { order: run.order, dir: run.dir, list: text.trim() === run.q ? run.list : undefined });
+    if (run && !adv && !ideas) go(text, next, { order: run.order, dir: run.dir, list: text.trim() === run.q ? run.list : undefined });
   };
 
   const cur = cards[i];
@@ -218,12 +221,14 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     if (!same) fromForm.current = undefined;
     setAdvForm((f) => ({ ...(same ? f : { ...emptyAdvanced(), ...keepRandom() }), identity: colors.length ? colors.map((c) => c.toLowerCase()) : same && f.identity.includes('c') ? ['c'] : [] }));
     setAdv(true);
+    setIdeas(false);
   };
   /** Runs the search box and the form together, from either Search button. */
   const advGo = () => {
     const r = boxAndForm(text, advForm);
     if (!r.q) return;
     fromForm.current = { box: text.trim(), q: r.q };
+    updateSettings({ freeForm: true });
     setAdv(false);
     setDeal((n) => n + 1);
     setColors(r.colors);
@@ -232,6 +237,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
 
   /** Tap one to swipe it right away, form or not. Right swipes go to its list, unless you're filling a deck. */
   const tryOne = (q: string) => {
+    updateSettings({ freeForm: false });
     fromForm.current = undefined;
     setAdv(false);
     setDeal((n) => n + 1);
@@ -281,12 +287,12 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
       </header>
       <main className="content">
         <div className="swipe-view">
-          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (adv) advGo(); else { setDeal((n) => n + 1); go(text, colors, keepRandom()); } }}>
+          <form className="free-search" onSubmit={(e) => { e.preventDefault(); if (adv) advGo(); else { updateSettings({ freeForm: false }); setDeal((n) => n + 1); go(text, colors, keepRandom()); } }}>
             <input className="input" placeholder="Blue mana rocks, or t:artifact otag:ramp" value={text} onChange={(e) => setText(e.target.value)}
               aria-label="What to swipe through" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
             <button className="btn" type="submit" aria-label="Search"><Icon name="search" size={20} /></button>
           </form>
-          {(adv || !run) && <p className="muted small free-hint">Plain words or Scryfall syntax both work.{hidden && <> <button className="link" onClick={() => updateSettings({ freeTryHidden: false })}>Show Ideas</button></>}</p>}
+          {(adv || ideas || !run) && <p className="muted small free-hint">Plain words or Scryfall syntax both work.{hidden && <> <button className="link" onClick={() => updateSettings({ freeTryHidden: false })}>Show Ideas</button></>}</p>}
           <div className="free-colors" role="group" aria-label="Color identity">
             {COLORS.map((c) => (
               <button key={c} className={'free-color' + (colors.includes(c) ? ' on' : '')} aria-pressed={colors.includes(c)} onClick={() => toggleColor(c)} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]}>
@@ -317,10 +323,11 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
               {examples}
               <AdvancedSearch box={text} form={advForm} setForm={setAdvForm} onSearch={advGo}
                 onClear={() => { setText(''); setColors([]); setAdvForm(emptyAdvanced()); }}
-                onClose={run ? () => { setText(run.q); setColors(run.colors); setAdv(false); } : undefined} />
+                onClose={run ? () => { setText(run.q); setColors(run.colors); setAdv(false); } : () => { updateSettings({ freeForm: false }); setAdv(false); setIdeas(true); }}
+                closeLabel={run ? undefined : 'Simple Search'} />
             </>
           ) : <>
-          {run && (
+          {run && !ideas && (
             <p className="muted small free-read">
               {plain && query ? <>Searching <code>{query}</code>. </> : null}
               {found && !found.error && (found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}` : 'No cards match.')}
@@ -329,11 +336,12 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
               {found?.warning ? ` ${found.warning}` : ''}
             </p>
           )}
-          {run && found?.error && <div className="flag-box free-error">{found.error}</div>}
-          {!run ? (
+          {run && !ideas && found?.error && <div className="flag-box free-error">{found.error}</div>}
+          {!run || ideas ? (
             <div className="free-start">
               <p className="muted">Swipe through any search, no deck needed. Save the cards you like and send them to a deck later.</p>
               {examples}
+              {run && <button className="btn ghost" onClick={() => { setText(run.q); setColors(run.colors); setIdeas(false); }}>Back to Your Last Search</button>}
             </div>
           ) : (
             <>
@@ -365,7 +373,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
         </div>
       </main>
       {details && cur && (
-        <Sheet onClose={() => setDetails(false)}>
+        <Sheet side onClose={() => setDetails(false)}>
           <CardDetails card={cur} actions={
             <>
               <button className="btn" onClick={() => { setDetails(false); swipeVia('right'); }}>{addWord}</button>

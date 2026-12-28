@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { useDeck, useStore } from '../state/store';
 import { buyLinks, enabled, missingCards } from '../engine/monetization';
 
@@ -18,7 +19,7 @@ export function BuyMissingItems({ onPick }: { onPick?: () => void }) {
     <>
       {links.map((l) => (
         <a key={l.key} className="menu-item" role="menuitem" href={l.url} target="_blank" rel="noopener sponsored" onClick={onPick}>
-          <span className="menu-icon" aria-hidden>🛒</span>
+          <span className="menu-icon" aria-hidden><Icon name="cart" size={20} /></span>
           <span><b>Buy on {l.label}</b><span className="muted small">{count} card{count === 1 ? '' : 's'} you don't own yet</span></span>
         </a>
       ))}

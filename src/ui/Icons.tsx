@@ -30,10 +30,17 @@ const paths: Record<string, string> = {
   fork: 'M7 3v5a4 4 0 0 0 4 4h2a4 4 0 0 0 4-4V3M12 12v9',
   history: 'M12 21a9 9 0 1 0-9-9M3 7v5h5M12 7v5l3 2',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  check: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 12.5l3 3 5.5-6.5',
+  spark: 'M10.5 3.5l2 5.5 5.5 2-5.5 2-2 5.5-2-5.5-5.5-2L8.5 9zM18.5 15.5v5M16 18h5',
+  target: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  clipboard: 'M8.5 5H6a1.5 1.5 0 0 0-1.5 1.5V19A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5V6.5A1.5 1.5 0 0 0 18 5h-2.5M8.5 3.5h7V7h-7z',
+  doc: 'M7 3.5h7l4.5 4.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14 3.5V8h4.5M8.5 12.5h7M8.5 16h7',
+  note: 'M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5',
+  cart: 'M3 4.5h2.5l2.200 10.5h9.800l2-7.5H6.200',
   addCard: 'M11 20H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M8 7.5h6M17.5 14.5v6M14.5 17.5h6',
   card: 'M7.5 3.5h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM8.5 7h7M8.5 13.5h7M8.5 16h4.5',
 };
-const dots: Record<string, [number, number][]> = { more: [[6, 12], [12, 12], [18, 12]], dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
+const dots: Record<string, [number, number][]> = { more: [[6, 12], [12, 12], [18, 12]], cart: [[9, 19], [16.5, 19]], target: [[12, 12]], dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
 
 export function Icon({ name, size = 22, className }: { name: keyof typeof paths | string; size?: number; className?: string }) {
   return (

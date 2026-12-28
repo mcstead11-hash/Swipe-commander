@@ -205,7 +205,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           <h5>Admin</h5>
           <div className="panel">
             <b>Steering Log</b>
-            <p className="muted small">On for this device. The swipe screen shows a 🛠 Log button.</p>
+            <p className="muted small">On for this device. The swipe screen shows a Log button.</p>
             <button className="btn ghost" onClick={() => { setAdmin(false); setAdminState(false); }}>Turn Off</button>
           </div>
         </>

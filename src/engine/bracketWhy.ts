@@ -88,6 +88,15 @@ export function taggedBracket(picked: number, cardsSay: number, size: number): n
   return size >= 100 ? cardsSay : Math.max(p, cardsSay);
 }
 
+/**
+ * The one bracket to show for a deck when the full card check isn't at hand (finished-deck screen, share link and image):
+ * the same tag as the Deck tab, from the check saved on the deck while it was open.
+ */
+export function deckTag(deck: Pick<Deck, 'bracket' | 'cardBracket' | 'cards' | 'commanders'>): number {
+  const size = deck.commanders.length + deck.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0);
+  return taggedBracket(deck.bracket, deck.cardBracket ?? deck.bracket, size);
+}
+
 /** What would push the cards up, grouped by the bracket each thing lands them in. */
 function upLine(cards: number): string | undefined {
   if (cards >= 5) return undefined;
