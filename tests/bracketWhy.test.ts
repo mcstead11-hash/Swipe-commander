@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bracketWhy, taggedBracket, migrateBracket } from '../src/engine/bracketWhy';
+import { bracketWhy, taggedBracket, deckTag, migrateBracket } from '../src/engine/bracketWhy';
 import type { Combo } from '../src/sources/spellbook';
 
 const none = { gameChangers: [] as string[], fastManaGameChangers: [] as string[], massLandDenial: [] as string[], extraTurns: [] as string[] };
@@ -84,5 +84,15 @@ describe('decks made before the 2026-12-14 update', () => {
     expect(migrateBracket(4, 2)).toBe(4);
     expect(migrateBracket(3, 5)).toBe(3);
     expect(migrateBracket(5, 3)).toBe(5);
+  });
+});
+
+describe('the one bracket shown everywhere', () => {
+  const d = (n: number, cardBracket?: number) => ({ bracket: 3, cardBracket, commanders: ['A'], cards: [{ name: 'Forest', qty: n, board: 'main' as const, addedBy: 'lands' as const }, { name: 'B', qty: 5, board: 'maybe' as const, addedBy: 'swipe' as const }] });
+  it('follows the cards on a finished deck and never reads low on an early one', () => {
+    expect(deckTag(d(99, 4))).toBe(4);
+    expect(deckTag(d(99, 2))).toBe(2);
+    expect(deckTag(d(40, 2))).toBe(3);
+    expect(deckTag(d(99))).toBe(3);
   });
 });

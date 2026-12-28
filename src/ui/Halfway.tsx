@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { useState } from 'react';
 import { learnedAtHalfway, forgetLearned } from '../engine/learnNotes';
 import { useStore, useDeck } from '../state/store';
@@ -38,7 +39,7 @@ export function HalfwayCheck({ stats, onClose, onRedo, onFinish }: { stats: Deck
         )}
         <div className="halfway-actions">
           <button className="btn" onClick={onClose}>Looks Right</button>
-          {onFinish && stats.size < 100 && <button className="btn ghost" onClick={() => { onClose(); onFinish(); }}>✨ Finish My Deck</button>}
+          {onFinish && stats.size < 100 && <button className="btn ghost with-icon" onClick={() => { onClose(); onFinish(); }}><Icon name="spark" size={18} /> Finish My Deck</button>}
           {onRedo && <button className="btn ghost" onClick={() => { onClose(); onRedo(); }}>Redo Direction</button>}
         </div>
       </div>

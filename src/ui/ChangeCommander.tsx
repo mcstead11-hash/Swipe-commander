@@ -1,3 +1,4 @@
+import { ManaCost } from './Mana';
 import { useMemo, useState } from 'react';
 import type { Card, Deck } from '../data/types';
 import { cached, isBasic, partnerKind } from '../data/cards';
@@ -26,7 +27,7 @@ export function CommanderRow({ deck }: { deck: Deck }) {
     <>
       <div className="picked cmdr-row">
         {cards.map((c) => <CardImage key={c.name} card={c} className="thumb" zoom />)}
-        <div><div className="muted small">{deck.commanders.length > 1 ? 'Commanders' : 'Commander'}</div><b>{names}</b></div>
+        <div><div className="muted small">{deck.commanders.length > 1 ? 'Commanders' : 'Commander'}</div><b>{names}</b>{cards.map((c) => <ManaCost key={c.name} cost={c.manaCost} className="cmdr-cost" />)}</div>
         <button className="link" aria-label="Change commander" onClick={() => setOpen(true)}>Change</button>
       </div>
       {undo?.names === names && <p className="small deck-note" role="status">Commander changed · <button className="link" onClick={() => { undo.run(); setUndo(undefined); }}>Undo</button></p>}

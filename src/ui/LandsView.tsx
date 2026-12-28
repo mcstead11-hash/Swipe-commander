@@ -123,7 +123,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           <BudgetTracker deck={deck} stats={stats} />
         </Sheet>
       )}
-      {details && cur && <Sheet onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
+      {details && cur && <Sheet side onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
       {showNeeds && needs.total > 0 && (
         <Sheet onClose={() => setShowNeeds(false)} title="Cards That Need Basics">
           {identity.some((c) => needs.types[c]) && <p className="muted small">Duals with the type, like Hallowed Fountain, work too, except for Basic Only cards.</p>}

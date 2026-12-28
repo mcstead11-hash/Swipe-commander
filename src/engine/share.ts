@@ -1,3 +1,4 @@
+import { deckTag } from './bracketWhy';
 import type { Card, Deck } from '../data/types';
 import type { ParsedDeck } from './importExport';
 import { isPrintId, pickFor } from '../data/printings';
@@ -40,7 +41,7 @@ export function shareSnapshot(deck: Deck, themes: string[]): SharedDeck {
     if (p) prints[n] = p.id;
   }
   return {
-    v: 1, name: deck.name, commanders: deck.commanders.slice(0, 2), companion: deck.companion || undefined, bracket: deck.bracket,
+    v: 1, name: deck.name, commanders: deck.commanders.slice(0, 2), companion: deck.companion || undefined, bracket: deckTag(deck),
     format: deck.format === 'pauper' ? 'pauper' : undefined, themes: themes.slice(0, SHARE_LIMITS.themes),
     cards: cards.slice(0, SHARE_LIMITS.cards),
     ...(Object.keys(prints).length ? { prints } : {}),

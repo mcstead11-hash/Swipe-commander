@@ -24,8 +24,9 @@ import { SwipeStack, CardImage, KeyHint, swipeVia } from './SwipeStack';
 /**
  * Bottom sheet. Three ways out: the ✕ (always on screen), a tap above the sheet,
  * or a pull down from the top (when the sheet is scrolled to the top).
+ * `side`: on a wide window it opens beside the card being swiped, which stays in view (Matt 2026-12-28).
  */
-export function Sheet({ onClose, children, title }: { onClose: () => void; children: React.ReactNode; title?: string }) {
+export function Sheet({ onClose, children, title, side }: { onClose: () => void; children: React.ReactNode; title?: string; side?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; on: boolean } | null>(null);
   const [dy, setDy] = useState(0);
@@ -48,7 +49,7 @@ export function Sheet({ onClose, children, title }: { onClose: () => void; child
     drag.current = null;
   };
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={'sheet-backdrop' + (side ? ' beside' : '')} onClick={onClose}>
       <div ref={ref} className={'sheet' + (dy ? ' dragging' : '')} style={dy ? { transform: `translateY(${dy}px)` } : undefined}
         onClick={(e) => e.stopPropagation()} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
         <div className="sheet-top">

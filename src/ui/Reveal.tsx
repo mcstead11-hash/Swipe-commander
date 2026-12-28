@@ -1,3 +1,4 @@
+import { deckTag } from '../engine/bracketWhy';
 import { useBack } from './back';
 import { useEffect, useMemo, useState } from 'react';
 import type { Card, Deck } from '../data/types';
@@ -110,7 +111,7 @@ export function RevealScreen({ deck, stats, onClose, onStyle }: { deck: Deck; st
             <h2>{deck.name}</h2>
             <div className="reveal-meta">
               {identity.map((c) => <ManaSymbol key={c} s={c} />)}
-              <span>{isPauper(deck) ? 'Pauper Commander' : `Bracket ${deck.bracket} · ${tuning.brackets[deck.bracket]?.label ?? ''}`}</span>
+              <span>{isPauper(deck) ? 'Pauper Commander' : `Bracket ${deckTag(deck)} · ${tuning.brackets[deckTag(deck)]?.label ?? ''}`}</span>
             </div>
           </div>
         </header>

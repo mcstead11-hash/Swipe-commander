@@ -52,7 +52,7 @@ export function ForThisDeck({ deck, stats, onCut }: { deck: Deck; stats: DeckSta
       {fresh.length > 0 && (
         <div className="returns-fresh">
           <div className="returns-text">
-            <b>✨ {count(fresh.length)} {fresh.length === 1 ? 'fits' : 'fit'} this deck</b>
+            <b className="with-icon"><Icon name="spark" size={16} /> {count(fresh.length)} {fresh.length === 1 ? 'fits' : 'fit'} this deck</b>
             {sets.length === 1 && <span className="muted small">From {sets[0]}</span>}
           </div>
           <div className="returns-strip">
@@ -131,7 +131,7 @@ export function NewCardsBar({ deck, onReview }: { deck: Deck; onReview: () => vo
     <button className="new-bar" onClick={(e) => { e.stopPropagation(); onReview(); }}>
       {pictures.length > 0 && <span className="new-bar-cards" aria-hidden>{pictures.map((c) => <CardImage key={c.name} card={c} className="mini" />)}</span>}
       <span className="new-bar-text">
-        {fresh.length > 0 && <b>✨ {count(fresh.length)} {fresh.length === 1 ? 'fits' : 'fit'}</b>}
+        {fresh.length > 0 && <b className="with-icon"><Icon name="spark" size={16} /> {count(fresh.length)} {fresh.length === 1 ? 'fits' : 'fit'}</b>}
         {cheaper && <span className="muted">↓ {cheaper}</span>}
       </span>
       <Icon name="chevron" size={18} />

@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { useEffect, useRef, useState } from 'react';
 import { useDeck, useStore } from '../state/store';
 import { finishOfferDue } from '../engine/finishOffer';
@@ -32,7 +33,7 @@ export function FinishOffer({ paused }: { paused?: boolean }) {
       <div className="halfway">
         <p>Finish My Deck can fill the last {100 - stats.size}. You review every card first.</p>
         <div className="halfway-actions">
-          <button className="btn" onClick={() => setOpen('finish')}>✨ Finish My Deck</button>
+          <button className="btn with-icon" onClick={() => setOpen('finish')}><Icon name="spark" size={18} /> Finish My Deck</button>
           <button className="btn ghost" onClick={close}>Keep Swiping</button>
         </div>
       </div>

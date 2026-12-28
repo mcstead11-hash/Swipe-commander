@@ -1,3 +1,4 @@
+import { Icon } from './Icons';
 import { useState } from 'react';
 import { useStore } from '../state/store';
 import type { Deck, PlayedGame } from '../data/types';
@@ -32,7 +33,7 @@ export function DeckNotesRow({ deck, onFind }: { deck: Deck; onFind: (game: numb
   return (
     <section className="deck-notes" aria-label="Notes">
       <button className="deck-notes-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <b>📝 Notes</b><span className="muted small">{notes.length}</span>{!open && <span className="deck-notes-last muted small">{notes[0].note}</span>}
+        <b className="with-icon"><Icon name="note" size={16} /> Notes</b><span className="muted small">{notes.length}</span>{!open && <span className="deck-notes-last muted small">{notes[0].note}</span>}
       </button>
       {open && <DeckNotes deck={deck} onFind={onFind} />}
     </section>

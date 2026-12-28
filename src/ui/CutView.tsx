@@ -51,7 +51,7 @@ export function CutView({ onOpenDeck, onDone }: { onOpenDeck?: () => void; onDon
         {free ? <span className="cut-count"><b>{cutSoFar}</b> cut</span> : <span className="cut-count"><b>{over}</b> to cut</span>}
         {onOpenDeck && (
           <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
-            <span>📚 Deck</span><b>{stats.size}/100</b><span className="muted">›</span>
+            <span>Deck</span><b>{stats.size}/100</b><span className="muted">›</span>
           </button>
         )}
       </div>
@@ -88,7 +88,7 @@ export function CutView({ onOpenDeck, onDone }: { onOpenDeck?: () => void; onDon
       <KeyHint left="Cut" right="Keep" maybe={false} />
       {free && <button className="btn wide cut-done" disabled={!cutSoFar} onClick={onDone}>{cutSoFar ? `Done Cutting · Find ${cutSoFar} Replacement${cutSoFar > 1 ? 's' : ''}` : 'Cut a Card to Continue'}</button>}
       {details && cur && (
-        <Sheet onClose={() => setDetails(false)}>
+        <Sheet side onClose={() => setDetails(false)}>
           <CardDetails card={cur.card} scored={scored} actions={
             <>
               <div className="details-swipe">

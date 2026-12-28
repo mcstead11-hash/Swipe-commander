@@ -13,6 +13,11 @@ export const CHANGES: Release[] = [
       'Home shows this week\'s popular commanders. Tap one to start a deck with it.',
       'On a computer, every screen sits in a tidy column instead of stretching edge to edge.',
       '"Light on ramp" and friends wait until your deck has 30 cards.',
+      'Bigger cards when you pick a direction on your phone, with a spot for a card of your own.',
+      'Finish My Deck is a proper button on Deck and Overview.',
+      'One bracket everywhere: the finished-deck screen and shared decks now show the same number as the Deck tab.',
+      'Free Swipe opens on a simple search box. The full form is under Advanced, and it opens there if you used it last.',
+      'On a computer, card details open beside the card.',
     ],
   },
   {

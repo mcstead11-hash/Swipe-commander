@@ -81,7 +81,7 @@ export function SpiceControl() {
             <SpiceSteps level={level} onChange={pick} />
             <div className={'spice-note' + (note ? ' show' : '')} aria-live="polite">{note ? 'Feed reshuffled' : ''}</div>
             {deck.budgetDeck && stats ? <div className="spice-more budget-pop"><div className="spice-title">Budget</div><BudgetTracker deck={deck} stats={stats} /></div> : null}
-            {adminOn() && <button className="log-pill" onClick={() => { close(); setLog(true); }} title="Steering log (admin)">🛠 Log</button>}
+            {adminOn() && <button className="log-pill" onClick={() => { close(); setLog(true); }} title="Steering log (admin)">Log</button>}
           </div>
         </>, document.body)}
       {log && createPortal(<SteerLogSheet deckId={deck.id} onClose={() => setLog(false)} />, document.body)}
