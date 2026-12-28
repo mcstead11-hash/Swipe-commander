@@ -94,7 +94,7 @@ export type DeckAction =
       basicCut?: DeckCard;
       /** Swiped while in the Maybe pile (brought back near the end, engine/maybeFeed.ts). `maybeBefore` = its pile entry, for undo. */
       fromMaybe?: boolean; maybeBefore?: DeckCard }
-  | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard; quiet?: boolean } // quiet: added as just the card (Deck Vision "Just Add"), never steers or teaches
+  | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard; board?: Board; maybeBefore?: DeckCard; quiet?: boolean } // quiet: added as just the card (Deck Vision "Just Add"), never steers or teaches
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'count'; name: string; before: DeckCard }
   | { kind: 'swap'; out: DeckCard; inName: string; features: string[]; outFeatures: string[] }

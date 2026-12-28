@@ -539,7 +539,7 @@ export async function autocomplete(q: string): Promise<string[]> {
   if (q.trim().length < 2) return [];
   let names: string[] = [];
   try {
-    const res = await scryfallFetch(`${API}/cards/autocomplete?q=${encodeURIComponent(q)}`);
+    const res = await scryfallFetch(`${API}/cards/autocomplete?q=${encodeURIComponent(q)}`, undefined, { urgent: true });
     if (res.ok) names = ((await res.json()).data || []) as string[];
   } catch { /* fall through */ }
   // "go shintai", "lim dul", "jotun": punctuation and accents trip autocomplete, so also match word by word.
@@ -550,6 +550,20 @@ export async function autocomplete(q: string): Promise<string[]> {
   const f = fold(q);
   names = names.filter((n) => !junkNames.has(norm(n)) && !(mem.get(norm(n)) && isJunk(mem.get(norm(n))!)));
   return names.sort((a, b) => Number(!fold(a).startsWith(f)) - Number(!fold(b).startsWith(f))).slice(0, 20);
+}
+
+/** The one card Scryfall thinks a misspelled name means ("smoldering tithe"), if it's sure. */
+export async function guessCard(q: string): Promise<Card | undefined> {
+  if (q.trim().length < 4) return undefined;
+  try {
+    const res = await scryfallFetch(`${API}/cards/named?fuzzy=${encodeURIComponent(q.trim())}`, undefined, { urgent: true });
+    if (!res.ok) return undefined;
+    const raw = await res.json();
+    if (isJunk(raw)) return undefined;
+    return (await getCards([raw.name], { urgent: true })).get(norm(raw.name));
+  } catch {
+    return undefined;
+  }
 }
 
 /* ---------- helpers on cards ---------- */
