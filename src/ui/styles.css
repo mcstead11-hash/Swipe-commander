@@ -2403,6 +2403,6 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .add-plus { flex: none; width: 52px; align-self: stretch; display: grid; place-items: center; background: none; border: 0; color: var(--accent); font-size: 18px; }
 .add-plus:active:not(:disabled) { background: var(--panel-2); }
 .add-plus:disabled { color: var(--muted); }
-.add-rows .add-plus.in:disabled { opacity: 1; color: var(--yes, var(--accent)); }
+.add-rows .add-plus.in:disabled { filter: none; color: var(--yes, var(--accent)); }
 @media (hover: hover) { .add-plus:hover:not(:disabled), .add-name:hover { background: var(--panel-2); } }
 @media (pointer: coarse) { .add-rows { margin-bottom: 40vh; } } /* room to scroll the last rows clear of the keyboard */
