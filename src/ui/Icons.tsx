@@ -30,6 +30,7 @@ const paths: Record<string, string> = {
   fork: 'M7 3v5a4 4 0 0 0 4 4h2a4 4 0 0 0 4-4V3M12 12v9',
   history: 'M12 21a9 9 0 1 0-9-9M3 7v5h5M12 7v5l3 2',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  addCard: 'M11 20H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5M8 7.5h6M17.5 14.5v6M14.5 17.5h6',
   card: 'M7.5 3.5h9a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM8.5 7h7M8.5 13.5h7M8.5 16h4.5',
 };
 const dots: Record<string, [number, number][]> = { more: [[6, 12], [12, 12], [18, 12]], dice: [[8.5, 8.5], [15.5, 8.5], [12, 12], [8.5, 15.5], [15.5, 15.5]] };
