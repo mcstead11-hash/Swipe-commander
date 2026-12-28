@@ -599,11 +599,12 @@ export const useStore = create<Store>((set, get) => {
       const before = deck()!;
       mutateDeck((d) => {
         const cards = [...d.cards];
-        if (board === 'main') { const m = cards.findIndex((c) => c.name === card.name && c.board === 'maybe'); if (m >= 0) cards.splice(m, 1); }
+        let maybeBefore: DeckCard | undefined; // its Maybe entry, so undo can put it back
+        if (board === 'main') { const m = cards.findIndex((c) => c.name === card.name && c.board === 'maybe'); if (m >= 0) [maybeBefore] = cards.splice(m, 1); }
         const j = cards.findIndex((c) => c.name === card.name && c.board === board);
         if (j >= 0) cards[j] = { ...cards[j], qty: cards[j].qty + 1 };
         else cards.push({ name: card.name, qty: 1, board, addedBy: by });
-        const next = { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features, ...(opts.quiet ? { quiet: true } : {}) } as DeckAction] };
+        const next = { ...d, cards, affinity, history: [...d.history, { kind: 'add', name: card.name, features, board, ...(maybeBefore ? { maybeBefore } : {}), ...(opts.quiet ? { quiet: true } : {}) } as DeckAction] };
         if (board !== 'main') return next;
         const ac = autoCutBasic(next, card, get().identity);
         if (ac.cut) cut = ac.cut;
@@ -774,8 +775,10 @@ export const useStore = create<Store>((set, get) => {
         if (last.dir === 'right') settings.pickCounts = { ...settings.pickCounts, [last.name]: Math.max(0, (settings.pickCounts[last.name] || 1) - 1) };
       } else if (last.kind === 'add') {
         if (!last.quiet) ({ affinity, global } = reverse(last.features, L.manualAdd));
-        const i = cards.findIndex((c) => c.name === last.name);
+        const i = cards.findIndex((c) => c.name === last.name && (!last.board || c.board === last.board));
         if (i >= 0) cards = cards[i].qty > 1 ? cards.map((c, j) => (j === i ? { ...c, qty: c.qty - 1 } : c)) : cards.filter((_, j) => j !== i);
+        const was = last.maybeBefore;
+        if (was && !cards.some((c) => c.name === was.name && c.board === 'maybe')) cards = [...cards, was];
       } else if (last.kind === 'remove') {
         cards = [...cards, last.card];
       } else if (last.kind === 'count') {

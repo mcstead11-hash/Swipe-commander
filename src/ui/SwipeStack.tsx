@@ -627,7 +627,7 @@ export function typing(t: EventTarget | null) {
 }
 
 /** Anything sitting over the screen (sheet, drawer, popover, zoom, intro) takes the keys, unless this stack lives inside it. */
-const OVERLAYS = '.sheet-backdrop, .drawer-backdrop, [role="dialog"], .spice-pop';
+export const OVERLAYS = '.sheet-backdrop, .drawer-backdrop, [role="dialog"], .spice-pop';
 export function onTop(stack: HTMLElement | null) {
   if (!stack || !stack.isConnected) return false;
   for (const o of Array.from(document.querySelectorAll(OVERLAYS))) if (!o.contains(stack)) return false;

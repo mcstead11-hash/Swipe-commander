@@ -16,7 +16,8 @@ import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
 import { OverviewView } from './OverviewView';
 import { DeckSettings } from './DeckSettings';
-import { SearchSheet, CommanderSheet } from './Sheets';
+import { CommanderSheet } from './Sheets';
+import { SearchSheet, useAddKey } from './AddCard';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { FeedbackButton, FeedbackScreen } from './Feedback';
@@ -235,6 +236,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [deckSettings, setDeckSettings] = useState(false); // Overview's Deck Settings page
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
+  useAddKey(screen === 'deck' && !search, () => setSearch(true));
   const note = useNote((s) => s.note);
   const [feedbackFrom, setFeedbackFrom] = useState<Screen>('home');
   const [preset, setPreset] = useState<NewDeckPreset>();
@@ -440,7 +442,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         </button>
         {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {feedTab && <SpiceControl />}
-        <button className="link" onClick={() => setSearch(true)} aria-label="Search cards"><Icon name="search" /></button>
+        <button className="link" onClick={() => setSearch(true)} aria-label="Add a card" title="Add a card (/)"><Icon name="addCard" /></button>
       </header>
       <span className="sr-only" role="status">{note?.text}</span>
       <LearnNoteWhy />

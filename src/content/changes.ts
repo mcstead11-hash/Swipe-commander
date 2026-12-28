@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-28', date: 'December 28, 2026', title: 'Deck Settings Get Their Own Page',
     items: [
+      'Thought of a card? Tap the card with a + at the top right of any deck screen, even mid-swipe, type its name and tap + to add it. Add as many as you like in a row.',
       'Bracket, spice, land target, combos, budget, nickname and Private moved from Overview to Overview > Deck Settings.',
       'Home shows this week\'s popular commanders. Tap one to start a deck with it.',
       'On a computer, every screen sits in a tidy column instead of stretching edge to edge.',

@@ -1,13 +1,12 @@
 import { Cap } from './Cap';
-import { formatBlock, isPauper } from '../engine/pauper';
-import { priceLabel, budgetWarning, currency, money } from '../engine/budget';
+import { priceLabel, currency, money } from '../engine/budget';
 import { priceHistory, priceMove } from '../data/priceHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
 import { useBack } from './back';
-import type { Board, Card } from '../data/types';
+import type { Card } from '../data/types';
 import { tuning } from '../config/tuning';
-import { autocomplete, getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, fold, isSyntaxQuery, syntaxSearch, identityQuery } from '../data/cards';
+import { getCard, cached, refreshLowPrices, shown, pauperView, refreshPdhPrints, fold } from '../data/cards';
 import { rolesOf } from '../engine/roles';
 import { definingThemes, themeLabel } from '../engine/themes';
 import { gradeLines, type Scored } from '../engine/score';
@@ -26,7 +25,7 @@ import { SwipeStack, CardImage, KeyHint, swipeVia } from './SwipeStack';
  * or a pull down from the top (when the sheet is scrolled to the top).
  * `side`: on a wide window it opens beside the card being swiped, which stays in view (Matt 2026-12-28).
  */
-export function Sheet({ onClose, children, title, side }: { onClose: () => void; children: React.ReactNode; title?: string; side?: boolean }) {
+export function Sheet({ onClose, children, title, side, className }: { onClose: () => void; children: React.ReactNode; title?: string; side?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; on: boolean } | null>(null);
   const [dy, setDy] = useState(0);
@@ -50,7 +49,7 @@ export function Sheet({ onClose, children, title, side }: { onClose: () => void;
   };
   return (
     <div className={'sheet-backdrop' + (side ? ' beside' : '')} onClick={onClose}>
-      <div ref={ref} className={'sheet' + (dy ? ' dragging' : '')} style={dy ? { transform: `translateY(${dy}px)` } : undefined}
+      <div ref={ref} className={'sheet' + (className ? ' ' + className : '') + (dy ? ' dragging' : '')} style={dy ? { transform: `translateY(${dy}px)` } : undefined}
         onClick={(e) => e.stopPropagation()} onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
         <div className="sheet-top">
           <div className="sheet-handle" />
@@ -219,99 +218,6 @@ export function themeSteerPatch(steer: Record<string, Side> | undefined, key: st
   if (side) next[key] = side; else delete next[key];
   return { themeSteer: next };
 }
-/** Search any card and add it. */
-/** Scryfall syntax examples for Add Card (tap one to try it). */
-export const SEARCH_TIPS: [string, string][] = [
-  ['otag:ramp mv<=2', 'Cheap ramp'],
-  ['t:creature o:"draw a card"', 'Creatures that draw'],
-  ['otag:removal usd<1', 'Removal under $1'],
-  ['o:sacrifice t:artifact', 'Artifacts that sacrifice'],
-  ['kw:flying pow>=4', 'Big flyers'],
-  ['is:gamechanger', 'Game Changers'],
-];
-
-export function SearchSheet({ onClose, board = 'main' }: { onClose: () => void; board?: Board }) {
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<string[]>([]);
-  const [found, setFound] = useState<{ q: string; cards: Card[]; total: number; error?: string; warning?: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [anyColor, setAnyColor] = useState(false);
-  const [tips, setTips] = useState(false);
-  const [preview, setPreview] = useState<Card | null>(null);
-  const addCard = useStore((s) => s.addCard);
-  const identity = useStore((s) => s.identity);
-  const { deck, stats } = useStats();
-  const warn = preview && deck && stats ? formatBlock(preview, deck) || (board === 'main' ? budgetWarning(preview, deck, stats.price) : null) : null;
-  const syntax = isSyntaxQuery(q);
-  const scope = ['f:commander', 'game:paper', anyColor ? '' : `id<=${identityQuery(identity)}`, deck && isPauper(deck) ? 'f:paupercommander' : ''].filter(Boolean).join(' ');
-  useEffect(() => {
-    if (syntax) {
-      setHits([]);
-      if (!q.trim()) return;
-      setBusy(true);
-      let live = true;
-      const t = setTimeout(async () => { const r = await syntaxSearch(q, scope); if (live) { setFound({ q, ...r }); setBusy(false); } }, 500);
-      return () => { live = false; clearTimeout(t); };
-    }
-    setFound(null); setBusy(false);
-    const t = setTimeout(async () => setHits(await autocomplete(q)), 200);
-    return () => clearTimeout(t);
-  }, [q, syntax, scope]);
-  const inDeck = (name: string) => deck?.cards.find((c) => c.name === name);
-  const where = (name: string) => { const dc = inDeck(name); return dc ? (dc.board === 'main' ? 'In deck' : dc.board === 'side' ? 'Sideboard' : 'Maybe') : null; };
-  return (
-    <Sheet onClose={onClose} title="Add a Card">
-      <input autoFocus className="input" placeholder="Card name, or t:creature mv<=2" value={q} onChange={(e) => { setQ(e.target.value); setPreview(null); }}
-        aria-label="Card name or Scryfall search" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-      <div className="row wrap search-opts">
-        <button className="link small" onClick={() => setTips(!tips)} aria-expanded={tips}>{tips ? 'Hide Search Tips' : 'Search Tips'}</button>
-        {syntax && <button className={'chip small' + (anyColor ? '' : ' on')} aria-pressed={!anyColor} onClick={() => setAnyColor(!anyColor)}>Your Colors Only</button>}
-      </div>
-      {tips && !preview && (
-        <div className="search-tips">
-          <p className="muted small">Type Scryfall search words. <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">All of them</a></p>
-          <div className="row wrap">{SEARCH_TIPS.map(([t, l]) => <button key={t} className="chip small" title={t} onClick={() => { setQ(t); setTips(false); }}>{l}</button>)}</div>
-        </div>
-      )}
-      {preview ? (
-        <CardDetails card={preview} actions={
-          <>
-            {warn && <div className="muted small">{warn}. You can still add it.</div>}
-            <button className="btn" onClick={async () => { await addCard(preview.name, 'search', board); onClose(); }}>Add to Deck</button>
-            <button className="btn ghost" onClick={async () => { await addCard(preview.name, 'search', 'maybe'); onClose(); }}>Maybe</button>
-            <button className="btn ghost" onClick={async () => { await addCard(preview.name, 'search', 'side'); onClose(); }}>Sideboard</button>
-            <button className="btn ghost" onClick={() => setPreview(null)}>Back</button>
-          </>
-        } />
-      ) : syntax ? (
-        <>
-          {busy && <p className="muted small">Searching…</p>}
-          {!busy && found?.error && <div className="flag-box">{found.error}</div>}
-          {!busy && found && !found.error && (
-            <p className="muted small">{found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}${found.total > found.cards.length ? `, top ${found.cards.length} shown` : ''}` : 'No cards match.'}{found.warning ? ` ${found.warning}` : ''}</p>
-          )}
-          {!busy && found && (
-            <ul className="list search-results">
-              {found.cards.map((c) => (
-                <li key={c.name} onClick={() => setPreview(c)}>
-                  <span className="sr-name">{c.name}{where(c.name) && <span className="muted small"> · {where(c.name)}</span>}</span>
-                  <ManaCost cost={c.manaCost} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ) : (
-        <ul className="list">
-          {hits.slice(0, 12).map((h) => (
-            <li key={h} onClick={async () => { const c = await getCard(h); if (c) setPreview(c); }}>{h}</li>
-          ))}
-        </ul>
-      )}
-    </Sheet>
-  );
-}
-
 /** Find Replacement (or long-press a deck card): a swipe stack of cards that do the same job at about the same mana and price. */
 export function SwapSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const { deck, stats } = useStats();
