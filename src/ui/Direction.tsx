@@ -149,10 +149,17 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   // A Challenge deck's theme leads the chips (its own chip when no archetype matches), so it shows as picked.
   const challengeTheme = deck?.challenge && deck.theme ? deck.theme : '';
   const pinnedChip = challengeTheme ? challengeChip(challengeTheme) : '';
+  // The ideas are ranked from the commander's cards, which land a few seconds after this screen opens. Placeholders hold
+  // their spot until then, and the order never changes after it's shown (Matt 2026-12-28).
+  const [ideasLate, setIdeasLate] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setIdeasLate(true), D.ideasWaitMs); return () => clearTimeout(t); }, [D.ideasWaitMs]);
+  const ideasReady = signpostsReady || ideasLate;
+  const ideaOrder = useRef<string[]>();
   const rankedChips = useMemo(() => {
+    if (ideaOrder.current || !ideasReady) return ideaOrder.current ?? NONE;
     const ranked = rankChips(tuning.goal.chips, commanders, poolCards, steeringFeatures);
-    return pinnedChip ? [pinnedChip, ...ranked.filter((c) => c !== pinnedChip)] : ranked;
-  }, [commanders, poolCards, pinnedChip]);
+    return (ideaOrder.current = pinnedChip ? [pinnedChip, ...ranked.filter((c) => c !== pinnedChip)] : ranked);
+  }, [ideasReady, commanders, poolCards, pinnedChip]);
   const chipAliases = (c: string) => (c === pinnedChip ? [challengeTheme] : []);
   const [goalProgress, setGoalProgress] = useState(0);
   const [moreChips, setMoreChips] = useState(false);
@@ -295,12 +302,13 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         <GoalRead features={goalSeen.goalFeatures} light={goalSeen.goalLight ?? NONE} off={goalOff} onToggle={toggleRead} />
         {goalSeen.goalAvoid && <div className="muted small">Not: {featureLabels(goalSeen.goalAvoid, 4).join(', ')}</div>}
         <GoalGuesses goal={goal} commanders={deck.commanders} onTake={setGoal} />
-        {shownIdeas.length > 0 && <div className="field-label goal-ideas">{goalSeen.goalFeatures.length ? 'Add More' : 'Ideas'}</div>}
-        <div className="chips goal-chips">
+        {(shownIdeas.length > 0 || !ideasReady) && <div className="field-label goal-ideas">{goalSeen.goalFeatures.length ? 'Add More' : 'Ideas'}</div>}
+        <div className="chips goal-chips" aria-busy={!ideasReady}>
+          {!ideasReady && <GhostChips n={tuning.goal.chipsShown + 1} />}
           {shownIdeas.map((c) => <button key={c} className="chip" onClick={() => addIdea(c)}><span className="plus" aria-hidden>+</span>{c}</button>)}
           {ideas.length > shownIdeas.length && <button className="chip more" onClick={() => setMoreChips(true)}>More…</button>}
         </div>
-        <TribePicker goal={goal} onChange={setGoal} commanders={commanders} />
+        <TribePicker goal={goal} onChange={setGoal} commanders={commanders} ready={ideasReady} />
         <button className="btn wide goal-next" disabled={goalLoading} onClick={async () => {
           setGoalLoading(true);
           setGoalProgress(0);
@@ -404,7 +412,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
           {!options.length && <div className="empty-note">No more ideas from the pool. Search your own or skip.</div>}
         </div>
       )}
-      <div className="pad tight">
+      <div className="pad tight direction-foot">
         <input className="input" placeholder="Add a card you have in mind…" value={q} onChange={(e) => setQ(e.target.value)} />
         {hits.length > 0 && (
           <ul className="list">
@@ -421,6 +429,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       {peek && <Sheet onClose={() => setPeek(null)}><CardDetails card={peek} actions={<><button className="btn" onClick={() => { setPeek(null); toggle(peek); }}>{selected.has(peek.name) ? 'Unpick' : 'Pick This'}</button><button className="btn ghost" onClick={() => { setPeek(null); toggle(peek, true); }}>★ Perfect Fit</button></>} /></Sheet>}
     </div>
   );
+}
+
+/** Chip-shaped placeholders while the real ones are being worked out, so nothing moves when they arrive. */
+const GHOST_WIDTHS = [118, 114, 146, 92, 142, 98, 124, 102, 128, 96, 78];
+function GhostChips({ n }: { n: number }) {
+  return <>{Array.from({ length: n }, (_, i) => <span key={i} className="chip ghost-chip" aria-hidden style={{ width: GHOST_WIDTHS[i % GHOST_WIDTHS.length], animationDelay: `${i * 70}ms` }} />)}</>;
 }
 
 /** What a signpost card stands for, shown under it: its themes, or failing that the job it does (so no card goes unlabeled). */
@@ -545,7 +559,7 @@ function GoalEditor() {
  * Tribal goals: "Which creature type?" chips under the goal, types your commander is or cares about first, then the
  * ones your deck and pool have most of. A pick goes into the goal text as its plural ("Advisors").
  */
-function TribePicker({ goal, onChange, commanders, compact = false }: { goal: string; onChange: (goal: string) => void; commanders: Card[]; compact?: boolean }) {
+function TribePicker({ goal, onChange, commanders, compact = false, ready = true }: { goal: string; onChange: (goal: string) => void; commanders: Card[]; compact?: boolean; /** The commander's cards are in, so the order is final. */ ready?: boolean }) {
   const deck = useDeck();
   const poolCards = useStore((s) => s.poolCards);
   const [more, setMore] = useState(false);
@@ -553,9 +567,18 @@ function TribePicker({ goal, onChange, commanders, compact = false }: { goal: st
   const [find, setFind] = useState('');
   const show = wantsTribe(goal);
   const deckKey = deck?.cards.map((c) => c.name).join('|') ?? '';
-  const opts = useMemo(() => (show ? tribeOptions(commanders, poolCards, (deck?.cards || []).map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []),
+  const ranked = useMemo(() => (show && ready ? tribeOptions(commanders, poolCards, (deck?.cards || []).map((c) => cached(c.name)).filter((c): c is Card => !!c)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [show, commanders, poolCards, deckKey]);
+    [show, ready, commanders, poolCards, deckKey]);
+  // Types keep the order they were first shown in; ones that turn up as more cards load go at the end.
+  const order = useRef<string[]>([]);
+  const opts = useMemo(() => {
+    const at = new Map(order.current.map((s, i) => [s, i]));
+    const sorted = at.size ? [...ranked].sort((a, b) => (at.get(a.sub) ?? at.size) - (at.get(b.sub) ?? at.size)) : ranked;
+    if (sorted.length) order.current = sorted.map((o) => o.sub);
+    return sorted;
+  }, [ranked]);
+  if (show && !ready) return <div className="tribe-pick"><div className="muted small">Which creature type?</div><div className="chips goal-chips" aria-busy><GhostChips n={tuning.goal.tribe.shown} /></div></div>;
   if (!show || !opts.length) return null;
   const on = (sub: string) => tribeInGoal(goal, sub);
   const picked = opts.filter((o) => on(o.sub));

@@ -56,9 +56,13 @@ describe('stats', () => {
     expect(s.mdfcs).toBe(2);
     expect(s.lands).toBe(12);
   });
-  it('notes light categories', () => {
-    const s = deckStats(deck({ cards: [{ name: 'Harmonize', qty: 1, board: 'main', addedBy: 'swipe' }] }));
-    expect(deckNotes(s, baseline).some((n) => n.startsWith('Light on ramp'))).toBe(true);
+  it('notes light categories once the deck has enough cards to judge', () => {
+    const light = (forests: number) => {
+      const s = deckStats(deck({ cards: [{ name: 'Harmonize', qty: 1, board: 'main', addedBy: 'swipe' }, { name: 'Forest', qty: forests, board: 'main', addedBy: 'lands' }] }));
+      return deckNotes(s, baseline).some((n) => n.startsWith('Light on ramp'));
+    };
+    expect(light(5)).toBe(false);
+    expect(light(tuning.analytics.flagsFrom)).toBe(true);
   });
 });
 

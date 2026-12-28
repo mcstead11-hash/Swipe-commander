@@ -196,7 +196,7 @@ export function AdvancedSearch({ box, form, setForm, onSearch, onClear, onClose 
         {preview ? <code className="sform-q">{preview}</code> : <span className="muted small">Type a search or fill in any field.</span>}
         <div className="row">
           <button type="button" className="btn ghost" onClick={onClear}>Clear</button>
-          <button type="submit" className="btn" disabled={!built.q}>Search With These Options</button>
+          <button type="submit" className="btn" disabled={!built.q}>Search</button>
         </div>
       </div>
     </form>

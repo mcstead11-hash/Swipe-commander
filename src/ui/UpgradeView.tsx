@@ -244,7 +244,7 @@ export function CutPicker({ addCard, onPick, need = 0, suggested = [], onCut, on
       )}
       {!q.trim() && suggested.length > 0 && (
         <section>
-          <h5>Suggested cuts <span className="muted">{need ? 'Weakest for your goal' : 'Weakest in the deck'}</span></h5>
+          <h5>Suggested Cuts <span className="muted">{need ? 'Weakest for your goal' : 'Weakest in the deck'}</span></h5>
           {suggested.map((n) => cached(n)).filter((c): c is Card => !!c).map((c) => row(c))}
         </section>
       )}

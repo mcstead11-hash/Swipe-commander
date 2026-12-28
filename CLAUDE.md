@@ -71,3 +71,10 @@
 - A first deck (`isFirstDeck`) stops after the first round with a pick, with the others one tap away; a Challenge skips the goal question (`challengeSkipsGoal`, Tribal and bracket 1 still ask). New visitors see two intro tiles; the rest are in the replay.
 - Setup progress is logged with `logStep` (`SETUP_STEPS` in `src/engine/events.ts`, view `insights.setup_steps`). A new setup screen gets a step in both. Nothing is logged from our own test browsers (`isTestBrowser`), so don't count on events when checking the live site from the Claude app.
 - Finish My Deck is offered once when picks dry up (`src/engine/finishOffer.ts`): a sheet after a swipe, never a button on the swipe screen.
+
+## Page widths, Deck Settings and Home's cards (2026-12-28)
+- Every reading screen is a centered column: `.pad` (`--col`), or `--col-wide` for screens of many cards (Deck, shared deck). Only swiping and the Challenge wheels use the whole window. A new screen uses `.pad`; check it at 1440px.
+- Anything you can set on a deck goes in `src/ui/DeckSettings.tsx` (Overview > Deck Settings), not on Overview.
+- "Light on..." notes and Stats flags both wait for `tuning.analytics.flagsFrom` cards.
+- The intro is the only place that explains swiping; Home shows real cards instead (`src/ui/CommanderFan.tsx`).
+- Goal ideas show placeholders until their order is final, then never move on their own (`ideasReady` in Direction.tsx).

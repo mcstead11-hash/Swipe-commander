@@ -240,16 +240,16 @@ export function StatsView() {
 
       <OpeningHand deck={deck} identity={identity} />
 
-      <h5>Colors: pips vs. sources</h5>
+      <h5>Colors: Pips vs. Sources</h5>
       {a.colors.map((c) => (
         <div key={c.color}>
-          <Bar overOk have={c.sources} want={Math.max(c.want, 1)} label={<><ManaSymbol s={c.color} className="inline" /> {colorName(c.color)} {c.low && <span className="level light">Low</span>}</>} right={`${fmt(c.sources)} sources · ${c.pips} pips`} />
+          <Bar overOk have={c.sources} want={Math.max(c.want, 1)} label={<><ManaSymbol s={c.color} className="inline" /> {colorName(c.color)} {c.low && <span className="level light">Low</span>}</>} right={`${fmt(c.sources)} source${c.sources === 1 ? '' : 's'} · ${c.pips} pip${c.pips === 1 ? '' : 's'}`} />
           {c.low && <p className="muted small stats-note">Aim for about {c.want} {colorName(c.color).toLowerCase()} sources{c.heaviest ? `; ${c.heaviest.name} needs ${c.heaviest.pips} pips` : ''}.</p>}
         </div>
       ))}
       <div className="muted small">Rocks and dorks count half.</div>
 
-      <h5>Top themes</h5>
+      <h5>Top Themes</h5>
       {a.themes.length ? (
         <>
           <div className="chips">
@@ -263,7 +263,7 @@ export function StatsView() {
 
       {balance.length > 0 && (
         <>
-          <h5>Payoffs and enablers</h5>
+          <h5>Payoffs and Enablers</h5>
           {balance.map((r) => {
             const want = Math.round(r.ratio * Math.max(1, r.payoffs.length));
             const set = (side: Side | undefined) => updateDeck(themeSteerPatch(deck?.themeSteer, r.key, side));

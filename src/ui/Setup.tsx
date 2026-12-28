@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { bracketHint, inferBracket } from '../engine/power';
 import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
-import { autocomplete, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
+import { autocomplete, cached, pickerSearch, getCard, getCards, canBeCommander, partnerKind, search, norm } from '../data/cards';
 import type { Card } from '../data/types';
 import { goalVision } from '../engine/goal';
 import { importVision } from '../engine/importThemes';
@@ -157,7 +157,7 @@ export function CardPicker({ label, value, onPick, query, keep, popular, fromLis
       {fromLists && typed.length < 2 && <FromLists fits={fromLists} onPick={pick} />}
       {popular && typed.length < 2 && pop.length > 0 && (
         <>
-          <div className="muted small picker-popular">Popular this week</div>
+          <div className="muted small picker-popular">Popular This Week</div>
           <div className="pick-grid popular">
             {pop.map((c) => (
               <button key={c.name} className="pick-card" onClick={() => pick(c)} title={c.name}>
@@ -285,12 +285,12 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
 
 /** New deck (build) or import an existing deck (upgrade). */
 /** Where New Deck starts when you come from a shared deck: its commanders, or its whole list. */
-/** `list`: the commander came off this list, so its other cards can come along. */
-export type NewDeckPreset = { commanders: string[]; list?: string } | { imported: ParsedDeck; fork?: { id: string; by?: string } };
+/** `list`: the commander came off this list, so its other cards can come along. `home`: tapped on Home. */
+export type NewDeckPreset = { commanders: string[]; list?: string; home?: boolean } | { imported: ParsedDeck; fork?: { id: string; by?: string } };
 
 export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void; preset?: NewDeckPreset }) {
   const { createDeck, openDeck, updateDeck } = useStore();
-  const [cmdr, setCmdr] = useState<Card>();
+  const [cmdr, setCmdr] = useState<Card | undefined>(() => (preset && 'commanders' in preset && preset.home ? cached(preset.commanders[0]) : undefined));
   const [second, setSecond] = useState<Card>();
   const [companion, setCompanion] = useState<Card>();
   const [showCompanion, setShowCompanion] = useState(false);
@@ -355,7 +355,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     setPauper(pdh);
     // The list decides everything (Matt 2026-12-17): with a commander we can read, go straight in.
     // Under 100 cards = finish it on the swipe feed; a full deck = Upgrade on Best Swaps.
-    // The commander, bracket, combos and budget stay editable on the deck's Overview.
+    // The commander, bracket, combos and budget stay editable on the deck's Overview and its Deck Settings.
     const b = inferBracket(found);
     setBracket(b);
     if (c1 && (pdh || canBeCommander(c1)) && (!d.commanders[1] || c2)) return void start({ imp: d, cmdr: c1, second: c2, companion: comp, bracket: b, pdh, deckMode: unfinished ? 'build' : 'upgrade' });
@@ -393,7 +393,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     await openDeck();
   };
 
-  useEffect(() => { if (mode === 'build') logStep('new'); }, [mode]);
+  useEffect(() => { if (mode === 'build') { logStep('new'); if (preset && 'home' in preset && preset.home) logStep('commander'); } }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   useBack(profile !== null, () => setProfile(null), LEVEL.step);
   if (profile !== null) return <div className="pad setup"><ProfileImport initial={profile} onBack={() => setProfile(null)} onDone={onCancel} /></div>;
 
@@ -404,9 +404,9 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setCmdr(c); setSecond(undefined); setListId(l); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setErr(''); setCmdr(c); setSecond(undefined); setListId(l); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
-          {cmdr && <PartnerPicker first={cmdr} value={second} onPick={setSecond} pauper={pauper} fromLists={mode === 'build'} />}
+          {cmdr && <PartnerPicker first={cmdr} value={second} onPick={(c) => { setErr(''); setSecond(c); }} pauper={pauper} fromLists={mode === 'build'} />}
           {cmdr && (
             <label className="field">Nickname (optional)
               <input className="input" value={nick} maxLength={NICKNAME_MAX} onChange={(e) => setNick(e.target.value)}
@@ -430,7 +430,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
             companion ? <CompanionPicker commanders={[cmdr, second].filter((c): c is Card => !!c)} value={companion} onPick={setCompanion} /> : null
           ) : (
           <details className="advanced" open={companion || pauper ? true : undefined}>
-            <summary>Advanced options</summary>
+            <summary>Advanced Options</summary>
             <label className="toggle small pauper-toggle"><input type="checkbox" checked={pauper} onChange={(e) => { setPauper(e.target.checked); setErr(''); if (e.target.checked) setCompanion(undefined); }} />Pauper Commander</label>
             <div className="muted small">{pauper
               ? 'Uncommon creature commander, commons in the 99.'
@@ -444,13 +444,13 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
                   {[cmdr, second].filter((c): c is Card => !!c).map((c) => companionBlock(c, companion.name) && ` ${c.name} breaks this rule.`)}</div>
               )}
             </div>}
-            <h5>Land target</h5>
+            <h5>Land Target</h5>
             <LandTarget value={lands} suggested={suggestedLands()} onChange={setLands} />
-            <h5>Infinite combos (2-3 cards)</h5>
+            <h5>Infinite Combos (2-3 Cards)</h5>
             <ComboChips value={combo} onChange={setCombo} />
           <div className="row">
-            <MoneyInput label="Max per card" value={budgetCard} onChange={setBudgetCard} />
-            <MoneyInput label="Max deck" value={budgetDeck} onChange={setBudgetDeck} />
+            <MoneyInput label="Max per Card" value={budgetCard} onChange={setBudgetCard} />
+            <MoneyInput label="Max Deck" value={budgetDeck} onChange={setBudgetDeck} />
           </div>
           {budgetDeck && <label className="toggle small"><input type="checkbox" checked={skipCmdr} onChange={(e) => setSkipCmdr(e.target.checked)} />Commander Doesn't Count Toward the Budget</label>}
           </details>

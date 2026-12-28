@@ -98,6 +98,7 @@ export const tuning = {
     passedWeight: 0.3, // the cards you didn't pick in a round you did pick from count a little against too
     rejectPenalty: 1.5, // how hard later rounds steer away from rejected mechanics
     cardsPerRound: 3,
+    ideasWaitMs: 12_000, // the goal step's idea buttons hold placeholders for the commander's cards at most this long
     imageWaitMs: 3000, // a round waits at most this long for its card pictures before showing anyway
     prefetchDelayMs: 350, // after your picks settle, work out the likely next round and load its pictures ahead
     openRounds: 2, // the first rounds show 3 different, not-yet-seen directions even after a pick...
