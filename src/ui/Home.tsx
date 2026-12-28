@@ -15,6 +15,7 @@ import { ProfileButton } from './ProfileButton';
 import { SignInSheet } from './Account';
 import { pickFor } from '../data/printings';
 import { GetStarted } from './GetStarted';
+import { CommanderFan } from './CommanderFan';
 import { listsOf } from '../engine/lists';
 import { styleProgress } from '../engine/style';
 import { StylePips } from './StylePips';
@@ -63,7 +64,7 @@ function Pills({ d }: { d: Deck }) {
   );
 }
 
-export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onLists?: () => void; onStyle?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
+export function Home({ onCommander, onBrowse, onFree, onLists, onStyle, onProfile, onNew, onUpgrade, onChallenge, onOpen, onCut }: { /** A commander tapped on the fan starts a new deck with it. */ onCommander: (name: string) => void; onBrowse?: (tab?: BrowseTab) => void; onFree?: () => void; onLists?: () => void; onStyle?: () => void; onProfile: () => void; onNew: () => void; onUpgrade: () => void; onChallenge: () => void; onOpen: (id: string, finished: boolean, tab?: 'overview') => void; onCut: (id: string) => void }) {
   const { decks, deleteDeck, deletedNow, undeleteDeck, forgetDeleted, settings, packages } = useStore();
   const lists = listsOf(packages).length;
   const style = styleProgress(decks, settings);
@@ -122,7 +123,7 @@ export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onU
       {showGetStarted(settings, decks.length) ? (
         // Never started anything: Get Started instead of the usual hero (Matt 2026-12-12).
         <>
-          <GetStarted onNew={onNew} onChallenge={onChallenge} onUpgrade={onUpgrade} />
+          <GetStarted onNew={onNew} onCommander={onCommander} onChallenge={onChallenge} onUpgrade={onUpgrade} />
           {onFree && <button className="hm-browse" onClick={onFree}><Icon name="swipe" size={18} /><span>Free Swipe</span><Icon name="chevron" size={16} /></button>}
         </>
       ) : (
@@ -149,7 +150,7 @@ export function Home({ onBrowse, onFree, onLists, onStyle, onProfile, onNew, onU
       ) : (
         <section className="hm-hero">
           <h2 className="hero-title">Forge your next<br /><span className="accent">Commander deck.</span></h2>
-          <p className="hero-sub">Swipe right on the cards you love.</p>
+          <CommanderFan onPick={onCommander} />
         </section>
       )}
 

@@ -15,6 +15,7 @@ import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
 import { OverviewView } from './OverviewView';
+import { DeckSettings } from './DeckSettings';
 import { SearchSheet, CommanderSheet } from './Sheets';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
@@ -231,6 +232,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [tab, setTab] = useState<Tab>('swipe');
   const [baseTab, setBaseTab] = useState<Tab>('swipe'); // the one the deck opened on
   const enter = (t: Tab) => { setTab(t); setBaseTab(t); };
+  const [deckSettings, setDeckSettings] = useState(false); // Overview's Deck Settings page
   const [search, setSearch] = useState(false);
   const [showCmdr, setShowCmdr] = useState(false);
   const note = useNote((s) => s.note);
@@ -251,7 +253,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   // The browser's Back does what this screen's own way out does (ui/back.ts holds the rules).
   setAddress(() => (isPublic(screen) ? publicAddress(screen, share, nav.pub)
     : shareRefOf(location) ? withoutShare(location) : publicRefOf(location) ? withoutPublic(location) : undefined));
-  const newFrom = !preset ? undefined : 'imported' in preset ? 'shared' : preset.list ? 'lists' : 'shared';
+  const newFrom = !preset || ('home' in preset && preset.home) ? undefined : 'imported' in preset ? 'shared' : preset.list ? 'lists' : 'shared';
   const publicSteps = crumbs.length + (fromLink ? 0 : 1);
   const listSteps = listId ? 2 : 1;
   const stepsIn = (s: Screen): number => {
@@ -281,6 +283,10 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   useBack(stepsIn(screen), back, LEVEL.screen);
   // On a deck, Back goes to the tab you came in on, then Home.
   useBack(screen === 'deck' && !!deck && tab !== baseTab, () => setTab(baseTab), LEVEL.tab);
+  // Deck Settings sits on top of Overview: Back returns there, and leaving the tab or the deck closes it.
+  const inSettings = deckSettings && screen === 'deck' && tab === 'overview' && !!deck;
+  useBack(inSettings, () => setDeckSettings(false), LEVEL.step);
+  useEffect(() => { setDeckSettings(false); }, [tab, screen, deck?.id]);
   // Deck value over time (Stats > Value): today's value, once prices have had a moment to settle.
   useEffect(() => {
     if (!deck || !stats || screen !== 'deck') return;
@@ -294,7 +300,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [deck?.id, stats?.price, screen]);
   useReshareOnLeave(screen === 'deck' ? deck : undefined);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
-  useEffect(() => { const place = screen === 'deck' ? `deck/${tab}` : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab]);
+  useEffect(() => { const place = screen === 'deck' ? (inSettings ? 'deck/settings' : `deck/${tab}`) : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab, inSettings]);
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
   // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
   const full = !!deck && !!stats && deck.mode !== 'upgrade' && spellsFull(stats);
@@ -420,7 +426,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <div className="app"><main className="content"><DirectionScreen onHome={() => setScreen('home')} onDone={() => { enter('swipe'); setScreen('deck'); }} /></main></div>;
 
   if (screen === 'home' || !deck)
-    return <>{fab}<Home onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onStyle={() => setScreen('style')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={openFromHome} /></>;
+    return <>{fab}<Home onCommander={(name) => { setPreset({ commanders: [name], home: true }); setScreen('new'); }} onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onStyle={() => setScreen('style')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={openFromHome} /></>;
 
   const feedTab = tab === 'swipe' && !cutting && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
@@ -430,7 +436,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {note ? <LearnNoteLine /> : stats && <span className="muted small">{stats.size}/100{tab !== 'lands' && ` · ${fmt(stats.lands)} lands`}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small">{stats.size}/100{tab !== 'lands' && ` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {feedTab && <SpiceControl />}
@@ -444,12 +450,13 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'stats' && <StatsView />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
-        {tab === 'overview' && <OverviewView onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
+        {tab === 'overview' && inSettings && <DeckSettings onBack={() => setDeckSettings(false)} />}
+        {tab === 'overview' && !inSettings && <OverviewView onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={k} size={20} /><span>{label}</span></button>
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); }}><Icon name={k} size={20} /><span>{label}</span></button>
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}

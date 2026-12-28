@@ -173,7 +173,8 @@ export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: strin
     if (!roleFits(r.key, identity)) continue;
     const want = t.roles[r.key] * Math.max(progress, 0.25);
     const have = stats.roles[r.key];
-    if (want >= 1 && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
+    // Light waits, like the Stats tab's flags: a 5-card deck isn't short on anything yet (Matt 2026-12-28).
+    if (want >= 1 && stats.size >= tuning.analytics.flagsFrom && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
     else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`);
   }
   if (stats.size >= tuning.wipes.noteFrom && needsCleanWipe(stats, t.roles.wipe || 0)) notes.push(tuning.wipes.note);

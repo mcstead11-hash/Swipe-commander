@@ -7,6 +7,15 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-28', date: 'December 28, 2026', title: 'Deck Settings Get Their Own Page',
+    items: [
+      'Bracket, spice, land target, combos, budget, nickname and Private moved from Overview to Overview > Deck Settings.',
+      'Home shows this week\'s popular commanders. Tap one to start a deck with it.',
+      'On a computer, every screen sits in a tidy column instead of stretching edge to edge.',
+      '"Light on ramp" and friends wait until your deck has 30 cards.',
+    ],
+  },
+  {
     id: '2026-12-27', date: 'December 27, 2026', title: 'Cleaner Deck Copies',
     items: [
       'Building on a budget? The Lands tab now shows each land\'s price and what you\'ve spent, and leans cheaper when money is tight.',

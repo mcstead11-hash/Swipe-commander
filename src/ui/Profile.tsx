@@ -139,21 +139,21 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
         <p className="muted small">Makes sure each deck gets win conditions, answers and graveyard hate, and points out gaps.</p>
         <label className="toggle">
           <input type="checkbox" checked={settings.guided !== false} onChange={(e) => updateSettings({ guided: e.target.checked })} />
-          <span>Guided mode</span>
+          <span>Use Guided Mode</span>
         </label>
         <hr className="rule" />
         <b>Learning Notes</b>
         <p className="muted small">Says when your swipes change the feed.</p>
         <label className="toggle">
           <input type="checkbox" checked={settings.learnNotes !== false} onChange={(e) => updateSettings({ learnNotes: e.target.checked })} />
-          <span>Show learning notes</span>
+          <span>Show Learning Notes</span>
         </label>
         <hr className="rule" />
         <b>Cheater Stamps</b>
         <p className="muted small">Calls out Challenge spins you nudged by hand.</p>
         <label className="toggle">
           <input type="checkbox" checked={settings.cheaterStamps !== false} onChange={(e) => updateSettings({ cheaterStamps: e.target.checked })} />
-          <span>Show Cheater stamps</span>
+          <span>Show Cheater Stamps</span>
         </label>
         <hr className="rule" />
         <b>Currency</b>

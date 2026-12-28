@@ -154,7 +154,7 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
       {scored?.grades && <Grades scored={scored} />}
       {scored && scored.reasons.length > 0 && (
         <>
-          <h5>Why this card</h5>
+          <h5>Why This Card</h5>
           <ul className="reasons">{scored.reasons.slice(0, 6).map((r, i) => <li key={i}>{r}</li>)}</ul>
         </>
       )}
