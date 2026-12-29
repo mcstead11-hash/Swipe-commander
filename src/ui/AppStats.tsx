@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { count, dayLabel, FEW_PEOPLE, RANGES, readAppStats, share, type AppStatsData, type CardRow } from '../engine/appStats';
 import { Loader } from './Loader';
+import { NewVisitors } from './NewVisitors';
 
 /** Profile > App Stats: totals across everyone, for Matt only (Matt 2026-12-25). The server refuses anyone else. */
 
@@ -30,6 +31,7 @@ export function AppStats() {
       <div className="chips">
         {RANGES.map((n) => <button key={n} className={'chip' + (days === n ? ' on' : '')} aria-pressed={days === n} onClick={() => setDays(n)}>{n} Days</button>)}
       </div>
+      <NewVisitors days={days} />
       <label className="toggle"><input type="checkbox" checked={withoutMe} onChange={(e) => setWithoutMe(e.target.checked)} /><span>Leave out my own activity</span></label>
       {state === 'failed' && <><p className="muted">Couldn’t load the stats. Check your connection.</p><button className="btn small" onClick={retry}>Try Again</button></>}
       {state === 'refused' && <p className="muted">This account can’t see these stats.</p>}
