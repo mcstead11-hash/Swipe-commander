@@ -2322,6 +2322,7 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .nv-here { color: var(--yes); font-weight: 600; white-space: nowrap; }
 .nv-here::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--yes); margin-right: 6px; }
 .nv-when { white-space: nowrap; }
+.nv-row .link { white-space: nowrap; font-size: 13px; padding: 6px 0; margin-block: -6px; }
 
 /* "Are you a person?" check: always laid out (the check has to run somewhere), only seen when it needs a tap. */
 .human-check { position: fixed; inset: 0; z-index: 901; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; }

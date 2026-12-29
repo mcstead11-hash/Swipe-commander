@@ -63,6 +63,7 @@
 ## App Stats (2026-12-25)
 - Profile > App Stats shows totals across everyone, for Matt only (`src/ui/AppStats.tsx`, `src/engine/appStats.ts`, `supabase/migrations/20261225c_app_stats.sql`). Who may see it is decided in the database (`insights.viewers`), never only in the app. The row shows only when `can_see_stats()` says yes.
 - New Visitors at the top (`src/ui/NewVisitors.tsx`, `supabase/migrations/20261229_app_visitors.sql`) has one row per new person, with counts and times only. A new event `src` or setup step needs a label in `appStats.ts`.
+- Matt's own browsers (`insights.mine`, `supabase/migrations/20261229b_my_browsers.sql`) are left out of New Visitors and, with "Leave out my own activity", the totals: marked by This Is Me, or by signing in on a browser that had been a guest. Never by IP address alone. It holds the latest `app_stats` and `app_visitors`: change those there or in a newer file, not the older ones.
 - Show how many people are behind each figure. Never account ids, emails or deck names. Event rows come from people's devices, so never cast their `data` without checking it.
 
 ## Challenge never rolls the #1 theme (2026-12-25)

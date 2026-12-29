@@ -71,6 +71,8 @@ export const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateSt
 /* ---------- New Visitors (supabase/migrations/20261229_app_visitors.sql) ---------- */
 
 export interface Visitor {
+  /** What the server calls this row (never the account id). Empty until it has 20261229b_my_browsers.sql. */
+  key: string;
   /** When they first came and were last active, in ms. */
   first: number; last: number;
   swipes: number; decks: number; finished: number;
@@ -83,7 +85,14 @@ export interface VisitorData {
   /** Opened the site and did nothing: mostly bots. */
   idle: number;
   list: Visitor[];
+  /** The viewer's own browsers, not counted above. */
+  mine: Visitor[];
 }
+
+const visitor = (v: Row): Visitor => ({
+  key: str(v.key, 40) ?? '', first: num(v.first), last: num(v.last), swipes: num(v.swipes), decks: num(v.decks), finished: num(v.finished), size: num(v.size),
+  member: v.member === true, src: str(v.src, 20) ?? '', step: str(v.step, 20) ?? '',
+});
 
 /** undefined = this account may not see it, or the server doesn't have it yet. */
 export function readVisitors(raw: unknown): VisitorData | undefined {
@@ -91,10 +100,7 @@ export function readVisitors(raw: unknown): VisitorData | undefined {
   const r = raw as Row;
   return {
     now: num(r.now), people: num(r.people), today: num(r.today), swiped: num(r.swiped), started: num(r.started), finished: num(r.finished), idle: num(r.idle),
-    list: rows(r.list).map((v) => ({
-      first: num(v.first), last: num(v.last), swipes: num(v.swipes), decks: num(v.decks), finished: num(v.finished), size: num(v.size),
-      member: v.member === true, src: str(v.src, 20) ?? '', step: str(v.step, 20) ?? '',
-    })),
+    list: rows(r.list).map(visitor), mine: rows(r.mine).map(visitor),
   };
 }
 

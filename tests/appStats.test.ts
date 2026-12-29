@@ -1,10 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { count, dayLabel, fillDays, isHere, readAppStats, readVisitors, share, since, sourceLabel, visitorLine } from '../src/engine/appStats';
+import { otherAccounts } from '../src/state/account';
 import { SETUP_STEPS } from '../src/engine/events';
 import { sources } from '../src/config/sources';
 
 describe('app stats', () => {
+  it('lists the viewer’s own browsers apart, and knows the accounts this browser had before', () => {
+    const d = readVisitors({ people: 1, list: [{ key: 'a'.repeat(32), swipes: 2 }], mine: [{ key: 'b'.repeat(32) }] })!;
+    expect([d.list.map((v) => v.key[0]), d.mine.map((v) => v.key[0])]).toEqual([['a'], ['b']]);
+    expect(readVisitors({ list: [{ swipes: 2 }] })).toMatchObject({ list: [{ key: '' }], mine: [] }); // server without it: no button
+    const id = (n: number) => `00000000-0000-0000-0000-00000000000${n}`;
+    expect(otherAccounts([`sf-cloud:${id(1)}`, `sf-cloud:${id(2)}`, 'sf-cloud:x', 'other'], id(1))).toEqual([id(2)]);
+    const sql = readFileSync('supabase/migrations/20261229b_my_browsers.sql', 'utf8');
+    expect(sql.match(/if not public\.can_see_stats\(\) then return/g)).toHaveLength(4);
+  });
+
   it('is nothing for an account the server refuses', () => {
     expect(readAppStats(null)).toBeUndefined();
   });
@@ -52,7 +63,7 @@ describe('app stats', () => {
 
   it('has a label for every source and setup step, and guards the visitor list in the database', () => {
     for (const s of [...sources.tags, ...sources.sites.map(([, id]) => id), 'direct', 'shared-deck']) expect(sourceLabel(s), s).not.toBe('');
-    for (const step of SETUP_STEPS) expect(visitorLine({ first: 0, last: 0, swipes: 0, decks: 0, finished: 0, size: 0, member: false, src: '', step }), step).not.toBe('Just looked around');
+    for (const step of SETUP_STEPS) expect(visitorLine({ first: 0, last: 0, swipes: 0, decks: 0, finished: 0, size: 0, key: '', member: false, src: '', step }), step).not.toBe('Just looked around');
     const sql = readFileSync('supabase/migrations/20261229_app_visitors.sql', 'utf8');
     expect(sql).toMatch(/if not public\.can_see_stats\(\) then return null/);
     expect(sql).toMatch(/revoke all on function public\.app_visitors\(int, text\) from public, anon/);
