@@ -37,6 +37,9 @@ export const useAccount = create<AccountState>(() => ({ status: accountsOn() ? '
 const AUTH_KEY = `sb-${new URL(accounts.url || 'https://x.invalid').hostname.split('.')[0]}-auth-token`;
 const bookKey = (uid: string) => `sf-cloud:${uid}`;
 interface Book { pulledAt?: string; pushedAt: number; statePushedAt: number; name?: string }
+/** Every account that has synced on this browser, other than this one. */
+export const otherAccounts = (keys: string[], uid: string): string[] =>
+  keys.flatMap((k) => /^sf-cloud:([0-9a-f-]{36})$/.exec(k)?.[1] ?? []).filter((id) => id !== uid).slice(0, 20);
 const readBook = (uid: string): Book => { try { return { pushedAt: 0, statePushedAt: 0, ...JSON.parse(localStorage.getItem(bookKey(uid)) || '{}') }; } catch { return { pushedAt: 0, statePushedAt: 0 }; } };
 const writeBook = (uid: string, b: Book) => { try { localStorage.setItem(bookKey(uid), JSON.stringify(b)); } catch { /* storage full: next sync just sends more */ } };
 
@@ -109,7 +112,7 @@ async function onSignedIn(u: User) {
   set({ status: u.is_anonymous ? 'guest' : 'signedIn', user, error: undefined });
   if (started === u.id) return;
   started = u.id;
-  if (!u.is_anonymous) void loadProfile(u.id);
+  if (!u.is_anonymous) { void loadProfile(u.id); void sendMyBrowsers(u.id); }
   setEventSender(sendEvents);
   setErrorSender(sendErrors);
   await syncAccount();
@@ -122,6 +125,18 @@ function onSignedOut() {
   setErrorSender(undefined);
   setTier('free');
   set({ status: 'signedOut', user: undefined, tier: 'free', syncedAt: undefined });
+}
+
+/** The guest accounts this browser had before signing in, so App Stats doesn't count Matt's own as visitors.
+ * Sent only when there are new ones; the server ignores it from anyone who can't see App Stats. */
+async function sendMyBrowsers(uid: string) {
+  const sentKey = `sf-browsers:${uid}`;
+  try {
+    const ids = otherAccounts(Object.keys(localStorage), uid);
+    if (!ids.length || localStorage.getItem(sentKey) === String(ids.length)) return;
+    await rpc('my_browsers', { p_guests: ids });
+    localStorage.setItem(sentKey, String(ids.length));
+  } catch { /* offline, or the server doesn't have it yet: next visit */ }
 }
 
 async function loadProfile(uid: string) {
@@ -336,6 +351,9 @@ export const appStats = (days: number, withoutMe: boolean) =>
 export const appVisitors = (days: number) =>
   rpc('app_visitors', { p_days: days, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
     .catch((e) => { if (/could not find the function|does not exist/i.test(String(e))) return undefined; throw e; });
+
+/** "This Is Me" / "Not Me" on one New Visitors row. */
+export const markVisitor = (key: string, mine: boolean) => rpc('mark_visitor', { p_key: key, p_mine: mine });
 
 export async function signOut() {
   const sb = await client();
