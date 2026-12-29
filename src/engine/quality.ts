@@ -33,6 +33,7 @@ export interface Grades {
   bar: number; // the Quality bar for this card (spice + what you've taught it for this card's themes)
   qGate: number; // share of the "want" signals that count (0-1)
   fGate: number; // share of the popularity signals that count (0-1)
+  tGate?: number; // share of the pull from your recent picks that counts (0-1), by Fit; left out = all of it
   pop: number; // popularity 0-1
   popWhy: PopWhy;
   strength?: Strength; // what its text does for its mana, in this deck
@@ -300,6 +301,14 @@ export function learnedBar(deck: Deck, keys: string[]): number {
   return vals.length ? Math.max(...vals) : 0;
 }
 
+const pickedCache = new WeakMap<Deck, number>();
+/** Different main-deck cards so far. */
+function picked(deck: Deck): number {
+  let n = pickedCache.get(deck);
+  if (n === undefined) pickedCache.set(deck, (n = deck.cards.reduce((a, c) => a + (c.board === 'main' ? 1 : 0), 0)));
+  return n;
+}
+
 /** Both grades for a card in this deck. `peers` (the ranked pool) enables the same-job comparison. */
 export function gradeCard(card: Card, cand: Candidate | undefined, deck: Deck, signals: Sig = cand?.signals || {}, peers?: PeerIndex): Grades {
   const C = Q();
@@ -327,7 +336,9 @@ export function gradeCard(card: Card, cand: Candidate | undefined, deck: Deck, s
   const F = C.fit;
   const fv = fit.v === undefined ? undefined : 10 * fit.v;
   const fGate = fv === undefined ? 1 : F.gateFloor + (1 - F.gateFloor) * sigmoid((fv - F.bar) / F.gateWidth);
-  return { quality, fit: fv, bar, qGate, fGate, pop: p.v, popWhy: p.why, strength, inclusion: p.inclusion, rel, peerJob, fitKey: fit.key, fitLevel: fit.level, themeFitKey: fit.themeKey, themeFitLevel: fit.themeLevel, themeKeys };
+  const T = F.taste, tFloor = T.early + (T.late - T.early) * Math.min(1, picked(deck) / T.by);
+  const tGate = fv === undefined ? 1 : tFloor + (1 - tFloor) * sigmoid((fv - F.bar) / F.gateWidth);
+  return { quality, fit: fv, bar, qGate, fGate, tGate, pop: p.v, popWhy: p.why, strength, inclusion: p.inclusion, rel, peerJob, fitKey: fit.key, fitLevel: fit.level, themeFitKey: fit.themeKey, themeFitLevel: fit.themeLevel, themeKeys };
 }
 
 /* ---------- Learning: blame the weaker grade ---------- */
