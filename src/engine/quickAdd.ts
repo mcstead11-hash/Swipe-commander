@@ -1,6 +1,7 @@
 /** Add a Card (ui/AddCard.tsx): what a result row says, and what Enter adds. */
 import type { Board, Card, Deck } from '../data/types';
-import { fitsIdentity, fold, frontFace } from '../data/cards';
+import { fold, frontFace } from '../data/cards';
+import { deckFits } from './rulebreaker';
 import { formatBlock, isPauper } from './pauper';
 import { budgetWarning } from './budget';
 import { maxCopies } from './copies';
@@ -25,7 +26,7 @@ export function addRow(name: string, card: Card | undefined, deck: Deck, identit
   const canAdd = qty < (card ? maxCopies(card) : 1);
   const where = qty ? (qty > 1 ? `${qty} in deck` : 'In deck') : board === 'side' ? 'In Sideboard' : board === 'maybe' ? 'In Maybe' : undefined;
   const warn = card && !qty
-    ? formatBlock(card, deck) || (fitsIdentity(card, identity) ? null : 'Outside your colors') || budgetWarning(card, deck, price) : null;
+    ? formatBlock(card, deck) || (deckFits(card, deck, identity) ? null : 'Outside your colors') || budgetWarning(card, deck, price) : null;
   return { qty, board, note: [where, warn].filter(Boolean).join(' · ') || undefined, canAdd };
 }
 

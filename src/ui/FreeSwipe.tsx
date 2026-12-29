@@ -3,7 +3,7 @@ import { useStore } from '../state/store';
 import { LEVEL, useBack } from './back';
 import { syntaxSearch, getCards, isSyntaxQuery } from '../data/cards';
 import { shuffledSearch } from '../data/shuffledSearch';
-import { plainToScryfall, colorScope, emptyAdvanced, type AdvancedForm, boxAndForm } from '../engine/freeSwipe';
+import { plainToScryfall, deckScope, emptyAdvanced, type AdvancedForm, boxAndForm } from '../engine/freeSwipe';
 import { ruleHides } from '../engine/rules';
 import { AdvancedSearch } from './AdvancedSearch';
 import type { Board, Card, Color, Settings } from '../data/types';
@@ -101,7 +101,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
   };
 
   const query = run ? plainToScryfall(run.q) : '';
-  const scope = ['f:commander', 'game:paper', colorScope(run?.colors || [])].filter(Boolean).join(' ');
+  const scope = ['f:commander', 'game:paper', deckScope(run?.colors || [], targetDeck)].filter(Boolean).join(' ');
 
   const fetchPage = async (page: number) => {
     if (!query) return;

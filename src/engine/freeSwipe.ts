@@ -1,5 +1,6 @@
+import { colorQuery, deckFits, ruleBreak } from './rulebreaker';
 import type { Board, Card, Color, Deck, DeckCard } from '../data/types';
-import { fitsIdentity, isSyntaxQuery } from '../data/cards';
+import { cached, isSyntaxQuery } from '../data/cards';
 import { formatBlock } from './pauper';
 import { maxCopies } from './copies';
 import { THEMES } from '../config/themes';
@@ -147,6 +148,13 @@ export function colorScope(colors: Color[]): string {
   return colors.length ? `id<=${colors.join('').toLowerCase()}` : '';
 }
 
+/** The color row while swiping for a deck: at that deck's own colors, what its Rulebreaker commander lets in comes along. */
+export function deckScope(colors: Color[], deck?: Deck): string {
+  const own = new Set((deck?.commanders || []).flatMap((n) => cached(n)?.identity || []));
+  const same = !!deck && !!ruleBreak(deck) && own.size === colors.length && colors.every((c) => own.has(c));
+  return same ? colorQuery(colors, deck) : colorScope(colors);
+}
+
 export interface Placed { cards: DeckCard[]; added: string[]; offColor: string[]; had: string[] }
 
 /**
@@ -159,7 +167,7 @@ export function placeCards(deck: Deck, cards: Card[], identity: Color[], board: 
   const added: string[] = [], offColor: string[] = [], had: string[] = [];
   for (const c of cards) {
     if (deck.commanders.includes(c.name)) { had.push(c.name); continue; }
-    if (!fitsIdentity(c, identity) || formatBlock(c, deck)) { offColor.push(c.name); continue; }
+    if (!deckFits(c, deck, identity) || formatBlock(c, deck)) { offColor.push(c.name); continue; }
     const j = out.findIndex((x) => x.name === c.name && x.board === board);
     const inMain = out.some((x) => x.name === c.name && x.board === 'main');
     if (j >= 0 || (board === 'maybe' && inMain) || maxCopies(c) < 1) { had.push(c.name); continue; }

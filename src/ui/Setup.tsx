@@ -1,3 +1,6 @@
+import type { Color } from '../data/types';
+import { picksColor } from '../engine/rulebreaker';
+import { RuleColor } from './RuleColor';
 import { logStep } from '../engine/events';
 import { LEVEL, useBack } from './back';
 import { Pic } from './picture';
@@ -300,6 +303,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   const [budgetCard, setBudgetCard] = useState<number>();
   const [budgetDeck, setBudgetDeck] = useState<number>();
   const [lands, setLands] = useState<number>(); // land target you picked; unset = suggested
+  const [ruleColor, setRuleColor] = useState<Color>(); // Tolabow's extra color
   const [skipCmdr, setSkipCmdr] = useState(false);
   const [combo, setCombo] = useState<'off' | 'flag' | 'seek'>(tuning.combos.default);
   const [imported, setImported] = useState<ParsedDeck | null>(null);
@@ -379,7 +383,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     const created = createDeck({
       name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? 'best' : undefined,
-      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, landTarget: lands, importedFrom: imported?.source,
+      budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, landTarget: lands, ruleColor, importedFrom: imported?.source,
       forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
       fromList: deckMode === 'build' && !imported && !pauper ? listId : undefined,
       cards: imported
@@ -404,9 +408,10 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
         <>
-          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setErr(''); setCmdr(c); setSecond(undefined); setListId(l); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
+          <CardPicker label="Commander" value={cmdr} onPick={(c, l) => { if (mode === 'build') logStep('commander'); setErr(''); setCmdr(c); setSecond(undefined); setRuleColor(undefined); setListId(l); }} fromLists={mode === 'build' && !pauper && !imported ? leads : undefined} query={commanderQueryFor(pauper)} keep={pauper ? pauperShape : regularCommander} popular={mode === 'build' && !pauper && !imported} />
           {pauper && cmdr && pauperOk === false && <div className="error">{cmdr.name}{second ? ` or ${second.name}` : ''} can't lead a Pauper Commander deck. Pick a creature printed at uncommon.</div>}
           {cmdr && <PartnerPicker first={cmdr} value={second} onPick={(c) => { setErr(''); setSecond(c); }} pauper={pauper} fromLists={mode === 'build'} />}
+          {cmdr && picksColor({ commanders: [cmdr.name] }) && <><h5>Extra Color for Instants and Sorceries</h5><RuleColor own={cmdr.identity} value={ruleColor} onChange={setRuleColor} /></>}
           {cmdr && (
             <label className="field">Nickname (optional)
               <input className="input" value={nick} maxLength={NICKNAME_MAX} onChange={(e) => setNick(e.target.value)}

@@ -1,3 +1,4 @@
+import { colorQuery, deckFits } from '../engine/rulebreaker';
 import { setWaiting } from '../engine/autoPublish';
 import { formatQuery, isPauper, legalInPauper } from '../engine/pauper';
 import { cleanVision, isVisionTheme } from '../engine/direction';
@@ -10,7 +11,7 @@ import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
 import { carrySaved } from '../engine/lists';
 import { startedFrom } from '../engine/listFeed';
-import { getCards, cached, norm, search, identityQuery, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
+import { getCards, cached, norm, search, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
 import { setCurrency, currency } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures, type FetchOpts } from '../data/http';
@@ -265,7 +266,7 @@ export const useStore = create<Store>((set, get) => {
     const ci = get().identity;
     const pauper = isPauper(deck());
     // Pauper Commander decks keep only cards printed at common in the pool (signposts, feeds, Finish all read it).
-    const fresh = [...db.values()].filter((c) => c.identity.every((x) => ci.includes(x)) && (!pauper || legalInPauper(c)));
+    const fresh = [...db.values()].filter((c) => deckFits(c, deck(), ci) && (!pauper || legalInPauper(c)));
     const poolCards = [...get().poolCards, ...fresh.filter((c) => !c.isLand && !have.has(c.name) && (have.add(c.name), true))];
     const landCards = [...get().landCards, ...fresh.filter((c) => c.isLand && !haveLands.has(c.name) && (haveLands.add(c.name), true))];
     set({ pool, poolCards, landCards, poolVersion: get().poolVersion + 1 });
@@ -296,7 +297,7 @@ export const useStore = create<Store>((set, get) => {
     createDeck(partial) {
       const d: Deck = {
         id: uid(), name: partial.name || partial.commanders.join(' + '), commanders: partial.commanders,
-        companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander, landTarget: partial.landTarget,
+        companion: partial.companion, bracket: partial.format === 'pauper' ? 3 : partial.bracket ?? 3, format: partial.format, budgetCard: partial.budgetCard, budgetDeck: partial.budgetDeck, budgetSkipCommander: partial.budgetSkipCommander, landTarget: partial.landTarget, ruleColor: partial.ruleColor,
         theme: partial.theme || '', cards: partial.cards || [], skipped: [], history: [], affinity: {},
         mode: partial.mode || 'build', upgradeGoal: partial.upgradeGoal, createdAt: Date.now(), updatedAt: Date.now(), bracketRules: BRACKET_RULES,
         spice: partial.spice ?? tuning.spice.default, comboMode: partial.comboMode, vision: partial.vision, challenge: partial.challenge, importedFrom: partial.importedFrom, forkedFrom: partial.forkedFrom, fromList: partial.fromList,
@@ -405,9 +406,9 @@ export const useStore = create<Store>((set, get) => {
         const ctx = sourceCtx()!;
         // Lands don't depend on the card sources, so their searches start now and overlap the EDHREC wait.
         const landsAhead = (async () => {
-          const found: Card[] = await search(`t:land -t:basic id<=${identityQuery(identity)} ${formatQuery(d)}`, 2).catch(() => []);
+          const found: Card[] = await search(`t:land -t:basic ${colorQuery(identity, d)} ${formatQuery(d)}`, 2).catch(() => []);
           // Spell // land cards (Witch Enchanter and friends): the spell sources search -t:land, which leaves them out.
-          found.push(...(await search(`is:mdfc t:land id<=${identityQuery(identity)} ${formatQuery(d)}`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
+          found.push(...(await search(`is:mdfc t:land ${colorQuery(identity, d)} ${formatQuery(d)}`, 1).catch(() => [])).filter((c) => c.isMdfcLand));
           return found;
         })();
         step(gen, 'Gathering suggestions…');
@@ -484,7 +485,7 @@ export const useStore = create<Store>((set, get) => {
         }, false, d.id);
       }).catch(() => undefined);
       // In the background: learn the pool's mechanic otags so steering sees mechanics, then re-rank.
-      tagPool(identityQuery(get().identity), formatQuery(d)).then((did) => {
+      tagPool(colorQuery(get().identity, d), formatQuery(d)).then((did) => {
         if (did && current()) { bumpOtagVersion(); set({ poolVersion: get().poolVersion + 1 }); }
         if (scryfallFailures > failedBefore && current()) set({ loadWarning: true, failedSources: [...new Set([...get().failedSources, 'scryfall'])] });
       }).catch(() => undefined);

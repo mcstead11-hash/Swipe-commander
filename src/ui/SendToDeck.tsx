@@ -1,3 +1,4 @@
+import { sizeLabel } from '../engine/rulebreaker';
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Board, Deck } from '../data/types';
@@ -19,7 +20,7 @@ export function DeckTargets({ onPick, busy }: { onPick: (d: Deck, board: Board) 
           {list.map((d) => (
             <li key={d.id} onClick={() => !busy && onPick(d, board)}>
               <span className="sr-name">{d.name}</span>
-              <span className="muted small">{deckSize(d)}/100</span>
+              <span className="muted small">{sizeLabel(d, deckSize(d))}</span>
             </li>
           ))}
         </ul>

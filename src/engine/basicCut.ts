@@ -1,3 +1,4 @@
+import { basicColors } from './rulebreaker';
 import { tuning } from '../config/tuning';
 import type { Card, Color, Deck, DeckAction, DeckCard } from '../data/types';
 import { cached } from '../data/cards';
@@ -21,6 +22,7 @@ export function basicToCut(deck: Deck, added: Card, identity: Color[]): string |
   if (stats.lands <= target + 1e-9) return;
   const B = tuning.finish.basics;
   const pips = basicPips(stats, deck.commanders);
+  identity = basicColors(deck, identity);
   const colors = (identity.length ? identity : (['W', 'U', 'B', 'R', 'G'] as Color[]).filter((c) => (pips[c] || 0) > 0));
   const totalPips = colors.reduce((s, c) => s + (pips[c] || 0), 0);
   const casts = (c: string) => (totalPips ? (pips[c] || 0) > 0 : colors.includes(c as Color));

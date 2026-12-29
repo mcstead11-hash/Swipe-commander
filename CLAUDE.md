@@ -83,3 +83,7 @@
 - Direction rounds on phones are a 2x2 grid (`.trio`): three cards, your own card in the fourth place. Everything must fit without scrolling, down to 390x675.
 - Free Swipe opens on the search box and ideas, or on the Advanced form if that was used last (`settings.freeForm`).
 - `<Sheet side>` opens beside the card on wide windows; use it for card details on swipe screens.
+
+## Rulebreaker commanders (2026-12-29)
+- `src/engine/rulebreaker.ts` reads what a commander lets in off its own "Rulebreaker" line, never from a list of names. Anywhere a deck is involved, check colors with `deckFits` and search with `colorQuery`, not `fitsIdentity` or `id<=`.
+- The identity itself never widens (Command Tower stays in the commander's colors). Lands and basics use `basicColors` / `manaColors`. Tolabow's color is `deck.ruleColor`; sizes past 100 go through `overBy` / `overSize` (Whtz has no maximum).

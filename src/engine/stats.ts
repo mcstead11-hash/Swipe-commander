@@ -1,3 +1,4 @@
+import { madeBy, noMaxSize } from './rulebreaker';
 import { priceIn, isBasicLand } from './budget';
 import { tappedWeight } from './tapped';
 import { tuning } from '../config/tuning';
@@ -14,6 +15,8 @@ import { roleWeight, conditionalRoles } from './reliable';
 
 export interface DeckStats {
   size: number; // cards in main incl. commanders
+  /** The commander lifts the deck size limit (Whtz), so past 100 nothing needs cutting. */
+  noMaxSize?: boolean;
   nonland: Card[];
   roles: Record<string, number>; // conditional Ramp/Removal/Card Draw count as half (engine/reliable.ts); removal includes counterspell credit in blue control decks (see removalFromCounters)
   removalFromCounters: number; // blue control decks: extra counterspells count as part removal (tuning.balance.counterAsRemoval)
@@ -80,14 +83,14 @@ export function deckStats(deck: Deck): DeckStats {
     if (rolesOf(card).includes('tutor')) tutors.push(card.name);
     if (card.isLand) {
       realLands += qty;
-      for (const m of card.producedMana) if (m in sources) sources[m] += qty;
+      for (const m of madeBy(card, deck)) if (m in sources) sources[m] += qty;
       continue;
     }
     if (card.isMdfcLand) {
       mdfcs += qty;
-      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.lands.mdfcLandValue;
+      for (const m of madeBy(card, deck)) if (m in sources) sources[m] += qty * tuning.lands.mdfcLandValue;
     } else if (card.producedMana.length && rolesOf(card).includes('ramp')) {
-      for (const m of card.producedMana) if (m in sources) sources[m] += qty * tuning.analytics.rockSourceValue; // rocks/dorks count partly
+      for (const m of madeBy(card, deck)) if (m in sources) sources[m] += qty * tuning.analytics.rockSourceValue; // rocks/dorks count partly
     }
     if (deck.commanders.includes(card.name)) continue;
     nonland.push(card);
@@ -110,7 +113,7 @@ export function deckStats(deck: Deck): DeckStats {
   roles.removal += removalFromCounters;
   const size = cards.reduce((s, c) => s + c.qty, 0) + deck.commanders.length;
   return {
-    size, nonland, roles, removalFromCounters, curve, realLands, mdfcs, tappedLands: tappedWeight(deck),
+    size, noMaxSize: noMaxSize(deck) || undefined, nonland, roles, removalFromCounters, curve, realLands, mdfcs, tappedLands: tappedWeight(deck),
     lands: realLands + mdfcs * tuning.lands.mdfcLandValue, pickedLands: deck.landTarget,
     pips, sources, price, avgMv: nonlandCount ? mvSum / nonlandCount : 0,
     gameChangers, fastManaGameChangers, massLandDenial, extraTurns, tutors, cleanWipes, conditional,

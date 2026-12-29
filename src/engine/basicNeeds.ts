@@ -1,3 +1,4 @@
+import { basicColors } from './rulebreaker';
 import type { Card, Color, Deck } from '../data/types';
 import { cached } from '../data/cards';
 
@@ -59,6 +60,7 @@ export interface DeckBasicNeeds { total: number; any: NeedGroup; types: Partial<
 
 /** The deck's cards (commanders included) that rely on basics: any basic, and per land type in the deck's colors. */
 export function deckBasicNeeds(deck: Deck, identity: readonly Color[]): DeckBasicNeeds {
+  identity = basicColors(deck, identity);
   const main = deck.cards.filter((c) => c.board === 'main').map((c) => ({ name: c.name, qty: c.qty }));
   const listed = new Set(main.map((c) => c.name));
   const all = [...main, ...deck.commanders.filter((n) => !listed.has(n)).map((name) => ({ name, qty: 1 }))]

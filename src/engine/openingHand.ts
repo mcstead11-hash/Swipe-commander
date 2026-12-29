@@ -1,3 +1,4 @@
+import { basicColors } from './rulebreaker';
 import { tuning } from '../config/tuning';
 import type { Card, Color, Deck } from '../data/types';
 import { cached } from '../data/cards';
@@ -85,11 +86,12 @@ function seededRandom(seed: number) {
 /** Null until the deck is nearly full: odds from half a deck say nothing about the finished one. */
 export function handOdds(deck: Deck, identity: Color[]): HandOdds | null {
   const O = tuning.openingHand;
+  const colors = basicColors(deck, identity);
   const library: { land?: Land; cost?: ReturnType<typeof costOf> }[] = [];
   for (const { card, qty } of mainCards(deck)) {
     if (deck.commanders.includes(card.name)) continue;
     const land = card.isLand || card.isMdfcLand
-      ? { makes: landColors(card, identity).join('') + (card.producedMana.includes('C') ? 'C' : ''), untapped: landEntry(card) !== 'tapped' }
+      ? { makes: landColors(card, colors, deck).join('') + (card.producedMana.includes('C') ? 'C' : ''), untapped: landEntry(card) !== 'tapped' }
       : undefined;
     const entry = land ? { land } : { cost: costOf(card) };
     for (let i = 0; i < qty; i++) library.push(entry);

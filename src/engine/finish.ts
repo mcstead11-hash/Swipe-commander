@@ -1,3 +1,4 @@
+import { basicColors, madeBy } from './rulebreaker';
 import { overBudget } from './budget';
 import { landEntry, untappedPressure, untappedness } from './tapped';
 import { isConditional, roleWeight } from './reliable';
@@ -145,13 +146,15 @@ export function planFinish(input: FinishInput): FinishPlan {
   const spellsRanOut = adds.length < spellsWanted;
   const landCap = () => Math.max(0, spellsRanOut ? Math.min(100 - stats.size, Math.ceil(t.lands - stats.lands)) : 100 - stats.size);
   let landSlots = landCap();
-  const share = identity.length <= 1 ? tuning.finish.nonbasicShareMono : tuning.finish.nonbasicShareMulti;
+  // A Rulebreaker deck's lands also pay for its off-color cards.
+  const landIds = basicColors(deck, identity);
+  const share = landIds.length <= 1 ? tuning.finish.nonbasicShareMono : tuning.finish.nonbasicShareMulti;
   const nonbasicCount = Math.round(landSlots * share);
   const landBlocked = blocker(deck, input, stats);
   const landRank = rank(input.landCards.filter((c) => !isBasic(c.name)), pool, mk(deck), identity).filter((s) => !landBlocked(s.card));
   // Each nonbasic is checked against what's left of the budget after the ones before it.
   let trial = deck;
-  const picks = pickFixingLands(landRank, nonbasicCount, identity, stats).filter(({ s }) => {
+  const picks = pickFixingLands(landRank, nonbasicCount, landIds, stats, deck).filter(({ s }) => {
     if (!deck.budgetDeck) return true;
     const st = deckStats(trial);
     if (overBudget(s.card, trial, st)) return false;
@@ -165,7 +168,7 @@ export function planFinish(input: FinishInput): FinishPlan {
   const pickedLands = new Set(picks.map((p) => p.s.card.name));
   stats = deckStats(deck);
   landSlots = landCap();
-  for (const b of splitBasics(landSlots, identity, stats, deck.commanders)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
+  for (const b of splitBasics(landSlots, landIds, stats, deck.commanders)) adds.push({ ...b, group: 'Basic lands', kind: 'basic' });
 
   const swaps = balanceSwaps(deck, input, adds, t.roles);
   return { adds, swaps, spellsWanted, landsWanted, alternates: leftovers, landAlternates: landRank.filter((s) => !pickedLands.has(s.card.name)), staples: { added: staplesAdded, cap: stapleCap, free: staplesFree } };
@@ -276,8 +279,8 @@ export function chooseSpell(ranked: Scored[], o: { spice: number; capped: boolea
 const BASIC_TYPES: Record<string, string> = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
 /** The deck colors a land helps cast: what it taps for, or what a fetch land can find. */
-export function landColors(card: Card, identity: Color[]): Color[] {
-  const made = card.producedMana.filter((m): m is Color => identity.includes(m as Color));
+export function landColors(card: Card, identity: Color[], deck?: Deck): Color[] {
+  const made = madeBy(card, deck).filter((m): m is Color => identity.includes(m as Color));
   if (made.length) return [...new Set(made)];
   const o = card.oracle;
   if (!/search your library for/i.test(o)) return [];
@@ -298,7 +301,7 @@ function colorNeed(identity: Color[], pips: Record<string, number>, sources: Rec
  * short on (and toward duals over colorless utility lands) in multicolor decks. Greedy,
  * so each pick updates what's still short. Not perfect, just skews the right way.
  */
-export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], stats: ReturnType<typeof deckStats>): { s: Scored; why?: string }[] {
+export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], stats: ReturnType<typeof deckStats>, deck?: Deck): { s: Scored; why?: string }[] {
   if (n <= 0) return [];
   const F = tuning.finish.fixing;
   const U = tuning.lands.untapped;
@@ -316,7 +319,7 @@ export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], 
     let best = -1, bestV = -Infinity;
     top.forEach((s, i) => {
       if (used.has(i)) return;
-      const cols = landColors(s.card, identity);
+      const cols = landColors(s.card, identity, deck);
       const fix = mono ? 0 : Math.min(1, cols.reduce((a, c) => a + need[c], 0) * F.needScale) * F.needWeight
         + Math.min(1, Math.max(0, cols.length - 1) / 2) * F.multiWeight
         - (cols.length === 0 ? F.colorlessPenalty : 0);
@@ -328,7 +331,7 @@ export function pickFixingLands(ranked: Scored[], n: number, identity: Color[], 
     const e = landEntry(s.card);
     if (e === 'tapped') tapped += 1; else if (e === 'maybe') tapped += U.maybeCounts;
     if (mono) { out.push({ s }); continue; }
-    const cols = landColors(s.card, identity);
+    const cols = landColors(s.card, identity, deck);
     for (const c of cols) sources[c] = (sources[c] || 0) + 1;
     out.push({ s, why: cols.length >= 2 ? `Fixes ${cols.join('')}` : undefined });
   }
@@ -403,7 +406,7 @@ const colorWord = (c: Color) => ({ W: 'white', U: 'blue', B: 'black', R: 'red', 
  */
 export function resplitBasics(deck: Deck, identity: Color[], nonbasic: { name: string; qty: number }[], basicCount: number, cuts: string[] = [], skip: string[] = []): FinishAdd[] {
   const d = withCards(deck, applyAdds(deck.cards, nonbasic, cuts));
-  return splitBasics(basicCount, identity, deckStats(d), deck.commanders, skip).map((b) => ({ ...b, group: 'Basic lands', kind: 'basic' as const }));
+  return splitBasics(basicCount, basicColors(d, identity), deckStats(d), deck.commanders, skip).map((b) => ({ ...b, group: 'Basic lands', kind: 'basic' as const }));
 }
 
 /**

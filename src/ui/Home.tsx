@@ -1,3 +1,4 @@
+import { overSize } from '../engine/rulebreaker';
 import { isPauper } from '../engine/pauper';
 import { nicknameOf, commanderName } from '../engine/deckName';
 import { useCallback, useEffect, useState } from 'react';
@@ -95,13 +96,13 @@ export function Home({ onCommander, onBrowse, onFree, onLists, onStyle, onProfil
   const shown = !both || filter === 'all' ? [...building, ...finished].sort(byLastChange) : filter === 'building' ? building : finished;
 
   const row = ({ d, size }: Sized) => (
-    <li key={d.id} onClick={() => (size > 100 && d.mode !== 'upgrade' ? onCut(d.id) : onOpen(d.id, size >= 100))}>
+    <li key={d.id} onClick={() => (overSize(d, size) > 0 && d.mode !== 'upgrade' ? onCut(d.id) : onOpen(d.id, size >= 100))}>
       <Art d={d} className="hm-thumb" />
       <div className="hm-row-body">
         <b>{d.name}</b>
         {nicknameOf(d) && <span className="hm-cmdr">{commanderName(d.commanders)}</span>}
         <span className="deck-meta">
-          {size > 100 ? <span className="hm-done over">✂ {size - 100} to Cut</span> : size === 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
+          {overSize(d, size) > 0 ? <span className="hm-done over">✂ {overSize(d, size)} to Cut</span> : size >= 100 ? <span className="hm-done">✓ Finished</span> : <span className="deck-count">{size}/100</span>}
           <Pills d={d} />
         </span>
       </div>

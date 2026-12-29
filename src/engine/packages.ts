@@ -1,9 +1,10 @@
+import { deckFits } from './rulebreaker';
 import { ruleHides } from './rules';
 import { isPauper, legalInPauper } from './pauper';
 import { priceOf, money } from './budget';
 import { deckStats } from './stats';
 import type { Card, CardPackage, Deck } from '../data/types';
-import { cached, fitsIdentity, isPlayable, norm } from '../data/cards';
+import { cached, isPlayable, norm } from '../data/cards';
 
 /** Base packages: reusable card bundles that drop into any deck whose colors allow them. */
 
@@ -26,8 +27,8 @@ export function planPackage(pkg: CardPackage, deck: Deck, identity: string[]): P
     const card = cached(name);
     if (!card) { plan.unknown.push(name); continue; }
     if (inDeck.has(norm(card.name))) plan.inDeck.push(card.name);
-    else if (isPauper(deck) && fitsIdentity(card, identity as Card['identity']) && !legalInPauper(card)) (plan.notCommon ||= []).push(card.name);
-    else if (!fitsIdentity(card, identity as Card['identity']) || (!isPauper(deck) && !isPlayable(card))) plan.offColor.push(card.name);
+    else if (isPauper(deck) && deckFits(card, deck, identity) && !legalInPauper(card)) (plan.notCommon ||= []).push(card.name);
+    else if (!deckFits(card, deck, identity) || (!isPauper(deck) && !isPlayable(card))) plan.offColor.push(card.name);
     else if (ruleHides(card, deck)) (plan.ruledOut ||= []).push(card.name);
     else if (deck.budgetCard && (priceOf(card) ?? 0) > deck.budgetCard) plan.overBudget.push(card.name);
     else plan.add.push(card);

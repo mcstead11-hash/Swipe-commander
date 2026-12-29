@@ -1,3 +1,4 @@
+import { overSize } from '../engine/rulebreaker';
 import { Cap } from './Cap';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -172,7 +173,7 @@ export function NewCardsSheet({ deck, first, onClose, onCut, onOpenDeck }: { dec
   const nextCard = next && cached(next.name);
   const weights = useMemo(() => (load === 'ok' ? themeWeights(deck, cached) : undefined), [deck, load]);
   const size = deck.commanders.length + deck.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0);
-  const over = Math.max(0, size - 100);
+  const over = overSize(deck, size);
   const added = done.some((d) => d.added);
   const act = (dir: SwipeDir, strong?: boolean) => {
     if (!card) return;
@@ -180,7 +181,7 @@ export function NewCardsSheet({ deck, first, onClose, onCut, onOpenDeck }: { dec
     const note = dir === 'left' ? `Skipped ${card.name}` : dir === 'up' ? `${card.name} is in your Maybe pile` : `Added ${card.name}`;
     setDone((d) => [...d, { name: card.name, note, added: dir === 'right', undo }]);
     // The cut flow needs the deck's play data: start loading it now, so it's ready when the new cards are done.
-    if (dir === 'right' && size + names.length > 100 && currentDeckId !== deck.id) void openDeck(deck.id);
+    if (dir === 'right' && overSize(deck, size + names.length) > 0 && currentDeckId !== deck.id) void openDeck(deck.id);
     setAt(undefined);
   };
   const undo = () => {

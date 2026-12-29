@@ -152,6 +152,8 @@ export interface Deck {
   budgetCard?: number; // in settings.currency
   budgetDeck?: number; // in settings.currency
   budgetSkipCommander?: boolean; // commander(s) don't count toward the deck budget (many budget challenges)
+  /** Tolabow's extra color for instants and sorceries (engine/rulebreaker.ts). Left out = the one the deck already uses, else any. */
+  ruleColor?: Color;
   landTarget?: number; // lands you want in this deck; left out = the suggested number (engine/stats.ts landTarget)
   theme: string;
   cards: DeckCard[];

@@ -1,9 +1,10 @@
+import { colorQuery } from './rulebreaker';
 import { tuning } from '../config/tuning';
 import type { Board, Card, Color, Currency, Deck } from '../data/types';
 import type { PriceRow } from '../data/priceHistory';
 import { bracketHides } from './power';
 import { ruleHides } from './rules';
-import { cached, identityQuery, isBasic, norm } from '../data/cards';
+import { cached, isBasic, norm } from '../data/cards';
 import { formatQuery } from './pauper';
 import { companionQuery } from './companion';
 import { featuresOf } from './roles';
@@ -29,9 +30,9 @@ const DAY = 86400e3;
 export const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 /** Scryfall search for cards first printed in the last tuning.returns.newDays days, in the deck's colors and format. */
-export function newCardsQuery(identity: Color[], deck: Pick<Deck, 'format' | 'companion'>, now = Date.now()): string {
+export function newCardsQuery(identity: Color[], deck: Pick<Deck, 'format' | 'companion'> & Partial<Pick<Deck, 'commanders' | 'cards' | 'ruleColor'>>, now = Date.now()): string {
   const since = dayOf(now - tuning.returns.newDays * DAY);
-  return `id<=${identityQuery(identity)} ${formatQuery(deck)} game:paper -is:reprint -t:basic date>=${since}${companionQuery(deck.companion)}`;
+  return `${colorQuery(identity, deck)} ${formatQuery(deck)} game:paper -is:reprint -t:basic date>=${since}${companionQuery(deck.companion)}`;
 }
 
 /**

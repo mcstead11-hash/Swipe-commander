@@ -565,6 +565,8 @@ export const tuning = {
    * Reasons to come back (Matt 2026-12-14): new cards that fit a deck, and cards you want that got cheaper.
    * Quiet pills on Home's deck rows and a "For This Deck" section on Overview (engine/returns.ts, state/returns.ts).
    */
+  /** Rulebreaker commanders: pages (175 cards each) of the off-color cards only they can run, most-played first. */
+  rulebreaker: { searchPages: 2 },
   returns: {
     newDays: 75, // a card counts as new for this many days after its first printing
     freshPages: 2, // Scryfall pages of new cards per deck (175 each)

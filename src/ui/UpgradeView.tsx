@@ -19,7 +19,7 @@ const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 import { UpgradeGoalText } from './Setup';
 import { CopyExport } from './CopyExport';
 import { CutView } from './CutView';
-import { cutOrder } from '../engine/cut';
+import { cutOrder, overBy } from '../engine/cut';
 
 /** Swipe through cut/add pairs for the deck's upgrade goal. */
 export function UpgradeView() {
@@ -91,7 +91,7 @@ function SwapView() {
       {stats && stats.size < 100 && (
         <button className="finish-banner" onClick={() => setFinish(true)}>{stats.size}/100 · <Icon name="spark" size={16} /> Finish My Deck</button>
       )}
-      {stats && stats.size > 100 && (
+      {stats && overBy(stats) > 0 && (
         <button className="finish-banner over" onClick={() => setReview(true)}>{stats.size}/100 · ✂ Choose {stats.size - 100} Cut{stats.size - 100 > 1 ? 's' : ''}</button>
       )}
       {pair && cutCard && (

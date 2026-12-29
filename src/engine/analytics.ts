@@ -1,3 +1,4 @@
+import { manaColors } from './rulebreaker';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Color, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
@@ -133,9 +134,10 @@ export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats
   for (const c of unique) curveCards[Math.min(6, Math.round(c.mv))].push(c);
 
   // Colors: pips vs sources, each color wants its share of pips times total sources.
-  const totalPips = identity.reduce((s, c) => s + (stats.pips[c] || 0), 0);
+  const mana = manaColors(deck, identity);
+  const totalPips = mana.reduce((s, c) => s + (stats.pips[c] || 0), 0);
   const totalSources = Math.max(stats.lands, t.lands * Math.min(1, stats.size / 100));
-  const colors: ColorRow[] = identity.map((c) => {
+  const colors: ColorRow[] = mana.map((c) => {
     const pips = stats.pips[c] || 0;
     const share = totalPips ? pips / totalPips : 0;
     const want = pips ? Math.max(tuning.analytics.minSources * Math.min(1, stats.size / 100), Math.round(totalSources * share)) : 0;
