@@ -62,7 +62,8 @@
 
 ## App Stats (2026-12-25)
 - Profile > App Stats shows totals across everyone, for Matt only (`src/ui/AppStats.tsx`, `src/engine/appStats.ts`, `supabase/migrations/20261225c_app_stats.sql`). Who may see it is decided in the database (`insights.viewers`), never only in the app. The row shows only when `can_see_stats()` says yes.
-- Show how many people are behind each figure. Totals only: never account ids, emails or deck names. Event rows come from people's devices, so never cast their `data` without checking it.
+- New Visitors at the top (`src/ui/NewVisitors.tsx`, `supabase/migrations/20261229_app_visitors.sql`) has one row per new person, with counts and times only. A new event `src` or setup step needs a label in `appStats.ts`.
+- Show how many people are behind each figure. Never account ids, emails or deck names. Event rows come from people's devices, so never cast their `data` without checking it.
 
 ## Challenge never rolls the #1 theme (2026-12-25)
 - No random roll pairs a commander (or its partner) with its #1 theme, only the #1 (Matt). Rules in `src/engine/challenge.ts` (`topThemeOf`), names in `tuning.challenge.themeMeans`: a new wheel theme needs a row there. Dragging to it by hand is still allowed (a cheat, as before).

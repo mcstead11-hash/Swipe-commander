@@ -2316,6 +2316,12 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .as-ends { display: flex; justify-content: space-between; }
 .as-card { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 5px 0; }
 .as-card span:last-child { flex: none; }
+.nv-head { display: flex; justify-content: space-between; align-items: baseline; }
+.nv-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.nv-row > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.nv-here { color: var(--yes); font-weight: 600; white-space: nowrap; }
+.nv-here::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--yes); margin-right: 6px; }
+.nv-when { white-space: nowrap; }
 
 /* "Are you a person?" check: always laid out (the check has to run somewhere), only seen when it needs a tap. */
 .human-check { position: fixed; inset: 0; z-index: 901; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; }

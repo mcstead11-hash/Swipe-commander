@@ -67,3 +67,70 @@ export const count = (n: number, one: string, many = one + 's') => `${n.toLocale
 export const share = (n: number, of: number) => (of ? `${Math.round((100 * n) / of)}%` : '0%');
 /** "Tue, Dec 22" */
 export const dayLabel = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/* ---------- New Visitors (supabase/migrations/20261229_app_visitors.sql) ---------- */
+
+export interface Visitor {
+  /** When they first came and were last active, in ms. */
+  first: number; last: number;
+  swipes: number; decks: number; finished: number;
+  /** Cards in the deck they last touched. */
+  size: number;
+  member: boolean; src: string; step: string;
+}
+export interface VisitorData {
+  now: number; people: number; today: number; swiped: number; started: number; finished: number;
+  /** Opened the site and did nothing: mostly bots. */
+  idle: number;
+  list: Visitor[];
+}
+
+/** undefined = this account may not see it, or the server doesn't have it yet. */
+export function readVisitors(raw: unknown): VisitorData | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Row;
+  return {
+    now: num(r.now), people: num(r.people), today: num(r.today), swiped: num(r.swiped), started: num(r.started), finished: num(r.finished), idle: num(r.idle),
+    list: rows(r.list).map((v) => ({
+      first: num(v.first), last: num(v.last), swipes: num(v.swipes), decks: num(v.decks), finished: num(v.finished), size: num(v.size),
+      member: v.member === true, src: str(v.src, 20) ?? '', step: str(v.step, 20) ?? '',
+    })),
+  };
+}
+
+/** Active this recently reads as here right now (the app sends activity every few seconds). */
+const HERE_MS = 5 * 60_000;
+export const isHere = (v: Visitor, now: number) => now - v.last < HERE_MS;
+
+/** "12 min ago" */
+export function since(at: number, now: number): string {
+  const min = Math.max(0, Math.floor((now - at) / 60_000));
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  if (min < 48 * 60) return `${count(Math.floor(min / 60), 'hour')} ago`;
+  return `${Math.floor(min / 1440)} days ago`;
+}
+
+/** Setup steps by engine/events.ts logStep: where someone who hasn't swiped yet has got to. */
+const STEPS = new Map(Object.entries({
+  intro: 'Saw the intro', new: 'Opened New Deck', commander: 'Picked a commander', goal: 'Set a goal',
+  round1: 'Picking a direction', round2: 'Picking a direction', round3: 'Picking a direction', vision: 'Saw the deck plan',
+}));
+
+/** What a visitor has done, in one line. */
+export function visitorLine(v: Visitor): string {
+  const parts: string[] = [];
+  if (v.swipes) parts.push(count(v.swipes, 'swipe'));
+  if (v.decks) parts.push(count(v.decks, 'deck'));
+  if (v.finished) parts.push(`${v.finished} finished`);
+  else if (v.decks && v.size > 2) parts.push(`${v.size} of 100 cards`);
+  if (!v.swipes && STEPS.has(v.step)) parts.push(STEPS.get(v.step)!);
+  return parts.join(' · ') || 'Just looked around';
+}
+
+const SOURCES = new Map(Object.entries({
+  direct: 'a direct link', 'shared-deck': 'a shared deck', search: 'search', social: 'social media', 'mtg-site': 'a Magic site', discord: 'Discord',
+  reddit: 'Reddit', 'r-edh': 'r/EDH', 'r-magictcg': 'r/magicTCG', youtube: 'YouTube', store: 'a store', creator: 'a creator', tester: 'the test group', precon: 'a precon post',
+}));
+/** "From Discord", or nothing when it isn't known. */
+export const sourceLabel = (src: string): string => (SOURCES.has(src) ? `From ${SOURCES.get(src)}` : '');

@@ -332,6 +332,10 @@ export const modMute = (username: string, on: boolean) => rpc('mod_mute', { p_us
 export const canSeeStats = async () => (await rpc('can_see_stats')) === true;
 export const appStats = (days: number, withoutMe: boolean) =>
   rpc('app_stats', { p_days: days, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', p_without_me: withoutMe });
+/** New people and how far each got. undefined until the server has it (20261229_app_visitors.sql). */
+export const appVisitors = (days: number) =>
+  rpc('app_visitors', { p_days: days, p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })
+    .catch((e) => { if (/could not find the function|does not exist/i.test(String(e))) return undefined; throw e; });
 
 export async function signOut() {
   const sb = await client();
