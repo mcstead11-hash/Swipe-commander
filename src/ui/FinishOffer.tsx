@@ -1,14 +1,14 @@
 import { Icon } from './Icons';
 import { useEffect, useRef, useState } from 'react';
 import { useDeck, useStore } from '../state/store';
-import { finishOfferDue } from '../engine/finishOffer';
+import { finishOfferDue, offered } from '../engine/finishOffer';
 import { useStats } from './hooks';
 import { lazyNamed, Lazy } from './lazy';
 import { Sheet } from './Sheets';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 
-/** Offers Finish My Deck once when picks dry up, right after a swipe. `paused`: something else is open. */
+/** Offers Finish My Deck when picks dry up, right after a swipe. `paused`: something else is open. */
 export function FinishOffer({ paused }: { paused?: boolean }) {
   const deck = useDeck();
   const { stats } = useStats();
@@ -22,7 +22,7 @@ export function FinishOffer({ paused }: { paused?: boolean }) {
   useEffect(() => {
     if (!due) return;
     setOpen('offer');
-    updateDeck({ finishOffer: true });
+    updateDeck(offered(deck!));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due]);
   if (!open || !stats) return null;

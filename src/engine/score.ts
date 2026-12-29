@@ -25,6 +25,7 @@ import { GOAL_READS, goalFeaturesOn } from './goalBodies';
 import { momentum, steerScore, sideTheme, featureRarity, type Momentum } from './steer';
 import { decoyRelax, splitProbe, probeTheme, hasTheme } from './contrast';
 import { gradeCard, gradeWords, peerSteps, type Grades, type PeerIndex } from './quality';
+import { dryRunPick } from './dryRun';
 import { balanceBoost } from './themeBalance';
 import { bigRampSignal, bigManaWords } from './ramp';
 import { conditionalRoles, roleWeight } from './reliable';
@@ -67,6 +68,9 @@ export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe',
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
+/** Signals that follow your recent picks. They count by Fit as well as Quality: sharing a trait with a pick isn't fitting the deck. */
+export const TASTE_SIGNALS = new Set(['steer', 'affinity', 'mechanicOverlap']);
+
 /**
  * One signal's real share of the score after the Quality and Fit gates: "want" signals count by the Quality gate,
  * popularity by the Fit gate. The deep-cut (spice) bonus needs both: spice favors rarely played cards that fit the
@@ -75,6 +79,7 @@ export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity
 export function gatedPart(k: string, c: number, grades: Grades | undefined, fGate: number): number {
   if (!grades || c <= 0) return c;
   if (k === 'spice.deepcut') return c * grades.qGate * grades.fGate;
+  if (TASTE_SIGNALS.has(k)) return c * grades.qGate * (grades.tGate ?? 1);
   if (WANT_SIGNALS.has(k)) return c * grades.qGate;
   if (POPULAR_SIGNALS.has(k)) return c * fGate;
   return c;
@@ -716,7 +721,7 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 }
 
 /** Which rule picked a feed card (for the admin steering log). */
-export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'goalTurn' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'goalTurn' | 'dryRun' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
 
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the
@@ -779,6 +784,22 @@ export function goalPartsDue(deck: Deck): GoalPart[] {
     .filter((x) => x.late >= 1).sort((a, b) => b.late - a.late).map((x) => x.p);
 }
 
+/** Every how many cards one comes from outside the goal (0 = never, no goal): tuning.steering.sideEvery, wider while you keep turning those down. */
+export function sideGap(deck: Deck): number {
+  const S = tuning.steering, gf = deck.vision?.goalFeatures || [];
+  if (!(S.sideEvery > 0) || !gf.length) return 0;
+  let no = 0;
+  for (let i = deck.history.length - 1; i >= 0; i--) {
+    const a = deck.history[i];
+    if (a.kind !== 'swipe' && a.kind !== 'add') continue;
+    const c = cached(a.name);
+    if (!c || c.isLand || goalFeaturesOn(c, gf).some((f) => gf.includes(f))) continue;
+    if (a.kind === 'add' || a.dir !== 'left') break;
+    no++;
+  }
+  return S.sideEvery * Math.min(S.sideBackoff.max, 1 + Math.floor(no / S.sideBackoff.per));
+}
+
 /**
  * The feed's pick: usually pickNext, but every tuning.steering.sideEvery-th
  * card comes from the strongest theme you're picking outside your deck goal,
@@ -787,14 +808,18 @@ export function goalPartsDue(deck: Deck): GoalPart[] {
 export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | undefined, rng = Math.random, explore?: number, depth?: number, gapRole?: string, ahead = 0, why?: PickWhy): Scored | undefined {
   const S = tuning.steering;
   const n = deck.swipeCount ?? 0;
+  // A long run of no's: back to the deck's strongest theme cards for a few (engine/dryRun.ts).
+  const back = dryRunPick(ranked, deck, ahead);
+  if (back) { if (why) Object.assign(why, { reason: 'dryRun', detail: back.grades?.fitKey }); return back; }
   // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
   const B = tuning.balance;
-  const sideSlot = S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1;
+  const every = sideGap(deck);
+  const sideSlot = every > 0 && n % every === every - 1;
   if (gapRole && B.every > 0 && n % B.every === B.every - 1 && !sideSlot) {
     const pick = ranked.find((r) => r.roles.includes(gapRole));
     if (pick) { if (why) Object.assign(why, { reason: 'roleGap', detail: gapRole }); return pick; }
   }
-  if (S.sideEvery > 0 && (deck.vision?.goalFeatures?.length || 0) > 0 && n % S.sideEvery === S.sideEvery - 1) {
+  if (sideSlot) {
     const side = sideTheme(deck, m, S.sideMinAccepts);
     if (side) {
       const pick = ranked.find((r) => featuresOf(r.card).includes(side.feature) && !r.signals.goal);

@@ -586,9 +586,20 @@ export const tuning = {
     minCards: 50, // decks with fewer main cards than this aren't checked or shown: their swipe feed is where new cards come up (Matt 2026-12-15: a 11-card deck said 12 new)
   },
 
-  // Finish My Deck offered once when picks dry up (Matt 2026-12-25, engine/finishOffer.ts): a sheet, never a button on the swipe screen.
+  // Finish My Deck offered when picks dry up (Matt 2026-12-25, again since 2026-12-29, engine/finishOffer.ts): a sheet, never a button on the swipe screen.
+  // After a long run of no's the feed goes back to the deck's strongest theme cards (Matt 2026-12-29, engine/dryRun.ts).
+  // Skips push away from what you skipped, so a run of them used to drift toward cards with nothing to do with the deck.
+  dryRun: {
+    after: 10, // no's in a row (0 = off)
+    cards: 5, // this many cards from your themes, taking turns, then...
+    every: 10, // ...the usual feed again, until this many no's after the start; any yes or maybe ends the run
+    minQuality: 6, minFit: 7.5, // what counts as a strong theme card (grades out of 10)
+  },
+
   finishOffer: {
     on: true,
+    max: 3, // offers per deck
+    again: 60, // swipes between offers
     from: 50, // cards in the deck (commanders included)
     lastSwipes: 25, // looks at this many of your latest swipes...
     maxAdds: 2, // ...and offers when no more than this many were adds
@@ -664,6 +675,9 @@ export const tuning = {
     // has had beyond its yeses makes it wait longer.
     goalTurn: { every: 2, after: 6, leadAfter: 3 },
     sideEvery: 4, // every Nth card comes from your strongest off-goal theme (0 = off)...
+    // ...but less often while you keep turning those down: every `per` off-goal no's in a row stretch the gap by another
+    // sideEvery, up to `max` times it. The next off-goal yes brings it back (Matt 2026-12-29).
+    sideBackoff: { per: 4, max: 3 },
     sideMinAccepts: 1, // ...once you've picked this many of its cards recently
     sideMinIdf: 0.3, // themes on more of the pool than this rarity allows don't count (e.g. "mentions artifacts")
     suggestSeconds: 8, // the "You keep picking X" line hides itself after this long (a bar shows the time left)
@@ -782,6 +796,11 @@ export const tuning = {
       bar: 3.5, // Fit the popularity gate centers on
       gateWidth: 1.2,
       gateFloor: 0.35,
+      // What your recent picks pull toward (signals in score.ts TASTE_SIGNALS) counts by Fit too (Matt 2026-12-29: cards on
+      // none of the deck's themes were 39% of spells shown and got 89% no's). An off-theme card keeps `early` of that pull in
+      // a new deck, so a side theme can start, down to `late` once the deck has `by` cards. A theme you keep picking becomes
+      // one of the deck's themes (affinityActiveAt), and off-goal slots (steering.sideEvery) are untouched.
+      taste: { early: 0.7, late: 0.3, by: 40 },
     },
     // Swipe learning blames the weaker grade.
     learning: {

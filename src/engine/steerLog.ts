@@ -139,6 +139,7 @@ export function pickSentence(why: PickWhy | undefined, spiceName: string): strin
     case 'top': return 'It\'s one of the best matches for your deck right now.';
     case 'wildcard': return `A wildcard from further down the list, to keep things varied (your spice is ${spiceName}).`;
     case 'roleGap': return `Your deck is short on ${roleName(why.detail || '')}, so this slot went to the best ${roleName(why.detail || '')} card.`;
+    case 'dryRun': return 'You passed on a lot in a row, so this slot went to one of the strongest cards for your deck\'s themes.';
     case 'sideTheme': return `Every few cards, one comes from a side theme you keep picking: ${label(why.detail || '')}.`;
     case 'goalTurn': return `Part of your goal you haven't seen in a while: ${label(why.detail || '')}.`;
     case 'offGoal': return 'Every few cards, one comes from outside your goal, so you can find a side theme.';

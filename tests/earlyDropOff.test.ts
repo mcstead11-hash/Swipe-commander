@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { challengeSkipsGoal, isFirstDeck } from '../src/engine/direction';
 import { clearEvents, isTestBrowser, logStep, pendingEvents, SETUP_STEPS } from '../src/engine/events';
-import { finishOfferDue } from '../src/engine/finishOffer';
+import { finishOfferDue, offered } from '../src/engine/finishOffer';
 import type { DeckAction } from '../src/data/types';
 import { deck } from './fixtures';
 
@@ -30,7 +30,7 @@ describe('Finish My Deck offer', () => {
     ...Array.from({ length: skips }, (_, i) => ({ kind: 'swipe' as const, name: 'n' + i, dir: 'left' as const, features: [] })),
   ];
   const at = (size: number) => ({ size, nonland: [], avgMv: 3, pickedLands: 0 }) as unknown as Parameters<typeof finishOfferDue>[1];
-  it('comes once, past 50 cards, after a long run of skips', () => {
+  it('comes past 50 cards, after a long run of skips', () => {
     const d = deck({ history: run(2, 23), halfwayCheck: true });
     expect(finishOfferDue(d, at(60))).toBe(true);
     expect(finishOfferDue(d, at(49))).toBe(false);
@@ -39,6 +39,15 @@ describe('Finish My Deck offer', () => {
     expect(finishOfferDue({ ...d, mode: 'upgrade' }, at(60))).toBe(false);
     expect(finishOfferDue({ ...d, history: run(3, 22) }, at(60))).toBe(false);
     expect(finishOfferDue({ ...d, history: run(0, 24) }, at(60))).toBe(false);
+  });
+  it('can come back later, 60 swipes on, three times at most', () => {
+    let d = deck({ history: run(2, 23), halfwayCheck: true, swipeCount: 100 });
+    d = { ...d, ...offered(d) };
+    expect(finishOfferDue({ ...d, swipeCount: 159 }, at(60))).toBe(false);
+    expect(finishOfferDue({ ...d, swipeCount: 160 }, at(60))).toBe(true);
+    d = { ...d, swipeCount: 160 }; d = { ...d, ...offered(d) };
+    d = { ...d, swipeCount: 220 }; d = { ...d, ...offered(d) };
+    expect(finishOfferDue({ ...d, swipeCount: 900 }, at(60))).toBe(false);
   });
 });
 

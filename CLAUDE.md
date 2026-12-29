@@ -72,7 +72,7 @@
 ## Setup and the first deck (2026-12-25)
 - A first deck (`isFirstDeck`) stops after the first round with a pick, with the others one tap away; a Challenge skips the goal question (`challengeSkipsGoal`, Tribal and bracket 1 still ask). New visitors see two intro tiles; the rest are in the replay.
 - Setup progress is logged with `logStep` (`SETUP_STEPS` in `src/engine/events.ts`, view `insights.setup_steps`). A new setup screen gets a step in both. Nothing is logged from our own test browsers (`isTestBrowser`), so don't count on events when checking the live site from the Claude app.
-- Finish My Deck is offered once when picks dry up (`src/engine/finishOffer.ts`): a sheet after a swipe, never a button on the swipe screen.
+- Finish My Deck is offered when picks dry up, up to 3 times a deck and 60 swipes apart (`src/engine/finishOffer.ts`): a sheet after a swipe, never a button on the swipe screen.
 
 ## Page widths, Deck Settings and Home's cards (2026-12-28)
 - Every reading screen is a centered column: `.pad` (`--col`), or `--col-wide` for screens of many cards (Deck, shared deck). Only swiping and the Challenge wheels use the whole window. A new screen uses `.pad`; check it at 1440px.
@@ -85,6 +85,10 @@
 - Direction rounds on phones are a 2x2 grid (`.trio`): three cards, your own card in the fourth place. Everything must fit without scrolling, down to 390x675.
 - Free Swipe opens on the search box and ideas, or on the Advanced form if that was used last (`settings.freeForm`).
 - `<Sheet side>` opens beside the card on wide windows; use it for card details on swipe screens.
+
+## Yes and no balance (2026-12-29)
+- Matt wants some no's, never force-fed yeses. The pull from recent picks (`TASTE_SIGNALS` in `score.ts`) counts by Fit as well as Quality (`tuning.quality.fit.taste`); a new signal that follows picks goes in that set. The off-goal slot stays, so side themes can start, but comes less often while you turn those cards down (`sideGap`, `steering.sideBackoff`). `tools/eval/yesno.ts` compares before and after on sample cards.
+- 10 no's in a row bring back the deck's strongest theme cards for 5 cards (`src/engine/dryRun.ts`, `tuning.dryRun`), then the usual feed.
 
 ## Rulebreaker commanders (2026-12-29)
 - `src/engine/rulebreaker.ts` reads what a commander lets in off its own "Rulebreaker" line, never from a list of names. Anywhere a deck is involved, check colors with `deckFits` and search with `colorQuery`, not `fitsIdentity` or `id<=`.
