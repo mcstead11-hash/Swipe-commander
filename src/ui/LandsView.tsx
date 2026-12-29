@@ -1,3 +1,5 @@
+import type { Color } from '../data/types';
+import { anyBasics, basicColors } from '../engine/rulebreaker';
 import { useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import { landTarget, suggestedLands, fmt } from '../engine/stats';
@@ -32,15 +34,19 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   const want = landTarget(stats);
   const ranked = feed.ranked.filter((s) => !isBasic(s.card.name));
   const cur = feed.current;
-  const basics = identity.length ? identity.map((c) => BASICS[c]) : ['Wastes'];
+  // Rulebreaker decks (Valko Indorian) run basics for their off-color cards too, and may add any kind in the sheet.
+  const colors = basicColors(deck, identity);
+  const basics = colors.length ? colors.map((c) => BASICS[c]) : ['Wastes'];
+  const rows: (Color | undefined)[] = !anyBasics(deck) ? (colors.length ? colors : [undefined])
+    : [...colors, ...(Object.keys(BASICS) as Color[]).filter((c) => !colors.includes(c)), ...(identity.length ? [] : [undefined])];
   const qty = (n: string) => deck.cards.find((c) => c.name === n && c.board === 'main')?.qty || 0;
 
   const autoBasics = () => {
-    const fill = autoFillBasics(basics, identity, stats, want, Object.fromEntries(basics.map((b) => [b, qty(b)])));
+    const fill = autoFillBasics(basics, colors, stats, want, Object.fromEntries(basics.map((b) => [b, qty(b)])));
     for (const b of basics) if (fill[b] !== qty(b)) setQty(b, fill[b]);
   };
 
-  const short = needs.any.short || identity.some((c) => needs.types[c]?.short);
+  const short = needs.any.short || colors.some((c) => needs.types[c]?.short);
   const needGroup = (title: string, g: NeedGroup, found: string, basicOnly?: string[]) => (
     <section key={title} className="need-group">
       <h5>{title} <span className={'small ' + (g.short ? 'short' : 'muted')}>{g.cards.length} card{g.cards.length === 1 ? '' : 's'} · {g.lands} {found} in deck</span></h5>
@@ -66,7 +72,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
         <span className="lb-count"><b>{fmt(stats.lands)}</b>/{want}<span className="lb-word"> lands</span></span>
         <span className="lb-basics">
           {basics.length < 4 && <span className="muted">Basics</span>}
-          {basics.map((b, i) => <span key={b} className="lb-basic"><ManaSymbol s={identity[i] ?? 'C'} className="inline" />{qty(b)}</span>)}
+          {basics.map((b, i) => <span key={b} className="lb-basic"><ManaSymbol s={colors[i] ?? 'C'} className="inline" />{qty(b)}</span>)}
         </span>
         <Icon name="down" size={16} />
       </button>
@@ -94,8 +100,8 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} have={fmt(stats.lands)} />
           {stats.mdfcs > 0 && <div className="muted small">Includes {plural(stats.mdfcs, 'spell/land card', 'spell/land cards')}</div>}
           <div className="basics">
-            {basics.map((b, i) => {
-              const c = identity[i];
+            {rows.map((c) => {
+              const b = c ? BASICS[c] : 'Wastes';
               const need = c && needs.types[c];
               return (
                 <div key={b} className="basic">
@@ -126,8 +132,8 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
       {details && cur && <Sheet side onClose={() => setDetails(false)}><CardDetails card={cur.card} scored={cur} /></Sheet>}
       {showNeeds && needs.total > 0 && (
         <Sheet onClose={() => setShowNeeds(false)} title="Cards That Need Basics">
-          {identity.some((c) => needs.types[c]) && <p className="muted small">Duals with the type, like Hallowed Fountain, work too, except for Basic Only cards.</p>}
-          {identity.map((c) => needs.types[c] && needGroup(BASICS[c], needs.types[c]!, needs.types[c]!.lands === 1 ? 'land' : 'lands', needs.types[c]!.basicOnly))}
+          {colors.some((c) => needs.types[c]) && <p className="muted small">Duals with the type, like Hallowed Fountain, work too, except for Basic Only cards.</p>}
+          {colors.map((c) => needs.types[c] && needGroup(BASICS[c], needs.types[c]!, needs.types[c]!.lands === 1 ? 'land' : 'lands', needs.types[c]!.basicOnly))}
           {needs.any.cards.length > 0 && needGroup('Any Basic', needs.any, needs.any.lands === 1 ? 'basic' : 'basics')}
         </Sheet>
       )}

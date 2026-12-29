@@ -51,15 +51,15 @@ const taggedIdentities = new Set<string>();
 const tagMembers = new Map<string, string[]>(); // otag -> cards found for it (most-played first)
 /** Cards tagged with an otag by tagPool (empty until it ran). */
 export const membersOf = (tag: string) => tagMembers.get(tag) || [];
-export async function tagPool(identityQ: string, format = 'f:commander'): Promise<boolean> {
-  const key = identityQ + ' ' + format; // Pauper Commander decks tag their commons pool separately
+export async function tagPool(scope: string, format = 'f:commander'): Promise<boolean> {
+  const key = scope + ' ' + format; // Pauper Commander decks tag their commons pool separately
   if (taggedIdentities.has(key)) return false;
   taggedIdentities.add(key);
   const failedBefore = scryfallFailures;
   const S = tuning.steering;
   for (const t of new Set([...S.otags, ...themeOtags()])) {
     try {
-      const cards = await search(`otag:${t} id<=${identityQ} ${format} -t:land`, S.tagPages, 'edhrec', { background: true });
+      const cards = await search(`otag:${t} ${scope} ${format} -t:land`, S.tagPages, 'edhrec', { background: true });
       for (const c of cards) addCardOtags(c.name, [t]);
       tagMembers.set(t, cards.map((c) => c.name));
     } catch { /* offline: skip */ }

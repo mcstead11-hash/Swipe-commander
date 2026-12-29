@@ -1,6 +1,7 @@
+import { colorQuery } from '../engine/rulebreaker';
 import { useEffect, useRef, useState } from 'react';
 import type { Card } from '../data/types';
-import { autocomplete, cached, getCard, getCards, guessCard, identityQuery, isSyntaxQuery, refreshLowPrices, syntaxSearch } from '../data/cards';
+import { autocomplete, cached, getCard, getCards, guessCard, isSyntaxQuery, refreshLowPrices, syntaxSearch } from '../data/cards';
 import { formatBlock, isPauper } from '../engine/pauper';
 import { budgetWarning, currency } from '../engine/budget';
 import { addRow, enterPick } from '../engine/quickAdd';
@@ -61,7 +62,7 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
   const budget = !!(deck?.budgetCard || deck?.budgetDeck);
   const warn = preview && deck && stats ? formatBlock(preview, deck) || budgetWarning(preview, deck, stats.price) : null;
   const syntax = isSyntaxQuery(q);
-  const scope = ['f:commander', 'game:paper', anyColor ? '' : `id<=${identityQuery(identity)}`, deck && isPauper(deck) ? 'f:paupercommander' : ''].filter(Boolean).join(' ');
+  const scope = ['f:commander', 'game:paper', anyColor ? '' : colorQuery(identity, deck), deck && isPauper(deck) ? 'f:paupercommander' : ''].filter(Boolean).join(' ');
   useEffect(() => {
     let live = true;
     if (syntax) {

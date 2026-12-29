@@ -1,3 +1,4 @@
+import { deckFits } from './rulebreaker';
 import { isPauper, legalInPauper } from './pauper';
 import { overBudget, priceOf, evenShare, budgetPace } from './budget';
 import { landEntry, untappedPressure, untappedness } from './tapped';
@@ -5,7 +6,7 @@ import { companionBlock } from './companion';
 import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, Settings } from '../data/types';
 import type { Candidate } from '../sources/types';
-import { fitsIdentity, isPlayable, norm, cached } from '../data/cards';
+import { isPlayable, norm, cached } from '../data/cards';
 import { lookingForMatch } from './similar';
 import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles';
 import { themeOfFeature, themeLabel, isThemeKey, backsFeature, chipWord, themeOfWord } from './themes';
@@ -305,7 +306,7 @@ export function excluded(card: Card, deck: Deck, stats: DeckStats, identity: str
   if (skip) return skip;
   if (passedSignpost(deck, card.name)) return 'passed signpost';
   if (deck.commanders.includes(card.name) || deck.companion === card.name) return 'commander';
-  if (!fitsIdentity(card, identity as Card['identity'])) return 'colors';
+  if (!deckFits(card, deck, identity)) return 'colors';
   // Sticker sheets, tokens, Attractions, banned... (data/cards.ts). Pauper Commander: printed at common (engine/pauper.ts).
   if (isPauper(deck) ? !legalInPauper(card) : !isPlayable(card)) return 'not legal';
   if (deck.companion) {

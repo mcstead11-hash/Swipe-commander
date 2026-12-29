@@ -296,7 +296,7 @@ function useFeedInner(filter: FeedFilter) {
         const roll = seeded((n0 + offset + 1) * 104729 + 17);
         if (roll() < land.share) {
           const onTheme = land.onThemeOnly ? (r: Scored) => onThemeLand(r.card, deck, r.signals) : undefined;
-          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid, onTheme, spiceLevel(deck));
+          const ls = pickLandSlot(avail, rankedLands.filter((r) => !taken.has(r.card.name)), stats, identity as Color[], land.nonbasicRoom, roll, valid, onTheme, spiceLevel(deck), deck);
           if (ls) return got(ls.card.name, { reason: ls.card.isLand ? 'landSlot' : 'mdfcSlot' });
         }
       }

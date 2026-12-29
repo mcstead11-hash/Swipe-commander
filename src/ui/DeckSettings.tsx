@@ -8,6 +8,7 @@ import { comboMode } from '../engine/combos';
 import { deckName, nicknameOf, NICKNAME_MAX, commanderName } from '../engine/deckName';
 import { isPauper } from '../engine/pauper';
 import { bracketHint } from '../engine/power';
+import { picksColor } from '../engine/rulebreaker';
 import { spiceLevel } from '../engine/score';
 import { suggestedLands } from '../engine/stats';
 import { useAccount } from '../state/account';
@@ -19,6 +20,7 @@ import { LandTarget } from './LandTarget';
 import { lazyNamed, Lazy } from './lazy';
 import { MoneyInput } from './MoneyInput';
 import { ComboChips } from './Setup';
+import { RuleColor } from './RuleColor';
 import { SpiceSteps } from './Spice';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -83,7 +85,7 @@ function PrivateField({ deck, size, onShare }: { deck: Deck; size: number; onSha
 /** Everything you can set on a deck, off Overview so that page stays about how the deck is doing (Matt 2026-12-28). */
 export function DeckSettings({ onBack }: { onBack: () => void }) {
   const { deck, stats } = useStats();
-  const { combos, updateDeck } = useStore();
+  const { combos, updateDeck, identity, openDeck } = useStore();
   const [sharing, setSharing] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   // Opens at its top, and going back lands on the top of Overview, where the row you tapped is.
@@ -118,6 +120,13 @@ export function DeckSettings({ onBack }: { onBack: () => void }) {
         <hr className="rule" />
         <b>Land Target</b>
         <LandTarget value={deck.landTarget} suggested={suggestedLands(stats)} onChange={(n) => updateDeck({ landTarget: n })} />
+        {picksColor(deck) && (
+          <>
+            <hr className="rule" />
+            <b>Extra Color for Instants and Sorceries</b>
+            <RuleColor own={identity} value={deck.ruleColor} onChange={(c) => { updateDeck({ ruleColor: c }); void openDeck(); }} />
+          </>
+        )}
         <hr className="rule" />
         <b>Infinite Combos (2-3 Cards)</b>
         <ComboChips value={comboMode(deck)} onChange={(m) => updateDeck({ comboMode: m })} />

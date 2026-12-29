@@ -1,3 +1,4 @@
+import { basicColors } from './rulebreaker';
 import { tuning } from '../config/tuning';
 import type { Card, Color, Deck } from '../data/types';
 import { cached, isBasic } from '../data/cards';
@@ -45,7 +46,7 @@ export function landShare(deck: Deck, stats: DeckStats, identity: readonly strin
   let share = Math.min(L.startShare + (L.endShare - L.startShare) * t, need / open);
   // While spells are still filling up, only on-theme lands show, and only now and then.
   if (onThemeOnly) share = Math.min(share, L.onThemeShare);
-  const cap = landThemed(deck) ? L.themedMaxNonbasic : identity.length <= 1 ? L.maxNonbasic.mono : L.maxNonbasic.multi;
+  const cap = landThemed(deck) ? L.themedMaxNonbasic : basicColors(deck, identity as Color[]).length <= 1 ? L.maxNonbasic.mono : L.maxNonbasic.multi;
   return { share, nonbasicRoom: nonbasicCount(deck) < Math.round(target * cap), onThemeOnly };
 }
 
@@ -98,7 +99,7 @@ export function varietyLand<T>(ranked: T[], spice: number, rng: () => number, sk
  */
 export function pickLandSlot(
   spells: Scored[], lands: Scored[], stats: DeckStats, identity: Color[], nonbasicRoom: boolean,
-  rng: () => number, valid: (name: string) => boolean, onTheme?: (r: Scored) => boolean, spice = 1,
+  rng: () => number, valid: (name: string) => boolean, onTheme?: (r: Scored) => boolean, spice = 1, deck?: Deck,
 ): Scored | undefined {
   const L = tuning.landFeed;
   if (onTheme) lands = lands.filter(onTheme);
@@ -112,7 +113,7 @@ export function pickLandSlot(
   if (!okLands.length) return undefined;
   const odd = varietyLand(okLands, spice, rng, L.topN);
   if (odd) return odd;
-  const top = pickFixingLands(okLands, L.topN, identity, stats).map((x) => x.s);
+  const top = pickFixingLands(okLands, L.topN, deck ? basicColors(deck, identity) : identity, stats, deck).map((x) => x.s);
   // Best first, but not always the same one: weights 1, 1/2, 1/3...
   const w = top.map((_, i) => 1 / (i + 1));
   let r = rng() * w.reduce((a, b) => a + b, 0);

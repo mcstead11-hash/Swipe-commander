@@ -1,3 +1,4 @@
+import { deckFits } from './rulebreaker';
 import type { Card, Color, Deck, DeckCard } from '../data/types';
 import { cached, fitsIdentity } from '../data/cards';
 import { commanderName, nicknameOf } from './deckName';
@@ -12,14 +13,15 @@ export const identityOf = (commanders: Card[]) => [...new Set(commanders.flatMap
  * Cards in the deck or Sideboard outside the commanders' colors. Maybe cards aren't counted: the feed already skips those.
  * Leave `commanders` out for the deck's own; nothing is flagged until those have loaded.
  */
-export function offColor(deck: Pick<Deck, 'cards' | 'commanders'>, commanders?: Card[]): DeckCard[] {
+export function offColor(deck: Pick<Deck, 'cards' | 'commanders' | 'ruleColor'>, commanders?: Card[]): DeckCard[] {
   const lead = commanders ?? deck.commanders.map((n) => cached(n));
   if (!lead.length || lead.some((c) => !c)) return [];
   const identity = identityOf(lead as Card[]);
   const names = new Set((lead as Card[]).map((c) => c.name));
+  const asked = { ...deck, commanders: [...names] };
   return deck.cards.filter((dc) => {
     const c = dc.board !== 'maybe' && !names.has(dc.name) ? cached(dc.name) : undefined;
-    return !!c && !fitsIdentity(c, identity);
+    return !!c && !deckFits(c, asked, identity);
   });
 }
 
@@ -40,7 +42,7 @@ export function withCommanders(d: Deck, next: Card[], pool: Card[] = []): Deck {
   const cards = d.cards.filter((c) => !names.includes(c.name));
   for (const n of d.commanders) {
     const c = cached(n);
-    if (!c || names.includes(n) || cards.some((x) => x.name === n) || !fitsIdentity(c, identity) || formatBlock(c, d)) continue;
+    if (!c || names.includes(n) || cards.some((x) => x.name === n) || !deckFits(c, { commanders: names, cards }, identity) || formatBlock(c, d)) continue;
     cards.push({ name: n, qty: 1, board: 'maybe', addedBy: 'swap' });
   }
   // A goal can lean on the commander ("copy my commander"). Only a changed reading is saved, so themes you turned off stay off.
@@ -51,7 +53,7 @@ export function withCommanders(d: Deck, next: Card[], pool: Card[] = []): Deck {
   }
   return {
     ...d, commanders: names, name: nicknameOf(d) || commanderName(names), cards, vision,
-    companion: companionFits(d, next) ? d.companion : undefined,
+    companion: companionFits(d, next) ? d.companion : undefined, ruleColor: undefined,
     challenge: d.challenge && { ...d.challenge, cheated: true }, // no longer what the wheels gave you
     pinned: undefined, directionDraft: undefined,
   };
@@ -65,7 +67,7 @@ export function undoCommanders(d: Deck, before: Deck, after: Deck): Deck {
   const taken = before.cards.filter((c) => !has.has(key(c)));
   const cards = d.cards.filter((c) => !added.has(key(c)) && !before.commanders.includes(c.name));
   return {
-    ...d, commanders: before.commanders, companion: before.companion, challenge: before.challenge,
+    ...d, commanders: before.commanders, companion: before.companion, ruleColor: before.ruleColor, challenge: before.challenge,
     name: d.name === after.name ? before.name : d.name,
     vision: d.vision === after.vision ? before.vision : d.vision,
     cards: [...cards, ...taken.filter((t) => !cards.some((c) => key(c) === key(t)))],

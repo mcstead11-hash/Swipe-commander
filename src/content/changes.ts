@@ -7,6 +7,13 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-29', date: 'December 29, 2026', title: 'Rulebreaker Commanders Work',
+    items: [
+      'Rulebreaker commanders now get the off-color cards their text allows. Valko Indorian shows Phyrexians of every color, The Unluckiest Planeswalker every Aura, and so on. Basics follow: the Lands tab offers all five and fills in the colors your cards need.',
+      'Tolabow, Loch Rascal lets you pick its extra color when you start the deck or in Deck Settings. Whtz decks can go past 100 cards without being asked to cut.',
+    ],
+  },
+  {
     id: '2026-12-28', date: 'December 28, 2026', title: 'Deck Settings Get Their Own Page',
     items: [
       'Thought of a card? Tap the card with a + at the top right of any deck screen, even mid-swipe, type its name and tap + to add it. Add as many as you like in a row.',

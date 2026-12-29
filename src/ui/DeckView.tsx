@@ -380,7 +380,7 @@ export function DeckView() {
           ))}</b>
           {deck.companion && <span className="small">Companion: {deck.companion}{companionRule(deck.companion) ? ` · ${companionRule(deck.companion)!.rule}` : ''}</span>}
           <div className="deck-hero-stats">
-            <span><b>{stats.size}</b>/100</span>
+            <span><b>{stats.size}</b>{stats.noMaxSize && stats.size > 100 ? ' cards' : '/100'}</span>
             <span><b>{fmt(stats.lands)}</b> {stats.lands === 1 ? 'Land' : 'Lands'}</span>
             <span><b>{stats.avgMv.toFixed(2)}</b> Avg MV</span>
             {stats.price > 0 && <span><b>{money(stats.price, undefined, 0)}</b></span>}

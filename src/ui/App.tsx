@@ -1,3 +1,4 @@
+import { sizeLabel } from '../engine/rulebreaker';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDeck } from '../state/store';
 import { useStats, useOnline } from './hooks';
@@ -438,7 +439,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {note ? <LearnNoteLine /> : stats && <span className="muted small">{stats.size}/100{tab !== 'lands' && ` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small">{sizeLabel(deck, stats.size)}{tab !== 'lands' && ` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {feedTab && <SpiceControl />}

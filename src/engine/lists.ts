@@ -1,6 +1,7 @@
+import { deckFits } from './rulebreaker';
 import type { Card, CardPackage } from '../data/types';
 import { CARDS_LIST, COMMANDERS_LIST } from '../config/listIdeas';
-import { canBeCommander, fitsIdentity, partnerKind } from '../data/cards';
+import { canBeCommander, partnerKind } from '../data/cards';
 
 /**
  * Lists: loose piles of cards or commanders to come back to, with no size, color or deck rules (Matt 2026-12-25).
@@ -33,7 +34,7 @@ export function pairs(a: Card, b: Card): boolean {
 /** A list's cards that could go in a deck with these commanders. Other commanders on it are ideas for other decks, so they stay out. */
 export function bringable(cards: Card[], commanders: Card[]): Card[] {
   const id = [...new Set(commanders.flatMap((c) => c.identity))];
-  return cards.filter((c) => c.legalCommander && !canBeCommander(c) && fitsIdentity(c, id));
+  return cards.filter((c) => c.legalCommander && !canBeCommander(c) && deckFits(c, { commanders: commanders.map((x) => x.name) }, id));
 }
 
 /* ---------- Free Swipe's Saved, an ordinary list since 2026-12-25 (it was settings.freeSaved) ---------- */
