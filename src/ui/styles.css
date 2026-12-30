@@ -2469,3 +2469,136 @@ b.with-icon .icon { color: var(--accent); }
 .add-rows .add-plus.in:disabled { filter: none; color: var(--yes, var(--accent)); }
 @media (hover: hover) { .add-plus:hover:not(:disabled), .add-name:hover { background: var(--panel-2); } }
 @media (pointer: coarse) { .add-rows { margin-bottom: 40vh; } } /* room to scroll the last rows clear of the keyboard */
+
+/* ---------- Deck page controls ---------- */
+/* View, Group, Sort and Show say what they're set to. A second row on phones, one row with the filter box on wide windows. */
+.deck-toolbar { flex-wrap: wrap; }
+.deck-filter { flex: 1 1 120px; }
+.view-strip { flex: 1 1 100%; min-width: 0; display: flex; gap: 6px; }
+.view-strip .menu-wrap { flex: 1 1 auto; min-width: 0; }
+.view-btn { width: 100%; min-width: 0; height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 9px; border-radius: 11px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hairline); text-align: left; }
+.view-btn.on, .view-btn:active { background: var(--panel-2); }
+.view-name { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font: 500 11px/1 var(--font); }
+.view-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/1.1 var(--font); }
+.menu.slim { width: 210px; }
+/* Long lists sit in two columns on phones, so the whole menu fits above the tab bar */
+@media (max-width: 899px) { .menu.slim.long { left: 14px; right: 14px; width: auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; } .menu.long .menu-rule { grid-column: 1 / -1; } }
+.menu-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 6px 10px; border-radius: 9px; font: 500 14.5px/1.2 var(--font); text-align: left; }
+.menu-pick .icon { flex: none; color: var(--muted); }
+.menu-pick.on { font-weight: 650; }
+.menu-pick.on .icon, .menu-tick { color: var(--accent); }
+.menu-pick:active { background: var(--panel-2); }
+.menu-tick { margin-left: auto; }
+.menu-rule { height: 1px; margin: 5px 8px; background: var(--line); }
+.filter-btn b { min-width: 18px; padding: 2px 5px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 12px/14px var(--font); }
+.deck-found { display: flex; align-items: center; gap: 4px; margin: 0 2px 6px; font-variant-numeric: tabular-nums; }
+.deck-found .link { margin-left: 6px; padding: 6px; font-size: 13px; }
+@media (hover: hover) { .menu-pick:hover, .view-btn:hover { background: var(--panel-2); } }
+@media (max-width: 899px) { .filter-btn span { display: none; } }
+@media (min-width: 900px) {
+  .view-strip { flex: none; order: 1; width: auto; }
+  .view-strip .menu-wrap { flex: none; position: relative; }
+  .view-strip .menu { top: calc(100% + 6px); }
+  .view-strip .menu.left { left: 0; }
+  .view-strip .menu.right { right: 0; }
+  .view-btn { width: auto; min-width: 92px; max-width: 170px; }
+  .deck-toolbar > :is(.menu-wrap, .select-done) { order: 2; }
+  .deck-toolbar :is(.deck-filter, .tool-btn) { height: 40px; }
+}
+
+/* What a finished deck is for: a row, not a floating pill */
+.deck-acts { display: flex; gap: 8px; margin: 10px 0 0; }
+.deck-acts .btn { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px; font: 600 13px/1.1 var(--font); white-space: nowrap; }
+.deck-acts .icon { color: var(--accent); }
+
+@media (min-width: 900px) { .deck-acts .btn { flex: none; padding: 8px 18px; } }
+
+/* Facts beside a card */
+.fact { flex: none; color: var(--muted); font: 500 12px/1.2 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fact.price { min-width: 46px; text-align: right; color: var(--text); }
+.fact.role { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fact.mythic, .tc-rarity.mythic { color: #f0854a; }
+.fact.rare, .tc-rarity.rare { color: #d9b765; }
+.fact.uncommon, .tc-rarity.uncommon { color: #b9c6d0; }
+.maybe-deck .fact.price { color: var(--muted); }
+.row-moves { flex: none; display: flex; align-items: center; }
+/* With a mouse, the deck's own cards show their button over the mana cost on hover, so nothing shifts and the price stays put. */
+@media (hover: hover) {
+  .deck-list:not(.maybe) .deck-row { position: relative; }
+  .deck-list:not(.maybe) .row-moves { position: absolute; right: 62px; padding: 2px; border-radius: 999px; background: var(--panel-2); }
+  .deck-list:not(.maybe) .deck-row:not(:hover) .row-moves { visibility: hidden; }
+}
+.group-head { position: relative; }
+.group-sum { margin-left: auto; color: var(--muted); font: 500 13px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.group-sum + .group-chev { margin-left: 0; }
+.selecting .group-sum { display: none; }
+.grid-card { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.grid-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 5px 4px 2px; }
+.grid-facts .fact.price { min-width: 0; margin-left: auto; }
+.sc-facts { position: absolute; left: 5%; bottom: 4%; display: flex; flex-wrap: wrap; gap: 2px 8px; max-width: 74%; padding: 3px 7px; border-radius: 8px; background: rgba(12,8,6,.86); }
+.sc-facts .fact { font-size: 11px; color: #fff; }
+.sc-facts .fact.price { min-width: 0; }
+
+/* Table */
+.deck-groups.layout-table { columns: auto; }
+.table-line { --cols: 16px minmax(0, 1fr) 80px 38px 56px; }
+.layout-table .table-line { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 8px; }
+.layout-table .table-line > * { min-width: 0; }
+.table-line :is(.tc-cost, .tc-type, .tc-role, .tc-rarity, .tc-rank) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layout-table .table-line .tc-cost { display: flex; align-items: center; justify-content: flex-end; }
+.table-line :is(.tc-mv, .tc-price, .tc-rank, .tc-cost) { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.deck-row :is(.tc-type, .tc-role, .tc-rarity, .tc-rank, .tc-mv, .tc-price) { font-size: 13px; }
+.deck-row :is(.tc-type, .tc-role, .tc-rank) { color: var(--muted); }
+.deck-row.table-line { position: relative; }
+.deck-row.table-line .qty { width: auto; margin: 0; }
+/* The move buttons sit over Popularity, so the price stays readable; with a mouse they wait for the pointer. */
+.deck-row.table-line .row-moves { position: absolute; right: 142px; width: auto; padding: 2px; border-radius: 999px; background: var(--panel-2); }
+@media (hover: hover) { .deck-row.table-line:not(:hover) .row-moves { visibility: hidden; } }
+.selecting .layout-table .deck-row.table-line { grid-template-columns: 22px var(--cols); }
+.selecting .table-head { padding-left: 40px; }
+.table-head { position: sticky; top: 104px; z-index: 4; min-height: 34px; margin: 0 0 6px; padding: 0 10px; border-radius: 10px; background: var(--panel-2); color: var(--muted); font: 600 12px/1 var(--font); }
+.table-head button { display: flex; align-items: center; gap: 3px; height: 34px; padding: 0; color: inherit; font: inherit; white-space: nowrap; }
+.table-head button.on { color: var(--accent); }
+.table-head .icon.up { transform: rotate(180deg); }
+/* Phones: name, one more column (the cost, or what it's sorted by), mana value and price */
+@media (max-width: 899px) {
+  .layout-table .table-line > :is(.tc-cost, .tc-type, .tc-role, .tc-rarity, .tc-rank) { display: none; }
+  .layout-table.phone-cost .table-line > .tc-cost { display: flex; }
+  .layout-table.phone-type .table-line > .tc-type, .layout-table.phone-rarity .table-line > .tc-rarity, .layout-table.phone-rank .table-line > .tc-rank { display: block; }
+  .table-head > :is(.tc-cost, .tc-rank) { text-align: right; }
+  /* Maybe rows trade the middle column for their buttons */
+  .deck-row.table-line .row-moves { position: static; grid-area: 1 / 3; justify-self: end; padding: 0; background: none; visibility: visible !important; }
+  .layout-table .deck-list:not(.maybe) .row-moves { display: none; }
+  .layout-table .maybe .table-line > :is(.tc-cost, .tc-type, .tc-rarity, .tc-rank) { visibility: hidden; grid-area: 1 / 3; }
+  .layout-table .maybe .table-line > .tc-mv { grid-area: 1 / 4; } .layout-table .maybe .table-line > .tc-price { grid-area: 1 / 5; }
+}
+@media (min-width: 900px) {
+  .table-line { --cols: 18px minmax(0, 2.2fr) 110px minmax(0, 1.7fr) minmax(0, 1fr) 82px 84px 40px 70px; }
+  .layout-table .table-line { gap: 14px; }
+  .table-head { top: 58px; }
+}
+
+/* Mana curve in the header, wide windows only */
+.hero-curve { display: none; }
+@media (min-width: 900px) {
+  .deck-page:not(.shared-deck) .deck-hero { height: 136px; }
+  .hero-curve { position: absolute; right: 14px; bottom: 10px; top: 10px; display: flex; align-items: stretch; gap: 4px; padding: 6px 10px; border-radius: 12px; background: rgba(12,8,6,.62); cursor: default; }
+  .hero-curve button { width: 24px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; color: rgba(255,255,255,.75); font: 600 11px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+  .hc-bar { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  .hero-curve button:disabled { opacity: .5; }
+  .hero-curve i { display: block; width: 100%; min-height: 2px; margin: 1px 0 3px; border-radius: 4px 4px 1px 1px; background: color-mix(in srgb, var(--accent-hi) 70%, transparent); }
+  .hero-curve button:not(:disabled):hover i { background: var(--accent-hi); }
+  .hero-curve button.on, .hero-curve button.on .hc-n { color: var(--accent-hi); }
+  .hero-curve button.on i { background: var(--gold); }
+  .hero-curve:has(.on) button:not(.on) i { opacity: .45; }
+}
+
+/* Filters */
+.filter-part { margin: 0 0 14px; }
+.filter-part > b { display: block; margin-bottom: 7px; font-size: 13.5px; }
+.filter-part .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; }
+.filter-part .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; font-size: 13.5px; }
+.filter-part .chip.on { color: var(--accent-ink); }
+.chip-n { opacity: .6; font-variant-numeric: tabular-nums; }
+.filter-foot { --pad: calc(16px + env(safe-area-inset-bottom)); position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); display: flex; gap: 10px; margin: 0 -16px calc(-20px - env(safe-area-inset-bottom)); padding: 10px 16px var(--pad); background: var(--panel); }
+.filter-foot .btn:last-child { flex: 1; }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
-import { groupCards } from '../src/ui/DeckView';
+import { groupCards } from '../src/engine/deckPage';
 import { boardText, exportText, importedCards, lineTags, parseText } from '../src/engine/importExport';
 import { deckTags } from '../src/ui/Tags';
 import { card } from './fixtures';
