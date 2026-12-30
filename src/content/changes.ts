@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2026-12-30', date: 'December 30, 2026', title: 'Finish While You Swipe',
     items: [
       'Swiped enough? Once a deck has 25 cards, tap Finish at the top of the swipe screen and the app fills in the rest from your picks. You review every card first.',
+      'Add a Card lists only cards your deck can legally run.',
     ],
   },
   {

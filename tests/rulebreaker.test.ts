@@ -5,7 +5,7 @@ import { anyBasics, basicColors, colorQuery, deckFits, extraColor, manaColors, o
 import { offColor } from '../src/engine/commander';
 import { excluded } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';
-import { addRow } from '../src/engine/quickAdd';
+import { addBlock } from '../src/engine/quickAdd';
 import { landColors, splitBasics } from '../src/engine/finish';
 import { cutMode } from '../src/engine/cut';
 import { card, deck } from './fixtures';
@@ -92,8 +92,8 @@ describe('Rulebreaker commanders', () => {
     const empty = led('Valko Indorian');
     expect(excluded(all['Red Phyrexian'], empty, deckStats(empty), ['B'])).toBeNull();
     expect(excluded(all['Red Goblin'], empty, deckStats(empty), ['B', 'R'])).toBe('colors'); // wider mana colors never let other cards in
-    expect(addRow('Red Phyrexian', all['Red Phyrexian'], empty, ['B']).note).toBeUndefined();
-    expect(addRow('Red Goblin', all['Red Goblin'], empty, ['B']).note).toBe('Outside your colors');
+    expect(addBlock(all['Red Phyrexian'], empty, ['B'])).toBeNull();
+    expect(addBlock(all['Red Goblin'], empty, ['B'])).toBe('outside your colors');
   });
 
   it('Tolabow: one extra color, picked or settled by the first off-color spell', () => {
