@@ -7,8 +7,11 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-30', date: 'December 30, 2026', title: 'Finish While You Swipe',
+    id: '2026-12-30', date: 'December 30, 2026', title: 'A Clearer Deck Page',
     items: [
+      'The Deck tab shows each card\'s price, with a total for every group. Tap Show to add mana value, role or rarity.',
+      'New Table view: tap a column to sort by it. View, Group and Sort now sit in plain sight, with price, color, rarity and popularity to choose from.',
+      'Filter your deck by role, mana value, price, color and rarity together. The filter box also finds words in a card\'s text, like "sacrifice".',
       'Swiped enough? Once a deck has 25 cards, tap Finish at the top of the swipe screen and the app fills in the rest from your picks. You review every card first.',
       'Add a Card lists only cards your deck can legally run.',
     ],

@@ -93,3 +93,7 @@
 ## Rulebreaker commanders (2026-12-29)
 - `src/engine/rulebreaker.ts` reads what a commander lets in off its own "Rulebreaker" line, never from a list of names. Anywhere a deck is involved, check colors with `deckFits` and search with `colorQuery`, not `fitsIdentity` or `id<=`.
 - The identity itself never widens (Command Tower stays in the commander's colors). Lands and basics use `basicColors` / `manaColors`. Tolabow's color is `deck.ruleColor`; sizes past 100 go through `overBy` / `overSize` (Whtz has no maximum).
+
+## Deck tab (2026-12-30)
+- Grouping, sorting, filters and card facts are pure code in `src/engine/deckPage.ts`; the controls are `src/ui/DeckTools.tsx`. A new thing to sort, group or filter by goes there, so list, table, grid and filters agree. Price bands: `tuning.deckPage.priceBands`.
+- View, Group, Sort and Show always say what they're set to. Whatever the deck is sorted by shows beside each card, even when it isn't ticked under Show.

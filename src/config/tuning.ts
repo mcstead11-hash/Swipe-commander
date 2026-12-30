@@ -909,6 +909,11 @@ export const tuning = {
     fixedFrom: 5, // fixed damage or -N/-N below this (Lightning Bolt) is conditional removal; Dismember's -5 is reliable
   },
 
+  /* ---------- Deck page ---------- */
+  deckPage: {
+    priceBands: [1, 5, 20], // price groups and filters: under 1, 1 to 5, 5 to 20, 20 and up (in the chosen currency)
+  },
+
   /* ---------- Unconditional board wipes (Matt 2026-12-01) ----------
    * A deck wants at least one wipe that destroys or exiles every creature, with no exceptions for
    * flying, toughness and the like (roles.ts unconditionalWipe). Conditional wipes (Whiptongue Hydra,

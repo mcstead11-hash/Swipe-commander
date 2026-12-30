@@ -12,7 +12,7 @@ import { CutPicker } from './UpgradeView';
 import { peerIndex } from '../engine/quality';
 import { longPress, useStats } from './hooks';
 import { CardDetails, Sheet } from './Sheets';
-import { groupOf } from './DeckView';
+import { groupOf } from '../engine/deckPage';
 import { SwipeStack, swipeVia, KeyHint } from './SwipeStack';
 import { CardArt } from './CardArt';
 import { Icon } from './Icons';

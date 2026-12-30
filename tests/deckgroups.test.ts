@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
-import { groupCards, groupOf } from '../src/ui/DeckView';
+import { groupCards, groupOf } from '../src/engine/deckPage';
 import { card } from './fixtures';
 import type { DeckCard } from '../src/data/types';
 
@@ -45,7 +45,7 @@ describe('Deck tab grouping', () => {
 
 describe('Deck tab commanders', () => {
   it('leaves commanders out of the card groups (the art header shows them)', async () => {
-    const { deckGroups } = await import('../src/ui/DeckView');
+    const { deckGroups } = await import('../src/engine/deckPage');
     const g = deckGroups([dc('Grizzly Bears'), dc('Artifact Creature Guy'), { ...dc('Big Spell'), board: 'maybe' } as DeckCard], ['Artifact Creature Guy'], 'type', 'mv');
     expect(g.map((x) => x.key)).toEqual(['Creatures']);
     expect(g[0].cards.map((c) => c.name)).toEqual(['Grizzly Bears']);
