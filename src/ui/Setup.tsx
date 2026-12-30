@@ -22,6 +22,7 @@ import { CardImage } from './SwipeStack';
 import { isProfileLink } from '../engine/profileImport';
 import { ProfileImport } from './ProfileImport';
 import { Icon } from './Icons';
+import { PageBar } from './PageBar';
 import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
 import { popularCommanders } from '../data/popular';
@@ -403,7 +404,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
 
   return (
     <div className="pad setup">
-      <div className="subhead"><button className="link home-btn" onClick={onCancel} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>{mode === 'build' ? 'New Deck' : 'Upgrade or Finish a Deck'}</span></div>
+      <PageBar title={mode === 'build' ? 'New Deck' : 'Upgrade or Finish'} onBack={onCancel} />
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} onProfile={setProfile} />}
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (

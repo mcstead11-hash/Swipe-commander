@@ -16,6 +16,7 @@ import { useStore } from '../state/store';
 import { readFollowing } from '../engine/social';
 import { FollowButton, markSeen, MyComments, PubAvatar, useBuilder, useSocialNews } from './Social';
 import { CardPicker, regularCommander } from './Setup';
+import { PageBar } from './PageBar';
 
 /**
  * Public decks (Matt 2026-12-13): Publish in the Share sheet, likes/views/primer on a shared deck's page,
@@ -280,7 +281,7 @@ export function BrowseScreen({ initial = '', tab: sort, onTab: setSort, onHome, 
 
   return (
     <div className="pad browse">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Browse Decks</span></div>
+      <PageBar title="Browse Decks" onBack={onHome} />
       {pickable && <CardPicker label="Commander" value={picked} onPick={(c) => pickCommander(c?.name ?? '', c)} query="is:commander" keep={regularCommander} />}
       {pickable && !commander && top.length > 0 && (
         <div className="chips pub-top">{top.slice(0, 12).map((c) => (
@@ -329,9 +330,8 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
   const [builder, setBuilder] = useBuilder(username, p?.blocked);
   return (
     <div className="pad pub-user">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Builder</span>
-        {p?.safety && !p.mine && <SafetyMenu by={p.username} blocked={p.blocked} onBlocked={(blocked) => setLoad({ state: 'ok', p: { ...p, blocked } })} />}
-      </div>
+      <PageBar title="Builder" onBack={onHome}
+        right={p?.safety && !p.mine && <SafetyMenu by={p.username} blocked={p.blocked} onBlocked={(blocked) => setLoad({ state: 'ok', p: { ...p, blocked } })} />} />
       {load.state === 'loading' && <p className="muted">Loading…</p>}
       {load.state === 'missing' && <p className="muted">No builder called @{username}.</p>}
       {load.state === 'offline' && <><p className="muted">Couldn’t load this profile. Check your connection.</p><button className="btn small" onClick={() => setTries((n) => n + 1)}>Try Again</button></>}

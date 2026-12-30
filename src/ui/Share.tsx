@@ -26,6 +26,7 @@ import { accounts } from '../config/accounts';
 import { Comments } from './Social';
 import { SafetyMenu } from './Safety';
 import { PublishPanel, useDeckMeta, DeckByline, Primer } from './Public';
+import { PageBar } from './PageBar';
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
 const host = () => location.host.replace(/^www\./, '');
@@ -212,7 +213,7 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
   if (!deck) {
     return (
       <div className="pad shared-deck">
-        <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span></div>
+        <PageBar title="Shared Deck" back={backLabel} onBack={onHome} />
         {load.state === 'loading' && <p className="muted">Loading the deck…</p>}
         {load.state === 'missing' && <><p>This link doesn’t point to a deck anymore.</p><button className="btn wide" onClick={onHome}>Build Your Own</button></>}
         {load.state === 'offline' && <><p>Couldn’t load the deck. Check your connection.</p><button className="btn wide" onClick={() => { setLoad({ state: 'loading' }); void loadShare(share).then(setLoad); }}>Try Again</button></>}
@@ -242,10 +243,9 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
 
   return (
     <div className="deck-page shared-deck">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label={backLabel}><Icon name={backLabel === 'Home' ? 'home' : 'back'} size={18} /> {backLabel}</button><span>Shared Deck</span>
-        {shareId && meta?.safety && !meta.mine && <SafetyMenu deckId={shareId} by={meta.by} blocked={meta.blocked} onBlocked={(blocked) => setMeta({ ...meta, blocked })}
-          mod={meta.mod ? { down: meta.down, onDown: (down) => setMeta({ ...meta, down }) } : undefined} />}
-      </div>
+      <PageBar title="Shared Deck" back={backLabel} onBack={onHome}
+        right={shareId && meta?.safety && !meta.mine && <SafetyMenu deckId={shareId} by={meta.by} blocked={meta.blocked} onBlocked={(blocked) => setMeta({ ...meta, blocked })}
+          mod={meta.mod ? { down: meta.down, onDown: (down) => setMeta({ ...meta, down }) } : undefined} />} />
       <header className="deck-hero" role="button" aria-label={`Open ${deck.commanders[0]}`} onClick={() => setOpen(deck.commanders[0])}>
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">

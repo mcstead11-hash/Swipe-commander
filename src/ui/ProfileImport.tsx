@@ -8,7 +8,7 @@ import { importVision } from '../engine/importThemes';
 import { importedCards, importUrl, isUnfinishedImport, SITE_INFO } from '../engine/importExport';
 import { archidektCollectionUrl, listProfileDecks, parseProfileInput, runSequential, type ProfileDeck, type ProfileSite } from '../engine/profileImport';
 import { importCollectionUrl } from '../engine/collectionImport';
-import { Icon } from './Icons';
+import { PageBar } from './PageBar';
 
 type Listed = { site: ProfileSite; user: string; decks: ProfileDeck[]; ownerId?: number; truncated?: boolean };
 type Outcome = { done: number; building: number; failed: { name: string; why: string }[]; collection?: string };
@@ -84,7 +84,7 @@ export function ProfileImport({ initial = '', onBack, onDone }: { initial?: stri
   };
 
   const head = (title: string, back = onBack) => (
-    <div className="subhead"><button className="link home-btn" onClick={back} aria-label="Back"><Icon name="back" size={18} /> Back</button><span>{title}</span></div>
+    <PageBar title={title} back="Back" onBack={back} />
   );
 
   if (outcome) {

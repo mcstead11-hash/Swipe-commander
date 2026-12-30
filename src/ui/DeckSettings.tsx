@@ -14,7 +14,6 @@ import { useAccount } from '../state/account';
 import { useStore } from '../state/store';
 import { finishedUnpublished, publishAll, publishNow, setPrivate, useBuilder } from './autoPublish';
 import { useStats } from './hooks';
-import { Icon } from './Icons';
 import { LandTarget } from './LandTarget';
 import { lazyNamed, Lazy } from './lazy';
 import { MoneyInput } from './MoneyInput';
@@ -22,6 +21,7 @@ import { ComboChips } from './Setup';
 import { CommanderRow, OffColorBox } from './ChangeCommander';
 import { RuleColor } from './RuleColor';
 import { SpiceSteps } from './Spice';
+import { PageBar } from './PageBar';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
 
@@ -83,7 +83,7 @@ export function DeckSettings({ onBack }: { onBack: () => void }) {
   if (!deck || !stats) return null;
   return (
     <div className="pad deck-settings" ref={top}>
-      <div className="subhead"><button className="link home-btn" onClick={onBack}><Icon name="back" size={18} /> Overview</button><span>Deck Settings</span></div>
+      <PageBar title="Deck Settings" back="Overview" onBack={onBack} />
 
       <CommanderRow key={`cmdr-${deck.id}`} deck={deck} />
       <OffColorBox deck={deck} />

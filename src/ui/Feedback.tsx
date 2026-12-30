@@ -6,6 +6,7 @@ import {
   type FeedbackContext, type FeedbackKind, type FeedbackPicture,
 } from '../engine/feedback';
 import { Icon } from './Icons';
+import { PageBar } from './PageBar';
 
 declare const __APP_VERSION__: string;
 const appVersion = () => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
@@ -153,11 +154,7 @@ export function FeedbackForm({ initialKind = 'bug', onSent, withDeck = false }: 
 export function FeedbackScreen({ onBack, withDeck }: { onBack: () => void; withDeck?: boolean }) {
   return (
     <div className="pad profile">
-      <div className="subhead" style={{ justifyContent: 'space-between' }}>
-        <button className="link home-btn" onClick={onBack} aria-label="Back"><Icon name="back" size={18} /> Back</button>
-        <span>Send Feedback</span>
-        <span style={{ width: 64 }} aria-hidden />
-      </div>
+      <PageBar title="Send Feedback" back="Back" onBack={onBack} />
       <p className="muted">Found a bug or have an idea?</p>
       <div className="panel"><FeedbackForm withDeck={withDeck} /></div>
     </div>

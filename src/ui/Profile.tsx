@@ -4,7 +4,6 @@ import { tuning } from '../config/tuning';
 import { useStore } from '../state/store';
 import { SITE_INFO } from '../engine/importExport';
 import { CollectionImport } from './CollectionImport';
-import { Icon } from './Icons';
 import { DeckImport } from './Setup';
 import { bundlesOf } from '../engine/lists';
 import { PackagesPanel } from './Packages';
@@ -13,6 +12,7 @@ import { AccountCard, DeleteAccount } from './Account';
 import { BlockedBuilders } from './Safety';
 import { useSeesStats } from './appStatsAccess';
 import { lazyNamed, Lazy } from './lazy';
+import { PageBar, Setting } from './PageBar';
 import { useAccount } from '../state/account';
 import { HELP } from '../content/help';
 import { CHANGES } from '../content/changes';
@@ -53,13 +53,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
   useEffect(() => { window.scrollTo(0, 0); }, [page]);
 
   const head = (title: string, back: Page | null) => (
-    <div className="subhead" style={{ justifyContent: 'space-between' }}>
-      {back
-        ? <button className="link" onClick={() => setPage(back)}>‹ {back === 'profile' ? 'Profile' : MINE}</button>
-        : <button className="link home-btn" onClick={onBack} aria-label="Home"><Icon name="home" size={18} /> Home</button>}
-      <span>{title}</span>
-      <span style={{ width: 64 }} aria-hidden />
-    </div>
+    <PageBar title={title} back={back ? (back === 'profile' ? 'Profile' : MINE) : 'Home'} onBack={back ? () => setPage(back) : onBack} />
   );
   const row = (to: Page, title: string, sub: string) => (
     <button className="fav folder-row" onClick={() => setPage(to)}>
@@ -127,42 +121,19 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
 
       <h5>Preferences</h5>
       <div className="panel">
-        <b>Deck Site</b>
-        <p className="muted small">Used for import and export.</p>
-        <div className="chips">
+        <Setting title="Deck Site" hint="For import and export."><div className="seg small">
           {(['moxfield', 'archidekt'] as const).map((k) => (
-            <button key={k} className={'chip' + ((settings.deckSite ?? 'moxfield') === k ? ' on' : '')} onClick={() => updateSettings({ deckSite: k })}>{SITE_INFO[k].label}</button>
+            <button key={k} className={(settings.deckSite ?? 'moxfield') === k ? 'on' : ''} aria-pressed={(settings.deckSite ?? 'moxfield') === k} onClick={() => updateSettings({ deckSite: k })}>{SITE_INFO[k].label}</button>
           ))}
-        </div>
-        <hr className="rule" />
-        <b>Guided Mode</b>
-        <p className="muted small">Makes sure each deck gets win conditions, answers and graveyard hate, and points out gaps.</p>
-        <label className="toggle">
-          <input type="checkbox" checked={settings.guided !== false} onChange={(e) => updateSettings({ guided: e.target.checked })} />
-          <span>Use Guided Mode</span>
-        </label>
-        <hr className="rule" />
-        <b>Learning Notes</b>
-        <p className="muted small">Says when your swipes change the feed.</p>
-        <label className="toggle">
-          <input type="checkbox" checked={settings.learnNotes !== false} onChange={(e) => updateSettings({ learnNotes: e.target.checked })} />
-          <span>Show Learning Notes</span>
-        </label>
-        <hr className="rule" />
-        <b>Cheater Stamps</b>
-        <p className="muted small">Calls out Challenge spins you nudged by hand.</p>
-        <label className="toggle">
-          <input type="checkbox" checked={settings.cheaterStamps !== false} onChange={(e) => updateSettings({ cheaterStamps: e.target.checked })} />
-          <span>Show Cheater Stamps</span>
-        </label>
-        <hr className="rule" />
-        <b>Currency</b>
-        <p className="muted small">Dollars use TCGplayer, euros use Cardmarket.</p>
-        <div className="chips">
+        </div></Setting>
+        <Setting title="Guided Mode" hint="Makes sure each deck gets win conditions, answers and graveyard hate, and points out gaps." on={settings.guided !== false} onChange={(guided) => updateSettings({ guided })} />
+        <Setting title="Learning Notes" hint="Says when your swipes change the feed." on={settings.learnNotes !== false} onChange={(learnNotes) => updateSettings({ learnNotes })} />
+        <Setting title="Cheater Stamps" hint="Calls out Challenge spins you nudged by hand." on={settings.cheaterStamps !== false} onChange={(cheaterStamps) => updateSettings({ cheaterStamps })} />
+        <Setting title="Currency" hint="Dollars use TCGplayer, euros use Cardmarket."><div className="seg small">
           {(['usd', 'eur'] as const).map((k) => (
-            <button key={k} className={'chip' + ((settings.currency ?? 'usd') === k ? ' on' : '')} onClick={() => updateSettings({ currency: k })}>{k === 'usd' ? '$ Dollars' : '€ Euros'}</button>
+            <button key={k} className={(settings.currency ?? 'usd') === k ? 'on' : ''} aria-pressed={(settings.currency ?? 'usd') === k} onClick={() => updateSettings({ currency: k })}>{k === 'usd' ? 'Dollars' : 'Euros'}</button>
           ))}
-        </div>
+        </div></Setting>
       </div>
 
       <h5>Help</h5>
@@ -230,11 +201,7 @@ function CollectionPanel() {
   const [collMsg, setCollMsg] = useState('');
   return (
     <div className="panel">
-      <label className="toggle">
-        <input type="checkbox" checked={settings.collectionOn} onChange={(e) => updateSettings({ collectionOn: e.target.checked })} />
-        <span>Favor cards I own</span>
-      </label>
-      <div className="muted small">{settings.collection.length} cards in your collection</div>
+      <Setting title="Favor Cards I Own" hint={`${settings.collection.length} cards in your collection`} on={settings.collectionOn} onChange={(collectionOn) => updateSettings({ collectionOn })} />
       <CollectionImport onAdd={(cards, from) => {
         const names = [...new Set([...settings.collection, ...cards.map((c) => c.name)])];
         const added = names.length - settings.collection.length;
