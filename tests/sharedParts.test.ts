@@ -1,5 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { IDEA_CARDS } from '../src/config/ideaCards';
+import { LIST_IDEAS } from '../src/config/listIdeas';
+import { FREE_EXAMPLES } from '../src/ui/FreeSwipe';
 
 // The app's shared look (CLAUDE.md, "Shared parts"): a few text sizes, a few corner sizes, one top bar.
 const ui = new URL('../src/ui/', import.meta.url);
@@ -22,5 +25,9 @@ describe('shared parts', () => {
     const byHand = readdirSync(ui).filter((f) => f.endsWith('.tsx') && !['PageBar.tsx', 'App.tsx', 'FreeSwipe.tsx'].includes(f)
       && readFileSync(new URL(f, ui), 'utf8').includes('home-btn'));
     expect(byHand).toEqual([]);
+  });
+
+  it('has cards to picture on every idea tile', () => {
+    for (const n of [...LIST_IDEAS.map((i) => i.name), ...FREE_EXAMPLES]) expect(IDEA_CARDS[n]?.length, n).toBeGreaterThanOrEqual(3);
   });
 });

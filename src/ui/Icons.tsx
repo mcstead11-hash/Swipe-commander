@@ -20,6 +20,7 @@ const paths: Record<string, string> = {
   bug: 'M9 7.5a3 3 0 0 1 6 0M8 10h8v4.5a4 4 0 0 1-8 0zM12 10v8.5M4 13.5h4M16 13.5h4M5 8.5l3 2M19 8.5l-3 2M5.5 19l2.8-2M18.5 19l-2.8-2',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
   back: 'M15 6l-6 6 6 6',
+  arrow: 'M4 12h15M13 6l6 6-6 6',
   close: 'M6 6l12 12M18 6L6 18',
   more: '',
   view: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',

@@ -23,6 +23,8 @@ import { isProfileLink } from '../engine/profileImport';
 import { ProfileImport } from './ProfileImport';
 import { Icon } from './Icons';
 import { PageBar } from './PageBar';
+import { CardPic, useCards } from './IdeaTiles';
+import { SWAP_PAIR } from '../config/ideaCards';
 import { companionRule, companionBlock } from '../engine/companion';
 import { deckName, NICKNAME_MAX } from '../engine/deckName';
 import { popularCommanders } from '../data/popular';
@@ -243,6 +245,8 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  useCards([SWAP_PAIR.out, SWAP_PAIR.in]);
   const done = (res: ParsedDeck | { error: string }) => {
     if ('error' in res) return setErr(res.error);
     if (!res.cards.length) return setErr("Couldn't find any cards in that.");
@@ -253,7 +257,7 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
     const t = link.trim();
     if (!t) return;
     if (onProfile && isProfileLink(t)) return onProfile(t);
-    if (!isDeckLink(t)) return setErr(`That doesn't look like a deck link. Try a ${SITE_INFO[site].label} link or paste the list below.`);
+    if (!isDeckLink(t)) return setErr(`That doesn't look like a deck link. Try a ${SITE_INFO[site].label} link or paste the list instead.`);
     setBusy(true);
     const res = await importUrl(t, proxy);
     setBusy(false);
@@ -268,21 +272,32 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
     done(parseText(t));
   };
   return (
-    <div className="field">
-      <span className="small">Deck link</span>
-      <div className="link-import">
-        <input className="input" inputMode="url" placeholder={SITE_INFO[site].linkHint} value={link}
-          onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goLink()} />
-        <button className="btn" disabled={busy || !link.trim()} onClick={goLink}>{busy ? '…' : 'Import'}</button>
+    <div className="bring">
+      {onProfile && <>
+      <h2 className="screen-lead">Bring a deck you already have</h2>
+      <p className="muted screen-sub">Swap in better cards, or fill the empty slots.</p>
+      <div className="panel bring-pair" aria-hidden>
+        <figure><CardPic card={cached(SWAP_PAIR.out)} /><figcaption>Out</figcaption></figure>
+        <Icon name="arrow" size={26} />
+        <figure className="in"><CardPic card={cached(SWAP_PAIR.in)} /><figcaption>In</figcaption></figure>
       </div>
+      </>}
+      <div className="panel">
+        <b>Deck Link</b>
+        <input className="input" inputMode="url" aria-label="Deck link" placeholder="Moxfield or Archidekt link" value={link}
+          onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goLink()} />
+        <button className="btn wide" disabled={busy || !link.trim()} onClick={goLink}>{busy ? 'Importing…' : 'Import'}</button>
       {!proxy && site === 'moxfield' && <span className="muted small">Moxfield links need a proxy (Profile &gt; Advanced).</span>}
-      {err && <div className="error">{err}</div>}
-      <span className="small" style={{ marginTop: 10 }}>Or paste a list</span>
-      <textarea className="input" rows={6} placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="btn ghost" disabled={busy || !text.trim()} onClick={goText}>Import List</button>
-      {onProfile && (
-        <button className="btn ghost wide pi-entry" onClick={() => onProfile('')}><Icon name="user" size={18} />Import a Whole Profile<Icon name="chevron" size={16} /></button>
-      )}
+      {err && <div className="error" role="alert">{err}</div>}
+      </div>
+      <div className="panel">
+        <button className="fav folder-row" aria-expanded={pasting} onClick={() => setPasting(!pasting)}><b>Paste a List</b><span className={'muted bring-chev' + (pasting ? ' open' : '')}><Icon name="chevron" size={16} /></span></button>
+        {pasting && <>
+          <textarea className="input" rows={6} autoFocus aria-label="Deck list" placeholder={'1 Sol Ring\n1 Arcane Signet\n…'} value={text} onChange={(e) => setText(e.target.value)} />
+          <button className="btn wide" disabled={busy || !text.trim()} onClick={goText}>Import List</button>
+        </>}
+        {onProfile && <button className="fav folder-row" onClick={() => onProfile('')}><b>Import a Whole Profile</b><span className="muted"><Icon name="chevron" size={16} /></span></button>}
+      </div>
     </div>
   );
 }
