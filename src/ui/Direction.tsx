@@ -13,6 +13,9 @@ import { GoalGuesses, GoalRead } from './GoalHints';
 import { goalFeatures, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
 import { featureLabels, chipLabel, chipKey } from '../engine/score';
+import { deckThemes } from '../engine/analytics';
+import { gradeCard, peerIndex } from '../engine/quality';
+import { headline, starCards } from '../engine/reveal';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
@@ -452,14 +455,31 @@ function CardTags({ card, pool }: { card: Card; pool?: Card[] }) {
   return <div className="card-themes" title={text || undefined}>{text}</div>;
 }
 
-/** Small summary on the Overview tab with a way back into the rounds. */
-export function VisionSummary({ onEdit }: { onEdit: () => void }) {
+/**
+ * Overview's The Plan (Matt 2026-12-30): what the deck does in a sentence, the cards that do it and its themes.
+ * Edit opens the goal, the picks it was read from and Redo Direction in the same place.
+ */
+export function DeckPlan({ onRedo, onOpenCard }: { onRedo: () => void; onOpenCard: (c: Card) => void }) {
   const deck = useDeck();
-  const updateDeck = useStore((s) => s.updateDeck);
+  const { updateDeck, combos, pool, poolCards, poolVersion } = useStore();
+  const [editing, setEditing] = useState(false);
   const v = deck?.vision;
   const perfect = new Set(v?.perfect || []);
+  const themes = useMemo(() => (deck ? deckThemes(deck) : []), [deck?.cards, poolVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The deck's strongest cards on this plan; a new deck shows what you picked so far.
+  const cards = useMemo(() => {
+    if (!deck) return [];
+    const own = [...new Set(deck.cards.filter((c) => c.board === 'main' && !deck.commanders.includes(c.name)).map((c) => c.name))]
+      .map((n) => cached(n)).filter((c): c is Card => !!c && !c.isLand);
+    const peers = peerIndex(poolCards, pool);
+    const grade = (c: Card) => { try { return gradeCard(c, pool.get(c.name), deck, undefined, peers); } catch { return undefined; } };
+    const best = starCards(own, { deck, pool, combos: combos.included, grade }, themes, tuning.overview.cards).map((s) => s.card);
+    const picks = (v?.picks || []).map((n) => cached(n)).filter((c): c is Card => !!c);
+    return [...new Map([...best, ...picks].map((c) => [c.name, c])).values()].slice(0, tuning.overview.cards);
+  }, [deck?.cards, v, themes, pool, poolCards, combos.included]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!deck) return null;
   const togglePerfect = (name: string) => {
-    if (!v || !deck) return;
+    if (!v) return;
     const p = new Set(perfect);
     if (p.has(name)) p.delete(name); else p.add(name);
     const picks = v.picks.map((n) => cached(n)).filter(Boolean) as Card[];
@@ -467,41 +487,55 @@ export function VisionSummary({ onEdit }: { onEdit: () => void }) {
     const { starred: auto } = visionFeatures(picks, commanders, p);
     updateDeck({ vision: { ...v, perfect: [...p], starred: v.features.filter((f) => auto.includes(f)) } });
   };
+  // Creature types the goal names have their own row in Edit, so they aren't repeated as theme chips there.
+  const goal = v?.goal?.trim() || '';
+  const groups = v ? visionThemeGroups(v).filter((g) => !(wantsTribe(goal) && g.features.every((f) => f.startsWith('sub:') && tribeInGoal(goal, f)))) : [];
+  const byKey = new Map(groups.map((g) => [g.key, g]));
+  const line = goal ? goal[0].toUpperCase() + goal.slice(1) : themes.length ? headline(themes.slice(0, 3).map((t) => t.label), deck.commanders) : '';
   return (
-    <div className="vision-summary">
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <h5 style={{ margin: 0 }}>Deck Vision</h5>
-        <button className="link" onClick={onEdit}>{v ? 'Redo' : 'Set Direction'}</button>
+    <section className="panel deck-plan">
+      <div className="plan-head">
+        <h5>The Plan</h5>
+        <button className="link" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>
       </div>
-      {v ? (
+      {!editing && (
         <>
-          <div className="vision-thumbs">
-            {v.picks.map((n) => {
-              const c = cached(n);
-              return (
-                <button key={n} className="thumb-wrap" onClick={() => togglePerfect(n)} aria-label={`Toggle perfect fit for ${n}`}>
-                  {c ? <CardImage card={c} className="mini" /> : <span className="small">{n}</span>}
-                  {perfect.has(n) && <span className="mini-star">★</span>}
-                </button>
-              );
-            })}
-          </div>
-          {v.picks.length > 0 && <div className="muted small">Tap a card to ★ it.</div>}
+          {line ? <p className="plan-line">{line}</p> : <p className="muted">No direction set yet.</p>}
+          {cards.length > 0 && (
+            <div className="plan-cards">{cards.map((c) => <button key={c.name} onClick={() => onOpenCard(c)} aria-label={c.name}><CardImage card={c} className="mini" /></button>)}</div>
+          )}
+        </>
+      )}
+      {editing && (
+        <>
+          {v && v.picks.length > 0 && (
+            <>
+              <div className="vision-thumbs">
+                {v.picks.map((n) => {
+                  const c = cached(n);
+                  return (
+                    <button key={n} className="thumb-wrap" onClick={() => togglePerfect(n)} aria-label={`Toggle perfect fit for ${n}`}>
+                      {c ? <CardImage card={c} className="mini" /> : <span className="small">{n}</span>}
+                      {perfect.has(n) && <span className="mini-star">★</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="muted small">Your picks. Tap a card to ★ it.</div>
+            </>
+          )}
           <GoalEditor />
           <ConceptEditor />
-          {(() => {
-            // Creature types the goal names have their own row above, so they aren't repeated as theme chips.
-            const goal = v.goal || '';
-            const groups = visionThemeGroups(v).filter((g) => !(wantsTribe(goal) && g.features.every((f) => f.startsWith('sub:') && tribeInGoal(goal, f))));
-            const byKey = new Map(groups.map((g) => [g.key, g]));
-            return groups.length > 0 && <div className="vision-themes">
-              <span className="field-label">Themes <span className="muted small">· tap to turn off or on</span></span>
-              <ThemeChips items={groups} onToggle={(k, on) => updateDeck({ vision: setThemeOn(v, byKey.get(k)!.features, on) })} />
-            </div>;
-          })()}
         </>
-      ) : <><div className="muted small">No direction set yet.</div><GoalEditor /><ConceptEditor /></>}
-    </div>
+      )}
+      {groups.length > 0 && (
+        <div className="vision-themes">
+          {editing && <span className="field-label">Themes <span className="muted small">· tap to turn off or on</span></span>}
+          <ThemeChips items={groups} onToggle={(k, on) => updateDeck({ vision: setThemeOn(v!, byKey.get(k)!.features, on) })} />
+        </div>
+      )}
+      {editing && <button className="btn ghost wide" onClick={onRedo}>{v ? 'Redo Direction' : 'Set Direction'}</button>}
+    </section>
   );
 }
 

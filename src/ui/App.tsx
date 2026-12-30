@@ -16,7 +16,7 @@ import { LearnNoteLine, LearnNoteWhy, useNote } from './LearnNote';
 import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
 import { DeckView } from './DeckView';
-import { OverviewView } from './OverviewView';
+import { OverviewView, type StatsStart } from './OverviewView';
 import { DeckSettings } from './DeckSettings';
 import { CommanderSheet } from './Sheets';
 import { SearchSheet, useAddKey } from './AddCard';
@@ -236,6 +236,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [tab, setTab] = useState<Tab>('swipe');
   const [baseTab, setBaseTab] = useState<Tab>('swipe'); // the one the deck opened on
   const enter = (t: Tab) => { setTab(t); setBaseTab(t); };
+  const [statsAt, setStatsAt] = useState<StatsStart>(); // opened from Overview on one role
+  useEffect(() => { if (tab !== 'stats') setStatsAt(undefined); }, [tab]);
   const [deckSettings, setDeckSettings] = useState(false); // Overview's Deck Settings page
   const [search, setSearch] = useState(false);
   const [finishing, setFinishing] = useState(false); // opened from the swipe screen's Finish button
@@ -455,11 +457,11 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       <main className="content">
         <Lazy>
         {tab === 'swipe' && (cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
-        {tab === 'stats' && <StatsView />}
+        {tab === 'stats' && <StatsView start={statsAt} />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
         {tab === 'overview' && inSettings && <DeckSettings onBack={() => setDeckSettings(false)} />}
-        {tab === 'overview' && !inSettings && <OverviewView onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={() => setTab('stats')} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
+        {tab === 'overview' && !inSettings && <OverviewView onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
       <nav className="tabbar">

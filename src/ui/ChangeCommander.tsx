@@ -17,7 +17,7 @@ function someNames(names: string[], max = 5): string {
   return names.length > max + 1 ? `${names.slice(0, max).join(', ')} and ${names.length - max} more` : names.join(', ');
 }
 
-/** Overview: who leads the deck, with Change. */
+/** Deck Settings: who leads the deck, with Change. */
 export function CommanderRow({ deck }: { deck: Deck }) {
   const [open, setOpen] = useState(false);
   const [undo, setUndo] = useState<{ names: string; run: () => void }>();

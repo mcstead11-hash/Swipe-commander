@@ -166,9 +166,15 @@ export function needsCleanWipe(stats: Pick<DeckStats, 'cleanWipes'>, wipeTarget:
 
 /* ---------- Notes ("light on draw", "heavy on 3-drops") ---------- */
 
-export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: string[]): string[] {
+/** A line worth a look. With `role`, it's about that role's count: `light` when there are too few, else too many. */
+export interface DeckNote { text: string; role?: string; light?: boolean }
+
+export const deckNotes = (stats: DeckStats, baseline: Baseline, identity?: string[]): string[] => deckNoteRows(stats, baseline, identity).map((n) => n.text);
+
+export function deckNoteRows(stats: DeckStats, baseline: Baseline, identity?: string[]): DeckNote[] {
   const t = targets(baseline, stats, identity);
-  const notes: string[] = [];
+  const notes: DeckNote[] = [];
+  const say = (text: string) => notes.push({ text });
   const progress = Math.min(1, stats.size / 100);
   // Same rule as the Stats tab: few tutors is fine, and roles outside the deck's colors are skipped.
   const neverLight = (key: string) => tuning.analytics.neverLight.includes(key);
@@ -177,23 +183,23 @@ export function deckNotes(stats: DeckStats, baseline: Baseline, identity?: strin
     const want = t.roles[r.key] * Math.max(progress, 0.25);
     const have = stats.roles[r.key];
     // Light waits, like the Stats tab's flags: a 5-card deck isn't short on anything yet (Matt 2026-12-28).
-    if (want >= 1 && stats.size >= tuning.analytics.flagsFrom && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push(`Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`);
-    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push(`Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`);
+    if (want >= 1 && stats.size >= tuning.analytics.flagsFrom && !neverLight(r.key) && have / want < tuning.notes.lightBelow) notes.push({ text: `Light on ${r.label.toLowerCase()} (${+have.toFixed(1)} of ${t.roles[r.key]})`, role: r.key, light: true });
+    else if (t.roles[r.key] > 0 && have / t.roles[r.key] > tuning.notes.heavyAbove) notes.push({ text: `Heavy on ${r.label.toLowerCase()} (${+have.toFixed(1)} vs ${t.roles[r.key]})`, role: r.key });
   }
-  if (stats.size >= tuning.wipes.noteFrom && needsCleanWipe(stats, t.roles.wipe || 0)) notes.push(tuning.wipes.note);
+  if (stats.size >= tuning.wipes.noteFrom && needsCleanWipe(stats, t.roles.wipe || 0)) say(tuning.wipes.note);
   const bm = stats.bigMana;
-  if (bm?.extraRamp && roleFits('ramp', identity)) notes.push(`Top-heavy (${bigManaWords(bm)}), so aiming for ${t.roles.ramp} ramp and leaning on bigger pieces`);
+  if (bm?.extraRamp && roleFits('ramp', identity)) say(`Top-heavy (${bigManaWords(bm)}), so aiming for ${t.roles.ramp} ramp and leaning on bigger pieces`);
   stats.curve.forEach((n, mv) => {
     const want = (t.curve[mv] || 0) * Math.max(progress, 0.25);
-    if (n - want >= tuning.notes.curveHeavyBy) notes.push(`Heavy on ${mv === 6 ? '6+' : mv}-drops (${n} vs ~${Math.round(t.curve[mv] || 0)})`);
+    if (n - want >= tuning.notes.curveHeavyBy) say(`Heavy on ${mv === 6 ? '6+' : mv}-drops (${n} vs ~${Math.round(t.curve[mv] || 0)})`);
   });
   if (stats.size >= 60) {
     const landWant = t.lands;
-    if (stats.lands < landWant - 2) notes.push(`Low on lands (${fmt(stats.lands)} of ${landWant})`);
+    if (stats.lands < landWant - 2) say(`Low on lands (${fmt(stats.lands)} of ${landWant})`);
   }
   for (const c of 'WUBRG') {
     if (stats.pips[c] >= 8 && stats.realLands >= 20 && stats.sources[c] < stats.pips[c] / 3) {
-      notes.push(`${colorName(c)} sources look thin for ${stats.pips[c]} ${colorName(c).toLowerCase()} pips`);
+      say(`${colorName(c)} sources look thin for ${stats.pips[c]} ${colorName(c).toLowerCase()} pips`);
     }
   }
   return notes;
