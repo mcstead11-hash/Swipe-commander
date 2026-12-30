@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addRow, enterPick } from '../src/engine/quickAdd';
+import { addBlock, addRow, enterPick } from '../src/engine/quickAdd';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
 import type { Deck, DeckCard } from '../src/data/types';
@@ -11,18 +11,23 @@ const elf = card('Llanowar Elves', { identity: ['G'] });
 const island = card('Island', { typeLine: 'Basic Land — Island', isLand: true });
 const banned = card('Black Lotus', { legalCommander: false });
 const row = (c: ReturnType<typeof card>, cards: Partial<DeckCard>[] = [], more: Partial<Deck> = {}) =>
-  addRow(c.name, c, { commanders: ['Krenko, Mob Boss'], cards, ...more } as Deck, ['R']);
+  addRow(c.name, c, { commanders: ['Krenko, Mob Boss'], cards, ...more } as Deck);
+const block = (c: ReturnType<typeof card>, more: Partial<Deck> = {}) => addBlock(c, { commanders: ['Krenko, Mob Boss'], cards: [], ...more } as unknown as Deck, ['R']);
 
 describe('Add a Card rows', () => {
   it('one tap adds a card that fits, with nothing to say about it', () => expect(row(bolt)).toMatchObject({ canAdd: true, note: undefined }));
-  it('says when a card is outside your colors, and still adds it', () => expect(row(elf)).toMatchObject({ canAdd: true, note: 'Outside your colors' }));
   it('stops at one copy, but not for basics', () => {
     expect(row(bolt, [{ name: 'Lightning Bolt', qty: 1, board: 'main' }])).toMatchObject({ canAdd: false, note: 'In deck' });
     expect(row(island, [{ name: 'Island', qty: 9, board: 'main' }])).toMatchObject({ canAdd: true, note: '9 in deck' });
   });
   it('a Maybe card can still go in the deck', () => expect(row(bolt, [{ name: 'Lightning Bolt', qty: 1, board: 'maybe' }])).toMatchObject({ canAdd: true, note: 'In Maybe' }));
-  it('never adds a banned card or the commander', () => {
-    expect(row(banned)).toMatchObject({ canAdd: false, note: 'Not legal in Commander' });
+  it('leaves out cards the deck cannot legally run, and says why', () => {
+    expect(block(bolt)).toBeNull();
+    expect(block(elf)).toBe('outside your colors');
+    expect(block(banned)).toBe('not legal in Commander');
+    expect(block(card('Big Red', { identity: ['R'], typeLine: 'Creature — Giant', mv: 5 }), { companion: 'Lurrus of the Dream-Den' })).toBe('not allowed by Lurrus of the Dream-Den');
+  });
+  it('never adds the commander', () => {
     expect(row(bolt, [], { commanders: ['Lightning Bolt'] }).canAdd).toBe(false);
   });
 });

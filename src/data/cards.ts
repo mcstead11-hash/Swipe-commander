@@ -504,19 +504,19 @@ export async function syntaxSearch(q: string, scope: string, page = 1, sort: { o
  * falls back to name autocomplete checked on the device (`keep`), so a hiccup in the filtered
  * search never leaves the picker blank. ok = false: Scryfall couldn't be reached at all.
  */
-export async function pickerSearch(q: string, filter: string, keep?: (c: Card) => boolean, limit = 6): Promise<{ cards: Card[]; ok: boolean }> {
+export async function pickerSearch(q: string, filter: string, keep?: (c: Card) => boolean, limit = 6, opts: FetchOpts = {}): Promise<{ cards: Card[]; ok: boolean }> {
   const f = fold(q);
   if (f.length < 2) return { cards: [], ok: true };
-  const first = await searchChecked(`${filter} ${nameQuery(q)}`, 1, 'edhrec');
+  const first = await searchChecked(`${filter} ${nameQuery(q)}`, 1, 'edhrec', opts);
   let cards = first.cards.filter((c) => !isJunk(c));
   let ok = first.ok;
   if (!cards.length && keep) {
     const names = await autocomplete(q);
-    const m = names.length ? await getCards(names.slice(0, 20)) : new Map<string, Card>();
+    const m = names.length ? await getCards(names.slice(0, 20), opts) : new Map<string, Card>();
     cards = names.map((n) => m.get(norm(n))).filter((c): c is Card => !!c && keep(c));
     ok = ok || names.length > 0 || cards.length > 0;
   }
-  const starts = (c: Card) => Number(!fold(c.name).startsWith(f));
+  const starts = (c: Card) => (fold(c.name) === f || fold(frontFace(c.name)) === f ? 0 : fold(c.name).startsWith(f) ? 1 : 2);
   return { cards: cards.sort((a, b) => starts(a) - starts(b)).slice(0, limit), ok };
 }
 

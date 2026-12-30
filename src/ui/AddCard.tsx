@@ -1,10 +1,11 @@
 import { colorQuery } from '../engine/rulebreaker';
 import { useEffect, useRef, useState } from 'react';
 import type { Card } from '../data/types';
-import { autocomplete, cached, getCard, getCards, guessCard, isSyntaxQuery, refreshLowPrices, syntaxSearch } from '../data/cards';
-import { formatBlock, isPauper } from '../engine/pauper';
+import { cached, fold, guessCard, isSyntaxQuery, pickerSearch, refreshLowPrices, syntaxSearch } from '../data/cards';
+import { formatQuery } from '../engine/pauper';
+import { companionQuery } from '../engine/companion';
 import { budgetWarning, currency } from '../engine/budget';
-import { addRow, enterPick } from '../engine/quickAdd';
+import { addBlock, addRow, enterPick } from '../engine/quickAdd';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { Icon } from './Icons';
@@ -40,18 +41,17 @@ export function useAddKey(on: boolean, open: () => void) {
 
 /**
  * Add any card by name (or a Scryfall search): + puts it in the deck and the box is ready for the next one.
- * A tap on the name shows the card, with Maybe and Sideboard.
+ * Only cards the deck can legally run are listed. A tap on the name shows the card, with Maybe and Sideboard.
  */
 export function SearchSheet({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<string[]>([]);
   const [hitsFor, setHitsFor] = useState(''); // what was typed when `hits` came back
   const entered = useRef<string>(); // Enter was pressed before the names for it came back
-  const [guess, setGuess] = useState<{ q: string; name?: string }>(); // nothing matched `q`: the closest name, if there is one
-  const [, redraw] = useState(0); // the cards behind the names have loaded
+  const [guess, setGuess] = useState<{ name?: string; text?: string }>(); // nothing legal matched: the closest name, or why there's nothing
+  const [, redraw] = useState(0); // prices have loaded
   const [found, setFound] = useState<{ q: string; cards: Card[]; total: number; error?: string; warning?: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [anyColor, setAnyColor] = useState(false);
   const [tips, setTips] = useState(false);
   const [preview, setPreview] = useState<Card | null>(null);
   const [added, setAdded] = useState<string>();
@@ -60,9 +60,11 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
   const { addCard, moveBoard, undo, identity } = useStore();
   const { deck, stats } = useStats();
   const budget = !!(deck?.budgetCard || deck?.budgetDeck);
-  const warn = preview && deck && stats ? formatBlock(preview, deck) || budgetWarning(preview, deck, stats.price) : null;
+  const warn = preview && deck && stats ? budgetWarning(preview, deck, stats.price) : null;
   const syntax = isSyntaxQuery(q);
-  const scope = ['f:commander', 'game:paper', anyColor ? '' : colorQuery(identity, deck), deck && isPauper(deck) ? 'f:paupercommander' : ''].filter(Boolean).join(' ');
+  const scope = `${formatQuery(deck)} game:paper ${colorQuery(identity, deck)}${companionQuery(deck?.companion)}`;
+  // The search leaves most of it out; this settles what a search can't ask (Tolabow's one color, a companion's rule).
+  const legal = (c: Card) => !!deck && (deck.commanders.includes(c.name) || !addBlock(c, deck, identity));
   useEffect(() => {
     let live = true;
     if (syntax) {
@@ -74,19 +76,23 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
     if (q.trim().length < 2) return; // just added one: its row stays up until you type again
     setFound(null);
     const t = setTimeout(async () => {
-      let names = (await autocomplete(q)).slice(0, SHOWN);
+      const res = await pickerSearch(q, scope, undefined, SHOWN * 3, { urgent: true });
+      let names = res.cards.filter(legal).slice(0, SHOWN).map((c) => c.name);
       let near: Card | undefined;
-      if (live && !names.length) { near = await guessCard(q); names = near ? [near.name] : []; }
+      if (live && !names.length && res.ok) near = await guessCard(q);
       if (!live) return;
+      const why = near && deck && !legal(near) ? addBlock(near, deck, identity) : null;
+      if (near && !why) names = [near.name];
       setHits(names); setHitsFor(q);
-      setGuess(near || !names.length ? { q, name: near?.name } : undefined);
-      await getCards(names, { urgent: true }).catch(() => undefined);
+      setGuess(names.length ? near && { name: near.name }
+        : { text: !res.ok ? 'Couldn\'t reach Scryfall. Try again in a moment.' : why ? `${near!.name} is ${why}.` : `No card called “${q.trim()}” fits this deck.` });
       if (budget) await refreshLowPrices(names, currency()).catch(() => undefined);
       if (live) redraw((n) => n + 1);
     }, 200);
     return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, syntax, scope, budget]);
-  const row = (name: string) => deck ? addRow(cached(name)?.name ?? name, cached(name), deck, identity, stats?.price) : { qty: 0, canAdd: false };
+  const row = (name: string) => deck ? addRow(cached(name)?.name ?? name, cached(name), deck, stats?.price) : { qty: 0, canAdd: false };
   const add = async (name: string) => {
     if (adding.current || !row(name).canAdd) return;
     adding.current = true;
@@ -97,6 +103,9 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
       setAdded(cached(name)?.name ?? name);
     } finally { adding.current = false; }
   };
+  // While the next names are on their way, keep only the listed ones that still match what's typed.
+  const words = q && hitsFor !== q ? fold(q).split(' ') : [];
+  const rows = hits.filter((n) => words.every((w) => fold(n).includes(w)));
   const enter = () => {
     if (syntax || preview) return box.current?.blur();
     if (hitsFor !== q) { entered.current = q; return; }
@@ -108,14 +117,15 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => { if (q && entered.current === q && hitsFor === q) enter(); }, [hitsFor, q]);
   const last = deck?.history[deck.history.length - 1];
   const canUndo = !!added && !!last && (last.kind === 'add' || last.kind === 'board') && last.name === added;
+  // Checked again as it's drawn: an add can settle Tolabow's extra color, which rules out the rest.
   const list = (names: string[]) => (
     <ul className="list add-rows">
-      {names.map((name) => {
+      {names.filter((n) => { const c = cached(n); return !!c && legal(c); }).map((name) => {
         const r = row(name);
         const card = cached(name);
         return (
           <li key={name}>
-            <button className="add-name" onClick={async () => { const c = card ?? await getCard(name); if (c) setPreview(c); }}>
+            <button className="add-name" onClick={() => card && setPreview(card)}>
               <span>{name}</span>
               {r.note && <span className="muted small">{r.note}</span>}
             </button>
@@ -142,7 +152,6 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
       {(syntax || !hits.length) && !preview && (
         <div className="row wrap search-opts">
           <button className="link small" onClick={() => setTips(!tips)} aria-expanded={tips}>{tips ? 'Hide Search Tips' : 'Search Tips'}</button>
-          {syntax && <button className={'chip small' + (anyColor ? '' : ' on')} aria-pressed={!anyColor} onClick={() => setAnyColor(!anyColor)}>Your Colors Only</button>}
         </div>
       )}
       {tips && !preview && (syntax || !hits.length) && (
@@ -166,15 +175,15 @@ export function SearchSheet({ onClose }: { onClose: () => void }) {
           {busy && <p className="muted small">Searching…</p>}
           {!busy && found?.error && <div className="flag-box">{found.error}</div>}
           {!busy && found && !found.error && (
-            <p className="muted small">{found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}${found.total > found.cards.length ? `, top ${found.cards.length} shown` : ''}` : 'No cards match.'}{found.warning ? ` ${found.warning}` : ''}</p>
+            <p className="muted small">{found.total ? `${found.total.toLocaleString()} card${found.total === 1 ? '' : 's'}${found.total > found.cards.length ? `, top ${found.cards.length} shown` : ''}` : 'No cards that fit this deck match.'}{found.warning ? ` ${found.warning}` : ''}</p>
           )}
           {!busy && !!found?.cards.length && list(found.cards.map((c) => c.name))}
         </>
       ) : (
         <>
-          {q.trim().length > 1 && hitsFor !== q && !hits.length && <p className="muted small">Searching…</p>}
-          {guess && <p className="muted small">{guess.name ? 'Did you mean:' : `No card called “${guess.q}”.`}</p>}
-          {hits.length > 0 && list(hits)}
+          {q.trim().length > 1 && hitsFor !== q && !rows.length && <p className="muted small">Searching…</p>}
+          {guess && (!q || hitsFor === q) && <p className="muted small">{guess.name ? 'Did you mean:' : guess.text}</p>}
+          {rows.length > 0 && list(rows)}
         </>
       )}
     </Sheet>
