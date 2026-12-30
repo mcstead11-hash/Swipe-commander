@@ -109,3 +109,4 @@
 - Solid orange is only for the one main button. Anything chosen (chips, `.seg`, stars) is the shared tint and outline at the end of `styles.css`; don't restyle `.on` per screen.
 - On/off settings are switches (`.toggle`, or `<Setting>` with a title and hint). Checkboxes are only for picking several from a list.
 - Text sizes: 11, 12, 13, 14, 15, 16, 18, 20, 24, 32. Corners: 4, 8, 12, 16 or a pill. `tests/sharedParts.test.ts` checks both.
+- An empty or opening screen shows cards, not a line of text on black: idea tiles are `src/ui/IdeaTiles.tsx`, their pictures `src/config/ideaCards.ts` (a new list idea or Free Swipe example needs a row there; `tests/sharedParts.test.ts` checks).

@@ -13,6 +13,7 @@ import { Cap } from './Cap';
 import { ManaSymbol } from './Mana';
 import { Icon } from './Icons';
 import { ListsScreen } from './Lists';
+import { IdeaTiles } from './IdeaTiles';
 import { NewListForm } from './ListPicker';
 import { cardCount, listsOf, SAVED_ID, SAVED_NAME, withCards, withoutCards } from '../engine/lists';
 
@@ -268,6 +269,18 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
     </div>
   );
 
+  // On the opening screen the ideas are tiles with cards on them; above the Advanced form there's only room for the row.
+  const opening = hidden || naming ? examples : (
+    <>
+      <div className="free-try-head">
+        <h5>Try One</h5>
+        <button className="link" onClick={() => setNaming(true)}>+ New List</button>
+        <button className="free-try-x" aria-label="Hide ideas" onClick={() => updateSettings({ freeTryHidden: true })}>×</button>
+      </div>
+      <IdeaTiles label="Searches to try" names={FREE_EXAMPLES} onPick={tryOne} />
+    </>
+  );
+
   if (listOpen && listNow(listOpen))
     return <ListsScreen open={listOpen} back="Free Swipe" onOpen={setListOpen} onHome={onHome} onBuild={onBuild}
       onSwipe={(id) => { if (id !== targetList?.id) pickTarget(id === SAVED_ID ? '' : `list:${id}`); setListOpen(undefined); }} />;
@@ -339,8 +352,8 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
           {run && !ideas && found?.error && <div className="flag-box free-error">{found.error}</div>}
           {!run || ideas ? (
             <div className="free-start">
-              <p className="muted">Swipe through any search, no deck needed. Save the cards you like and send them to a deck later.</p>
-              {examples}
+              {hidden && <p className="muted">Swipe through any search, no deck needed. Save the cards you like and send them to a deck later.</p>}
+              {opening}
               {run && <button className="btn ghost" onClick={() => { setText(run.q); setColors(run.colors); setIdeas(false); }}>Back to Your Last Search</button>}
             </div>
           ) : (

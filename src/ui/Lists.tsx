@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../state/store';
 import type { Card } from '../data/types';
-import { cached, getCards } from '../data/cards';
+import { cached } from '../data/cards';
 import { ideasLeft, ideaSearch, type ListIdea } from '../config/listIdeas';
 import { cardCount, leads, listsOf, withCards, withoutCards } from '../engine/lists';
 import { CardPicker } from './Setup';
@@ -12,22 +12,11 @@ import { OnceTip, tipDone } from './OnceTip';
 import { Pic } from './picture';
 import { Icon } from './Icons';
 import { PageBar } from './PageBar';
+import { IdeaTiles, useCards } from './IdeaTiles';
 
 /** Enough loose cards that using them as a package makes sense. */
 const PACKAGE_TIP_AT = 5;
 const artOf = (n: string) => cached(n)?.images[0]?.replace('/normal/', '/art_crop/');
-
-/** Look up cards a list names, and redraw once they're in. */
-function useCards(names: string[]) {
-  const [, loaded] = useState(0);
-  const key = names.join('|');
-  useEffect(() => {
-    if (!names.some((n) => !cached(n))) return;
-    let live = true;
-    void getCards(names).then(() => { if (live) loaded((x) => x + 1); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-}
 
 /**
  * Lists: loose piles of cards or commanders, no deck rules. A commander on one starts a deck in a tap,
@@ -46,15 +35,17 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
   const cur = lists.find((l) => l.id === open);
   useCards(cur ? cur.cards : lists.flatMap((l) => l.cards.slice(0, 3)));
   useEffect(() => { window.scrollTo(0, 0); }, [cur?.id]);
-  const create = (name: string) => { savePackage({ name, cards: [], list: true }); const { id } = useStore.getState().packages[0]; onOpen(id); return id; };
+  const [naming, setNaming] = useState(false);
+  const create = (name: string) => { setNaming(false); savePackage({ name, cards: [], list: true }); const { id } = useStore.getState().packages[0]; onOpen(id); return id; };
   const start = (idea: ListIdea) => onSwipe(create(idea.name), idea.q); // straight to filling it; Back lands on the list
 
   if (cur) return <OneList key={cur.id} id={cur.id} back={back} onBack={() => onOpen(undefined)} onBuild={onBuild} onSwipe={onSwipe} />;
   const ideas = ideasLeft(lists.map((l) => l.name));
+  const newList = naming ? <NewListForm autoFocus onCreate={create} /> : <button className="btn ghost wide" onClick={() => setNaming(true)}>+ New List</button>;
   return (
     <div className="pad lists">
       <PageBar title="Lists" onBack={onHome} />
-      {!lists.length && <p className="muted">Keep commanders and cards you like here, then use them in a deck.</p>}
+      {!lists.length && <><h2 className="screen-lead">Save cards for later</h2><p className="muted screen-sub">{ideas.length ? 'Pick an idea and swipe, or start your own.' : 'Start a list, then swipe cards onto it.'}</p></>}
       {lists.length > 0 && (
         <ul className="hm-rows">
           {lists.map((l) => (
@@ -66,8 +57,10 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
           ))}
         </ul>
       )}
-      <NewListForm onCreate={create} />
-      {ideas.length > 0 && <div className="row wrap" role="group" aria-label="List ideas">{ideas.map((x) => <button key={x.name} className="chip small" onClick={() => start(x)}>+ {x.name}</button>)}</div>}
+      {lists.length > 0 && newList}
+      {lists.length > 0 && ideas.length > 0 && <h5>Ideas</h5>}
+      {ideas.length > 0 && <IdeaTiles label="List ideas" names={ideas.map((x) => x.name)} onPick={(n) => start(ideas.find((x) => x.name === n)!)} />}
+      {!lists.length && newList}
     </div>
   );
 }
