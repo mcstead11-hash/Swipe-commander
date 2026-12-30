@@ -164,6 +164,20 @@ export function analyze(deck: Deck, baseline: Baseline, identity: Color[], stats
   };
 }
 
+const nameList = (rows: RoleRow[], max = 3) => {
+  const xs = rows.slice(0, max).map((r) => r.label.toLowerCase());
+  return xs.length < 2 ? xs[0] ?? '' : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+};
+
+/** Stats in one line: what the deck is light on and heavy on, furthest off first. */
+export function statsLine(a: Pick<Analytics, 'roles'>): string {
+  const off = (r: RoleRow) => r.count / (r.target || 1);
+  const light = a.roles.filter((r) => r.level === 'light').sort((x, y) => off(x) - off(y));
+  const heavy = a.roles.filter((r) => r.level === 'heavy').sort((x, y) => off(y) - off(x));
+  const parts = [light.length ? `Light on ${nameList(light)}.` : '', heavy.length ? `Heavy on ${nameList(heavy)}.` : ''].filter(Boolean);
+  return parts.length ? parts.join(' ') : 'Every role is close to a typical deck.';
+}
+
 /** The deck's top themes from the cards actually in it (commanders count extra), deduped like the vision chips. */
 export function deckThemes(deck: Deck): ThemeRow[] {
   const groups = new Map<string, { label: string; cards: Map<string, Card>; weight: number }>();

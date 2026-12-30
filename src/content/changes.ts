@@ -7,8 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
-    id: '2026-12-30', date: 'December 30, 2026', title: 'A Clearer Deck Page',
+    id: '2026-12-30', date: 'December 30, 2026', title: 'New Overview, Stats and Deck Pages',
     items: [
+      'Overview opens with your commander, the plan, the cards that carry it and how the deck is doing. Tap a line under Worth a Look to swipe for what\'s missing or see the cards behind it.',
+      'Stats sums the deck up in one line, and each bar has a mark for a typical deck, so short, on target and extra look different.',
+      'On a computer both pages use two columns.',
+      'Changing your commander is now under Overview > Deck Settings, and copying the list is under Export.',
       'The Deck tab shows each card\'s price, with a total for every group. Tap Show to add mana value, role or rarity.',
       'New Table view: tap a column to sort by it. View, Group and Sort now sit in plain sight, with price, color, rarity and popularity to choose from.',
       'Filter your deck by role, mana value, price, color and rarity together. The filter box also finds words in a card\'s text, like "sacrifice".',

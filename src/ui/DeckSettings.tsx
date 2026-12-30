@@ -3,7 +3,6 @@ import { tuning } from '../config/tuning';
 import { accounts } from '../config/accounts';
 import type { Deck } from '../data/types';
 import { headedToBrowse, waitingToPublish } from '../engine/autoPublish';
-import { money } from '../engine/budget';
 import { comboMode } from '../engine/combos';
 import { deckName, nicknameOf, NICKNAME_MAX, commanderName } from '../engine/deckName';
 import { isPauper } from '../engine/pauper';
@@ -20,20 +19,11 @@ import { LandTarget } from './LandTarget';
 import { lazyNamed, Lazy } from './lazy';
 import { MoneyInput } from './MoneyInput';
 import { ComboChips } from './Setup';
+import { CommanderRow, OffColorBox } from './ChangeCommander';
 import { RuleColor } from './RuleColor';
 import { SpiceSteps } from './Spice';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
-
-/** The settings that matter most, in one line, for the row on Overview that opens this page. */
-export function settingsLine(deck: Deck, lands: number): string {
-  return [
-    isPauper(deck) ? 'Pauper' : `Bracket ${deck.bracket}`,
-    `${tuning.spice.levels[spiceLevel(deck)].label} spice`,
-    `${deck.landTarget ?? lands} lands`,
-    deck.budgetDeck ? `${money(deck.budgetDeck, undefined, 0)} budget` : '',
-  ].filter(Boolean).join(' · ');
-}
 
 /** Rename a deck; clearing it goes back to the commander's name. */
 function NicknameField({ deck, onSave }: { deck: Deck; onSave: (name: string) => void }) {
@@ -88,13 +78,15 @@ export function DeckSettings({ onBack }: { onBack: () => void }) {
   const { combos, updateDeck, identity, openDeck } = useStore();
   const [sharing, setSharing] = useState(false);
   const top = useRef<HTMLDivElement>(null);
-  // Opens at its top, and going back lands on the top of Overview, where the row you tapped is.
+  // Opens at its top, and going back lands on the top of Overview, where the button you tapped is.
   useEffect(() => { const page = top.current?.parentElement; page?.scrollTo(0, 0); return () => page?.scrollTo(0, 0); }, []);
   if (!deck || !stats) return null;
   return (
     <div className="pad deck-settings" ref={top}>
       <div className="subhead"><button className="link home-btn" onClick={onBack}><Icon name="back" size={18} /> Overview</button><span>Deck Settings</span></div>
 
+      <CommanderRow key={`cmdr-${deck.id}`} deck={deck} />
+      <OffColorBox deck={deck} />
       <div className="panel">
         <NicknameField key={deck.id} deck={deck} onSave={(name) => name !== deck.name && updateDeck({ name })} />
         <PrivateField key={`private-${deck.id}`} deck={deck} size={stats.size} onShare={() => setSharing(true)} />

@@ -1073,6 +1073,13 @@ export const tuning = {
   listFeed: { share: 0.2, after: 2 },
 
   /* ---------- Stats tab ---------- */
+  /* ---------- Overview: the deck's front page ---------- */
+  overview: {
+    roles: ['ramp', 'draw', 'removal', 'wipe'], // the counts shown there; Stats has the rest
+    notes: 3, // Worth a Look lines before Show More
+    cards: 6, // the deck's key cards shown under The Plan
+  },
+
   analytics: {
     stackLabelFrom: 0.13, // curve split by type: a color block at least this share of the chart height shows its count
     // Roles that count as interaction (a card in several counts once).

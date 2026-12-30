@@ -418,7 +418,7 @@ select.input { appearance: none; }
 .vision-pick .card-img { width: 100%; height: auto; }
 .vision-pick .toggle { margin: 0; }
 .chip button { margin-left: 4px; color: inherit; opacity: .7; }
-.vision-summary { margin-top: 14px; padding: 10px 12px; background: var(--panel); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.deck-plan { margin-top: 14px; padding: 10px 12px; background: var(--panel); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
 .vision-thumbs { display: flex; gap: 6px; overflow-x: auto; }
 .direction-card { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .direction-hit { padding: 0; width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -738,7 +738,7 @@ h5 { font-size: 12px; letter-spacing: .09em; }
 .input:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 .round { box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-1); transition: transform .12s var(--ease), background .15s; }
 .list, .pkg { border-color: var(--hairline); }
-.panel, .overview-top > div, .vision-summary, .bracket-status, .cut-strip { box-shadow: inset 0 0 0 1px var(--hairline); }
+.panel, .overview-top > div, .deck-plan, .bracket-status, .cut-strip { box-shadow: inset 0 0 0 1px var(--hairline); }
 .tag { border-color: var(--hairline); }
 
 /* Shell: frosted top bar and tab bar, active tab gets a small gold rule */
@@ -1991,9 +1991,9 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .tribe-pick .input { margin-top: 8px; }
 .tribe-pick .goal-chips { margin: 8px 0 12px; }
 .field-label { font-size: 13px; color: var(--muted); font-weight: 600; }
-.vision-summary .field { margin: 4px 0; gap: 8px; }
-.vision-summary .field .input { font-size: 15px; }
-.vision-summary .goal-chips { margin: 4px 0 0; }
+.deck-plan .field { flex: none; margin: 4px 0; gap: 8px; }
+.deck-plan .field .input { font-size: 15px; }
+.deck-plan .goal-chips { margin: 4px 0 0; }
 .tribe-pick-compact { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .tribe-pick-compact .chips { align-items: center; }
 .vision-themes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
@@ -2602,3 +2602,83 @@ b.with-icon .icon { color: var(--accent); }
 .chip-n { opacity: .6; font-variant-numeric: tabular-nums; }
 .filter-foot { --pad: calc(16px + env(safe-area-inset-bottom)); position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); display: flex; gap: 10px; margin: 0 -16px calc(-20px - env(safe-area-inset-bottom)); padding: 10px 16px var(--pad); background: var(--panel); }
 .filter-foot .btn:last-child { flex: 1; }
+
+/* ---------- Overview: the deck's front page (Matt 2026-12-30) ---------- */
+.ov-hero { height: 200px; margin-bottom: 12px; cursor: default; }
+.ov-hero-open { position: absolute; inset: 0; z-index: 1; width: 100%; border-radius: inherit; }
+.ov-hero .deck-hero-body { z-index: 1; pointer-events: none; gap: 6px; background: linear-gradient(transparent 25%, rgba(12,8,6,.92)); }
+.ov-hero .bracket-pill { pointer-events: auto; }
+.ov-hero h2 { margin: 0; font: 800 24px/1.12 var(--display); letter-spacing: -.02em; text-shadow: 0 1px 8px rgba(0,0,0,.6); overflow-wrap: anywhere; }
+.ov-hero .deck-hero-stats { align-items: center; font-size: 13px; }
+.ov-pips { display: inline-flex; gap: 2px; }
+.ov-settings { position: absolute; z-index: 2; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: rgba(17,12,10,.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); font-size: 13px; font-weight: 600; }
+.ov-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.ov-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 6px; font-size: 14px; font-weight: 600; }
+.overview .panel { margin: 0; padding: 14px; }
+.overview .panel > h5, .plan-head h5 { margin: 0; opacity: 1; }
+.overview .panel > h5 .small { font: 400 13px var(--font); margin-left: 4px; }
+.overview .returns { margin: 0; }
+.ov-more { align-self: flex-start; margin: 0 -8px -6px; padding: 8px; }
+.ov-over { color: var(--heavy); font-size: 14px; }
+/* Phones: one column, plan then how it's doing. Wide windows: two. */
+.ov-cols { display: flex; flex-direction: column; gap: 12px; }
+.ov-cols > div { display: contents; }
+.ov-cols .deck-plan { order: -2; }
+.ov-cols .ov-looking { order: -1; }
+@media (min-width: 900px) {
+  .pad.overview { max-width: var(--col-wide); }
+  .ov-hero { height: 240px; }
+  .ov-actions .btn { max-width: none; }
+  .ov-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .ov-cols > div { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+}
+.plan-head { display: flex; justify-content: space-between; align-items: center; }
+.plan-head .link { margin: -6px -8px -6px 0; font-size: 14px; font-weight: 600; min-height: 36px; }
+.plan-line { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.plan-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.plan-cards button { padding: 0; min-width: 0; }
+.plan-cards .card-img, .plan-cards .card-fallback { width: 100% !important; box-shadow: none; }
+.ov-notes { gap: 0 !important; }
+.ov-note { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; text-align: left; font-size: 14px; border-top: 1px solid var(--hairline); }
+.ov-note:first-child, h5 + .ov-note { border-top: 0; }
+.ov-note > span { flex: 1; min-width: 0; }
+.ov-note em { font-style: normal; font-weight: 600; font-size: 13px; color: var(--accent); white-space: nowrap; }
+.ov-note .icon { color: var(--muted); }
+.ov-looking { gap: 0 !important; }
+.ov-looking h5 { margin-bottom: 6px !important; }
+.ov-curve { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 110px; }
+.ov-curve > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ov-curve b { font-weight: 500; }
+.ov-curve i { width: 100%; min-height: 1px; flex: 0 1 auto; border-radius: 4px 4px 0 0; background: var(--bar); margin: 2px 0 4px; }
+
+/* A count against a typical deck (ui/RoleRows.tsx): the mark is the typical count. Red is short, gold is extra. */
+:root { --bar: #b9a698; }
+.role-row { display: grid; grid-template-columns: minmax(0, 124px) minmax(0, 1fr) 62px; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 4px 0; text-align: left; font-size: 14px; border-top: 1px solid var(--hairline); }
+h5 + .role-row { border-top: 0; }
+.rr-track { position: relative; height: 8px; border-radius: 4px; background: var(--panel-2); }
+.rr-track i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--bar); }
+.rr-track b { position: absolute; left: calc(50% - 1px); top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: var(--text); }
+.rr-count { text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rr-count b { font-size: 15px; color: var(--text); }
+.role-row.light .rr-track i { background: var(--no); }
+.role-row.light .rr-count b { color: var(--no); }
+.role-row.heavy .rr-track i { background: var(--heavy); }
+.role-row.heavy .rr-count b { color: var(--heavy); }
+.role-row.wide { grid-template-columns: minmax(0, 84px) minmax(0, 1fr) auto; }
+.role-row.bare { grid-template-columns: minmax(0, 1fr) auto; }
+.rr-label .level { display: inline-block; margin: 2px 0 0; }
+button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--panel-2) 60%, transparent); }
+
+/* Stats */
+.stats-line { margin: 0 0 14px; font: 700 20px/1.25 var(--display); text-wrap: balance; }
+.stats > .gp-nights { margin-bottom: 14px; }
+.stats .panel:empty { display: none; }
+.stats .st-roles { order: -1; gap: 0; }
+.stats .st-late { order: 1; }
+.stats .panel > h5 { margin-bottom: 2px; }
+.stats .stats-key { margin: 8px 0 0; }
+.stats .stats-drawer { margin: 0 0 10px; }
+.stats .stats-note { margin: 0 0 8px; }
+.stats .bar-fill, .stats .curve-bar:not(.rest) { background: var(--bar); opacity: 1; }
+.stats .bar-button { margin: 0; padding: 4px 0; background: none; }
+.stats .panel > p { margin: 0; }

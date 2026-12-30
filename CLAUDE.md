@@ -97,3 +97,9 @@
 ## Deck tab (2026-12-30)
 - Grouping, sorting, filters and card facts are pure code in `src/engine/deckPage.ts`; the controls are `src/ui/DeckTools.tsx`. A new thing to sort, group or filter by goes there, so list, table, grid and filters agree. Price bands: `tuning.deckPage.priceBands`.
 - View, Group, Sort and Show always say what they're set to. Whatever the deck is sorted by shows beside each card, even when it isn't ticked under Show.
+
+## Overview and Stats (2026-12-30)
+- Overview is the deck's front page (Matt): art, The Plan, how it's looking, what to do next. Nothing you set goes there; that's Deck Settings, which also holds Change Commander. Redo Direction, the goal and your picks are behind The Plan > Edit (`DeckPlan` in Direction.tsx).
+- A count against a typical deck is always a `RoleRow` (`src/ui/RoleRows.tsx`): the mark is the typical count, red is short, gold is extra, everything else is the plain `--bar` color. Orange isn't used for bars.
+- A Worth a Look line about a role carries it (`deckNoteRows`), and tapping it opens that role on Stats (`StatsStart`).
+- Both use `.ov-cols`: two columns from 900px. On phones the columns dissolve into one and `order` sets the sequence, so check both when adding a section.

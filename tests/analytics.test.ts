@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
-import { analyze, deckThemes } from '../src/engine/analytics';
+import { analyze, deckThemes, statsLine, type RoleRow } from '../src/engine/analytics';
 import { setOtagRoles } from '../src/engine/roles';
 import type { Card } from '../src/data/types';
 import { card, deck, baseline } from './fixtures';
-import { targets, deckNotes, deckStats } from '../src/engine/stats';
+import { targets, deckNotes, deckNoteRows, deckStats } from '../src/engine/stats';
 
 const G = { identity: ['G', 'B'] as Card['identity'] };
 const cmdr = card('An Cmdr', { ...G, typeLine: 'Legendary Creature — Elf', manaCost: '{2}{B}{G}', mv: 4, oracle: 'Whenever you sacrifice a creature, create a 1/1 Saproling token.' });
@@ -80,5 +80,24 @@ describe('role levels', () => {
     const u = analyze(d, baseline, ['U', 'B']);
     expect(u.roles.find((r) => r.key === 'counter')!.target).toBe(2);
     expect(u.interaction.roles).toContain('counter');
+  });
+});
+
+describe('the one-line summary on Stats', () => {
+  const row = (label: string, count: number, target: number, level: RoleRow['level']) => ({ key: label, label, count, target, level, cards: [], fromOtags: 0, conditional: [] });
+  it('names what is light and heavy, furthest off first', () => {
+    expect(statsLine({ roles: [row('Ramp', 6, 10, 'light'), row('Card Draw', 2, 10, 'light'), row('Removal', 8, 8, 'ok'), row('Tutors', 4, 2, 'heavy')] })).toBe('Light on card draw and ramp. Heavy on tutors.');
+  });
+  it('says so when nothing is off', () => {
+    expect(statsLine({ roles: [row('Ramp', 10, 10, 'ok')] })).toBe('Every role is close to a typical deck.');
+  });
+});
+
+describe('notes on Overview', () => {
+  it('say which role they are about, so they can lead to its cards', () => {
+    const big = deck({ commanders: ['An Cmdr'], cards: [dc('An Kill', 30), dc('Forest', 38), dc('An Tok 1', 31)] });
+    const rows = deckNoteRows(deckStats(big), baseline, ['B', 'G']);
+    expect(rows.find((n) => n.text.startsWith('Light on ramp'))).toMatchObject({ role: 'ramp', light: true });
+    expect(rows.find((n) => n.text.startsWith('Heavy on removal'))).toMatchObject({ role: 'removal' });
   });
 });
