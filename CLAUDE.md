@@ -72,7 +72,7 @@
 ## Setup and the first deck (2026-12-25)
 - A first deck (`isFirstDeck`) stops after the first round with a pick, with the others one tap away; a Challenge skips the goal question (`challengeSkipsGoal`, Tribal and bracket 1 still ask). New visitors see two intro tiles; the rest are in the replay.
 - Setup progress is logged with `logStep` (`SETUP_STEPS` in `src/engine/events.ts`, view `insights.setup_steps`). A new setup screen gets a step in both. Nothing is logged from our own test browsers (`isTestBrowser`), so don't count on events when checking the live site from the Claude app.
-- Finish My Deck is offered when picks dry up, up to 3 times a deck and 60 swipes apart (`src/engine/finishOffer.ts`): a sheet after a swipe, never a button on the swipe screen.
+- Finish My Deck is offered when picks dry up, up to 3 times a deck and 60 swipes apart (`src/engine/finishOffer.ts`): a sheet after a swipe. The swipe screen's top bar also has a small Finish button from `tuning.finish.swipeFrom` cards (Matt 2026-12-30); keep it out of the card and the main buttons.
 
 ## Page widths, Deck Settings and Home's cards (2026-12-28)
 - Every reading screen is a centered column: `.pad` (`--col`), or `--col-wide` for screens of many cards (Deck, shared deck). Only swiping and the Challenge wheels use the whole window. A new screen uses `.pad`; check it at 1440px.

@@ -11,6 +11,7 @@ import { Home } from './Home';
 import { NewDeck } from './Setup';
 import { SwipeView } from './SwipeView';
 import { SpiceControl } from './Spice';
+import { FinishPill, showsFinishPill } from './FinishButton';
 import { LearnNoteLine, LearnNoteWhy, useNote } from './LearnNote';
 import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
@@ -52,6 +53,7 @@ const loadProfile = () => import('./Profile');
 const loadCut = () => import('./CutView');
 const loadIntro = () => import('./Intro');
 const loadFinish = () => import('./Finish');
+const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 const StatsView = lazyNamed(loadStats, 'StatsView');
 const UpgradeView = lazyNamed(loadUpgrade, 'UpgradeView');
 const ChallengeScreen = lazyNamed(loadChallenge, 'ChallengeScreen');
@@ -236,6 +238,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const enter = (t: Tab) => { setTab(t); setBaseTab(t); };
   const [deckSettings, setDeckSettings] = useState(false); // Overview's Deck Settings page
   const [search, setSearch] = useState(false);
+  const [finishing, setFinishing] = useState(false); // opened from the swipe screen's Finish button
   const [showCmdr, setShowCmdr] = useState(false);
   useAddKey(screen === 'deck' && !search, () => setSearch(true));
   const note = useNote((s) => s.note);
@@ -432,16 +435,18 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <>{fab}<Home onCommander={(name) => { setPreset({ commanders: [name], home: true }); setScreen('new'); }} onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onStyle={() => setScreen('style')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={openFromHome} /></>;
 
   const feedTab = tab === 'swipe' && !cutting && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
+  const finishPill = feedTab && !!stats && showsFinishPill(deck, stats.size);
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
     <div className="app">
-      <header className={'topbar' + (feedTab || tab === 'lands' ? ' bare' : '')}>
+      <header className={'topbar' + (feedTab || tab === 'lands' ? ' bare' : '') + (finishPill ? ' with-finish' : '') + (note ? ' noting' : '')}>
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {note ? <LearnNoteLine /> : stats && <span className="muted small">{sizeLabel(deck, stats.size)}{tab !== 'lands' && ` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small">{sizeLabel(deck, stats.size)}{tab !== 'lands' && <span className={deck.budgetDeck ? 'land-count' : undefined}>{` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}</span>}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
+        {finishPill && <FinishPill open={100 - stats.size} onClick={() => setFinishing(true)} />}
         {feedTab && <SpiceControl />}
         <button className="link" onClick={() => setSearch(true)} aria-label="Add a card" title="Add a card (/)"><Icon name="addCard" /></button>
       </header>
@@ -463,6 +468,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}
+      {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onStyle={() => setScreen('style')} /></Lazy>}
       {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} />}
     </div>

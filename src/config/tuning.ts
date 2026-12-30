@@ -328,6 +328,7 @@ export const tuning = {
   // "Finish my deck": fills the open slots, spells first, then lands.
   finish: {
     promptFrom: 50, // deck size before Deck and Overview show a Finish My Deck button (Matt 2026-12-12)
+    swipeFrom: 25, // deck size before the swipe screen's top bar shows a small Finish button (Matt 2026-12-30)
     // Each part of a goal gets at least minShare of the spells (all parts together at most maxTotal), unless it has had
     // `skippedAt` more noes than yeses.
     goalParts: { minShare: 0.1, maxTotal: 0.5, skippedAt: 2 },
@@ -586,7 +587,7 @@ export const tuning = {
     minCards: 50, // decks with fewer main cards than this aren't checked or shown: their swipe feed is where new cards come up (Matt 2026-12-15: a 11-card deck said 12 new)
   },
 
-  // Finish My Deck offered when picks dry up (Matt 2026-12-25, again since 2026-12-29, engine/finishOffer.ts): a sheet, never a button on the swipe screen.
+  // Finish My Deck offered when picks dry up (Matt 2026-12-25, again since 2026-12-29, engine/finishOffer.ts): a sheet after a swipe.
   // After a long run of no's the feed goes back to the deck's strongest theme cards (Matt 2026-12-29, engine/dryRun.ts).
   // Skips push away from what you skipped, so a run of them used to drift toward cards with nothing to do with the deck.
   dryRun: {

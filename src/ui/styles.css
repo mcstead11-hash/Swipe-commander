@@ -2221,6 +2221,13 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .swipe-head { display: flex; align-items: center; padding-right: 8px; }
 .swipe-head > .subhead { flex: 1; min-width: 0; }
 .spice-icon { font-size: 20px; min-width: 40px; height: 40px; display: grid; place-items: center; }
+.finish-pill { flex: none; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 11px 0 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--accent-soft); color: var(--text); font: 600 13px var(--display); white-space: nowrap; cursor: pointer; position: relative; }
+.finish-pill::after { content: ''; position: absolute; inset: -6px 0; } /* a full-height tap area */
+.finish-pill svg { color: var(--accent); }
+/* On a phone the budget outranks the land count, and a learning note gets the whole line for its few seconds. */
+@media (max-width: 480px) {
+  .with-finish .land-count, .noting .finish-pill { display: none; }
+}
 .spice-pop.hung { position: fixed; left: auto; width: 260px; max-width: calc(100vw - 16px); box-sizing: border-box; }
 .spice-more { width: auto; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
 .spice-pop .log-pill { margin: 10px 0 0; }
