@@ -59,7 +59,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
   const [comboOpen, setComboOpen] = useState<string>(); // card name whose combo readout is open
   // Halfway through the spells: once per deck, a look at what the deck is about so far (tuning.halfway).
   const [halfway, setHalfway] = useState(false);
-  const [finishing, setFinishing] = useState(false); // opened from the Halfway sheet only, never a button on this screen
+  const [finishing, setFinishing] = useState(false); // opened from the Halfway sheet; the top bar's Finish button is in App.tsx
   const halfwayNow = filter.kind === 'main' && !!deck && !!stats && !details && !comboOpen && !loading && halfwayDue(deck, stats);
   useEffect(() => {
     if (!halfwayNow) return;

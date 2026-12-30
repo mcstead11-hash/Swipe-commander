@@ -7,6 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-30', date: 'December 30, 2026', title: 'Finish While You Swipe',
+    items: [
+      'Swiped enough? Once a deck has 25 cards, tap Finish at the top of the swipe screen and the app fills in the rest from your picks. You review every card first.',
+    ],
+  },
+  {
     id: '2026-12-29', date: 'December 29, 2026', title: 'Rulebreaker Commanders Work',
     items: [
       'Rulebreaker commanders now get the off-color cards their text allows. Valko Indorian shows Phyrexians of every color, The Unluckiest Planeswalker every Aura, and so on. Basics follow: the Lands tab offers all five and fills in the colors your cards need.',

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { challengeSkipsGoal, isFirstDeck } from '../src/engine/direction';
 import { clearEvents, isTestBrowser, logStep, pendingEvents, SETUP_STEPS } from '../src/engine/events';
 import { finishOfferDue, offered } from '../src/engine/finishOffer';
+import { showsFinishPill } from '../src/ui/FinishButton';
 import type { DeckAction } from '../src/data/types';
 import { deck } from './fixtures';
 
@@ -48,6 +49,16 @@ describe('Finish My Deck offer', () => {
     d = { ...d, swipeCount: 160 }; d = { ...d, ...offered(d) };
     d = { ...d, swipeCount: 220 }; d = { ...d, ...offered(d) };
     expect(finishOfferDue({ ...d, swipeCount: 900 }, at(60))).toBe(false);
+  });
+});
+
+describe('Finish on the swipe screen', () => {
+  it('shows from 25 cards until the deck is full, only on decks being built', () => {
+    expect(showsFinishPill({ mode: 'build' }, 24)).toBe(false);
+    expect(showsFinishPill({ mode: 'build' }, 25)).toBe(true);
+    expect(showsFinishPill({ mode: 'build' }, 99)).toBe(true);
+    expect(showsFinishPill({ mode: 'build' }, 100)).toBe(false);
+    expect(showsFinishPill({ mode: 'upgrade' }, 60)).toBe(false);
   });
 });
 
