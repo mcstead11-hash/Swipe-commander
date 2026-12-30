@@ -11,6 +11,7 @@ import { LIST_NAME_MAX, ListPicker, NewListForm } from './ListPicker';
 import { OnceTip, tipDone } from './OnceTip';
 import { Pic } from './picture';
 import { Icon } from './Icons';
+import { PageBar } from './PageBar';
 
 /** Enough loose cards that using them as a package makes sense. */
 const PACKAGE_TIP_AT = 5;
@@ -52,7 +53,7 @@ export function ListsScreen({ open, onOpen, onHome, onBuild, onSwipe, back }: {
   const ideas = ideasLeft(lists.map((l) => l.name));
   return (
     <div className="pad lists">
-      <div className="subhead"><button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button><span>Lists</span></div>
+      <PageBar title="Lists" onBack={onHome} />
       {!lists.length && <p className="muted">Keep commanders and cards you like here, then use them in a deck.</p>}
       {lists.length > 0 && (
         <ul className="hm-rows">
@@ -95,7 +96,7 @@ function OneList({ id, back = 'Lists', onBack, onBuild, onSwipe }: { id: string;
 
   return (
     <div className="pad lists">
-      <div className="subhead"><button className="link" onClick={onBack}>‹ {back}</button></div>
+      <PageBar title="List" back={back} onBack={onBack} />
       <input className="input list-name" value={name} maxLength={LIST_NAME_MAX} aria-label="List name" onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       {note && <div className="free-note" role="status">{note}</div>}
       <CardPicker label="Add a Card" onPick={(c) => { if (c) { setNote(''); set(withCards(list.cards, [c.name])); } }} />

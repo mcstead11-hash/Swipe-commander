@@ -103,3 +103,9 @@
 - A count against a typical deck is always a `RoleRow` (`src/ui/RoleRows.tsx`): the mark is the typical count, red is short, gold is extra, everything else is the plain `--bar` color. Orange isn't used for bars.
 - A Worth a Look line about a role carries it (`deckNoteRows`), and tapping it opens that role on Stats (`StatsStart`).
 - Both use `.ov-cols`: two columns from 900px. On phones the columns dissolve into one and `order` sets the sequence, so check both when adding a section.
+
+## Shared parts (2026-12-30)
+- A screen outside an open deck starts with `<PageBar>` (`src/ui/PageBar.tsx`): back or Home on the left, the name in the middle, one action on the right. Never build a header by hand.
+- Solid orange is only for the one main button. Anything chosen (chips, `.seg`, stars) is the shared tint and outline at the end of `styles.css`; don't restyle `.on` per screen.
+- On/off settings are switches (`.toggle`, or `<Setting>` with a title and hint). Checkboxes are only for picking several from a list.
+- Text sizes: 11, 12, 13, 14, 15, 16, 18, 20, 24, 32. Corners: 4, 8, 12, 16 or a pill. `tests/sharedParts.test.ts` checks both.

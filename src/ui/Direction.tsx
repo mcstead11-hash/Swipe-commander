@@ -19,8 +19,8 @@ import { headline, starCards } from '../engine/reveal';
 import { CardImage, GcStamp } from './SwipeStack';
 import { Loader } from './Loader';
 import { Sheet, CardDetails } from './Sheets';
-import { Icon } from './Icons';
 import { longPress } from './hooks';
+import { PageBar } from './PageBar';
 import { CONCEPT_RULES, conceptWords } from '../engine/concept';
 import type { DeckConcept } from '../data/types';
 import { wantsTribe, tribeOptions, tribeInGoal, toggleTribe } from '../engine/tribes';
@@ -32,7 +32,6 @@ const NONE: string[] = [];
  * commander. Picks set the deck's vision; they aren't added unless you choose.
  */
 export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome: () => void }) {
-  const home = <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home (progress is saved)"><Icon name="home" size={18} /> Home</button>;
   const deck = useDeck();
   const { poolCards, pool, loading, loadProgress, signpostsReady, signpostProgress, updateDeck, addCard, loadGoalCards, loadConceptCards } = useStore();
   const [concept, setConcept] = useState<DeckConcept>(deck?.concept || { text: '', rules: [] });
@@ -244,14 +243,12 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     onDone();
   };
 
+  const skip = <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>;
+
   if (!goalDone && deck.bracket === 1) {
     return (
       <div className="pad direction goal-step">
-        <div className="subhead">
-          <span className="subhead-left">{home}</span>
-          <span>Deck Concept</span>
-          <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
-        </div>
+        <PageBar title="Deck Concept" onBack={onHome} right={skip} />
         <h2 className="goal-q">What's the idea behind this deck?</h2>
         <p className="muted small">A flavor, a story or an art style. Cards that fit lead the way.</p>
         <ConceptForm value={concept} onChange={setConcept} />
@@ -289,11 +286,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     const shownIdeas = moreChips ? ideas : ideas.slice(0, tuning.goal.chipsShown);
     return (
       <div className="pad direction goal-step">
-        <div className="subhead">
-          <span className="subhead-left">{home}</span>
-          <span>Deck Direction</span>
-          <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
-        </div>
+        <PageBar title="Deck Direction" onBack={onHome} right={skip} />
         {commanders.length > 0 && (
           <div className="goal-cmdrs">
             {commanders.map((c) => <CardImage key={c.name} card={c} className="goal-cmdr" zoom />)}
@@ -332,7 +325,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   if (finished) {
     return (
       <div className="pad direction">
-        <div className="subhead"><span className="subhead-left">{home}<button className="link" onClick={back}>‹ Back</button></span><span>Deck Vision</span></div>
+        <PageBar title="Deck Vision" onBack={onHome} step={{ label: 'the last round', onClick: back }} />
         <h2 className="direction-q">Here's where your deck is headed</h2>
         {goal.trim() && <div className="goal-line">“{goal.trim()}”</div>}
         {themeOpts.length > 0 && (
@@ -392,11 +385,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
 
   return (
     <div className={'direction-screen' + (options.length === 3 ? ' trio' : '')}>
-      <div className="subhead">
-        <span className="subhead-left">{home}{round > 0 ? <button className="link" onClick={back}>‹ Back</button> : <button className="link" onClick={() => setGoalDone(false)}>‹ Goal</button>}</span>
-        <span>Round {round + 1}{first && !moreRounds ? '' : ` of ${D.rounds}`}</span>
-        <button className="link skip-to-swipe" onClick={() => { updateDeck({ vision: undefined, directionDraft: undefined }); onDone(); }}>Skip to Swiping</button>
-      </div>
+      <PageBar title={<>Round {round + 1}{first && !moreRounds ? '' : ` of ${D.rounds}`}</>} onBack={onHome}
+        step={round > 0 ? { label: 'the last round', onClick: back } : { label: 'your goal', onClick: () => setGoalDone(false) }} right={skip} />
       <h2 className="direction-q">{round === 0 ? 'Which of these feel like your deck?' : picks.length ? 'Any of these fit too?' : 'How about one of these?'}</h2>
       <p className="muted small center direction-hint">Tap to pick, hold to read.</p>
       {(

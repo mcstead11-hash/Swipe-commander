@@ -12,6 +12,7 @@ import { CardDetails, Sheet } from './Sheets';
 import { ManaSymbol } from './Mana';
 import { Icon } from './Icons';
 import { Loader } from './Loader';
+import { PageBar } from './PageBar';
 
 /** Your Style (engine/style.ts): progress until enough decks are finished, then what they have in common. */
 export function StyleScreen({ onHome, onNew, onOpen }: { onHome: () => void; onNew: () => void; onOpen: (id: string, finished: boolean) => void }) {
@@ -21,11 +22,7 @@ export function StyleScreen({ onHome, onNew, onOpen }: { onHome: () => void; onN
   const mine = useMemo(() => styleDecks(decks), [decks]);
   return (
     <div className="pad profile style-page">
-      <div className="subhead" style={{ justifyContent: 'space-between' }}>
-        <button className="link home-btn" onClick={onHome} aria-label="Home"><Icon name="home" size={18} /> Home</button>
-        <span>Your Style</span>
-        <span style={{ width: 64 }} aria-hidden />
-      </div>
+      <PageBar title="Your Style" onBack={onHome} />
       {open ? <Unlocked decks={mine} onOpen={onOpen} /> : <Locked decks={mine} all={decks} have={have} need={need} left={left} onNew={onNew} onOpen={onOpen} />}
     </div>
   );

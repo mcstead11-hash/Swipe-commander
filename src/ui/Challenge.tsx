@@ -12,6 +12,7 @@ import { Icon } from './Icons';
 import { CardZoom } from './Sheets';
 import { getCard, partnerKind } from '../data/cards';
 import { ManaSymbol } from './Mana';
+import { PageBar } from './PageBar';
 
 const COLORS: Color[] = ['W', 'U', 'B', 'R', 'G'];
 
@@ -188,11 +189,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
 
   return (
     <div className="pad challenge" ref={rootRef}>
-      <div className="subhead" style={{ justifyContent: 'space-between' }}>
-        <button className="link home-btn" onClick={onBack} aria-label="Home"><Icon name="home" size={18} /> Home</button>
-        <span>Challenge</span>
-        <button className="link" onClick={() => setShowFilters(!showFilters)}>Filters</button>
-      </div>
+      <PageBar title="Challenge" onBack={onBack} right={<button className="link" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>} />
       {showFilters && (
         <div className="panel">
           <div className="chips">
