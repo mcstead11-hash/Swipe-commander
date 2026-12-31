@@ -153,15 +153,16 @@ export function hasTraits(c: TextCard, keys: string[]): boolean {
   return when.every((a) => does.every((b) => has(b, joined(a, b)) || (!!b.whole && rx(b.whole).test(full) && has(a, a.re))));
 }
 
-/** The same thing as a Scryfall search. */
-export function traitQuery(keys: string[]): string {
+/** The same thing as a Scryfall search. `loose`: trigger and effect anywhere on the card, for a pair Scryfall finds too
+ *  complex to look for in one ability (hasTraits still holds the cards to that). */
+export function traitQuery(keys: string[], loose = false): string {
   const { when, does, is } = split(keys);
   const find = (t: Trait, res: string[]) => res.map((r) => `${t.reminder ? 'fo' : 'o'}:/${r.replace(/\//g, '\\/')}/`);
   const any = (xs: string[]) => (xs.length > 1 ? `(${xs.join(' or ')})` : xs[0]);
   const parts = is.map((t) => t.q!);
-  if (!does.length) parts.push(...when.map((t) => any(find(t, t.re))));
-  else if (!when.length) parts.push(...does.map((t) => any(find(t, t.whole ? [...t.re, t.whole] : t.re))));
-  else for (const a of when) for (const b of does) {
+  if (!does.length || loose) parts.push(...when.map((t) => any(find(t, t.re))));
+  if (!when.length || loose) parts.push(...does.map((t) => any(find(t, t.whole ? [...t.re, t.whole] : t.re))));
+  if (!loose) for (const a of when) for (const b of does) {
     const alts = find(b, joined(a, b));
     if (b.whole) alts.push(`(${find(b, [b.whole])[0]} ${any(find(a, a.re))})`);
     parts.push(any(alts));

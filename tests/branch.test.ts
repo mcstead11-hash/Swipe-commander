@@ -86,6 +86,14 @@ describe('finding them', () => {
     expect(q).not.toMatch(/\\b|\(\?<|undefined/);
   });
 
+  it('a pair too complex for Scryfall is asked for loosely instead', () => {
+    const ask = { keys: ['when:attacks', 'do:evasion', 'is:equipment'], rest: '' };
+    const tight = askQuery(ask, deck(), ['W']), loose = askQuery(ask, deck(), ['W'], true);
+    const patterns = (q: string) => q.match(/o:\/(?:[^/]|\\\/)+\//g)!;
+    expect(Math.max(...patterns(loose).map((x) => x.length))).toBeLessThan(Math.max(...patterns(tight).map((x) => x.length)));
+    expect(patterns(loose).length).toBe(2);
+    expect(loose).toContain('t:equipment');
+  });
   it('a no in a branch teaches the main feed nothing, but still rests the card', () => {
     const d = deck({ swipeCount: 5 });
     const plain = swipeDeck(d, settings, two.name, 'left').deck, branch = swipeDeck(d, settings, two.name, 'left', false, undefined, true);

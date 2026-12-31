@@ -43,9 +43,9 @@ export function withTyped(keys: string[], typed: string): Pick<Ask, 'keys' | 're
   return { keys: [...new Set([...keys, ...read.keys])], rest: read.rest };
 }
 
-export function askQuery(a: Pick<Ask, 'keys' | 'rest'>, deck: Deck, identity: Color[]): string {
+export function askQuery(a: Pick<Ask, 'keys' | 'rest'>, deck: Deck, identity: Color[], loose = false): string {
   const rest = plainToScryfall(a.rest);
-  return [traitQuery(a.keys), rest && `(${rest})`, colorQuery(identity, deck), formatQuery(deck), '-t:land'].filter(Boolean).join(' ');
+  return [traitQuery(a.keys, loose), rest && `(${rest})`, colorQuery(identity, deck), formatQuery(deck), '-t:land'].filter(Boolean).join(' ');
 }
 
 export interface BranchContext { deck: Deck; stats: DeckStats; baseline: Baseline; settings: Settings; identity: Color[]; pool: Map<string, Candidate>; poolCards: Card[] }
@@ -66,7 +66,8 @@ export function rankBranch(cards: Card[], ask: Pick<Ask, 'keys'>, ctx: BranchCon
 
 /** Everything that answers the ask: Scryfall's search, plus cards already in the deck's pool. `ok` false = Scryfall didn't answer. */
 export async function findBranch(ask: Ask, ctx: BranchContext): Promise<{ cards: Card[]; ok: boolean }> {
-  const found = await searchChecked(askQuery(ask, ctx.deck, ctx.identity), tuning.branch.pages);
+  let found = await searchChecked(askQuery(ask, ctx.deck, ctx.identity), tuning.branch.pages);
+  if (found.dropped) found = await searchChecked(askQuery(ask, ctx.deck, ctx.identity, true), tuning.branch.pages + 1);
   // Typed words are only tested by the search itself.
   const local = plainToScryfall(ask.rest) ? [] : ctx.poolCards;
   return { cards: rankBranch([...found.cards.map((c) => cached(c.name) ?? c), ...local], ask, ctx).filter((c) => c.name !== ask.from), ok: found.ok };

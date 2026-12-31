@@ -113,5 +113,5 @@
 
 ## Branch Off (2026-12-31)
 - From any card (Deck tab, commander sheet, swipe details) you pick exact traits and swipe only cards with all of them (`src/engine/branch.ts`, `src/ui/Branch.tsx`). A misread is fixed with a general trait or pattern in `src/engine/branchTraits.ts`, never for a named card, plus a line in `tests/branch.test.ts`.
-- Each trait is one pattern used twice: on our copy of the card and as a Scryfall regex search. Keep them to what both read (no `\b`, no lookbehind) and short: Scryfall drops one it finds "too complex" without failing the search. "When it enters" and what it makes must be in the same ability.
+- Each trait is one pattern used twice: on our copy of the card and as a Scryfall regex search. Keep them to what both read (no `\b`, no lookbehind) and short: Scryfall drops one it finds "too complex" without failing the search (`searchChecked` says `dropped`, and the branch asks again more loosely). "When it enters" and what it makes must be in the same ability.
 - Skips in a branch teach the main feed nothing (`branchNo` in `lean.ts`; anything new that learns from skips checks it). After adding from one, the feed leans that way and fades (`tuning.branch.leanSwipes`).

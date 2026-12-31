@@ -414,8 +414,9 @@ export async function search(query: string, pages = 1, order = 'edhrec', opts: F
   return (await searchChecked(query, pages, order, opts)).cards;
 }
 
-/** search(), plus whether Scryfall actually answered (false = offline, busy or refused: "nothing found" can't be trusted). */
-export async function searchChecked(query: string, pages = 1, order = 'edhrec', opts: FetchOpts = {}): Promise<{ cards: Card[]; ok: boolean }> {
+/** search(), plus whether Scryfall actually answered (false = offline, busy or refused: "nothing found" can't be trusted).
+ *  `dropped`: it found a text pattern too complex and searched without it, so the cards don't answer the query. */
+export async function searchChecked(query: string, pages = 1, order = 'edhrec', opts: FetchOpts = {}): Promise<{ cards: Card[]; ok: boolean; dropped?: boolean }> {
   const key = `search:${order}:${pages}:${query}`;
   const hit = await kvGet<{ at: number; names: string[] }>('meta', key);
   const age = hit ? Date.now() - hit.at : Infinity;
@@ -437,7 +438,7 @@ function revalidate(key: string, run: () => Promise<unknown>) {
   run().catch(() => undefined).finally(() => { /* stays in the set: once per session is enough */ });
 }
 
-async function fetchSearch(key: string, query: string, pages: number, order: string, opts: FetchOpts, stale?: string[]): Promise<{ cards: Card[]; ok: boolean }> {
+async function fetchSearch(key: string, query: string, pages: number, order: string, opts: FetchOpts, stale?: string[]): Promise<{ cards: Card[]; ok: boolean; dropped?: boolean }> {
   const out: Card[] = [];
   let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
   let complete = true; // false when a page failed: don't cache a partial answer for a day
@@ -446,6 +447,7 @@ async function fetchSearch(key: string, query: string, pages: number, order: str
       const res = await scryfallFetch(url, undefined, opts);
       if (!res.ok) { if (res.status !== 404) complete = false; break; } // 404 = no matches
       const json: any = await res.json();
+      if ((json.warnings || []).some((w: string) => /too complex/i.test(w))) return { cards: [], ok: true, dropped: true };
       out.push(...trimReal(json.data || []));
       url = json.has_more ? json.next_page : null;
     } catch {
