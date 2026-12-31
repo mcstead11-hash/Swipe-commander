@@ -296,16 +296,18 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const inSettings = deckSettings && screen === 'deck' && tab === 'overview' && !!deck;
   useBack(inSettings, () => setDeckSettings(false), LEVEL.step);
   useEffect(() => { setDeckSettings(false); }, [tab, screen, deck?.id]);
-  // Refine (ui/CutView.tsx) opens over the Deck or Overview tab, and closes the same ways.
-  const [refine, setRefine] = useState(false);
-  const refining = refine && screen === 'deck' && !!deck;
-  useBack(refining, () => setRefine(false), LEVEL.step);
-  useEffect(() => { setRefine(false); }, [tab, screen, deck?.id]);
+  // Refine (ui/CutView.tsx) opens over the Deck or Overview tab (`refine` = which), and closes the same ways.
+  const [refine, setRefine] = useState<Tab>();
+  const refining = refine === tab && screen === 'deck' && !!deck;
+  useBack(refining, () => setRefine(undefined), LEVEL.step);
+  useEffect(() => { setRefine(undefined); }, [screen, deck?.id]);
+  useEffect(() => { if (refine && refine !== tab) setRefine(undefined); }, [refine, tab]);
+  const openRefine = () => { const at = tab === 'overview' ? tab : 'deck'; setReveal(false); setTab(at); setRefine(at); };
   /** Cuts made: on to new cards. An Upgrade deck becomes one being built, as its own Find Cuts does. */
   const refill = () => {
     if (!deck || !stats) return;
     if (deck.mode === 'upgrade') updateDeck({ mode: 'build', upgradeStep: undefined, cutKept: undefined, halfwayCheck: true });
-    setRefine(false); setTab(spellsFull(stats) ? 'lands' : 'swipe');
+    setRefine(undefined); setTab(spellsFull(stats) ? 'lands' : 'swipe');
   };
   // Deck value over time (Stats > Value): today's value, once prices have had a moment to settle.
   useEffect(() => {
@@ -478,20 +480,20 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'swipe' && (branching ? <BranchView key={branch!.id} onLeave={endBranch} /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
         {tab === 'stats' && <StatsView start={statsAt} />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
-        {refining && <CutView onOpenDeck={() => { setRefine(false); setTab('deck'); }} onRefill={refill} />}
-        {tab === 'deck' && !refining && <DeckView onRefine={() => setRefine(true)} />}
+        {refining && <CutView onOpenDeck={() => { setRefine(undefined); setTab('deck'); }} onRefill={refill} />}
+        {tab === 'deck' && !refining && <DeckView onRefine={openRefine} />}
         {tab === 'overview' && inSettings && <DeckSettings onBack={() => setDeckSettings(false)} />}
-        {tab === 'overview' && !inSettings && !refining && <OverviewView onRefine={() => setRefine(true)} onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
+        {tab === 'overview' && !inSettings && !refining && <OverviewView onRefine={openRefine} onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); setRefine(false); }}><Icon name={k} size={20} /><span>{label}</span></button>
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); setRefine(undefined); }}><Icon name={k} size={20} /><span>{label}</span></button>
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
-      {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onStyle={() => setScreen('style')} /></Lazy>}
+      {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onRefine={openRefine} onStyle={() => setScreen('style')} /></Lazy>}
       {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} onBranch={(name) => { setShowCmdr(false); startBranch(name); }} />}
     </div>
   );

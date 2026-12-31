@@ -416,7 +416,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
       {sheet === 'search' && <SearchSheet onClose={() => setSheet(null)} />}
       {sheet === 'packages' && <ApplyPackageSheet onClose={() => setSheet(null)} />}
       {sheet === 'finish' && <Lazy quiet><FinishSheet onClose={() => setSheet(null)} /></Lazy>}
-      {sheet === 'playtest' && <PlaytestSheet onClose={() => setSheet(null)} />}
+      {sheet === 'playtest' && <PlaytestSheet onRefine={onRefine} onClose={() => setSheet(null)} />}
       {sheet === 'games' && <Lazy quiet><GamesSheet onClose={() => setSheet(null)} /></Lazy>}
       {finding && <Lazy quiet><GamesSheet find={finding} onClose={() => setFinding(undefined)} /></Lazy>}
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}

@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cached, shown } from '../data/cards';
 import { tokenCard } from '../data/tokens';
 import { Pic } from './picture';
-import { useDeck } from '../state/store';
+import { canRefine } from '../engine/cut';
 import { CardImage } from './SwipeStack';
 import { Sheet } from './Sheets';
 import { Icon } from './Icons';
-import { longPress } from './hooks';
+import { longPress, useStats } from './hooks';
 import { Loader } from './Loader';
 import { tokenSize, useDeckTokens } from './Tokens';
 import {
@@ -94,8 +94,8 @@ function Stepper({ label, value, onStep, min }: { label: string; value: string |
 }
 
 /** Goldfish playtester, full screen: opening hand (New Hand or Draw a Card), then turns with the table on top and the whole hand below. */
-export function PlaytestSheet({ onClose }: { onClose: () => void }) {
-  const deck = useDeck();
+export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** Seen enough: go cut what isn't working. */ onRefine: () => void }) {
+  const { deck, stats } = useStats();
   const pool = useMemo(() => {
     if (!deck) return [] as string[];
     const out: string[] = [];
@@ -174,6 +174,7 @@ export function PlaytestSheet({ onClose }: { onClose: () => void }) {
             <button className="pt-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button>
             <span className="pt-turn">{choosing ? 'Opening Hand' : `Turn ${s.turn}`}</span>
             {choosing && game.past.length > 0 && <button className="link" onClick={undo}>Undo</button>}
+            {stats && canRefine(deck, stats) && <button className="pt-refine" onClick={onRefine} title="Swipe back through your deck">Refine</button>}
             {!choosing && (
               <>
                 <div className="pt-life" role="group" aria-label="Life">
