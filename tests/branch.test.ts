@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { tuning } from '../src/config/tuning';
-import { askLabel, askQuery, branchChips, emptyAsk, leanAfter, rankBranch, withTyped, type BranchContext } from '../src/engine/branch';
+import { askLabel, askQuery, branchChips, branchGuesses, toggled, emptyAsk, leanAfter, rankBranch, withTyped, type BranchContext } from '../src/engine/branch';
 import { hasTraits } from '../src/engine/branchTraits';
 import { leanOn } from '../src/engine/lean';
 import { deckStats } from '../src/engine/stats';
@@ -24,6 +24,29 @@ describe('the chips', () => {
     const { own, partners } = branchChips(smith);
     expect(partners).toEqual(expect.arrayContaining(['is:equipment', 'when:enters']));
     expect(partners.some((k) => own.includes(k))).toBe(false);
+  });
+});
+
+describe('the best guess', () => {
+  const guess = (oracle: string, p: object = {}) => branchGuesses(card('X', { oracle, ...p }))[0];
+  it('what it does, when it does it', () => {
+    expect(branchGuesses(servo)[0]).toEqual(['when:enters', 'do:many']);
+    expect(guess('When this artifact enters, draw a card.')).toEqual(['when:enters', 'do:draw']);
+    expect(guess('Whenever another creature you control dies, each opponent loses 1 life.')).toEqual(['when:others-die', 'do:drain']);
+    expect(guess('Counter target spell.', { typeLine: 'Instant' })).toEqual(['do:counterspell']);
+    expect(guess('Equipped creature has haste.\nEquip {1}', { typeLine: 'Artifact — Equipment' })).toEqual(['is:equipment', 'do:evasion']);
+  });
+  it('the cards it rewards come first', () => {
+    expect(branchGuesses(smith)[0]).toEqual(['is:equipment', 'when:enters']);
+  });
+  it('every card gets one, a blank one too', () => {
+    expect(guess('', { typeLine: 'Creature — Bear' })).toEqual(['is:creature']);
+    expect(guess('', { typeLine: 'Land', isLand: true, mv: 0 }).length).toBe(1);
+  });
+  it('a chip narrows, and lets go again', () => {
+    const a = { from: 'X', keys: ['when:enters'], rest: '' };
+    expect(toggled(a, 'is:equipment').keys).toEqual(['when:enters', 'is:equipment']);
+    expect(toggled(toggled(a, 'is:equipment'), 'is:equipment').keys).toEqual(['when:enters']);
   });
 });
 

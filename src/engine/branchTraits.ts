@@ -67,6 +67,7 @@ export const TRAITS: Trait[] = [
   { key: 'do:remove', label: 'Removes Things', kind: 'do',
     re: ['(destroy|exile) (up to [a-z]+ )?(other |another )?target (?![^\\n]*(return|you control|card))', '(destroy|exile) (all|each) (other )?[a-z]', 'deals? [^.\\n]*damage to (any|up to one target|target creature|target permanent|each creature)', 'fights? (up to one )?(other |another )?target'],
     words: w('removal|removes? (?:things|stuff|a permanent)|(?:destroys?|kills?|exiles?) (?:something|things|stuff|an? [a-z]+|creatures?|permanents?)') },
+  { key: 'do:counterspell', label: 'Counters Spells', kind: 'do', re: ['counter (target|that|up to one) [^.\\n]*(spell|ability)', 'counter (it|that spell)'], words: w('counterspells?|counter magic|counters? (?:a |target )?(?:spells?|abilit(?:y|ies))') },
   { key: 'do:bounce', label: 'Bounces', kind: 'do', re: ["return (up to [a-z]+ )?(other |another |target |a |an |all |each )[^.\\n]*to (its|their|your) owners?'?s?'? hands?", 'return (another |a |an )[^.\\n]*you control[^.\\n]* to [a-z\' ]*hand'],
     words: w('bounces?|bouncing') },
   { key: 'do:blink', label: 'Blinks', kind: 'do', re: ['exile [^\\n]*return[^\\n]* (to|onto) the battlefield', 'exile [^\\n]*put (it|those cards|both cards) onto the battlefield'], words: w('blinks?|blinking|flickers?|flickering') },

@@ -60,6 +60,7 @@ describe('action bar order', () => {
     const { readFileSync } = await import('node:fs');
     const caps = (f: string) => [...readFileSync(`src/ui/${f}.tsx`, 'utf8').matchAll(/<Cap label="([^"]+)">/g)].map((m) => m[1]);
     expect(caps('SwipeView')).toEqual(['Skip', 'Undo', 'Maybe', 'Add']);
+    expect(readFileSync('src/ui/SwipeView.tsx', 'utf8')).toMatch(/label="Maybe".*\n.*<ForkButton.*\n.*label="Add"/); // Branch Off sits between them
     expect(caps('LandsView')).toEqual(['Skip', 'Undo', 'Maybe', 'Add']);
     expect(caps('UpgradeView')).toEqual(['Keep', 'Undo', 'Add only', 'Swap']);
     expect(caps('CutView')).toEqual(['Cut', 'Undo', 'Keep']);
