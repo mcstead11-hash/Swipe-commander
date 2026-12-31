@@ -69,7 +69,7 @@ export function SpiceControl() {
     <>
       <button className={'link spice-icon' + (open ? ' on' : '')} onClick={(e) => toggle(e.currentTarget)} aria-expanded={open}
         aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`} title={`Spice: ${tuning.spice.levels[level].label}`}>
-        <Pepper level={level} />
+        <Pepper key={level} level={level} />
       </button>
       {at && createPortal(
         <>

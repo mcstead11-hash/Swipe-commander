@@ -16,7 +16,7 @@ const SKIN: Record<number, { shade: string; body: string; shine: string; stem: s
 export function Pepper({ level }: { level: number }) {
   const skin = SKIN[level];
   return (
-    <svg className="pepper" viewBox="0 0 128 128" aria-hidden focusable="false">
+    <svg className={'pepper heat-' + level} viewBox="0 0 128 128" aria-hidden focusable="false">
       {skin ? (
         <>
           <path fill={skin.shade} d="M113.69,45.18l-11.26,4.32L80.09,98.67l-36.13,24.59c0,0,24.87,2.06,44.2-11.07 s29.09-30.22,32.29-44.11c3.19-13.89,1.69-18.02,1.69-18.02L113.69,45.18z" />
