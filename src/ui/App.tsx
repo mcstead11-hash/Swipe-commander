@@ -479,7 +479,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       {search && <SearchSheet onClose={() => setSearch(false)} />}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onStyle={() => setScreen('style')} /></Lazy>}
-      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} onBranch={(name) => { setShowCmdr(false); useBranch.setState({ picking: name }); }} />}
+      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} onBranch={(name) => { setShowCmdr(false); useBranch.setState({ picking: name, start: undefined }); }} />}
       <BranchSheet tab={branching ? branch!.tab : tab} />
     </div>
   );

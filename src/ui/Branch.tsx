@@ -25,11 +25,11 @@ import { CardImage, KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeS
  * then go back to where you were. engine/branch.ts finds the cards.
  */
 interface Run { id: number; deckId: string; ask: Ask; cards: string[]; /** The tab it was opened from. */ tab: string }
-export const useBranch = create<{ /** The card whose sheet is open. */ picking?: string; run?: Run }>(() => ({}));
+export const useBranch = create<{ /** The card whose sheet is open. */ picking?: string; /** Reopened from a branch: what was asked for. */ start?: Ask; run?: Run }>(() => ({}));
 
 export function BranchButton({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
-    <button className="btn with-icon branch-btn" onClick={() => { onOpen(); useBranch.setState({ picking: name }); }}>
+    <button className="btn with-icon branch-btn" onClick={() => { onOpen(); useBranch.setState({ picking: name, start: undefined }); }}>
       <Icon name="fork" size={18} /> Branch Off
     </button>
   );
@@ -44,8 +44,8 @@ function Picker({ name, tab }: { name: string; tab: string }) {
   const { deck, stats } = useStats();
   const [card, setCard] = useState<Card | undefined>(() => cached(name));
   useEffect(() => { if (!card) void getCard(name).then(setCard); }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [picked, setPicked] = useState<string[]>([]);
-  const [typed, setTyped] = useState('');
+  const [picked, setPicked] = useState<string[]>(() => useBranch.getState().start?.keys ?? []);
+  const [typed, setTyped] = useState(() => useBranch.getState().start?.rest ?? '');
   const [found, setFound] = useState<{ key: string; cards: Card[]; ok: boolean }>();
   const [again, setAgain] = useState(0);
   const close = () => useBranch.setState({ picking: undefined });
@@ -81,7 +81,8 @@ function Picker({ name, tab }: { name: string; tab: string }) {
     </>
   );
   const offered = new Set([...chips.own, ...chips.partners]);
-  const extra = [...read.keys.filter((k) => !offered.has(k)).map(traitLabel), ...(read.rest ? [`“${read.rest}”`] : [])];
+  const more = picked.filter((k) => !offered.has(k)); // from an earlier typed ask
+  const extra = [...read.keys.filter((k) => !offered.has(k) && !picked.includes(k)).map(traitLabel), ...(read.rest ? [`“${read.rest}”`] : [])];
   return (
     <Sheet onClose={close} title="Branch Off" className="branch-sheet">
       <div className="branch-from">
@@ -93,12 +94,12 @@ function Picker({ name, tab }: { name: string; tab: string }) {
       <h5>Or Say It</h5>
       <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="equipment that draws cards" aria-label="Say what you want" enterKeyHint="search"
         onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); } }} />
-      {extra.length > 0 && <div className="chips branch-typed">{extra.map((x) => <span key={x} className="chip on">{x}</span>)}</div>}
+      {extra.length + more.length > 0 && <div className="chips branch-typed">{more.map((k) => <button key={k} className="chip on" aria-pressed onClick={() => toggle(k)}>{traitLabel(k)}</button>)}{extra.map((x) => <span key={x} className="chip on">{x}</span>)}</div>}
       <div className="branch-foot">
-        <div className="branch-peek" aria-hidden={!n}>
+        {!empty && <div className="branch-peek" aria-hidden={!n}>
           {(now?.cards ?? []).slice(0, tuning.branch.preview).map((c) => <CardImage key={c.name} card={c} className="mini" zoom />)}
           {!empty && now && !n && <p className="muted small">{now.ok ? 'No cards left that do all of that. Turn one off.' : 'Scryfall didn\'t answer.'}</p>}
-        </div>
+        </div>}
         {now && !n && !now.ok ? <button className="btn wide" onClick={() => { setFound(undefined); setAgain((x) => x + 1); }}>Retry</button>
           : <button className="btn wide" disabled={!n} onClick={go}>{empty ? 'Pick at Least One' : !now ? 'Finding Cards…' : `Swipe ${n} ${n === 1 ? 'Card' : 'Cards'}`}</button>}
       </div>
@@ -183,7 +184,7 @@ export function BranchView({ onLeave, backTo }: { onLeave: () => void; backTo: s
             {added.length > 0 && open.length > 0 && <p className="muted small">Your main feed will lean this way for a while.</p>}
             {open.length > 0 && <button className="btn wide" onClick={() => setLimit(trail.length + tuning.branch.batch)}>{Math.min(tuning.branch.batch, open.length)} More</button>}
             <button className={'btn wide' + (open.length ? ' ghost' : '')} onClick={leave}>Back to {home}</button>
-            <button className="btn ghost wide" onClick={() => useBranch.setState({ picking: run.ask.from })}>Change What You Want</button>
+            <button className="btn ghost wide" onClick={() => useBranch.setState({ picking: run.ask.from, start: run.ask })}>Change What You Want</button>
             {canUndo && <button className="link" onClick={back}>Undo Last</button>}
           </div>
         }

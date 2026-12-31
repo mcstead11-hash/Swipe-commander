@@ -110,3 +110,8 @@
 - On/off settings are switches (`.toggle`, or `<Setting>` with a title and hint). Checkboxes are only for picking several from a list.
 - Text sizes: 11, 12, 13, 14, 15, 16, 18, 20, 24, 32. Corners: 4, 8, 12, 16 or a pill. `tests/sharedParts.test.ts` checks both.
 - An empty or opening screen shows cards, not a line of text on black: idea tiles are `src/ui/IdeaTiles.tsx`, their pictures `src/config/ideaCards.ts` (a new list idea or Free Swipe example needs a row there; `tests/sharedParts.test.ts` checks).
+
+## Branch Off (2026-12-31)
+- From any card (Deck tab, commander sheet, swipe details) you pick exact traits and swipe only cards with all of them (`src/engine/branch.ts`, `src/ui/Branch.tsx`). A misread is fixed with a general trait or pattern in `src/engine/branchTraits.ts`, never for a named card, plus a line in `tests/branch.test.ts`.
+- Each trait is one pattern used twice: on our copy of the card and as a Scryfall regex search. Keep them to what both read (no `\b`, no lookbehind) and short: Scryfall drops one it finds "too complex" without failing the search. "When it enters" and what it makes must be in the same ability.
+- Skips in a branch teach the main feed nothing (`branchNo` in `lean.ts`; anything new that learns from skips checks it). After adding from one, the feed leans that way and fades (`tuning.branch.leanSwipes`).
