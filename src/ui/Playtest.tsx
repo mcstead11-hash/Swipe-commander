@@ -33,14 +33,15 @@ const UNDO_STEPS = 60;
 /** Flagged to look at first in Refine. Tokens and commanders never are. */
 const useFlagged = (c?: PtCard) => useStore((s) => !!c && !c.token && !c.commander && !!s.decks.find((d) => d.id === s.currentDeckId)?.flagged?.includes(c.name));
 
-function Face({ c }: { c: PtCard }) {
+function Face({ c, corner }: { c: PtCard; /** In your hand: the corner flag is always there, to tap. */ corner?: boolean }) {
   const raw = c.tokenId ? undefined : cached(c.name);
   const images = c.tokenId ? tokenCard(c.tokenId)?.images : raw && shown(raw).images;
   const flagged = useFlagged(c);
   return (
     <>
       <Pic src={images && ((c.back && images[1]) || images[0])} alt="" draggable={false} fallback={<span className="sc-fallback">{c.name}</span>} />
-      {flagged && <span className="pt-flag" role="img" aria-label="Flagged"><Icon name="flag" size={13} /></span>}
+      {corner && <span className={'pt-corner' + (flagged ? ' on' : '')} title={flagged ? 'Remove Flag' : 'Flag for Refine'}><i><Icon name="flag" size={14} /></i></span>}
+      {flagged && !corner && <span className="pt-flag" role="img" aria-label="Flagged"><Icon name="flag" size={13} /></span>}
     </>
   );
 }
@@ -58,10 +59,14 @@ function PtTile({ c, n = 1, onTap, onHold }: { c: PtCard; n?: number; onTap: () 
   );
 }
 
+/** Was the card's corner flag what got pressed? It sits inside the card's own button, so a flick can start on it too. */
+const onCorner = (e: React.SyntheticEvent) => !!(e.target as Element).closest?.('.pt-corner');
+
 const FLICK = 56;
 
-/** A card in hand: tap to read it, flick it up to play it. */
-function HandCard({ c, onTap, onPlay }: { c: PtCard; onTap: () => void; onPlay: () => void }) {
+/** A card in hand: tap to read it, flick it up to play it, tap its corner to flag it. */
+function HandCard({ c, onTap, onPlay, onFlag }: { c: PtCard; onTap: () => void; onPlay: () => void; onFlag?: () => void }) {
+  const corner = useRef(false); // read on the way down: once the pointer is captured, the click only names the card
   const start = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const [d, setD] = useState<{ x: number; y: number } | null>(null);
@@ -74,7 +79,7 @@ function HandCard({ c, onTap, onPlay }: { c: PtCard; onTap: () => void; onPlay: 
   return (
     <button className={'pt-card' + (c.fresh ? ' new' : '') + (d ? ' lift' : '') + (d && d.y < -FLICK ? ' ready' : '')} aria-label={c.name} title={c.name}
       style={d ? { transform: `translate(${d.x}px, ${d.y}px)` } : undefined}
-      onPointerDown={(e) => { if (e.button) return; start.current = { x: e.clientX, y: e.clientY }; dragged.current = false; e.currentTarget.setPointerCapture?.(e.pointerId); }}
+      onPointerDown={(e) => { if (e.button) return; start.current = { x: e.clientX, y: e.clientY }; dragged.current = false; corner.current = onCorner(e); e.currentTarget.setPointerCapture?.(e.pointerId); }}
       onPointerMove={(e) => {
         if (!start.current) return;
         const x = e.clientX - start.current.x;
@@ -85,8 +90,8 @@ function HandCard({ c, onTap, onPlay }: { c: PtCard; onTap: () => void; onPlay: 
       }}
       onPointerUp={up} onPointerCancel={() => { start.current = null; setD(null); }}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={() => { if (!dragged.current) onTap(); dragged.current = false; }}>
-      <Face c={c} />
+      onClick={() => { if (!dragged.current) { if (corner.current && onFlag) onFlag(); else onTap(); } dragged.current = false; corner.current = false; }}>
+      <Face c={c} corner={!!onFlag} />
     </button>
   );
 }
@@ -179,6 +184,7 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
   const refinable = !!stats && canRefine(deck, stats);
   const flags = deck.cards.filter((c) => c.board === 'main' && deck.flagged?.includes(c.name)).length;
   // Something feels off about a card: flag it and carry on, and Refine starts with it.
+  const flagIn = (c: PtCard) => (refinable && !c.token && !c.commander ? () => flagCard(c.name) : undefined);
   const flagButton = refinable && focus && !focus.token && !focus.commander && (
     <button className="btn ghost pt-flagit" onClick={(e) => { e.stopPropagation(); flagCard(focus.name); setView(null); }}>
       <Icon name="flag" size={16} /> {flagged ? 'Remove Flag' : 'Flag for Refine'}
@@ -223,7 +229,7 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
             <div className="pt-open">
               <div className="pt-open-grid">
                 {hand.map((c) => (
-                  <button key={c.uid} className="pt-card" aria-label={c.name} title={c.name} onClick={() => setView(c.uid)}><Face c={c} /></button>
+                  <button key={c.uid} className="pt-card" aria-label={c.name} title={c.name} onClick={(e) => { const flag = flagIn(c); if (flag && onCorner(e)) flag(); else setView(c.uid); }}><Face c={c} corner={!!flagIn(c)} /></button>
                 ))}
               </div>
             </div>
@@ -275,7 +281,7 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
             </div>
 
             {hand.length > 0 && <div className="pt-hand" aria-label={`Hand, ${hand.length} cards`}>
-              {hand.map((c) => <div key={c.uid} className="pt-slot"><HandCard c={c} onTap={() => setView(c.uid)} onPlay={() => cast(c)} /></div>)}
+              {hand.map((c) => <div key={c.uid} className="pt-slot"><HandCard c={c} onTap={() => setView(c.uid)} onPlay={() => cast(c)} onFlag={flagIn(c)} /></div>)}
             </div>}
 
             <div className="pt-actions">
