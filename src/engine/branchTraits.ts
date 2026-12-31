@@ -28,7 +28,6 @@ export interface TextCard { name: string; typeLine: string; oracle: string; mv: 
 
 const ANY = '([^\\n]|\\n•)*'; // the rest of the ability, its bullet choices included
 const NUM = '(two|three|four|five|six|seven|eight|nine|ten|x|that many|a number of|twice|[0-9]+)';
-const START = '(^|\\n|, |\\. |then |and |may |: |— |• )';
 
 const w = (s: string) => new RegExp(`\\b(?:${s})\\b`, 'g');
 const TRIG = '(?: (?:triggers?|triggered|abilit(?:y|ies)|effects?|stuff))*';
@@ -63,14 +62,14 @@ export const TRAITS: Trait[] = [
     words: w('(?:makes?|making|creates?|creating) (?:an? )?(?:creatures?|bodies|body)(?: tokens?)?|creature tokens?') },
   { key: 'do:tokens', label: 'Makes Tokens', kind: 'do', reminder: true, re: ['create [^\\n]*token'],
     words: w('(?:makes?|making|creates?|creating) (?:an? )?(?:tokens?|things|stuff)|token makers?|tokens?') },
-  { key: 'do:draw', label: 'Draws Cards', kind: 'do', re: [`${START}(you )?draw (a card|an additional card|${NUM} (additional )?cards|cards equal)`],
+  { key: 'do:draw', label: 'Draws Cards', kind: 'do', re: ['(, |\\. |then |and |may |: |, you |\\. you )draw [^.\\n]*card', '(^|\\n|• )(you )?draw [^.\\n]*card'],
     words: w('(?:draws?|drawing)(?: (?:(?:me|you) )?(?:a |some |extra )?cards?)?|card draw|card advantage') },
   { key: 'do:remove', label: 'Removes Things', kind: 'do',
     re: ['(destroy|exile) (up to [a-z]+ )?(other |another )?target (?![^\\n]*(return|you control|card))', '(destroy|exile) (all|each) (other )?[a-z]', 'deals? [^.\\n]*damage to (any|up to one target|target creature|target permanent|each creature)', 'fights? (up to one )?(other |another )?target'],
     words: w('removal|removes? (?:things|stuff|a permanent)|(?:destroys?|kills?|exiles?) (?:something|things|stuff|an? [a-z]+|creatures?|permanents?)') },
   { key: 'do:bounce', label: 'Bounces', kind: 'do', re: ["return (up to [a-z]+ )?(other |another |target |a |an |all |each )[^.\\n]*to (its|their|your) owners?'?s?'? hands?", 'return (another |a |an )[^.\\n]*you control[^.\\n]* to [a-z\' ]*hand'],
     words: w('bounces?|bouncing') },
-  { key: 'do:blink', label: 'Blinks', kind: 'do', re: ['exile [^\\n]*return[^\\n]* (to|onto) the battlefield', 'exile [^\\n]*put (it|that card|those cards|both cards) onto the battlefield'], words: w('blinks?|blinking|flickers?|flickering') },
+  { key: 'do:blink', label: 'Blinks', kind: 'do', re: ['exile [^\\n]*return[^\\n]* (to|onto) the battlefield', 'exile [^\\n]*put (it|those cards|both cards) onto the battlefield'], words: w('blinks?|blinking|flickers?|flickering') },
   { key: 'do:retrigger', label: 'Doubles Triggers', kind: 'do', re: ['triggers an additional time'], words: w('(?:doubles?|doubling|copies|copy) (?:the )?triggers?') },
   { key: 'do:recursion', label: 'Brings Cards Back', kind: 'do', re: ['return [^.\\n]*from your graveyard', 'put [^.\\n]*from (your|a) graveyard onto the battlefield', 'cast [^.\\n]*from your graveyard'],
     words: w('recursion|reanimat(?:es?|ion|ing)|brings? (?:cards?|things|creatures?|artifacts?) back|(?:from|out of) (?:my|your|the) graveyard') },
@@ -83,10 +82,10 @@ export const TRAITS: Trait[] = [
   { key: 'do:drain', label: 'Drains Life', kind: 'do', re: ['(each opponent|target opponent|target player|that player|defending player) loses [^.\\n]*life', 'deals? [^.\\n]*damage to each (opponent|player)'], words: w('drains?(?: life)?|pings?(?: (?:each |every )?opponents?)?') },
   { key: 'do:copy', label: 'Copies Things', kind: 'do', re: ["(token|tokens|become|becomes|enter|enters) (that's |that are |as |a |an )*(a )?cop(y|ies) of", 'copy (that|target|it|this)'], words: w('cop(?:y|ies|ying)(?: (?:things|creatures?|artifacts?|spells?|stuff))?|clones?') },
   { key: 'do:team', label: 'Boosts Your Team', kind: 'do', re: ['(creatures|tokens) you control (get|have|gain)', 'other [^.\\n]*you control (get|have)'], words: w('(?:boosts?|pumps?|buffs?) (?:my |your |the )?(?:team|creatures|board)|anthems?') },
-  { key: 'do:evasion', label: 'Helps You Connect', kind: 'do', re: ["(creatures? you control|target creature|equipped creature|enchanted creature)[^.\\n]*(flying|can't be blocked|menace|trample|haste|shadow|double strike)"], words: w('evasion|unblockable') },
+  { key: 'do:evasion', label: 'Evasion & Haste', kind: 'do', re: ["(creatures? you control|target creature|equipped creature|enchanted creature)[^.\\n]*(flying|can't be blocked|menace|trample|haste|shadow|double strike)"], words: w('evasion|unblockable') },
   { key: 'do:protect', label: 'Protects Your Things', kind: 'do', re: ['(you control|equipped creature|enchanted creature|target)[^.\\n]* (have|has|gains?) [^.\\n]*(hexproof|indestructible|protection|shroud|ward)', 'phases? out'], words: w('protects?|protection|hexproof|indestructible') },
   { key: 'do:untap', label: 'Untaps Things', kind: 'do', re: ['untap (another |up to |target |all |each |that |two |it)'], words: w('untaps?(?: (?:things|stuff|artifacts?|creatures?))?|untappers?') },
-  { key: 'do:mill', label: 'Fills Your Graveyard', kind: 'do', re: ['(^|\\n|, |\\. |then |and |may |: |— |• )(you )?mills? ', 'surveil', 'discard [^.\\n]*cards?[^.\\n]*(draw|:)', 'draw [^.\\n]*, then discard'], reminder: false, words: w('self[- ]mill|mills?|fills? (?:my|your) graveyard|loots?|looting') },
+  { key: 'do:mill', label: 'Fills Your Graveyard', kind: 'do', re: ['(, |\\. |then |and |may |: |^|\\n)(you )?mill ', 'surveil', 'discard [^.\\n]*cards?[^.\\n]*(draw|:)', 'draw [^.\\n]*, then discard'], words: w('self[- ]mill|mills?|fills? (?:my|your) graveyard|loots?|looting') },
   { key: 'do:sac', label: 'Sacrifice Outlet', kind: 'do', re: ['sacrifice (another|an?|x|one or more|two) (?!~)[^.:\\n]*:', 'may sacrifice (another|an?) '], words: w('sac(?:rifice)? outlets?|sacrifices? (?:things|stuff|creatures?|artifacts?|tokens?)') },
   { key: 'do:discard', label: 'Makes Them Discard', kind: 'do', re: ['(opponent|player|players) discards?'], words: w('discards?') },
 
@@ -126,7 +125,7 @@ function textOf(c: TextCard) {
   // Legends go by a first name too ("When Niko enters").
   const first = c.name.split(/[ ,]/)[0];
   if (/\bLegendary\b/.test(c.typeLine) && first.length > 2 && !/^the$/i.test(first)) t = t.replace(new RegExp(`(\\bwhen(?:ever)? )${first.replace(/[^\w]/g, '.')}(?=[ ,])`, 'gi'), '$1~');
-  t = t.replace(/\bthis (?:creature|artifact|enchantment|equipment|aura|vehicle|saga|land|planeswalker|permanent|card|spell|class|case|room)\b/gi, '~');
+  t = t.replace(/\bthis (?:creature|artifact|enchantment|equipment|aura|vehicle|saga|land|planeswalker|permanent|card|spell|class|case|room|spacecraft|siege)\b/gi, '~');
   texts.set(c, (hit = { full: t, bare: t.replace(/ ?\([^)]*\)/g, '') }));
   return hit;
 }
