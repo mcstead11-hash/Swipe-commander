@@ -28,7 +28,9 @@ async function trim(cache, cap) {
 async function cacheFirst(req, name, cap) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  // A picture first shown by a plain <img> is saved without permission to draw it on a canvas
+  // ("opaque"). The Share picture needs that permission, so it fetches its own copy, which replaces it.
+  if (hit && !(hit.type === 'opaque' && req.mode === 'cors')) return hit;
   const res = await fetch(req);
   if (res.ok || res.type === 'opaque') {
     cache.put(req, res.clone()).then(() => trim(cache, cap)).catch(() => {});
