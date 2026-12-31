@@ -25,7 +25,7 @@ import { adminOn, addEntry, describeShown } from '../engine/steerLog';
 import { momentum } from '../engine/steer';
 import { cached } from '../data/cards';
 import { lazyNamed, Lazy } from './lazy';
-import { BranchNote, ForkButton, useBranch } from './Branch';
+import { ForkButton } from './Branch';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 
@@ -37,7 +37,6 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
   const { stats } = useStats();
   const deck = useDeck();
   const side = feed.side;
-  const branched = useBranch((s) => !!s.ended) && filter.kind === 'main';
   // Only Add to Goal changes the deck's themes; ✕ and timing out just count as a decline (engine/steer.ts answerPrompt).
   const addSide = (answer: 'yes' | 'no' | 'timeout') => {
     if (deck && side) updateDeck(answerPrompt(deck, side.feature, answer));
@@ -147,8 +146,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
         </div>
       ) : null}
       {many && <HowManyStrip card={many} qty={count} onSet={(n) => setCopies({ name: many.name, n })} />}
-      {branched && <BranchNote />}
-      {side && !many && !branched && (
+      {side && !many && (
         <div className="side-theme">
           <span>You keep picking {side.feature.startsWith('sub:') ? tribePlural(side.feature) : chipLabel(side.feature)}.</span>
           <button className="link" onClick={() => addSide('yes')}>Add to Goal</button>

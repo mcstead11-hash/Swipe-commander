@@ -18,11 +18,11 @@ import { HowManyStrip } from './SwipeView';
 import { Icon } from './Icons';
 import { Loader } from './Loader';
 import { CardDetails, Sheet } from './Sheets';
-import { KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
+import { CardImage, KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeStack';
 
 /**
  * Branch Off (Matt 2026-12-31: "too many steps to get to the swiping"): one tap on a card and you're swiping cards that
- * do what it does, on the app's best guess. The chips on top narrow it. It ends by itself after a few adds.
+ * do what it does, on the app's best guess. The chips on top narrow it. After a few adds it asks: keep going, or back?
  * engine/branch.ts makes the guess and finds the cards.
  */
 interface Run {
@@ -30,17 +30,14 @@ interface Run {
   deckId: string;
   from: string; // the card it started at
   tab: string; // the tab to go back to
-  ask?: Ask; // Keep Going: what was being swiped; else the best guess
-  trail: string[]; // cards already decided on
 }
-interface Ended { text: string; again?: Run }
-export const useBranch = create<{ /** The open tab outside a branch (App.tsx). */ tab: string; run?: Run; ended?: Ended }>(() => ({ tab: 'swipe' }));
+export const useBranch = create<{ /** The open tab outside a branch (App.tsx). */ tab: string; run?: Run }>(() => ({ tab: 'swipe' }));
 
 /** Start swiping from a card. From inside a branch, going back still leads to where the first one began. */
 export function startBranch(name: string) {
   const { run, tab } = useBranch.getState();
   const deckId = useStore.getState().currentDeckId;
-  if (deckId) useBranch.setState({ run: { id: Date.now(), deckId, from: name, tab: run?.tab ?? tab, trail: [] }, ended: undefined });
+  if (deckId) useBranch.setState({ run: { id: Date.now(), deckId, from: name, tab: run?.tab ?? tab } });
 }
 
 export function BranchButton({ name, onOpen }: { name: string; onOpen: () => void }) {
@@ -60,21 +57,6 @@ export function ForkButton({ card }: { card?: Card }) {
   );
 }
 
-/** "Added 4 from Servo Schematic", where the branch started, for a few seconds. */
-export function BranchNote() {
-  const ended = useBranch((s) => s.ended);
-  if (!ended) return null;
-  const hide = () => useBranch.setState({ ended: undefined });
-  return (
-    <div className="side-theme branch-note" role="status">
-      <span>{ended.text}</span>
-      {ended.again && <button className="link" onClick={() => useBranch.setState({ run: { ...ended.again!, id: Date.now() }, ended: undefined })}>Keep Going</button>}
-      <button className="link muted" onClick={hide} aria-label="Hide">✕</button>
-      <div className="side-timer" style={{ animationDuration: `${tuning.steering.suggestSeconds}s` }} onAnimationEnd={hide} />
-    </div>
-  );
-}
-
 const short = (name: string) => name.split(',')[0].split(' // ')[0];
 
 export function BranchView({ onLeave }: { onLeave: () => void }) {
@@ -83,11 +65,13 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
   const { swipe, undo, baseline, settings, identity, pool, poolCards, combos, updateDeck, keepCards } = useStore();
   const [from, setFrom] = useState<Card | undefined>(() => cached(run.from));
   useEffect(() => { if (!from) void getCard(run.from).then(setFrom); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [ask, setAsk] = useState<Ask | undefined>(run.ask);
+  const [ask, setAsk] = useState<Ask>();
   const [found, setFound] = useState<{ cards: string[]; ok: boolean; /** Scryfall is still looking for the rest. */ more?: boolean }>();
   const [chips, setChips] = useState<string[]>([]); // their order never moves once shown
   const [saying, setSaying] = useState(false);
-  const [trail, setTrail] = useState<string[]>(run.trail);
+  const [trail, setTrail] = useState<string[]>([]);
+  const [before, setBefore] = useState(0); // cards decided on when it last asked
+  const [asking, setAsking] = useState(false);
   const [details, setDetails] = useState(false);
   const [copies, setCopies] = useState({ name: '', n: 1 });
   const skipPress = useLongPress(() => swipeVia('left'), () => swipeVia('left', true));
@@ -128,7 +112,7 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
   useEffect(() => {
     if (!from) return;
     const { own, partners } = branchChips(from);
-    const guesses = run.ask ? [run.ask] : branchGuesses(from).map((keys) => ({ from: from.name, keys, rest: '' }));
+    const guesses = branchGuesses(from).map((keys) => ({ from: from.name, keys, rest: '' }));
     setChips([...new Set([...guesses[0].keys, ...own, ...partners])]);
     void look(guesses, tuning.branch.enough);
     return () => { turn.current++; };
@@ -158,40 +142,41 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
   const showing = useRef<string[]>([]);
   showing.current = open.slice(0, 2);
   const inDeck = (n: string) => !!deck?.cards.some((c) => c.name === n && c.board === 'main');
-  const before = run.trail.length;
-  const added = trail.slice(before).filter(inDeck);
+  const added = trail.slice(before).filter(inDeck); // since it last asked
   const enough = added.length >= tuning.branch.adds;
   const out = !!found?.cards.length && !found.more && !open.length && trail.length > before;
   const leave = () => {
-    // Everything added from this card counts, a Keep Going included.
     if (deck && ask && trail.some(inDeck) && open.length) {
       updateDeck(leanAfter(deck, ask, open));
       void keepCards(open.slice(0, tuning.branch.leanCards));
     }
     onLeave();
-    if (enough) useBranch.setState({ ended: { text: `Added ${added.length} from ${short(run.from)}`, again: open.length ? { ...run, ask, trail } : undefined } });
-    else if (out) useBranch.setState({ ended: { text: `That's all of them. Added ${added.length}` } });
   };
   useBack(true, leave, LEVEL.step);
-  // Done: the last card flies off first, and Undo in that moment still counts.
+  // Time to ask. It never leaves on its own (Matt 2026-12-31: "don't like that it forced me out"). The last card flies
+  // off first, and Undo in that moment still counts.
   const done = enough || out;
-  const leaveNow = useRef(leave);
-  leaveNow.current = leave; // the add that ended it is counted by then
   useEffect(() => {
     if (!done) return;
-    const t = setTimeout(() => leaveNow.current(), tuning.branch.leaveMs);
+    const t = setTimeout(() => setAsking(true), tuning.branch.askMs);
     return () => clearTimeout(t);
   }, [done]);
+  const keepOn = (switchTo?: string) => {
+    setAsking(false);
+    setBefore(trail.length);
+    if (switchTo) void look([{ from: run.from, keys: [switchTo], rest: '' }]);
+  };
   if (!deck || !stats || !ctx) return null;
-  const card = done || !open.length ? undefined : cached(open[0]);
+  const others = chips.filter((k) => !ask?.keys.includes(k)).slice(0, tuning.branch.switchTo);
+  const card = !open.length ? undefined : cached(open[0]);
   const scored = card && details ? scoreCard(card, pool.get(card.name), ctx) : undefined;
   const flags = card ? bracketFlags(card, deck, stats, bracketStatus(deck, stats, combos.included), combos.almost) : [];
   const many = card && asksHowMany(card) ? card : undefined;
   const count = many && copies.name === many.name ? copies.n : 1;
   // Undo steps back through the branch, never past its start.
   const last = deck.history[deck.history.length - 1];
-  const canUndo = trail.length > before && last?.kind === 'swipe' && last.name === trail[trail.length - 1];
-  const back = () => { if (canUndo) { undo(); setTrail((t) => t.slice(0, -1)); } };
+  const canUndo = trail.length > 0 && last?.kind === 'swipe' && last.name === trail[trail.length - 1];
+  const back = () => { if (canUndo) { undo(); setTrail((t) => t.slice(0, -1)); setBefore((b) => Math.min(b, trail.length - 1)); } };
   return (
     <div className="swipe-view branch-view">
       <div className="branch-bar">
@@ -229,7 +214,7 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
           swipe(card.name, dir, strong, dir === 'right' && many ? count : undefined, true);
           setTrail((t) => [...t, card.name]);
         }}
-        overlay={done ? null : !found || found.more ? <Loader what="branch" onRetry={() => { if (ask) void look([ask]); }} /> : (
+        overlay={!found || found.more ? <Loader what="branch" onRetry={() => { if (ask) void look([ask]); }} /> : (
           <div className="empty-note">
             {found.ok ? `No cards left for ${ask ? askLabel(ask) : 'this'}. Pick something else above.` : 'Scryfall didn\'t answer.'}
             {!found.ok && <button className="btn ghost" onClick={() => { if (ask) void look([ask]); }}>Retry</button>}
@@ -245,7 +230,20 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
         <Cap label="Add"><button className="round yes" {...addPress} aria-label="Add" title="Add to deck (swipe right). Hold or swipe up: definitely yes" disabled={!card}>✓</button></Cap>
       </div>
       <KeyHint up="Love It" />
-      {details && card && (
+      {asking && (
+        <Sheet onClose={() => keepOn()} title={out ? 'That\'s All of Them' : `${added.length} Added`} className="branch-ask">
+          {added.length > 0 && <div className="branch-added">{added.map((n) => <CardImage key={n} card={cached(n)!} className="mini" zoom />)}</div>}
+          {!out && <button className="btn wide" onClick={() => keepOn()}>Keep Swiping</button>}
+          <button className={'btn wide' + (out ? '' : ' ghost')} onClick={leave}>Back to {run.tab === 'swipe' ? 'Main Feed' : 'Your Deck'}</button>
+          {others.length > 0 && (
+            <>
+              <h5>Or Switch To</h5>
+              <div className="chips">{others.map((k) => <button key={k} className="chip" onClick={() => keepOn(k)}>{traitLabel(k)}</button>)}</div>
+            </>
+          )}
+        </Sheet>
+      )}
+      {details && card && !asking && (
         <Sheet side onClose={() => setDetails(false)}>
           <CardDetails card={card} scored={scored} flags={flags} actions={
             <>

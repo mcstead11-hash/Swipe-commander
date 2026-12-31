@@ -9,7 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-31', date: 'December 31, 2026', title: 'Branch Off Any Card',
     items: [
-      'See a card and want more like it? Tap the fork beside Maybe, or Branch Off on any card in your deck, and you\'re swiping them right away. Chips on top narrow it, like Equipment with an Enters Trigger. After 4 adds you\'re back where you were.',
+      'See a card and want more like it? Tap the fork beside Maybe, or Branch Off on any card in your deck, and you\'re swiping them right away. Chips on top narrow it, like Equipment with an Enters Trigger. After 4 adds, keep swiping, switch or go back.',
     ],
   },
   {
