@@ -24,7 +24,7 @@ export interface DeckTokens {
 const API = 'https://api.scryfall.com';
 const partsMem = new Map<string, CardParts>();
 const tokenMem = new Map<string, Card>();
-const partsKey = (n: string) => 'tokens-of:' + n;
+const partsKey = (n: string) => 'tokens-of2:' + n; // 2: two-sided cards were saved as making nothing
 const tokenKey = (id: string) => 'token:' + id;
 const fresh = (p: CardParts | undefined, now: number) => !!p && now - p.at < tuning.tokens.maxAgeDays * 86400e3;
 
@@ -67,7 +67,7 @@ export async function tokensFor(names: string[], { background = false, now = Dat
   (await kvGetMany<CardParts>('meta', unread.map(partsKey))).forEach((p, i) => { if (p) partsMem.set(unread[i], p); });
   const ask = want.filter((n) => !fresh(partsMem.get(n), now));
   if (ask.length) {
-    const res = await collection(ask.map((name) => ({ name })), background);
+    const res = await collection([...new Set(ask.map(frontFace))].map((name) => ({ name })), background);
     ok = res.ok;
     const byName = new Map<string, any>();
     for (const raw of res.data) { byName.set(norm(raw.name), raw); byName.set(norm(frontFace(raw.name)), raw); }
