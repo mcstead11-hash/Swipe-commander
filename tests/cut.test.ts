@@ -4,7 +4,7 @@ import { useStore } from '../src/state/store';
 import { canRefine, cutOrder, cutMode, leftBehind, refineOrder } from '../src/engine/cut';
 import { deckStats } from '../src/engine/stats';
 import { isStarPick } from '../src/engine/swipe';
-import type { DeckCard } from '../src/data/types';
+import type { DeckCard, DeckVersion } from '../src/data/types';
 import { card, deck, baseline } from './fixtures';
 import { UNREAD, cardsFrom } from './strengthCards';
 
@@ -101,12 +101,18 @@ describe('Refine', () => {
     expect(canRefine(deck({ mode: 'upgrade' }), { size: 101 })).toBe(true);
   });
 
-  it('brings up an early pick whose theme the deck moved on from', () => {
+  it('goes oldest first, and a replacement counts as new wherever it sits in the list', () => {
+    const [a, b, c, e] = tok.map((x) => x.name);
+    expect(names(run({ cards: [main(b), main(a), main(c)] }))).toEqual([b, a, c]);
+    const versions = [{ at: 1, end: 2, lines: [[b, 'main', 1], [a, 'main', 1], [e, 'main', 1]] }, { at: 9, end: 9, lines: [[e, 'main', -1], [c, 'main', 1]] }] as DeckVersion[];
+    expect(names(run({ cards: [main(c), main(b), main(a)], versions }))).toEqual([b, a, c]);
+  });
+
+  it('says so when the deck moved on from a card\'s theme', () => {
     const cards = [...tok.map((c) => main(c.name)), main('Rf Life')];
     const vision = { picks: [], features: ['theme:lifegain', 'theme:tokens'] };
     const out = run({ cards, vision });
-    expect(out[0].card.name).toBe('Rf Life');
-    expect(out[0].why).toMatch(/^Nothing else in the deck does .+ now$/);
+    expect(out.find((p) => p.card.name === 'Rf Life')!.why).toMatch(/^Nothing else in the deck does .+ now$/);
     // Asked for in the goal: the deck is short on it, so it isn't left behind.
     const goal = run({ cards, vision: { ...vision, goalFeatures: ['theme:lifegain'] } });
     expect(goal.find((p) => p.card.name === 'Rf Life')!.why).not.toMatch(/Nothing else/);
@@ -118,7 +124,7 @@ describe('Refine', () => {
     const cards = [main(tok[0].name), main(tok[1].name), main('Forest', 30)];
     expect(names(run({ cards })).sort()).toEqual([tok[0].name, tok[1].name]);
     expect(names(run({ cards, refineKept: [tok[0].name], cutKept: [tok[1].name] }))).toEqual([tok[1].name]);
-    expect(names(run({ cards: [...cards.slice(0, 2), main('Forest', 45)] }))[0]).toBe('Forest');
+    expect(names(run({ cards: [...cards.slice(0, 2), main('Forest', 45)] }))).toEqual([tok[0].name, tok[1].name, 'Forest']);
   });
 
   it("a star pick's weakness still shows, and undo gives a keep back", () => {

@@ -25,7 +25,7 @@ import { deadCount, goodCount, inGames } from './games';
  *   otherwise every land comes after the spells;
  * - star picks (★) last. Cards you already kept this round are left out.
  *
- * Refine (refineOrder, Matt 2026-12-31) is the same stack at any size: checking early picks against what the deck became.
+ * Refine (refineOrder, Matt 2026-12-31) is the same stack at any size, oldest cards first: checking early picks against what the deck became.
  */
 
 export interface CutPick {
@@ -144,7 +144,6 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
         : weakness(card, grades) ?? (!refine ? 'Good and on theme. A close call' : blameFor(grades) !== 'soft' ? 'No clear reason to cut this one' : grades.fit === undefined ? 'A good card' : 'Good and on theme');
       const left = alone?.get(card.name);
       if (left) {
-        keep -= C.aloneCost;
         const theme = keyLabel(left.key);
         if (!short.length) why = left.others ? `Only ${left.others} other ${left.others === 1 ? 'card does' : 'cards do'} ${theme} now` : `Nothing else in the deck does ${theme} now`;
       }
@@ -153,15 +152,30 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
       keep += (Math.min(G.maxMarks, goodCount(deck, card.name)) - Math.min(G.maxMarks, dead)) * G.deadKeep;
       if (dead && !short.length) why = `Felt dead in ${inGames(dead)}`;
     }
-    if (isStarPick(deck, card.name)) { keep += refine ? C.refineStarKeep : C.starKeep; if (!refine) why = 'One of your star picks'; }
+    if (!refine && isStarPick(deck, card.name)) { keep += C.starKeep; why = 'One of your star picks'; }
     out.push({ card, qty: dc.qty, keep, worth: base ?? keep, short, grades, why });
   }
   return out.sort((a, b) => a.keep - b.keep || a.card.name.localeCompare(b.card.name));
 }
 
-/** Refine: the whole deck, weakest for what it is now first. Basics only come up while there are more lands than it needs. */
-export const refineOrder = (deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached): CutPick[] =>
-  cutOrder(deck, stats, baseline, pool, peers, identity, lookup, true);
+/**
+ * When each main-deck card went in, oldest first: the version history has the time of its latest add, and the list's own
+ * order settles a tie. A replacement takes the old card's place in the list, so the list alone would call it old.
+ */
+function byAge(deck: Deck): Map<string, number> {
+  const at = new Map<string, number>();
+  for (const v of deck.versions ?? []) for (const [name, board, qty] of v.lines) if (board === 'main' && qty > 0) at.set(name, v.at);
+  const main = deck.cards.filter((c) => c.board === 'main').map((c) => c.name);
+  const spot = new Map(main.map((n, i) => [n, i]));
+  return new Map([...main].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0) || spot.get(a)! - spot.get(b)!).map((n, i) => [n, i]));
+}
+
+/** Refine: the whole deck, oldest cards first (Matt). Basics only come up, at the end, while there are more lands than it needs. */
+export const refineOrder = (deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached): CutPick[] => {
+  const age = byAge(deck);
+  const rank = (p: CutPick) => (isBasic(p.card.name) ? age.size : 0) + (age.get(p.card.name) ?? age.size);
+  return cutOrder(deck, stats, baseline, pool, peers, identity, lookup, true).sort((a, b) => rank(a) - rank(b));
+};
 
 /** Offered once there's a deck to judge against. Over 100, the Swipe tab is already Cut. */
 export const canRefine = (deck: Deck, stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => stats.size >= tuning.cut.refineFrom && !cutMode(deck, stats);

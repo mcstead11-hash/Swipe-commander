@@ -518,7 +518,7 @@ export const useStore = create<Store>((set, get) => {
 
     updateDeck(patch, deckId) {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
-      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'refineKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
+      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping, deckId);
     },
 
@@ -709,7 +709,7 @@ export const useStore = create<Store>((set, get) => {
 
     keepCard(name, refine) {
       const list = refine ? 'refineKept' : 'cutKept';
-      mutateDeck((d) => ({ ...d, [list]: [...new Set([...(d[list] || []), name])], history: [...d.history, { kind: 'keep', name, ...(refine ? { refine } : {}) }] }), false);
+      mutateDeck((d) => ({ ...d, [list]: [...new Set([...(d[list] || []), name])], history: [...d.history, { kind: 'keep', name, ...(refine ? { refine } : {}) }] }), !!refine); // a real edit in Refine, so your spot reaches your other devices
     },
 
     unstar(name) {
