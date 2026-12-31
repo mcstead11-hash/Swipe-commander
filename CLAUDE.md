@@ -6,7 +6,7 @@
   - Any link to buy cards (store links, "buy this card", price tags that link out) is built with `buyUrl`/`buyLinks`, never by hand.
   - Any supporter-only extra (cosmetics, cloud accounts, early features) is listed in `monetization.perks` and checked with `hasPerk()`.
   - Any new money feature gets its own flag in `monetization.flags`, default `false`, and renders nothing while off.
-- No ads code.
+- No ads code. Public copy never promises "no ads" or "free forever" (Matt 2026-12-31, may monetize later); "free" as a plain fact is fine.
 - Turning a flag on is Matt's call only; never flip one as part of another change.
 
 ## In-app feedback (bug reports and ideas)
