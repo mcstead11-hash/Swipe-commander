@@ -517,8 +517,9 @@ export const tuning = {
 
   /* ---------- Branch Off (engine/branch.ts) ---------- */
   branch: {
-    adds: 4, // it ends after this many adds (Matt 2026-12-31: "until it's like 3-5 adds")
-    leaveMs: 500, // the last card flies off before it goes back
+    adds: 4, // after this many adds it asks: keep swiping, switch, or go back (Matt 2026-12-31: "until it's like 3-5 adds")
+    askMs: 500, // the last card flies off before it asks
+    switchTo: 6, // other traits offered then
     enough: 5, // a best guess needs this many cards, else the next one is tried...
     guesses: 4, // ...up to this many
     instantFrom: 2, // with this many matches already loaded, swiping starts on them while Scryfall finds the rest

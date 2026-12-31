@@ -2620,7 +2620,7 @@ button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--pane
 .bring-chev.open { transform: rotate(90deg); }
 .panel .bring > .panel { background: none; box-shadow: none; border: 0; padding: 0; }
 
-/* Branch Off (Branch.tsx): the bar on top while you're in the branch, and the line that says it ended. */
+/* Branch Off (Branch.tsx): the bar on top while you're in the branch, and the choice after a few adds. */
 .branch-btn { flex: 1 1 100%; justify-content: center; }
 .fork-btn { color: var(--accent) !important; }
 .branch-bar { width: min(560px, calc(100% - 24px)); box-sizing: border-box; margin: 8px auto 0; padding: 4px 4px 8px 12px; border-radius: 12px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -2637,4 +2637,7 @@ button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--pane
 .branch-chips .chip { flex: none; white-space: nowrap; cursor: pointer; color: inherit; font-family: inherit; }
 .branch-bar .input { width: calc(100% - 8px); height: 36px; padding: 0 12px; box-sizing: border-box; font-size: 16px; }
 @media (max-width: 340px) { .swipe-buttons { gap: 5px; padding-left: 10px; padding-right: 10px; } .cap .round.small { width: 42px; } }
-.app > .branch-note { margin: 0; padding: 6px 12px 8px; background: var(--panel); }
+/* After a few adds: keep swiping, switch, or go back. */
+.branch-ask .btn.wide { margin-top: 10px; }
+.branch-ask .chip { cursor: pointer; color: inherit; font-family: inherit; }
+.branch-added { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 4px 0; }

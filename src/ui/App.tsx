@@ -15,7 +15,7 @@ import { FinishPill, showsFinishPill } from './FinishButton';
 import { LearnNoteLine, LearnNoteWhy, useNote } from './LearnNote';
 import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
-import { BranchNote, BranchView, startBranch, useBranch } from './Branch';
+import { BranchView, startBranch, useBranch } from './Branch';
 import { DeckView } from './DeckView';
 import { OverviewView, type StatsStart } from './OverviewView';
 import { DeckSettings } from './DeckSettings';
@@ -314,7 +314,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const branch = useBranch((s) => s.run);
   const branching = !!branch && !!deck && branch.deckId === deck.id && screen === 'deck';
   useEffect(() => { if (branch) setTab('swipe'); }, [branch?.id]);
-  useEffect(() => { useBranch.setState({ run: undefined, ended: undefined }); }, [deck?.id, screen]);
+  useEffect(() => { useBranch.setState({ run: undefined }); }, [deck?.id, screen]);
   useEffect(() => { if (!branching) useBranch.setState({ tab }); }, [branching, tab]);
   const endBranch = () => { const to = branch?.tab; useBranch.setState({ run: undefined }); if (to) setTab(to as Tab); };
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
@@ -472,7 +472,6 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'overview' && !inSettings && <OverviewView onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
-      {tab !== 'swipe' && <BranchNote />}
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); }}><Icon name={k} size={20} /><span>{label}</span></button>
