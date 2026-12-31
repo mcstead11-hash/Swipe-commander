@@ -1,3 +1,4 @@
+import { onScreen } from './motion';
 import { useMemo, useState } from 'react';
 import { FinishButton } from './FinishButton';
 import { isPauper } from '../engine/pauper';
@@ -100,7 +101,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
         <div>
           {deck.budgetDeck ? <BudgetTracker deck={deck} stats={stats} /> : null}
 
-          <section className="panel ov-looking">
+          <section className="panel ov-looking" ref={onScreen}>
             <h5>How It's Looking</h5>
             {roles.map((r) => <RoleRow key={r.key} label={r.label} have={r.count} want={r.target} level={early && r.level === 'light' ? 'ok' : r.level} onClick={() => onOpenStats({ role: r.key })} />)}
             <RoleRow label="Lands" have={a.lands.effective} want={a.lands.target} level={stats.size >= 60 ? a.lands.level : 'ok'} />
@@ -109,7 +110,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
 
           <section className="panel">
             <h5>Mana Curve <span className="muted small">average {stats.avgMv.toFixed(2)}</span></h5>
-            <div className="ov-curve" role="img" aria-label={a.curve.counts.map((n, mv) => `${n} at ${mv === 6 ? '6 or more' : mv}`).join(', ')}>
+            <div className="ov-curve" ref={onScreen} role="img" aria-label={a.curve.counts.map((n, mv) => `${n} at ${mv === 6 ? '6 or more' : mv}`).join(', ')}>
               {a.curve.counts.map((n, mv) => <div key={mv}><b>{n || ''}</b><i style={{ height: (n / top) * 68 }} /><span>{mv === 6 ? '6+' : mv}</span></div>)}
             </div>
           </section>

@@ -1,3 +1,4 @@
+import { onScreen } from './motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StatsStart } from './OverviewView';
 import { useStore } from '../state/store';
@@ -121,7 +122,7 @@ export function StatsView({ start }: { /** Open on one role: its cards, or swipi
               <BudgetTracker deck={deck} stats={stats} detailed onOpenCard={setCard} />
             </section>
           ) : null}
-          <section className="panel st-roles">
+          <section className="panel st-roles" ref={onScreen}>
             <h5>Roles</h5>
             {a.roles.map((r) => (
               <div key={r.key}>
@@ -155,7 +156,7 @@ export function StatsView({ start }: { /** Open on one role: its cards, or swipi
             <p className="muted small stats-key">The mark is {baseline.deckCount ? `your ${baseline.deckCount} favorite decks` : 'a typical deck'}. Tap a row for its cards.</p>
           </section>
           {checks.length > 0 && (
-            <section className="panel st-late">
+            <section className="panel st-late" ref={onScreen}>
               <h5>Checks</h5>
               {checks.map((c) => (
                 <div key={c.key}>
@@ -172,7 +173,7 @@ export function StatsView({ start }: { /** Open on one role: its cards, or swipi
             </section>
           )}
           {balance.length > 0 && (
-            <section className="panel st-late">
+            <section className="panel st-late" ref={onScreen}>
               <h5>Payoffs and Enablers</h5>
               {balance.map((r) => {
                 const want = Math.round(r.ratio * Math.max(1, r.payoffs.length));
@@ -211,7 +212,7 @@ export function StatsView({ start }: { /** Open on one role: its cards, or swipi
                 ))}
               </div>
             )}
-            <div className="curve">
+            <div className="curve" ref={onScreen}>
               {(split?.counts ?? a.curve.counts).map((n, mv) => {
                 const parts = split?.stacks.filter((s) => s.counts[mv]) ?? [];
                 const detail = parts.map((s) => `${s.counts[mv]} ${s.counts[mv] === 1 ? s.label : typePlural(s.label)}`).join(', ');

@@ -2673,52 +2673,60 @@ button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--pane
 .branch-ask .chip { cursor: pointer; color: inherit; font-family: inherit; }
 .branch-added { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 
-/* ───────── Motion (Matt 2026-12-31: low-key, for ambience) ─────────
+/* ───────── Motion (Matt 2026-12-31: low-key, for ambience; bolder the same day, he couldn't see the first version) ─────────
    Small things that settle into place once, as a screen or a picture arrives. Rules: transform and opacity only, plays once
    (nothing here loops, so phones go back to idle), never holds up a tap, and nothing on the swipe card itself.
    All of it sits in this block, so "reduce motion" turns it off in one place. */
 @media (prefers-reduced-motion: no-preference) {
   /* Pictures that weren't ready yet fade in when they are (Pic in picture.tsx). */
   .pic-wait { opacity: 0; }
-  .pic-in { animation: fade .3s var(--ease); }
+  .pic-in { animation: fade .45s var(--ease); }
 
   /* Home: the popular commanders start as a stack and fan open; the art behind Keep Swiping eases back; decks follow in turn. */
   .cfan-card { --stacked: translateX(calc(var(--off) * -56%)) rotate(calc(var(--off) * 1.5deg)); }
   .cfan-card.back { transform: var(--stacked); }
   button.cfan-card { animation: fan-open .6s var(--ease) backwards; }
-  .hm-resume-art { animation: settle 5s cubic-bezier(.16, .8, .3, 1); }
-  .home .hm-rows > li { animation: enter .3s var(--ease) backwards; }
-  .home .hm-rows > li:nth-child(2) { animation-delay: .04s; }
-  .home .hm-rows > li:nth-child(3) { animation-delay: .08s; }
-  .home .hm-rows > li:nth-child(4) { animation-delay: .12s; }
-  .home .hm-rows > li:nth-child(n + 5) { animation-delay: .16s; }
+  .hm-resume-art, .deck-hero-art { animation: settle 6s cubic-bezier(.2, .6, .3, 1); }
+  .hm-resume, .hm-actions > *, .home > .hm-browse, .home .hm-rows > li { animation: arrive .5s var(--ease) backwards; }
+  .hm-actions > :nth-child(1), .home .hm-rows > li:nth-child(2) { animation-delay: .07s; }
+  .hm-actions > :nth-child(2), .home .hm-rows > li:nth-child(3) { animation-delay: .14s; }
+  .hm-actions > :nth-child(3), .home .hm-rows > li:nth-child(4) { animation-delay: .21s; }
+  .hm-actions > :nth-child(4), .home > .hm-browse, .home .hm-rows > li:nth-child(n + 5) { animation-delay: .28s; }
 
-  /* The one main button on Home catches the light once. */
+  /* The one main button on Home catches the light a few times, then rests. */
   .hm-go, .gs-go, .hm-act.gold { position: relative; overflow: hidden; }
   .hm-go::after, .gs-go::after, .hm-act.gold::after { content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-101%);
-    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.32) 50%, transparent 65%); animation: glint 1s ease-in-out .9s; }
+    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.5) 50%, transparent 65%); animation: glint 6s ease-in-out .9s 3; }
 
   /* Bars fill and curves rise. */
-  .rr-track i, .bar-fill, .budget-fill, .deck-progress > span { transform-origin: 0 50%; animation: bar-in .6s var(--ease) backwards; }
+  .rr-track i, .bar-fill, .budget-fill, .deck-progress > span { transform-origin: 0 50%; animation: bar-in .9s var(--ease) backwards; }
   .rr-track i { transition: width .3s; }
-  .role-row:nth-of-type(2) i { animation-delay: .04s; }
-  .role-row:nth-of-type(3) i { animation-delay: .08s; }
-  .role-row:nth-of-type(4) i { animation-delay: .12s; }
-  .role-row:nth-of-type(n + 5) i { animation-delay: .16s; }
-  .curve-bar:not(.rest), .curve-stack, .ov-curve i, .style-curve-col i:not(.typ) { transform-origin: 50% 100%; animation: rise .5s var(--ease) backwards; }
-  .curve-col:nth-child(2) .curve-bar, .curve-col:nth-child(2) .curve-stack, .ov-curve > :nth-child(2) i { animation-delay: .03s; }
-  .curve-col:nth-child(3) .curve-bar, .curve-col:nth-child(3) .curve-stack, .ov-curve > :nth-child(3) i { animation-delay: .06s; }
-  .curve-col:nth-child(4) .curve-bar, .curve-col:nth-child(4) .curve-stack, .ov-curve > :nth-child(4) i { animation-delay: .09s; }
-  .curve-col:nth-child(5) .curve-bar, .curve-col:nth-child(5) .curve-stack, .ov-curve > :nth-child(5) i { animation-delay: .12s; }
-  .curve-col:nth-child(6) .curve-bar, .curve-col:nth-child(6) .curve-stack, .ov-curve > :nth-child(6) i { animation-delay: .15s; }
-  .curve-col:nth-child(7) .curve-bar, .curve-col:nth-child(7) .curve-stack, .ov-curve > :nth-child(7) i { animation-delay: .18s; }
+  .role-row:nth-of-type(2) i { animation-delay: .07s; }
+  .role-row:nth-of-type(3) i { animation-delay: .14s; }
+  .role-row:nth-of-type(4) i { animation-delay: .21s; }
+  .role-row:nth-of-type(n + 5) i { animation-delay: .28s; }
+  .curve-bar:not(.rest), .curve-stack, .ov-curve i, .style-curve-col i:not(.typ) { transform-origin: 50% 100%; animation: rise .7s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+  .curve-col:nth-child(2) .curve-bar, .curve-col:nth-child(2) .curve-stack, .ov-curve > :nth-child(2) i { animation-delay: .06s; }
+  .curve-col:nth-child(3) .curve-bar, .curve-col:nth-child(3) .curve-stack, .ov-curve > :nth-child(3) i { animation-delay: .12s; }
+  .curve-col:nth-child(4) .curve-bar, .curve-col:nth-child(4) .curve-stack, .ov-curve > :nth-child(4) i { animation-delay: .18s; }
+  .curve-col:nth-child(5) .curve-bar, .curve-col:nth-child(5) .curve-stack, .ov-curve > :nth-child(5) i { animation-delay: .24s; }
+  .curve-col:nth-child(6) .curve-bar, .curve-col:nth-child(6) .curve-stack, .ov-curve > :nth-child(6) i { animation-delay: .30s; }
+  .curve-col:nth-child(7) .curve-bar, .curve-col:nth-child(7) .curve-stack, .ov-curve > :nth-child(7) i { animation-delay: .36s; }
   .stats-drawer { animation: enter .18s var(--ease); }
 
+  /* Panels on Stats and Overview come up one after another. */
+  .ov-cols .panel { animation: arrive .45s var(--ease) backwards; }
+  .ov-cols .panel:nth-child(2) { animation-delay: .08s; }
+  .ov-cols .panel:nth-child(n + 3) { animation-delay: .16s; }
+
+  /* Further down the page: hold at the start until it's scrolled to (onScreen in motion.ts). */
+  [data-wait] :is(li, i, .curve-bar, .curve-stack) { animation-play-state: paused !important; }
+
   /* Small answers to a tap: the tab you're on, the card count ticking over, a like. */
-  .tabbar button.on::before { animation: bar-in .24s var(--ease); }
-  .tabbar button.on .icon { animation: pop .24s var(--ease); }
-  .count-tick { display: inline-block; animation: tick .24s var(--ease); }
-  .pub-like.on .icon { animation: pop .3s var(--ease); }
+  .tabbar button.on::before { animation: bar-in .35s var(--ease); }
+  .tabbar button.on .icon { animation: pop .4s var(--ease); }
+  .count-tick { display: inline-block; animation: tick .4s var(--ease); }
+  .pub-like.on .icon { animation: pop .45s var(--ease); }
 
   /* Idea tiles: the little hand opens under the pointer. */
   .idea-fan > .card-pic { transition: transform .2s var(--ease); }
@@ -2729,9 +2737,10 @@ button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--pane
   .idea-tile:hover .idea-fan > :last-child { transform: translate(7%, -2px) rotate(13deg); }
 }
 @keyframes fan-open { from { transform: var(--stacked); } }
-@keyframes settle { from { transform: scale(1.08); } }
-@keyframes glint { to { transform: translateX(101%); } }
+@keyframes settle { from { transform: scale(1.25); } }
+@keyframes arrive { from { opacity: 0; transform: translateY(18px); } }
+@keyframes glint { 20%, 100% { transform: translateX(101%); } }
 @keyframes bar-in { from { transform: scaleX(0); } }
 @keyframes rise { from { transform: scaleY(0); } }
-@keyframes pop { from { transform: scale(.8); } 60% { transform: scale(1.08); } }
-@keyframes tick { from { opacity: 0; transform: translateY(5px); } }
+@keyframes pop { from { transform: scale(.6); } 50% { transform: scale(1.25); } }
+@keyframes tick { from { opacity: 0; transform: translateY(9px) scale(1.2); } }

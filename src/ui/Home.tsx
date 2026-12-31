@@ -1,3 +1,4 @@
+import { onScreen } from './motion';
 import { overSize } from '../engine/rulebreaker';
 import { isPauper } from '../engine/pauper';
 import { nicknameOf, commanderName } from '../engine/deckName';
@@ -199,7 +200,7 @@ export function Home({ onCommander, onBrowse, onFree, onLists, onStyle, onProfil
               </div>
             )}
           </div>
-          <ul className="hm-rows">{shown.map(row)}</ul>
+          <ul className="hm-rows" ref={onScreen}>{shown.map(row)}</ul>
         </section>
       )}
 
