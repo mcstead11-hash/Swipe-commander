@@ -7,6 +7,7 @@ import { Pic } from './picture';
 import { canRefine } from '../engine/cut';
 import { CardImage } from './SwipeStack';
 import { Sheet } from './Sheets';
+import { Guide } from './Guide';
 import { Icon } from './Icons';
 import { longPress, useStats } from './hooks';
 import { Loader } from './Loader';
@@ -194,6 +195,7 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
 
   return (
     <div className="pt-screen" role="dialog" aria-modal="true" aria-label="Playtest">
+      <Guide id="playtest" without={refinable ? undefined : 'flag'} />
       <div className="pt">
         <div className="pt-topwrap">
           <div className="pt-top">

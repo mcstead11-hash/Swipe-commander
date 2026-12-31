@@ -10,6 +10,7 @@ import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './Cap';
 import { Loader } from './Loader';
+import { Guide } from './Guide';
 import { Icon } from './Icons';
 
 /**
@@ -72,6 +73,7 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
   const scored = full && { ...full, reasons: [] }; // its grades, not the reasons it was once suggested
   return (
     <div className="swipe-view cut-view">
+      {!free && <Guide key={refine ? 'refine' : 'cut'} id={refine ? 'refine' : 'cut'} />}
       <div className="swipe-top">
         {refine ? <span className="cut-count"><b>{order.length}</b> left{hasLands ? '' : ' to check'}</span> : free ? <span className="cut-count"><b>{cutSoFar}</b> cut</span> : <span className="cut-count"><b>{over}</b> to cut</span>}
         {hasLands && (

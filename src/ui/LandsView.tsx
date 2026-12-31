@@ -12,6 +12,7 @@ import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { FinishOffer } from './FinishOffer';
 import { Cap } from './Cap';
+import { Guide } from './Guide';
 import { Icon } from './Icons';
 import { cached, isBasic } from '../data/cards';
 import { CardList } from './CardList';
@@ -60,6 +61,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
   // Same idea as the Swipe tab's one bar: the counts take a single row, everything you set is in the sheet behind it.
   return (
     <div className="lands">
+      <Guide id="lands" />
       {note && toGo > 0 && (
         <div className="lands-nudge lands-arrived" role="status">
           <span>Land time! {toGo} to go.</span>

@@ -1256,6 +1256,16 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 @keyframes intro-lift { 0%, 100% { transform: none; } 50% { transform: translateY(-16px); } }
 @media (prefers-reduced-motion: reduce) { .intro, .intro-tile, .sway, .lift { animation: none; } }
 
+/* First-visit guides (ui/Guide.tsx): a short sheet on how a screen works. */
+.guide { text-align: center; }
+.guide-mark { width: 64px; height: 64px; margin: 6px auto 14px; border-radius: 16px; background: var(--panel-2); color: var(--accent); display: grid; place-items: center; }
+.guide h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }
+.guide-lead { text-wrap: balance; margin: 0 auto; max-width: 420px; color: var(--muted); font-size: 16px; line-height: 1.4; }
+.guide ul { list-style: none; display: grid; gap: 14px; max-width: 420px; margin: 20px auto 22px; padding: 0; text-align: left; font-size: 15px; line-height: 1.35; }
+.guide li { display: flex; align-items: center; gap: 12px; }
+.guide li > span { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--panel-2); color: var(--accent); display: grid; place-items: center; }
+.guide .btn { max-width: 420px; margin-inline: auto; }
+
 /* Stats role lists: conditional Ramp / Removal / Card Draw count as half (engine/reliable.ts) */
 .deck-row.conditional .name { opacity: .55; }
 .cond-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); }

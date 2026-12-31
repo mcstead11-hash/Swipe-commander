@@ -333,6 +333,7 @@ export interface Settings {
   socialSeen?: { comments?: number; decks?: number }; // when Browse > Comments / Following were last opened (ui/Social.tsx), for the count on Home
   styleSeen?: number; // when Your Style was first opened after unlocking (engine/style.ts); keeps it open
   introSeen?: number; // when the first-run intro tiles were finished or skipped (engine/intro.ts)
+  guidesSeen?: string[]; // screens whose first-visit guide was closed (config/guides.ts); Replay the Intro clears it
   freeSaved?: string[]; // old: Free Swipe's saved cards, now the Saved list (engine/lists.ts carrySaved moves them)
   freeTarget?: { deckId: string; board: Board; listId?: string }; // Free Swipe right swipes go straight into this deck (or its Maybe pile), or this list; unset = the Saved list
   refineNoLands?: boolean; // Refine leaves lands out (its Lands switch is off)

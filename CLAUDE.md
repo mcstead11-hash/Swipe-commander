@@ -22,6 +22,10 @@
 ## First-run intro tiles
 - The intro (src/ui/Intro.tsx `COPY` and `MOVES`) teaches the swipe gestures, stamp names and spice. Any change to a gesture, a stamp label (`MARKS` in SwipeStack.tsx), the action bar or the new-deck spice level must update that copy in the same PR. tests/intro.test.ts fails when they drift.
 
+## First-visit guides (2026-12-31)
+- The first time someone opens Playtest, Refine, Cut, Lands, Stats, Free Swipe or Challenge, a short sheet says how it works: words in `src/config/guides.ts`, sheet in `src/ui/Guide.tsx`, seen ones in `settings.guidesSeen` (Replay the Intro clears it). Change how one of those screens works and update its lines in the same PR.
+- A new screen gets one only if it does something you wouldn't guess: one lead sentence, three rows at most. Never on Branch Off (Matt: one tap to swiping) or in front of the first swipe.
+
 ## Help, What's New and public pages
 - Help & FAQ (`src/content/help.ts`), What's New (`src/content/changes.ts`), Terms and About live in `src/content/` and feed both the app (Profile > Help) and the public help/whats-new/terms/about.html pages built by vite.config.ts. Privacy stays hand-written in public/privacy.html.
 - A user-visible feature or gesture change updates the matching Help answer in the same PR (tests/maturity.test.ts pins the swipe answer). Add a What's New entry (new date id, newest first) when a release is worth telling people about; it lights a dot on the Profile button for returning users.
