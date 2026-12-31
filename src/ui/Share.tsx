@@ -3,11 +3,10 @@ import type { Card, Deck, DeckCard } from '../data/types';
 import type { DeckStats } from '../engine/stats';
 import { cached, getCards, shown } from '../data/cards';
 import { imagesOf, setPrintDeck } from '../data/printings';
-import { halfwayThemes } from '../engine/halfway';
 import { logEvent } from '../engine/events';
 import { exportText, SITE_INFO } from '../engine/importExport';
 import {
-  packedLink, packShare, readShared, shareColors, shareRefOf, shareSnapshot, sharedCount, sharedToParsed, shortLink, siteRoot, unpackShare,
+  packedLink, packShare, readShared, shareColors, shareCounts, shareRefOf, shareSnapshot, shareThemes, sharedCount, sharedToParsed, shortLink, siteRoot, unpackShare,
   type ShareRef, type SharedDeck,
 } from '../engine/share';
 import type { ParsedDeck } from '../engine/importExport';
@@ -31,23 +30,14 @@ import { PageBar } from './PageBar';
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
 const host = () => location.host.replace(/^www\./, '');
 
-/** Top themes by the deck's own cards (what the Halfway check-in shows). */
-export function shareThemes(deck: Deck): string[] {
-  try { return halfwayThemes(deck).filter((t) => t.count > 0).map((t) => t.label).slice(0, 4); } catch { return []; }
-}
-
-/** The small counts on the share image. */
-export function shareCounts(stats: DeckStats): [string, string][] {
-  const r = (k: string) => String(Math.round(stats.roles[k] ?? 0));
-  const head: [string, string] = stats.size < 100 ? ['Cards', `${stats.size}/100`] : ['Avg MV', stats.avgMv.toFixed(2)];
-  return [head, ['Ramp', r('ramp')], ['Card Draw', r('draw')], ['Removal', r('removal')]];
-}
-
 /* ---------- Share sheet (from a deck) ---------- */
 
 export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckStats; onClose: () => void }) {
   const updateDeck = useStore((s) => s.updateDeck);
-  const snap = useMemo(() => shareSnapshot(deck, shareThemes(deck)), [deck.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const snap = useMemo(() => shareSnapshot(deck, shareThemes(deck)), [deck, stats]); // stats too: card facts can land after the sheet opens
+  const counts = shareCounts(stats);
+  // Everything the picture says. When any of it changes, the picture is drawn again, so it never shows an older count than the screen behind it.
+  const says = JSON.stringify([snap.name, snap.bracket, snap.themes, counts]);
   const [link, setLink] = useState<string>();
   const [linkErr, setLinkErr] = useState(false);
   const [img, setImg] = useState<{ blob: Blob; url: string }>();
@@ -81,7 +71,7 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
   useEffect(() => {
     let live = true, url = '';
     (async () => {
-      const base = { deck: snap, colors: shareColors(deck.commanders.map(cached)), counts: shareCounts(stats), site: host() };
+      const base = { deck: snap, colors: shareColors(deck.commanders.map(cached)), counts, site: host() };
       let blob = await canvasBlob(await drawShareImage({ ...base, art: deck.commanders.map((n) => artOf(cached(n))) }));
       if (!blob) blob = await canvasBlob(await drawShareImage({ ...base, art: [] }));
       if (!live || !blob) return;
@@ -89,7 +79,7 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
       setImg({ blob, url });
     })();
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [deck.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [deck.id, says]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flash = (t: string) => { setNote(t); setTimeout(() => setNote(''), 2500); };
   const fileName = `${deck.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'deck'}-swipeforge.png`;

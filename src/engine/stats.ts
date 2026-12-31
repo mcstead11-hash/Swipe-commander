@@ -205,7 +205,8 @@ export function deckNoteRows(stats: DeckStats, baseline: Baseline, identity?: st
   return notes;
 }
 
-export const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+/** How a count reads on every screen and the share picture: 8.5 stays 8.5 (half counts are conditional cards), 9.0 is 9. */
+export const fmt = (n: number) => String(+n.toFixed(1));
 export const colorName = (c: string) => ({ W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' })[c] || c;
 
 /* ---------- Bracket guard ---------- */

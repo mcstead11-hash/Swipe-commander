@@ -5,7 +5,7 @@ import type { Combo } from '../sources/spellbook';
 import type { CommanderAverage } from '../sources/edhrec';
 import { cached, isBasic } from '../data/cards';
 import { deckThemes, analyze, type ThemeRow } from './analytics';
-import { roleFits, targets, suggestedLands, type DeckStats } from './stats';
+import { fmt, roleFits, targets, suggestedLands, type DeckStats } from './stats';
 import { relevantCombos } from './combos';
 import { gamePlan, type PlanLine } from './gamePlan';
 import { themeFeaturesOf } from './direction';
@@ -56,6 +56,9 @@ export function interactionLine(count: number, want: number): string {
   return '';
 }
 
+/** The themes a finished deck is said to be about: the reveal's chips and the share picture's (engine/share.ts). */
+export const topThemes = (deck: Deck): ThemeRow[] => deckThemes(deck).slice(0, R().themes);
+
 export interface StarCard { card: Card; why: string }
 export type Diff = 'more' | 'fewer' | 'par';
 export interface CompareRow { label: string; yours: string; typical: string; diff: Diff }
@@ -98,7 +101,6 @@ function spells(deck: Deck, lookup: (n: string) => Card | undefined): Card[] {
 
 const diffOf = (have: number, want: number, near: number): Diff => (have - want > near ? 'more' : want - have > near ? 'fewer' : 'par');
 const countNear = (want: number) => Math.max(R().compare.nearCount, want * R().compare.nearShare);
-const one = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** Average mana value of a curve (index = MV, last index = that or more). */
 export function curveAvg(curve: number[]): number {
@@ -141,7 +143,7 @@ export function buildReveal(input: RevealInput): Reveal {
   const { deck, stats, baseline, identity, avg } = input;
   const lookup = input.lookup ?? cached;
   const a = analyze(deck, baseline, identity, stats);
-  const themes = deckThemes(deck).slice(0, R().themes);
+  const themes = topThemes(deck);
   const cards = spells(deck, lookup);
   const t = targets(baseline, stats, identity);
 
@@ -158,7 +160,7 @@ export function buildReveal(input: RevealInput): Reveal {
   // Compare: lands, curve and creatures against EDHREC's average deck for this commander; roles against typical counts.
   const compare: CompareRow[] = [];
   const typLands = avg?.lands ?? suggestedLands(stats);
-  compare.push({ label: 'Lands', yours: one(stats.lands), typical: one(typLands), diff: diffOf(stats.lands, typLands, R().compare.nearLands) });
+  compare.push({ label: 'Lands', yours: fmt(stats.lands), typical: fmt(typLands), diff: diffOf(stats.lands, typLands, R().compare.nearLands) });
   const typMv = avg && curveAvg(avg.curve) ? curveAvg(avg.curve) : curveAvg(t.curve);
   if (typMv) compare.push({ label: 'Avg Mana Value', yours: stats.avgMv.toFixed(2), typical: typMv.toFixed(2), diff: diffOf(stats.avgMv, typMv, R().compare.nearMv) });
   if (avg?.types.creature !== undefined) {
@@ -169,7 +171,7 @@ export function buildReveal(input: RevealInput): Reveal {
     if (!roleFits(k, identity) || !t.roles[k]) continue;
     const label = tuning.roles.find((r) => r.key === k)?.label ?? k;
     const have = stats.roles[k] ?? 0;
-    compare.push({ label, yours: one(+have.toFixed(1)), typical: String(t.roles[k]), diff: diffOf(have, t.roles[k], countNear(t.roles[k])) });
+    compare.push({ label, yours: fmt(have), typical: String(t.roles[k]), diff: diffOf(have, t.roles[k], countNear(t.roles[k])) });
   }
 
   // EDHREC: how much of the deck is the usual list for this commander, and how much is yours.
