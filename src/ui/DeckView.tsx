@@ -15,7 +15,6 @@ import { GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
 import { PlaytestSheet } from './Playtest';
 import { TokenStrip } from './Tokens';
-import { useCopyDeck } from './CopyExport';
 import { BuyMissingItems } from './BuyMissing';
 import { LookingForSheet } from './LookingFor';
 import { companionRule, companionBlock } from '../engine/companion';
@@ -37,6 +36,7 @@ import { Icon } from './Icons';
 import { BracketPill } from './BracketWhy';
 import { BoardPicker, TagEditor } from './Tags';
 import { BulkBar } from './BulkBar';
+import { ExportSheet } from './ExportSheet';
 import { NotRealBox, OffColorBox } from './ChangeCommander';
 import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
@@ -182,7 +182,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
   const [swap, setSwap] = useState<string | null>(null);
   const [finding, setFinding] = useState<number>(); // Find Cards for a note
-  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share' | 'games'>(null);
+  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share' | 'games' | 'export'>(null);
   const [menu, setMenu] = useState<null | 'add' | 'more' | ToolMenu>(null);
   const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
   const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); savePrefs(next); };
@@ -198,7 +198,6 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
-  const { copy, copied, label: siteLabel } = useCopyDeck();
   // Select mode: null = off, else the picked entries (refKey). Picks survive a filter change, so you can gather from several.
   const [picks, setPicks] = useState<Set<string> | null>(null);
   const pick = (cards: DeckCard[], on: boolean) => setPicks((s) => { const n = new Set(s); for (const c of cards) if (on) n.add(refKey(c)); else n.delete(refKey(c)); return n; });
@@ -315,10 +314,10 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
         <FinishButton open={100 - stats.size} onClick={() => setSheet('finish')} />
       )}
 
-      {!picks && stats.size >= 100 && (
+      {!picks && (
         <div className="deck-acts">
           <button className="btn ghost" onClick={() => setSheet('playtest')}><Icon name="card" size={16} />Playtest</button>
-          <button className="btn ghost" onClick={() => setSheet('games')}><Icon name="dice" size={16} />How Did It Play?</button>
+          {canLogGames(deck, stats.size) && <button className="btn ghost" onClick={() => setSheet('games')}><Icon name="dice" size={16} />How Did It Play?</button>}
           <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={16} />Share</button>
         </div>
       )}
@@ -340,13 +339,9 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
           <MenuItem icon="spark" title="Finish My Deck" sub="Fill the open slots to 100" onClick={() => setSheet('finish')} />
         </Menu>}
         {picks ? <button className="tool-btn primary select-done" onClick={() => setPicks(null)}>Done</button> : <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
-          <MenuItem icon="check" title="Select Cards" sub="Tag, move or remove several" onClick={() => { setHover(null); setPicks(new Set()); }} />
+          <MenuItem icon="check" title="Edit Several Cards" sub="Tag, move or remove a batch" onClick={() => { setHover(null); setPicks(new Set()); }} />
           {canRefine(deck, stats) && <MenuItem icon="refine" title="Refine" sub="Swipe out cards it's outgrown" onClick={onRefine} />}
-          <MenuItem icon="share" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
-          <MenuItem icon="clipboard" title={`Copy for ${siteLabel}`} sub="Marks your commander for its import" onClick={() => copy()} />
-          <MenuItem icon="doc" title="Copy for Cockatrice / Text" sub="Plain list, no headings" onClick={() => copy('plain')} />
-          <MenuItem icon="card" title="Playtest" sub="Play turns with tokens and counters" onClick={() => setSheet('playtest')} />
-          {canLogGames(deck, stats.size) && <MenuItem icon="dice" title="How Did It Play?" sub="Swap the cards that let you down" onClick={() => setSheet('games')} />}
+          <MenuItem icon="clipboard" title="Export" sub="Take your list to another site" onClick={() => setSheet('export')} />
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>}
         <ViewStrip prefs={prefs} set={setPrefs} menu={menu} setMenu={setMenu} />
@@ -365,7 +360,6 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
         </div>
       )}
       {narrowed && <p className="deck-found small" role="status"><b>{foundCount} {foundCount === 1 ? 'card' : 'cards'}</b>{totalPrice(found, priceFor) > 0 && <> · {money(totalPrice(found, priceFor))}</>}<button className="link" onClick={clearFilters}>Clear Filters</button></p>}
-      {copied && <p className="deck-note small" role="status">✓ {copied === 'site' ? `Copied. Paste it into ${siteLabel}.` : 'Copied. Paste it into Cockatrice or anywhere else.'}</p>}
       {last?.kind === 'bulk' && !picks && <p className="small deck-note">{bulkLabel(last)} · <button className="link" onClick={undo}>Undo</button></p>}
       {last?.kind === 'finish' && <button className="link small deck-note" onClick={undo}>Undo Finish (remove the {(last as { added: number }).added} cards it added)</button>}
       {last?.kind === 'count' && !deck.cards.some((c) => c.name === last.name && c.board === last.before.board && c.qty > last.before.qty) && <button className="link small deck-note" onClick={undo}>Undo: put back {last.name}</button>}
@@ -420,6 +414,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
       {sheet === 'games' && <Lazy quiet><GamesSheet onClose={() => setSheet(null)} /></Lazy>}
       {finding && <Lazy quiet><GamesSheet find={finding} onClose={() => setFinding(undefined)} /></Lazy>}
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
+      {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
       {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>
   );
