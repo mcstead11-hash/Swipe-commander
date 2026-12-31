@@ -24,7 +24,7 @@ export function CommanderFan({ onPick }: { onPick: (name: string) => void }) {
       <div className="cfan-cards">
         {(cards ?? Array.from({ length: CARDS }, () => undefined)).map((c, i) => {
           const off = i - mid;
-          const style = { '--turn': `${off * 7}deg`, '--drop': `${off * off * 5}px`, zIndex: 10 - Math.round(Math.abs(off) * 2) } as React.CSSProperties;
+          const style = { '--off': off, '--turn': `${off * 7}deg`, '--drop': `${off * off * 5}px`, zIndex: 10 - Math.round(Math.abs(off) * 2) } as React.CSSProperties;
           return c
             ? <button key={c.name} className="cfan-card" style={style} onClick={() => onPick(c.name)} aria-label={`Start a deck with ${c.name}`} title={c.name}>
                 <Pic src={c.images[0]} alt="" draggable={false} fallback={<span className="pick-fallback">{c.name}</span>} />

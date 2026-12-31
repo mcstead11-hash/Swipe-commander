@@ -464,7 +464,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {note ? <LearnNoteLine /> : stats && <span className="muted small">{sizeLabel(deck, stats.size)}{tab !== 'lands' && <span className={deck.budgetDeck ? 'land-count' : undefined}>{` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}</span>}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small"><span key={stats.size} className="count-tick">{sizeLabel(deck, stats.size)}</span>{tab !== 'lands' && <span className={deck.budgetDeck ? 'land-count' : undefined}>{` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}</span>}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {!refining && (tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {finishPill && <FinishPill open={100 - stats.size} onClick={() => setFinishing(true)} />}

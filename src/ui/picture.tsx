@@ -57,9 +57,12 @@ export function usePicture(src: string | undefined, waitForSlow = true) {
 
 const withParam = (src: string, p: string) => src + (src.includes('?') ? '&' : '?') + p;
 
+/** A picture that isn't ready yet fades in once it is; one the browser already has just shows. Styles: Motion, in styles.css. */
+const waitForPicture = (el: HTMLImageElement | null) => { if (el && !el.complete) el.classList.add('pic-wait'); };
+
 /** A plain card <img> that turns into `fallback` (usually the card's name) when the picture is down. */
 export function Pic({ src, fallback, ...rest }: { src?: string; fallback: React.ReactNode } & Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onLoad' | 'onError'>) {
   const pic = usePicture(src, rest.loading !== 'lazy');
   if (pic.down) return <>{fallback}</>;
-  return <img key={pic.tries} {...rest} src={pic.url} onLoad={pic.onLoad} onError={pic.onError} />;
+  return <img key={pic.tries} {...rest} ref={waitForPicture} src={pic.url} onLoad={(e) => { e.currentTarget.classList.replace('pic-wait', 'pic-in'); pic.onLoad(); }} onError={pic.onError} />;
 }
