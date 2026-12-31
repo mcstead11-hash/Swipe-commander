@@ -1,5 +1,5 @@
 /**
- * Goldfish playtester (Deck tab > More > Playtest): a pure game state with zones, opening hand,
+ * Goldfish playtester (Deck tab > Playtest): a pure game state with zones, opening hand,
  * turns, tapping, life, commander tax, tokens and counters. The UI (ui/Playtest.tsx) only calls these functions.
  */
 
