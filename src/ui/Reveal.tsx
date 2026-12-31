@@ -1,4 +1,4 @@
-import { deckTag } from '../engine/bracketWhy';
+import { bracketAim, deckTag } from '../engine/bracketWhy';
 import { useBack } from './back';
 import { useEffect, useMemo, useState } from 'react';
 import type { Card, Deck } from '../data/types';
@@ -114,6 +114,7 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
               {identity.map((c) => <ManaSymbol key={c} s={c} />)}
               <span>{isPauper(deck) ? 'Pauper Commander' : `Bracket ${deckTag(deck)} · ${tuning.brackets[deckTag(deck)]?.label ?? ''}`}</span>
             </div>
+            {bracketAim(deck) && <p className="reveal-aim muted small">{bracketAim(deck)}</p>}
           </div>
         </header>
         <PublishNote deck={deck} onPublish={() => setSheet('share')} />

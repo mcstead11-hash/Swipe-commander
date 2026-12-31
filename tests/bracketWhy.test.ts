@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bracketWhy, taggedBracket, deckTag, migrateBracket } from '../src/engine/bracketWhy';
+import { bracketWhy, taggedBracket, bracketAim, deckTag, migrateBracket } from '../src/engine/bracketWhy';
 import type { Combo } from '../src/sources/spellbook';
 
 const none = { gameChangers: [] as string[], fastManaGameChangers: [] as string[], massLandDenial: [] as string[], extraTurns: [] as string[] };
@@ -94,5 +94,13 @@ describe('the one bracket shown everywhere', () => {
     expect(deckTag(d(99, 2))).toBe(2);
     expect(deckTag(d(40, 2))).toBe(3);
     expect(deckTag(d(99))).toBe(3);
+  });
+  it('says why when a finished deck lands off the picked bracket, and nothing otherwise', () => {
+    expect(bracketAim(d(99, 2))).toBe('You aimed for 3. Your cards play at 2.');
+    expect(bracketAim(d(99, 4))).toBe('You aimed for 3. Your cards play at 4.');
+    expect(bracketAim(d(99, 3))).toBe('');
+    expect(bracketAim(d(40, 2))).toBe('');
+    expect(bracketAim({ ...d(99, 2), bracket: 1 })).toBe('');
+    expect(bracketAim({ ...d(99, 2), format: 'pauper' })).toBe('');
   });
 });
