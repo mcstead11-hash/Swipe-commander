@@ -2434,18 +2434,18 @@ b.with-icon .icon { color: var(--accent); }
 
 /* Table */
 .deck-groups.layout-table { columns: auto; }
-.table-line { --cols: 16px minmax(0, 1fr) 80px 38px 56px; }
+.table-line { --cols: 16px minmax(0, 1fr) 80px 56px; }
 .layout-table .table-line { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 8px; }
 .layout-table .table-line > * { min-width: 0; }
 .table-line :is(.tc-cost, .tc-type, .tc-role, .tc-rarity, .tc-rank) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .layout-table .table-line .tc-cost { display: flex; align-items: center; justify-content: flex-end; }
-.table-line :is(.tc-mv, .tc-price, .tc-rank, .tc-cost) { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
-.deck-row :is(.tc-type, .tc-role, .tc-rarity, .tc-rank, .tc-mv, .tc-price) { font-size: 13px; }
+.table-line :is(.tc-price, .tc-rank, .tc-cost) { text-align: right; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.deck-row :is(.tc-type, .tc-role, .tc-rarity, .tc-rank, .tc-price) { font-size: 13px; }
 .deck-row :is(.tc-type, .tc-role, .tc-rank) { color: var(--muted); }
 .deck-row.table-line { position: relative; }
 .deck-row.table-line .qty { width: auto; margin: 0; }
 /* The move buttons sit over Popularity, so the price stays readable; with a mouse they wait for the pointer. */
-.deck-row.table-line .row-moves { position: absolute; right: 142px; width: auto; padding: 2px; border-radius: 999px; background: var(--panel-2); }
+.deck-row.table-line .row-moves { position: absolute; right: 88px; width: auto; padding: 2px; border-radius: 999px; background: var(--panel-2); }
 @media (hover: hover) { .deck-row.table-line:not(:hover) .row-moves { visibility: hidden; } }
 .selecting .layout-table .deck-row.table-line { grid-template-columns: 22px var(--cols); }
 .selecting .table-head { padding-left: 40px; }
@@ -2453,7 +2453,7 @@ b.with-icon .icon { color: var(--accent); }
 .table-head button { display: flex; align-items: center; gap: 3px; height: 34px; padding: 0; color: inherit; font: inherit; white-space: nowrap; }
 .table-head button.on { color: var(--accent); }
 .table-head .icon.up { transform: rotate(180deg); }
-/* Phones: name, one more column (the cost, or what it's sorted by), mana value and price */
+/* Phones: name, one more column (the cost, or what it's sorted by), and price */
 @media (max-width: 899px) {
   .layout-table .table-line > :is(.tc-cost, .tc-type, .tc-role, .tc-rarity, .tc-rank) { display: none; }
   .layout-table.phone-cost .table-line > .tc-cost { display: flex; }
@@ -2462,11 +2462,11 @@ b.with-icon .icon { color: var(--accent); }
   /* Maybe rows trade the middle column for their buttons */
   .deck-row.table-line .row-moves { position: static; grid-area: 1 / 3; justify-self: end; padding: 0; background: none; visibility: visible !important; }
   .layout-table .deck-list:not(.maybe) .row-moves { display: none; }
-  .layout-table .maybe .table-line > :is(.tc-cost, .tc-type, .tc-rarity, .tc-rank) { visibility: hidden; grid-area: 1 / 3; }
-  .layout-table .maybe .table-line > .tc-mv { grid-area: 1 / 4; } .layout-table .maybe .table-line > .tc-price { grid-area: 1 / 5; }
+  .deck-page:not(.selecting) .layout-table .maybe .table-line > :is(.tc-cost, .tc-type, .tc-rarity, .tc-rank) { visibility: hidden; grid-area: 1 / 3; }
+  .deck-page:not(.selecting) .layout-table .maybe .table-line > .tc-price { grid-area: 1 / 4; }
 }
 @media (min-width: 900px) {
-  .table-line { --cols: 18px minmax(0, 2.2fr) 110px minmax(0, 1.7fr) minmax(0, 1fr) 82px 84px 40px 70px; }
+  .table-line { --cols: 18px minmax(0, 2.2fr) 110px minmax(0, 1.7fr) minmax(0, 1fr) 82px 84px 70px; }
   .layout-table .table-line { gap: 14px; }
   .table-head { top: 58px; }
 }
