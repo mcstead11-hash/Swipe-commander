@@ -14,5 +14,5 @@ export const ABOUT = {
     'Budgets, collection mode and Pauper Commander.',
     'No account needed, works on phones. Install it to your home screen.',
   ],
-  credits: 'Card data and images: Scryfall. Play data: EDHREC. Combos: Commander Spellbook. Thanks to all three.',
+  credits: 'Card data and images: Scryfall. Play data: EDHREC. Combos: Commander Spellbook. Thanks to all three. Spice pepper (recolored) and flame: Google\'s Noto Emoji, Apache License 2.0 (getswipeforge.com/licenses.txt).',
 };

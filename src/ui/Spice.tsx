@@ -8,10 +8,9 @@ import { adminOn } from '../engine/steerLog';
 import { useStats } from './hooks';
 import { BudgetTracker } from './Budget';
 import { SteerLogSheet } from './SteerLog';
+import { Pepper } from './Pepper';
 
 const LEVELS = [1, 2, 3, 4, 5];
-/** Flaming (5) gets a flame; the rest are chilies. */
-const icon = (n: number) => (n === 5 ? '🔥' : '🌶');
 
 /** Five tappable chilies (1-5), the level's name and a plain line on what it does to picks. */
 export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: number) => void }) {
@@ -25,9 +24,9 @@ export function SpiceSteps({ level, onChange }: { level: number; onChange: (n: n
             role="radio"
             aria-checked={n === level}
             aria-label={`${tuning.spice.levels[n].label} (${n} of 5)`}
-            className={'spice-step heat-' + n + (n <= level ? ' lit' : '') + (n === level ? ' cur' : '')}
+            className={'spice-step' + (n <= level ? ' lit' : '') + (n === level ? ' cur' : '')}
             onClick={() => onChange(n)}
-          ><span className={'spice-ico' + (n <= level ? ' heat-' + n : '')}>{icon(n)}</span></button>
+          ><Pepper level={n} /></button>
         ))}
       </div>
       <div className="spice-name">{info.label}</div>
@@ -70,7 +69,7 @@ export function SpiceControl() {
     <>
       <button className={'link spice-icon' + (open ? ' on' : '')} onClick={(e) => toggle(e.currentTarget)} aria-expanded={open}
         aria-label={`Spice: ${tuning.spice.levels[level].label}. Tap to change.`} title={`Spice: ${tuning.spice.levels[level].label}`}>
-        <span aria-hidden className={'spice-ico heat-' + level}>{icon(level)}</span>
+        <Pepper level={level} />
       </button>
       {at && createPortal(
         <>

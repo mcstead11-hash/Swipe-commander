@@ -85,7 +85,7 @@
 - The intro is the only place that explains swiping; Home shows real cards instead (`src/ui/CommanderFan.tsx`).
 - Goal ideas show placeholders until their order is final, then never move on their own (`ideasReady` in Direction.tsx).
 - Show a deck's bracket with `useTaggedBracket` (open deck) or `deckTag` (`src/engine/bracketWhy.ts`), never `deck.bracket`, which is only the target.
-- Icons are drawn (`src/ui/Icons.tsx`), never emoji; the spice peppers are the exception. Blue (`--maybe`) means Maybe; "Heavy" is gold (`--heavy`).
+- Icons are drawn (`src/ui/Icons.tsx`), never emoji. The spice peppers and flame are full-color drawings from Noto Emoji (`src/ui/Pepper.tsx`, license in `public/licenses.txt`): color the fruit only, never tint the whole picture, or the stem changes too. Blue (`--maybe`) means Maybe; "Heavy" is gold (`--heavy`).
 - Direction rounds on phones are a 2x2 grid (`.trio`): three cards, your own card in the fourth place. Everything must fit without scrolling, down to 390x675.
 - Free Swipe opens on the search box and ideas, or on the Advanced form if that was used last (`settings.freeForm`).
 - `<Sheet side>` opens beside the card on wide windows; use it for card details on swipe screens.
