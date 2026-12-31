@@ -2,28 +2,25 @@ import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
 import { momentum } from '../src/engine/steer';
-import { pickMode, chipPickCounts, themeOptions } from '../src/engine/direction';
+import { justTheCard, chipPickCounts, themeOptions } from '../src/engine/direction';
 import { addCardOtags } from '../src/engine/roles';
 import { card } from './fixtures';
 
-describe('Deck Vision Just Add', () => {
-  it('pickMode reads Steer / Steer + Add / Just Add', () => {
-    expect(pickMode('A', new Set(), new Set())).toBe('steer');
-    expect(pickMode('A', new Set(['A']), new Set())).toBe('both');
-    expect(pickMode('A', new Set(['A']), new Set(['A']))).toBe('add');
-  });
+describe('Deck Vision picks', () => {
+  const lands = card('Landfall Guy', { oracle: 'Landfall — Whenever a land you control enters, draw a card.' });
+  const blade = card('Blade', { typeLine: 'Legendary Artifact — Equipment', oracle: 'Equipped creature gets +1/+1 for each land you control. Equip legendary creature {3}. Equip {7}' });
 
-  it('a Just Add pick adds no theme chips', () => {
-    const lands = card('Landfall Guy', { oracle: 'Landfall — Whenever a land you control enters, draw a card.' });
-    const blade = card('Blade', { typeLine: 'Legendary Artifact — Equipment', oracle: 'Equipped creature gets +1/+1 for each land you control. Equip legendary creature {3}. Equip {7}' });
+  it('a pick is just the card only when you turned its themes off by hand', () => {
     seedCards([lands, blade]);
-    const all = themeOptions([], [lands, blade], []);
-    const steerOnly = themeOptions([], [lands], []);
-    const eq = all.find((o) => /equip/i.test(o.label));
+    const opts = themeOptions([], [lands, blade], []);
+    const eq = opts.find((o) => /equip/i.test(o.label))!;
     expect(eq).toBeTruthy();
-    expect(steerOnly.some((o) => o.key === eq!.key)).toBe(false);
-    const counts = chipPickCounts(steerOnly, [lands]);
-    for (const o of steerOnly) expect(counts.get(o.key)).toBeLessThanOrEqual(1);
+    const no = () => false, only = (o: { key: string }) => o.key === eq.key;
+    expect(justTheCard(blade, opts, no, only)).toBe(true);
+    expect(justTheCard(blade, opts, no, no)).toBe(false); // its chips started off: it still steers
+    expect(justTheCard(blade, [eq], () => true, no)).toBe(false);
+    expect(justTheCard(lands, opts, no, only)).toBe(false); // someone else's theme
+    expect(chipPickCounts(opts, [lands, blade]).get(eq.key)).toBe(1);
   });
 
   it('a quiet add goes in the deck without learning or steering', () => {

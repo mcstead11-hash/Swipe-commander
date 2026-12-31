@@ -5,7 +5,7 @@ import { tuning } from '../config/tuning';
 import { useStore, useDeck } from '../state/store';
 import { cached, getCard, getCards, autocomplete, norm } from '../data/cards';
 import type { Card } from '../data/types';
-import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, startVision, visionThemeGroups, setThemeOn, visionAdds, pickMode, chipPickCounts, type PickMode, type DirectionRound, type ThemeOption } from '../engine/direction';
+import { challengeSkipsGoal, isFirstDeck, nextRound, visionFeatures, cardThemes, rejectedFeatures, themeOptions, defaultThemesOn, startVision, visionThemeGroups, setThemeOn, chipPickCounts, justTheCard, type DirectionRound, type ThemeOption } from '../engine/direction';
 import { logStep } from '../engine/events';
 import { ruleHides } from '../engine/rules';
 import { loadAllOtags, loadLearnedOtags } from '../engine/goalGuess';
@@ -55,9 +55,6 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const goalFeats = useMemo(() => goalSeen.goalFeatures.filter((f) => !goalOff.has(chipKey(f))), [goalSeen, goalOff]);
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
-  const [addPicks, setAddPicks] = useState<Set<string>>(new Set());
-  const [addOff, setAddOff] = useState<Set<string>>(new Set());
-  const [deckOnly, setDeckOnly] = useState<Set<string>>(new Set()); // Just Add: in the deck, themes don't count
   const [perfect, setPerfect] = useState<Set<string>>(new Set());
   const [themeToggle, setThemeToggle] = useState<Map<string, boolean>>(new Map());
   const D = tuning.direction;
@@ -97,7 +94,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       // A rule you added since then can rule out a card of the open round: deal that round again.
       const open = all(d.options), stale = open.some((c) => ruleHides(c, forDeck));
       setOptions(stale ? [] : open); setOptRound(open.length && !stale ? d.log.length : -1);
-      setShown(new Set(d.shown)); setPerfect(new Set(d.perfect)); setAddPicks(new Set(d.addPicks)); setAddOff(new Set(d.addOff ?? [])); setDeckOnly(new Set(d.deckOnly ?? [])); setDone(d.done);
+      setShown(new Set(d.shown)); setPerfect(new Set(d.perfect)); setDone(d.done);
       setRestored(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,10 +103,10 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     if (!restored || !deck) return;
     updateDeck({ directionDraft: {
       goal, goalOff: goalOff.size ? [...goalOff] : undefined, goalDone, log: log.map((r) => ({ shown: r.shown.map((c) => c.name), picks: r.picks.map((c) => c.name) })),
-      options: options.map((o) => o.name), shown: [...shown], perfect: [...perfect], addPicks: [...addPicks], addOff: [...addOff], deckOnly: [...deckOnly], done,
+      options: options.map((o) => o.name), shown: [...shown], perfect: [...perfect], done,
     } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored, goal, goalOff, goalDone, log, options, perfect, addPicks, addOff, deckOnly, done]);
+  }, [restored, goal, goalOff, goalDone, log, options, perfect, done]);
 
   // The next round, worked out ahead from this round's current picks so its pictures load while you choose.
   // Used only when nothing it depends on changed by the time you tap Next.
@@ -135,17 +132,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   }, [q]);
 
   const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
-  const adds = visionAdds(picks.map((p) => p.name), perfect, addPicks, addOff);
-  // Just Add picks go in the deck but never shape the vision: their themes, stars and tribes are left out.
-  const steerPicks = useMemo(() => picks.filter((p) => !deckOnly.has(p.name)), [picks, deckOnly]);
-  const themeOpts = useMemo(() => themeOptions(goalFeats, steerPicks, commanders, perfect), [goalFeats, steerPicks, commanders, perfect]);
-  const chipCounts = useMemo(() => chipPickCounts(themeOpts, steerPicks), [themeOpts, steerPicks]);
-  const setMode = (name: string, m: PickMode) => {
-    const s = new Set(addPicks), o = new Set(addOff), d = new Set(deckOnly), p = new Set(perfect);
-    if (m === 'add') { d.add(name); p.delete(name); s.delete(name); o.delete(name); }
-    else { d.delete(name); if (m === 'both') { s.add(name); o.delete(name); } else { s.delete(name); o.add(name); } }
-    setAddPicks(s); setAddOff(o); setDeckOnly(d); setPerfect(p);
-  };
+  const themeOpts = useMemo(() => themeOptions(goalFeats, picks, commanders, perfect), [goalFeats, picks, commanders, perfect]);
+  const chipCounts = useMemo(() => chipPickCounts(themeOpts, picks), [themeOpts, picks]);
   const themesOn = useMemo(() => defaultThemesOn(themeOpts), [themeOpts]);
   const isOn = (o: ThemeOption) => themeToggle.get(o.key) ?? themesOn.has(o.key);
   // A Challenge deck's theme leads the chips (its own chip when no archetype matches), so it shows as picked.
@@ -235,11 +223,14 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     setLog((l) => l.slice(0, -1));
   };
   const finish = async () => {
-    const vision = startVision(goalSeen, themeOpts, isOn, steerPicks, { perfect: [...perfect], goalOff: goalSeen.goalFeatures.filter((f) => goalOff.has(chipKey(f))), asked: (o) => themeToggle.get(o.key) === true });
+    const vision = startVision(goalSeen, themeOpts, isOn, picks, { perfect: [...perfect], goalOff: goalSeen.goalFeatures.filter((f) => goalOff.has(chipKey(f))), asked: (o) => themeToggle.get(o.key) === true });
     updateDeck({ directionDraft: undefined, vision: { ...vision,
       passed: [...shown].filter((n) => !picks.some((p) => p.name === n)), passedAt: deck?.swipeCount ?? 0 } });
-    for (const p of steerPicks) if (adds.has(p.name)) await addCard(p.name, 'search');
-    for (const p of picks) if (deckOnly.has(p.name)) await addCard(p.name, 'search', 'main', { quiet: true });
+    // Every pick goes in the deck and steers, ★ ones harder. Turning a pick's themes off by hand keeps just the card.
+    for (const p of picks) {
+      const quiet = !perfect.has(p.name) && justTheCard(p, themeOpts, isOn, (o) => themeToggle.get(o.key) === false);
+      await addCard(p.name, 'search', 'main', { quiet });
+    }
     onDone();
   };
 
@@ -336,32 +327,20 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
               onToggle={(k, on) => setThemeToggle(new Map(themeToggle).set(k, on))} />
           </>
         )}
-        {picks.length > 0 && <><h5>Your Picks</h5><p className="muted small theme-hint">★ for extra weight. Just Add skips its themes.</p></>}
+        {picks.length > 0 && <><h5>Your Picks</h5><p className="muted small theme-hint">All of these go in your deck. ★ steers harder.</p></>}
         <div className="vision-list">
           {picks.map((c) => {
-            const mode = pickMode(c.name, adds, deckOnly);
+            const star = perfect.has(c.name);
+            const setStar = (on: boolean) => setPerfect((p) => { const n = new Set(p); if (on) n.add(c.name); else n.delete(c.name); return n; });
             return (
-              <div key={c.name} className={'vision-row' + (mode === 'add' ? ' just-add' : '')}>
-                <div className="pick-wrap vision-row-thumb">
-                  <CardImage card={c} zoom />
-                  {mode !== 'add' && <button className={'star-btn' + (perfect.has(c.name) ? ' on' : '')} aria-label="Perfect fit" onClick={() => {
-                    const n = new Set(perfect);
-                    if (n.has(c.name)) n.delete(c.name);
-                    else {
-                      n.add(c.name);
-                      // Starring again puts it back in the deck even if it was unticked earlier.
-                      if (addOff.has(c.name)) { const o = new Set(addOff); o.delete(c.name); setAddOff(o); }
-                    }
-                    setPerfect(n);
-                  }}>★</button>}
-                </div>
+              <div key={c.name} className="vision-row">
+                <div className="vision-row-thumb"><CardImage card={c} zoom /></div>
                 <div className="vision-row-body">
                   <b>{c.name}</b>
                   <CardTags card={c} pool={poolCards} />
-                  <div className="seg" role="radiogroup" aria-label={`What ${c.name} does`}>
-                    {(['steer', 'both', 'add'] as const).map((m) => (
-                      <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(c.name, m)}>{PICK_MODE_LABEL[m]}</button>
-                    ))}
+                  <div className="seg" role="radiogroup" aria-label={`How much ${c.name} steers`}>
+                    <button role="radio" aria-checked={!star} className={star ? '' : 'on'} onClick={() => setStar(false)}>Add</button>
+                    <button role="radio" aria-checked={star} className={star ? 'on' : ''} onClick={() => setStar(true)}>★ Perfect Fit</button>
                   </div>
                 </div>
               </div>
@@ -431,9 +410,6 @@ function GhostChips({ n }: { n: number }) {
 }
 
 /** What a signpost card stands for, shown under it: its themes, or failing that the job it does (so no card goes unlabeled). */
-/** The three things a Deck Vision pick can do (summary screen). */
-export const PICK_MODE_LABEL: Record<PickMode, string> = { steer: 'Steer', both: 'Steer + Add', add: 'Just Add' };
-
 function CardTags({ card, pool }: { card: Card; pool?: Card[] }) {
   let t = cardThemes(card, pool).map(chipLabel);
   if (!t.length) {
