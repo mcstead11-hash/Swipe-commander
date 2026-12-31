@@ -12,7 +12,7 @@ export const ABOUT = {
     'Commander Brackets 1 to 5 with Game Changer and combo flags.',
     'Upgrade or finish a Moxfield or Archidekt deck.',
     'Budgets, collection mode and Pauper Commander.',
-    'Free, no ads, works on phones. Install it to your home screen.',
+    'No account needed, works on phones. Install it to your home screen.',
   ],
   credits: 'Card data and images: Scryfall. Play data: EDHREC. Combos: Commander Spellbook. Thanks to all three.',
 };

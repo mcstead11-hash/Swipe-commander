@@ -83,7 +83,7 @@ export const HELP: HelpSection[] = [
   {
     title: 'Account and Data',
     items: [
-      { q: 'Is SwipeForge free?', a: 'Yes. Building, stats, import, export and sync are free and will stay free.' },
+      { q: 'Is SwipeForge free?', a: 'Yes. Building, stats, import, export and sync are free to use.' },
       { q: 'Do I need an account?', a: 'No. Your decks save automatically. A free account (Google, Discord or email) keeps them in step across devices.' },
       { q: 'Will I lose my decks if I clear my browser?', a: 'Not if you\'re signed in. Sign in again and they come back.' },
       { q: 'How do I delete my data?', a: 'Signed in: Profile > Advanced > Delete Account. As a guest, send a note through Feedback.' },
