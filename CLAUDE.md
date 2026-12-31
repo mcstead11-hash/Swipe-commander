@@ -128,5 +128,6 @@
 - Skips in a branch teach the main feed nothing (`branchNo` in `lean.ts`; anything new that learns from skips checks it). After adding from one, the feed leans that way and fades (`tuning.branch.leanSwipes`).
 
 ## Motion (2026-12-31)
-- Matt wants low-key animation for ambience. It lives in one block, "Motion" at the end of `src/ui/styles.css`, inside `prefers-reduced-motion: no-preference`. New ones go there: transform and opacity only, play once (loops keep phones busy; the embers are the one ambient loop), 0.6s or less for anything you read, and nothing that delays a tap or touches the swipe card.
+- Matt wants low-key animation for ambience. It lives in one block, "Motion" at the end of `src/ui/styles.css`, inside `prefers-reduced-motion: no-preference`. New ones go there: transform and opacity only, never endless (loops keep phones busy; the embers are the one ambient loop), under a second for anything you read, and nothing that delays a tap or touches the swipe card.
+- It has to be noticeable on a phone: Matt couldn't see the first, subtler version. Anything that can start below the fold gets `ref={onScreen}` (`src/ui/motion.ts`), so it plays when scrolled to.
 - `<Pic>` fades a picture in only when it wasn't loaded yet, so cards that move around a screen don't blink.
