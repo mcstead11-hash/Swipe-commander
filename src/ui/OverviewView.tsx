@@ -17,7 +17,8 @@ import { lazyNamed, Lazy } from './lazy';
 import { Icon } from './Icons';
 import { DeckHero } from './DeckHero';
 import { RoleRow } from './RoleRows';
-import { CardDetails, CommanderSheet, Sheet } from './Sheets';
+import { CommanderSheet } from './Sheets';
+import { DeckCardSheet } from './DeckCardSheet';
 import { ForThisDeck } from './Returns';
 import { canRefine } from '../engine/cut';
 import { relevantCombos } from '../engine/combos';
@@ -140,7 +141,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
       {sheet === 'history' && <Lazy quiet><HistorySheet deck={deck} onClose={close} /></Lazy>}
       {sheet === 'export' && <ExportSheet onClose={close} />}
       {sheet === 'commander' && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={close} />}
-      {card && <Sheet onClose={() => setCard(undefined)}><CardDetails card={card} /></Sheet>}
+      <DeckCardSheet card={card} onClose={() => setCard(undefined)} />
       {comboAt !== undefined && (
         <ComboSheet combos={inDeck.slice(comboAt, comboAt + 1)} onClose={() => setComboAt(undefined)}
           have={new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)])} />
