@@ -22,7 +22,7 @@ import { ForThisDeck } from './Returns';
 import { relevantCombos } from '../engine/combos';
 import { BracketWhyBody } from './BracketWhy';
 import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
-import { OffColorBox } from './ChangeCommander';
+import { NotRealBox, OffColorBox } from './ChangeCommander';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
@@ -58,6 +58,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
       <DeckHero deck={deck} stats={stats} onOpen={() => setSheet('commander')}>
         <button className="ov-settings" onClick={onSettings}><Icon name="view" size={16} /> Deck Settings</button>
       </DeckHero>
+      <NotRealBox deck={deck} />
       <OffColorBox deck={deck} />
       {deck.mode === 'build' && stats.size >= tuning.finish.promptFrom && stats.size < 100 && (
         <FinishButton open={100 - stats.size} onClick={() => setSheet('finish')} />

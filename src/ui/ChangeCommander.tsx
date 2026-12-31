@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { Card, Deck } from '../data/types';
 import { cached, isBasic, partnerKind } from '../data/cards';
 import { useStore } from '../state/store';
-import { companionFits, offColor } from '../engine/commander';
+import { companionFits, notReal, offColor } from '../engine/commander';
 import { commanderQueryFor, isPauper, isPauperCommander } from '../engine/pauper';
 import { cardCount, leads, pairs } from '../engine/lists';
 import { CardPicker, PartnerPicker, pauperShape, regularCommander } from './Setup';
@@ -80,6 +80,20 @@ function ChangeCommanderSheet({ deck, onClose, onChanged }: { deck: Deck; onClos
       {err && <div className="error">{err}</div>}
       {first && <button className="btn wide" disabled={same || busy} onClick={() => void save()}>Change Commander</button>}
     </Sheet>
+  );
+}
+
+/** Overview and Deck tab: entries that aren't real deck cards. They don't count toward the 100, so all there is to do is take them out. */
+export function NotRealBox({ deck }: { deck: Deck }) {
+  useStore((s) => s.poolVersion); // cards may still be loading
+  const bulk = useStore((s) => s.bulkEdit);
+  const bad = notReal(deck);
+  if (!bad.length) return null;
+  return (
+    <div className="flag-box off-box">
+      <div>{bad.length === 1 ? `${bad[0].name} isn't a card you can put in a deck.` : `These aren't cards you can put in a deck: ${someNames(bad.map((c) => c.name))}`}</div>
+      <div className="row wrap"><button className="btn small" onClick={() => bulk(bad, { what: 'remove' })}>Remove</button></div>
+    </div>
   );
 }
 

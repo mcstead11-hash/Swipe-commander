@@ -200,14 +200,25 @@ export function trimCard(c: any): Card {
 
 /**
  * Scryfall objects that aren't cards you can put in a deck: sticker sheets, Attractions, tokens,
- * emblems, art series, oversized and Un (acorn) printings, planes, schemes, dungeons...
+ * emblems, art series, oversized and Un (acorn) printings, planes, schemes, dungeons, and the combined
+ * back of a meld pair (Mishra, Lost to Phyrexia), which Scryfall lists as a legal card of its own.
  * They never enter the app's card pool (getCards, search, randomCard, autocomplete drop them).
  */
 const JUNK_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'planar', 'scheme', 'augment', 'host']);
 const JUNK_TYPES = /\b(Stickers?|Attraction|Contraption|Token|Emblem|Dungeon|Plane|Phenomenon|Scheme|Vanguard|Conspiracy)\b|^Card\b/;
 
+/**
+ * What two meld cards turn into. Scryfall gives it the same layout as its two halves, which are real cards, but it has
+ * no mana cost and isn't a land. Cards cached before layouts were stored: only a meld result has a mana value without a cost.
+ */
+function isMeldResult(c: { layout?: string; typeLine?: string; type_line?: string; manaCost?: string; mana_cost?: string; mv?: number }): boolean {
+  if ((c.manaCost ?? c.mana_cost) || /\bLand\b/.test(c.typeLine ?? c.type_line ?? '')) return false;
+  return c.layout ? c.layout === 'meld' : c.manaCost === '' && (c.mv ?? 0) > 0;
+}
+
 /** Not a real deck card (works on raw Scryfall JSON and on trimmed cards, including old cached ones). */
-export function isJunk(c: { layout?: string; typeLine?: string; type_line?: string; set_type?: string; security_stamp?: string; oversized?: boolean; border_color?: string }): boolean {
+export function isJunk(c: { layout?: string; typeLine?: string; type_line?: string; set_type?: string; security_stamp?: string; oversized?: boolean; border_color?: string; manaCost?: string; mana_cost?: string; mv?: number }): boolean {
+  if (isMeldResult(c)) return true;
   if (c.layout && JUNK_LAYOUTS.has(c.layout)) return true;
   if (JUNK_TYPES.test(c.typeLine ?? c.type_line ?? '')) return true;
   if (c.set_type === 'token' || c.set_type === 'minigame') return true;
@@ -222,6 +233,8 @@ export function isPlayable(c: Card): boolean {
 
 /** Names seen to be junk, so autocomplete can drop them too. */
 const junkNames = new Set<string>();
+/** Looked up and found not to be a deck card, for flagging one that's already in a deck. */
+export const knownJunk = (name: string) => junkNames.has(norm(name)) && !mem.has(norm(name));
 /** Trim raw Scryfall cards, dropping the ones that aren't real deck cards. */
 function trimReal(raw: any[]): Card[] {
   const out: Card[] = [];
@@ -547,9 +560,12 @@ export async function autocomplete(q: string): Promise<string[]> {
     const more = (await search(nameQuery(q), 1, 'edhrec')).map((c) => c.name);
     names = [...new Set([...names, ...more])];
   }
+  // Scryfall suggests every name it knows, so the cards are looked up (most are cached) to tell which are real.
+  names = names.slice(0, 20);
+  if (names.length) await getCards(names, { urgent: true });
   const f = fold(q);
   names = names.filter((n) => !junkNames.has(norm(n)) && !(mem.get(norm(n)) && isJunk(mem.get(norm(n))!)));
-  return names.sort((a, b) => Number(!fold(a).startsWith(f)) - Number(!fold(b).startsWith(f))).slice(0, 20);
+  return names.sort((a, b) => Number(!fold(a).startsWith(f)) - Number(!fold(b).startsWith(f)));
 }
 
 /** The one card Scryfall thinks a misspelled name means ("smoldering tithe"), if it's sure. */

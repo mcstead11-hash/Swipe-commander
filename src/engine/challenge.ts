@@ -20,6 +20,7 @@ export interface ChallengeFilters {
 export function commanderQuery(f: ChallengeFilters): string {
   // Backgrounds can roll too: the partner wheel then finds a creature that chooses one.
   const parts = f.pauper ? [commanderQueryFor(true)] : ['is:commander', 'legal:commander'];
+  parts.push('-is:meldresult'); // a meld pair's combined back would come up as an empty roll
   if (f.colors.length) parts.push(`id${f.exactColors ? '=' : '<='}${f.colors.join('').toLowerCase()}`);
   if (f.maxPrice) parts.push(`${currency()}<=${f.maxPrice}`);
   return parts.join(' ');

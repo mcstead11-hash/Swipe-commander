@@ -1,6 +1,6 @@
 import { deckFits } from './rulebreaker';
 import type { Card, Color, Deck, DeckCard } from '../data/types';
-import { cached, fitsIdentity } from '../data/cards';
+import { cached, fitsIdentity, knownJunk } from '../data/cards';
 import { commanderName, nicknameOf } from './deckName';
 import { goalVision } from './goal';
 import { formatBlock } from './pauper';
@@ -24,6 +24,10 @@ export function offColor(deck: Pick<Deck, 'cards' | 'commanders' | 'ruleColor'>,
     return !!c && !deckFits(c, asked, identity);
   });
 }
+
+/** Entries on any board that aren't cards you can put in a deck (a meld pair's combined back, a sticker sheet), from an import or before they were filtered. */
+export const notReal = (deck: Pick<Deck, 'cards' | 'commanders'>): DeckCard[] =>
+  deck.cards.filter((dc) => !deck.commanders.includes(dc.name) && knownJunk(dc.name));
 
 /** Does the deck's companion fit under these commanders? */
 export function companionFits(deck: Pick<Deck, 'companion'>, commanders: Card[]): boolean {
