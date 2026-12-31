@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
 import { cutOrder, overBy, refineOrder } from '../engine/cut';
+import { cached, isBasic } from '../data/cards';
 import { isStarPick } from '../engine/swipe';
 import { peerIndex } from '../engine/quality';
 import { scoreCard } from '../engine/score';
@@ -18,13 +19,21 @@ import { Loader } from './Loader';
 export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => void; onDone?: () => void; onRefill?: () => void }) {
   const refine = !!onRefill;
   const { deck, stats } = useStats();
-  const { pool, poolCards, baseline, settings, identity, cutCard, keepCard, undo, updateDeck, loading, loadProgress } = useStore();
+  const { pool, poolCards, baseline, settings, identity, cutCard, keepCard, undo, updateDeck, updateSettings, loading, loadProgress } = useStore();
   const [details, setDetails] = useState(false);
   const peers = useMemo(() => peerIndex(poolCards, pool), [poolCards, pool]);
-  const order = useMemo(() => (deck && stats ? (refine ? refineOrder : cutOrder)(deck, stats, baseline, pool, peers, identity) : []), [deck, stats, baseline, pool, peers, identity, refine]);
+  const all = useMemo(() => (deck && stats ? (refine ? refineOrder : cutOrder)(deck, stats, baseline, pool, peers, identity) : []), [deck, stats, baseline, pool, peers, identity, refine]);
   // The card on screen stays until you decide on it, even when prices or tags arriving in the background reorder the
   // rest. Until the deck's play data is in, there's no fair order yet: wait for it rather than suggest a guess.
   const pin = useRef<string>();
+  // Refine's Lands switch: off leaves lands out, except one Undo just brought back. Flipping it never moves you off a spell.
+  const noLands = refine && !!settings.refineNoLands;
+  const order = noLands ? all.filter((p) => !p.card.isLand || p.card.name === pin.current) : all;
+  const hasLands = refine && (all.some((p) => p.card.isLand) || !!deck?.cards.some((c) => c.board === 'main' && !isBasic(c.name) && cached(c.name)?.isLand));
+  const setLands = (on: boolean) => {
+    if (!on && cur?.card.isLand) pin.current = undefined;
+    updateSettings({ refineNoLands: !on });
+  };
   const pinned = pin.current ? order.find((p) => p.card.name === pin.current) : undefined;
   const cur = pinned ?? (loading ? undefined : order[0]);
   if (cur) pin.current = cur.card.name;
@@ -63,7 +72,13 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
   return (
     <div className="swipe-view cut-view">
       <div className="swipe-top">
-        {refine ? <span className="cut-count"><b>{order.length}</b> left to check</span> : free ? <span className="cut-count"><b>{cutSoFar}</b> cut</span> : <span className="cut-count"><b>{over}</b> to cut</span>}
+        {refine ? <span className="cut-count"><b>{order.length}</b> left{hasLands ? '' : ' to check'}</span> : free ? <span className="cut-count"><b>{cutSoFar}</b> cut</span> : <span className="cut-count"><b>{over}</b> to cut</span>}
+        {hasLands && (
+          <label className="toggle refine-lands" title="Include lands">
+            <input type="checkbox" checked={!noLands} onChange={(e) => setLands(e.target.checked)} />
+            <span>Lands</span>
+          </label>
+        )}
         {onOpenDeck && (
           <button className="deck-jump" onClick={onOpenDeck} title="Open your deck list">
             <span>Deck</span><b>{stats.size}/100</b><span className="muted">›</span>
@@ -85,7 +100,7 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
         onUndo={back}
         overlay={loading ? <Loader progress={loadProgress} what="cut feed" onRetry={() => void useStore.getState().openDeck()} /> :
           <div className="empty-note">
-            {refine || free ? 'That\'s the whole deck.' : `You kept everything that was left. Still ${over} over.`}
+            {noLands && hasLands ? 'That\'s everything but the lands.' : refine || free ? 'That\'s the whole deck.' : `You kept everything that was left. Still ${over} over.`}
             <button className="btn ghost" onClick={refine ? startOver : () => updateDeck({ cutKept: undefined })}>Go Through Again</button>
             {onOpenDeck && !free && <button className="link" onClick={onOpenDeck}>{refine ? 'See Your Deck' : 'Cut From the Deck List'}</button>}
           </div>

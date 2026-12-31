@@ -1922,6 +1922,7 @@ body:has(.new-sheet) .feedback-fab { display: none; }
 .cut-start-opt b { font-size: 16px; }
 .cut-start-opt:active { transform: scale(.99); }
 .cut-start .link { align-self: flex-start; }
+.refine-lands { margin: 0 0 0 auto; min-height: 44px; gap: 8px; font-size: 14px; color: var(--muted); }
 .btn.wide.cut-done { flex: none; width: calc(100% - 28px); max-width: 432px; margin: 2px auto 8px; }
 
 /* Choosing a printing (PrintPicker) */
