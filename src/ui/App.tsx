@@ -15,7 +15,7 @@ import { FinishPill, showsFinishPill } from './FinishButton';
 import { LearnNoteLine, LearnNoteWhy, useNote } from './LearnNote';
 import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
-import { BranchSheet, BranchView, useBranch } from './Branch';
+import { BranchNote, BranchView, startBranch, useBranch } from './Branch';
 import { DeckView } from './DeckView';
 import { OverviewView, type StatsStart } from './OverviewView';
 import { DeckSettings } from './DeckSettings';
@@ -314,7 +314,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const branch = useBranch((s) => s.run);
   const branching = !!branch && !!deck && branch.deckId === deck.id && screen === 'deck';
   useEffect(() => { if (branch) setTab('swipe'); }, [branch?.id]);
-  useEffect(() => { useBranch.setState({ run: undefined, picking: undefined }); }, [deck?.id, screen]);
+  useEffect(() => { useBranch.setState({ run: undefined, ended: undefined }); }, [deck?.id, screen]);
+  useEffect(() => { if (!branching) useBranch.setState({ tab }); }, [branching, tab]);
   const endBranch = () => { const to = branch?.tab; useBranch.setState({ run: undefined }); if (to) setTab(to as Tab); };
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
   // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
@@ -463,7 +464,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       <LearnNoteWhy />
       <main className="content">
         <Lazy>
-        {tab === 'swipe' && (branching ? <BranchView key={branch!.id} onLeave={endBranch} backTo={branch!.tab} /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
+        {tab === 'swipe' && (branching ? <BranchView key={branch!.id} onLeave={endBranch} /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
         {tab === 'stats' && <StatsView start={statsAt} />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
@@ -471,6 +472,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'overview' && !inSettings && <OverviewView onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
+      {tab !== 'swipe' && <BranchNote />}
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); }}><Icon name={k} size={20} /><span>{label}</span></button>
@@ -479,8 +481,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       {search && <SearchSheet onClose={() => setSearch(false)} />}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onStyle={() => setScreen('style')} /></Lazy>}
-      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} onBranch={(name) => { setShowCmdr(false); useBranch.setState({ picking: name, start: undefined }); }} />}
-      <BranchSheet tab={branching ? branch!.tab : tab} />
+      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} onBranch={(name) => { setShowCmdr(false); startBranch(name); }} />}
     </div>
   );
 }

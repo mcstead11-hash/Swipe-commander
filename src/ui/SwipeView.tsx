@@ -25,7 +25,7 @@ import { adminOn, addEntry, describeShown } from '../engine/steerLog';
 import { momentum } from '../engine/steer';
 import { cached } from '../data/cards';
 import { lazyNamed, Lazy } from './lazy';
-import { BranchButton } from './Branch';
+import { BranchNote, ForkButton, useBranch } from './Branch';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 
@@ -37,6 +37,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
   const { stats } = useStats();
   const deck = useDeck();
   const side = feed.side;
+  const branched = useBranch((s) => !!s.ended) && filter.kind === 'main';
   // Only Add to Goal changes the deck's themes; ✕ and timing out just count as a decline (engine/steer.ts answerPrompt).
   const addSide = (answer: 'yes' | 'no' | 'timeout') => {
     if (deck && side) updateDeck(answerPrompt(deck, side.feature, answer));
@@ -146,7 +147,8 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
         </div>
       ) : null}
       {many && <HowManyStrip card={many} qty={count} onSet={(n) => setCopies({ name: many.name, n })} />}
-      {side && !many && (
+      {branched && <BranchNote />}
+      {side && !many && !branched && (
         <div className="side-theme">
           <span>You keep picking {side.feature.startsWith('sub:') ? tribePlural(side.feature) : chipLabel(side.feature)}.</span>
           <button className="link" onClick={() => addSide('yes')}>Add to Goal</button>
@@ -159,6 +161,7 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
         <Cap label="Skip"><button className="round" {...skipPress} aria-label="Skip" title="Skip this card (swipe left). Hold: never show it again" disabled={!cur}>✕</button></Cap>
         <Cap label="Undo"><button className="round small" onClick={undo} aria-label="Undo last swipe" title="Undo last swipe">↺</button></Cap>
         <Cap label="Maybe"><button className="round small" onClick={() => swipeVia('up')} aria-label="Maybe" title="Put it in the maybe pile" disabled={!cur}>?</button></Cap>
+        {filter.kind === 'main' && <ForkButton card={cur?.card} />}
         <Cap label="Add"><button className="round yes" {...addPress} aria-label={count > 1 ? `Add ${count} copies` : 'Add'} title="Add to deck (swipe right). Hold or swipe up: definitely yes, more like this" disabled={!cur}>✓</button></Cap>
       </div>
       <KeyHint up="Love It" />
@@ -178,7 +181,6 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
                 <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('right'); }}>✓ Add</button>
                 <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('right', true); }}>★ Love It</button>
               </div>
-              <BranchButton name={cur.card.name} onOpen={() => setDetails(false)} />
               <button className="btn ghost back-to-swipe" onClick={() => setDetails(false)}>Back to Swiping</button>
             </>
           } />

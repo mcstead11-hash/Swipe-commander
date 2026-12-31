@@ -517,14 +517,20 @@ export const tuning = {
 
   /* ---------- Branch Off (engine/branch.ts) ---------- */
   branch: {
-    batch: 8, // cards before it asks: more, or back?
+    adds: 4, // it ends after this many adds (Matt 2026-12-31: "until it's like 3-5 adds")
+    leaveMs: 500, // the last card flies off before it goes back
+    enough: 5, // a best guess needs this many cards, else the next one is tried...
+    guesses: 4, // ...up to this many
+    instantFrom: 2, // with this many matches already loaded, swiping starts on them while Scryfall finds the rest
+    // Which trait says most about a card, first to last (the rest follow)
+    guessWhen: ['when:enters', 'when:others-enter', 'when:others-die', 'when:damage', 'when:attacks', 'when:dies', 'when:cast', 'when:turn'],
+    guessDo: ['do:many', 'do:retrigger', 'do:copy', 'do:blink', 'do:recursion', 'do:remove', 'do:counterspell', 'do:draw', 'do:tutor', 'do:drain', 'do:counters', 'do:artifacts', 'do:creatures', 'do:tokens', 'do:cheaper', 'do:mana', 'do:sac', 'do:team'],
     pages: 2, // Scryfall result pages read per ask (175 cards each)
     perThing: 0.8, // when you asked for token makers, each thing a card makes is worth this much...
     maxThings: 4, // ...up to this many
     cheapMv: 3, // a card costing this much or less offers a "2 Mana or Less" chip
     leanSwipes: 20, // after a branch you added from, the main feed leans that way for this many swipes, fading out
     leanCards: 60, // how many of the cards left in the branch it leans toward
-    preview: 4, // cards pictured while you pick what you want
   },
 
   /* ---------- 🎯 "What I'm looking for" ---------- */

@@ -32,6 +32,35 @@ export function branchChips(card: Card): { own: string[]; partners: string[] } {
   return { own, partners: partnerTraits(card, caringText(card.oracle), tribes) };
 }
 
+/**
+ * The best guesses at what "more like this" means, closest first; the first with enough cards is swiped right away
+ * (Matt 2026-12-31). A card that rewards a kind of card (Equipment) means that kind; else what it does when it does it.
+ */
+export function branchGuesses(card: Card): string[][] {
+  const { own, partners } = branchChips(card);
+  const kinds = partners.filter((k) => k.startsWith('is:') || k.startsWith('sub:'));
+  const rank = (keys: string[], first: string[]) => [...keys].sort((a, b) => (first.indexOf(a) + 1 || 99) - (first.indexOf(b) + 1 || 99));
+  const whens = rank(own.filter((k) => k.startsWith('when:')), tuning.branch.guessWhen);
+  const dos = rank(own.filter((k) => k.startsWith('do:')), tuning.branch.guessDo);
+  const gear = own.filter((k) => /^is:(equipment|vehicle|aura|saga)$/.test(k)).slice(0, 1);
+  const out: string[][] = [];
+  for (const k of kinds) if (partners.includes('when:enters')) out.push([k, 'when:enters']);
+  // Half the cards in a deck are artifacts or creatures: on its own that says less than what the card does.
+  const broad = (k: string) => /^is:(artifact|enchantment|creature|legendary)$/.test(k);
+  for (const k of kinds) if (!broad(k)) out.push([k]);
+  for (const w of whens) for (const d of dos) if (hasTraits(card, [w, d])) out.push([w, d]);
+  for (const k of kinds) out.push([k]);
+  if (gear.length) for (const d of dos) out.push([...gear, d]);
+  for (const d of dos) out.push([d]);
+  for (const w of whens) out.push([w]);
+  for (const k of [...partners, ...own]) out.push([k]);
+  const seen = new Set<string>();
+  const list = out.filter((g) => !seen.has(g.join()) && !!seen.add(g.join()));
+  return list.length ? list.slice(0, tuning.branch.guesses) : [[card.isLand ? 'do:landramp' : 'is:creature']];
+}
+/** The ask with one chip tapped. */
+export const toggled = (a: Ask, key: string): Ask => ({ ...a, keys: a.keys.includes(key) ? a.keys.filter((k) => k !== key) : [...a.keys, key] });
+
 export const traitLabel = (key: string) => traitOf(key)?.label ?? key;
 /** "Enters Trigger + Equipment" */
 export const askLabel = (a: Pick<Ask, 'keys' | 'rest'>) => [...a.keys.map(traitLabel), ...(a.rest ? [`“${a.rest}”`] : [])].join(' + ');
@@ -63,6 +92,10 @@ export function rankBranch(cards: Card[], ask: Pick<Ask, 'keys'>, ctx: BranchCon
     .sort((a, b) => b.v - a.v)
     .map((x) => x.card);
 }
+
+/** The ones already in the deck's pool, with no search: swiping starts on these while Scryfall answers. */
+export const poolBranch = (ask: Ask, ctx: BranchContext): Card[] =>
+  plainToScryfall(ask.rest) ? [] : rankBranch(ctx.poolCards, ask, ctx).filter((c) => c.name !== ask.from);
 
 /** Everything that answers the ask: Scryfall's search, plus cards already in the deck's pool. `ok` false = Scryfall didn't answer. */
 export async function findBranch(ask: Ask, ctx: BranchContext): Promise<{ cards: Card[]; ok: boolean }> {
