@@ -36,7 +36,7 @@ import { Icon } from './Icons';
 import { BracketPill } from './BracketWhy';
 import { BoardPicker, TagEditor } from './Tags';
 import { BulkBar } from './BulkBar';
-import { OffColorBox } from './ChangeCommander';
+import { NotRealBox, OffColorBox } from './ChangeCommander';
 import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
 import { ownedSet, owns } from '../engine/collection';
@@ -305,6 +305,7 @@ export function DeckView() {
         </div>
         <HeroCurve cards={inDeck} on={picksOf.mvs} onToggle={(mv) => setPicksOf({ ...picksOf, mvs: toggled(picksOf.mvs, mv) })} />
       </header>
+      <NotRealBox deck={deck} />
       <OffColorBox deck={deck} note={false} />
       {companionWarning}
       {pauperWarning}

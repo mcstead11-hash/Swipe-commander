@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { tuning } from '../src/config/tuning';
+import { notReal } from '../src/engine/commander';
+import { applyBulk } from '../src/engine/bulk';
 import { autocomplete, cached, getCards, isJunk, isPlayable, randomCard, search, trimCard } from '../src/data/cards';
 import { excluded } from '../src/engine/score';
 import { deckStats } from '../src/engine/stats';
@@ -48,6 +50,50 @@ describe('playable cards only', () => {
     expect(excluded(card('Stick', { typeLine: 'Stickers' }), d, deckStats(d), [])).toBe('not legal');
     expect(excluded(card('Balloon', { typeLine: 'Artifact — Attraction' }), d, deckStats(d), [])).toBe('not legal');
     expect(excluded(card('Fine Bird', { typeLine: 'Creature — Bird' }), d, deckStats(d), [])).toBeNull();
+  });
+
+  // As Scryfall lists them (checked live 2026-12-31): the combined back is "legal", with a mana value but no mana cost.
+  const mishra = sc('Mishra, Lost to Phyrexia', { layout: 'meld', type_line: 'Legendary Artifact Creature — Phyrexian Artificer', mana_cost: '', cmc: 7 });
+  const urza = sc('Urza, Planeswalker', { layout: 'meld', type_line: 'Legendary Planeswalker — Urza', mana_cost: '', cmc: 8 });
+  const halves = [
+    sc('Mishra, Claimed by Gix', { layout: 'meld', type_line: 'Legendary Creature — Phyrexian Human Artificer', mana_cost: '{2}{B}{R}', cmc: 4 }),
+    sc('Phyrexian Dragon Engine', { layout: 'meld', type_line: 'Artifact Creature — Phyrexian Dragon', mana_cost: '{3}', cmc: 3 }),
+    sc('Hanweir Battlements', { layout: 'meld', type_line: 'Land', mana_cost: '', cmc: 0 }),
+  ];
+  it('drops what a meld pair turns into, keeps its two halves and real cards without a mana cost', async () => {
+    for (const m of [mishra, urza]) {
+      expect(isJunk(m), m.name).toBe(true);
+      expect(isPlayable(trimCard(m)), m.name).toBe(false);
+      expect(isPlayable({ ...trimCard(m), layout: undefined }), m.name + ' cached long ago').toBe(false);
+    }
+    const free = [sc('Ancestral Vision', { type_line: 'Sorcery', mana_cost: '', cmc: 0 }), sc('Dryad Arbor', { type_line: 'Land Creature — Forest Dryad', mana_cost: '', cmc: 0 }),
+      sc('Delver // Aberration', { layout: 'transform', mana_cost: undefined, card_faces: [{ mana_cost: '{U}', type_line: 'Creature' }, { mana_cost: '', type_line: 'Creature' }] })];
+    for (const ok of [...halves, ...free]) {
+      expect(isJunk(ok), ok.name).toBe(false);
+      expect(isPlayable(trimCard(ok)), ok.name).toBe(true);
+      expect(isPlayable({ ...trimCard(ok), layout: undefined }), ok.name).toBe(true);
+    }
+    globalThis.fetch = (async () => json({ data: [mishra, ...halves], has_more: false })) as typeof fetch;
+    expect((await search('test-meld-q', 1)).map((c) => c.name)).toEqual(halves.map((c) => c.name));
+  });
+
+  it('name suggestions leave out one never seen before', async () => {
+    globalThis.fetch = (async (url: string) => json(String(url).includes('autocomplete')
+      ? { data: ['Ragnarok, Divine Deliverance', 'Ragnarok Bird', 'Ragnarok Cat'] }
+      : { data: [sc('Ragnarok, Divine Deliverance', { layout: 'meld', mana_cost: '', cmc: 7 }), sc('Ragnarok Bird'), sc('Ragnarok Cat')] })) as typeof fetch;
+    expect(await autocomplete('ragnarok')).toEqual(['Ragnarok Bird', 'Ragnarok Cat']);
+  });
+
+  it('one already in a deck is flagged once looked up, doesn\'t count, and can be removed', async () => {
+    const entry = (name: string) => ({ name, qty: 1, board: 'main' as const, addedBy: 'import' as const });
+    const d = deck({ cards: [entry('Brisela, Voice of Nightmares'), entry('Meld Bird'), entry('Not Loaded')] });
+    expect(notReal(d)).toEqual([]);
+    globalThis.fetch = (async () => json({ data: [sc('Brisela, Voice of Nightmares', { layout: 'meld', mana_cost: '', cmc: 11 }), sc('Meld Bird')] })) as typeof fetch;
+    const before = deckStats(d).size;
+    await getCards(d.cards.map((c) => c.name));
+    expect(notReal(d).map((c) => c.name)).toEqual(['Brisela, Voice of Nightmares']);
+    expect(deckStats(d).size).toBe(before + 1); // only the bird
+    expect(applyBulk(d, notReal(d), { what: 'remove' }).cards.map((c) => c.name)).toEqual(['Meld Bird', 'Not Loaded']);
   });
 
   it('Scryfall searches, name lookups and random rolls drop junk at the source', async () => {

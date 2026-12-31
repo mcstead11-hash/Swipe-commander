@@ -46,8 +46,8 @@ describe('Pauper Commander', () => {
     expect(formatQuery(deck({ format: 'pauper' }))).toBe('f:paupercommander');
     expect(formatQuery(deck())).toBe('f:commander');
     expect(commanderQueryFor(true)).toBe('is:paupercommander');
-    expect(commanderQuery({ colors: ['G'], exactColors: false, pauper: true })).toBe('is:paupercommander id<=g');
-    expect(commanderQuery({ colors: [], exactColors: false })).toBe('is:commander legal:commander');
+    expect(commanderQuery({ colors: ['G'], exactColors: false, pauper: true })).toBe('is:paupercommander -is:meldresult id<=g');
+    expect(commanderQuery({ colors: [], exactColors: false })).toBe('is:commander legal:commander -is:meldresult');
     const partner = card('Partner Pal', { oracle: 'Partner', keywords: ['Partner'] });
     expect(partnerQuery(partner, { colors: [], exactColors: false, pauper: true })).toContain('is:paupercommander');
   });

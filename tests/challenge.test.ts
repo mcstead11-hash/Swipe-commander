@@ -5,8 +5,8 @@ import { card } from './fixtures';
 
 describe('challenge', () => {
   it('builds commander queries from filters', () => {
-    expect(commanderQuery({ colors: [], exactColors: false })).toBe('is:commander legal:commander');
-    expect(commanderQuery({ colors: ['B', 'G'], exactColors: true, maxPrice: 5 })).toBe('is:commander legal:commander id=bg usd<=5');
+    expect(commanderQuery({ colors: [], exactColors: false })).toBe('is:commander legal:commander -is:meldresult');
+    expect(commanderQuery({ colors: ['B', 'G'], exactColors: true, maxPrice: 5 })).toBe('is:commander legal:commander -is:meldresult id=bg usd<=5');
     expect(commanderQuery({ colors: ['U'], exactColors: false })).toContain('id<=u');
   });
   it('keeps the least played roll', () => {
