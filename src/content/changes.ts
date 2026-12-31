@@ -7,6 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2026-12-31', date: 'December 31, 2026', title: 'Branch Off Any Card',
+    items: [
+      'Want something very specific? Open any card in your deck, or the one you\'re swiping, and tap Branch Off. Pick what you\'re after, like Equipment with an Enters Trigger, or type it, and swipe only cards that do all of it.',
+    ],
+  },
+  {
     id: '2026-12-30', date: 'December 30, 2026', title: 'New Overview, Stats and Deck Pages',
     items: [
       'Overview opens with your commander, the plan, the cards that carry it and how the deck is doing. Tap a line under Worth a Look to swipe for what\'s missing or see the cards behind it.',

@@ -15,6 +15,7 @@ import { FinishPill, showsFinishPill } from './FinishButton';
 import { LearnNoteLine, LearnNoteWhy, useNote } from './LearnNote';
 import { BudgetFigure } from './Budget';
 import { LandsView } from './LandsView';
+import { BranchSheet, BranchView, useBranch } from './Branch';
 import { DeckView } from './DeckView';
 import { OverviewView, type StatsStart } from './OverviewView';
 import { DeckSettings } from './DeckSettings';
@@ -309,6 +310,12 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   useReshareOnLeave(screen === 'deck' ? deck : undefined);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
   useEffect(() => { const place = screen === 'deck' ? (inSettings ? 'deck/settings' : `deck/${tab}`) : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab, inSettings]);
+  // Branching off a card (ui/Branch.tsx) takes over the Swipe tab until you go back to where you started it.
+  const branch = useBranch((s) => s.run);
+  const branching = !!branch && !!deck && branch.deckId === deck.id && screen === 'deck';
+  useEffect(() => { if (branch) setTab('swipe'); }, [branch?.id]);
+  useEffect(() => { useBranch.setState({ run: undefined, picking: undefined }); }, [deck?.id, screen]);
+  const endBranch = () => { const to = branch?.tab; useBranch.setState({ run: undefined }); if (to) setTab(to as Tab); };
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
   // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
   const full = !!deck && !!stats && deck.mode !== 'upgrade' && spellsFull(stats);
@@ -319,7 +326,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     const prev = wasFull.current;
     wasFull.current = deck ? { id: deck.id, full } : undefined;
     if (!tuning.landFeed.autoSwitch || !deck || !prev || prev.id !== deck.id || prev.full || !full) return;
-    if (screen !== 'deck' || tab !== 'swipe' || moved.current.has(deck.id)) return;
+    if (screen !== 'deck' || tab !== 'swipe' || branching || moved.current.has(deck.id)) return;
     moved.current.add(deck.id);
     setTab('lands');
     setLandsNote(true);
@@ -436,7 +443,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   if (screen === 'home' || !deck)
     return <>{fab}<Home onCommander={(name) => { setPreset({ commanders: [name], home: true }); setScreen('new'); }} onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onStyle={() => setScreen('style')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={openFromHome} /></>;
 
-  const feedTab = tab === 'swipe' && !cutting && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
+  const feedTab = tab === 'swipe' && !cutting && !branching && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
   const finishPill = feedTab && !!stats && showsFinishPill(deck, stats.size);
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
@@ -456,7 +463,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       <LearnNoteWhy />
       <main className="content">
         <Lazy>
-        {tab === 'swipe' && (cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
+        {tab === 'swipe' && (branching ? <BranchView key={branch!.id} onLeave={endBranch} backTo={branch!.tab} /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
         {tab === 'stats' && <StatsView start={statsAt} />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
         {tab === 'deck' && <DeckView />}
@@ -472,7 +479,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
       {search && <SearchSheet onClose={() => setSearch(false)} />}
       {finishing && <Lazy quiet><FinishSheet onClose={() => setFinishing(false)} /></Lazy>}
       {reveal && stats && <Lazy quiet><RevealScreen deck={deck} stats={stats} onClose={() => setReveal(false)} onStyle={() => setScreen('style')} /></Lazy>}
-      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} />}
+      {showCmdr && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={() => setShowCmdr(false)} onBranch={(name) => { setShowCmdr(false); useBranch.setState({ picking: name, start: undefined }); }} />}
+      <BranchSheet tab={branching ? branch!.tab : tab} />
     </div>
   );
 }

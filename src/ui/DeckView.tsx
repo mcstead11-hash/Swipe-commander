@@ -9,6 +9,7 @@ import { cached, shown } from '../data/cards';
 import type { Card, DeckCard } from '../data/types';
 import { useStats, longPress } from './hooks';
 import { Sheet, CardDetails, SwapSheet } from './Sheets';
+import { BranchButton } from './Branch';
 import { SearchSheet } from './AddCard';
 import { GcStamp } from './SwipeStack';
 import { ApplyPackageSheet } from './Packages';
@@ -385,9 +386,13 @@ export function DeckView() {
       {openCard && (
         <Sheet onClose={() => setOpen(null)}>
           <CardDetails card={openCard} actions={partnerOf ? (
-            <button className="btn ghost" onClick={() => setOpen(partnerOf)}>See {partnerOf.split(',')[0]}</button>
+            <>
+              <BranchButton name={openCard.name} onOpen={() => setOpen(null)} />
+              <button className="btn ghost" onClick={() => setOpen(partnerOf)}>See {partnerOf.split(',')[0]}</button>
+            </>
           ) : openDc && (
             <>
+              <BranchButton name={openDc.name} onOpen={() => setOpen(null)} />
               {openMax > 1 && (
                 <div className="copy-step" role="group" aria-label={`Copies of ${openDc.name}`}>
                   <button aria-label="Remove one copy" onClick={() => { if (openDc.qty <= 1) setOpen(null); changeCount(openDc.name, -1, openDc.board); }}>−</button>

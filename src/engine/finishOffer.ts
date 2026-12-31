@@ -10,7 +10,7 @@ import { halfwayDue } from './halfway';
 export function finishOfferDue(deck: Deck, stats: Pick<DeckStats, 'size' | 'nonland' | 'avgMv' | 'pickedLands'>): boolean {
   const F = tuning.finishOffer;
   if (!F.on || !mayOffer(deck) || deck.mode !== 'build' || stats.size < F.from || stats.size >= 100 || halfwayDue(deck, stats)) return false;
-  const last = deck.history.filter((a) => a.kind === 'swipe').slice(-F.lastSwipes);
+  const last = deck.history.filter((a) => a.kind === 'swipe' && !a.branch).slice(-F.lastSwipes);
   return last.length === F.lastSwipes && last.filter((a) => a.kind === 'swipe' && a.dir === 'right').length <= F.maxAdds;
 }
 

@@ -1,3 +1,4 @@
+import { branchNo } from './lean';
 import { tuning } from '../config/tuning';
 import type { Card, Deck } from '../data/types';
 import { cached } from '../data/cards';
@@ -94,7 +95,7 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   const picked: Card[] = [];
   for (let i = deck.history.length - 1, age = 0; i >= 0 && age < S.window; i--) {
     const a = deck.history[i];
-    if ((a.kind !== 'swipe' && a.kind !== 'add' && a.kind !== 'superLike') || (a.kind === 'add' && a.quiet)) continue;
+    if (branchNo(a) || (a.kind !== 'swipe' && a.kind !== 'add' && a.kind !== 'superLike') || (a.kind === 'add' && a.quiet)) continue;
     age++;
     const c = a.kind !== 'swipe' || a.dir === 'right' ? cached(a.name) : undefined;
     if (c) picked.push(c);
@@ -103,6 +104,7 @@ export function momentum(deck: Deck, pool: Card[]): Momentum | undefined {
   let age = 0;
   for (let i = deck.history.length - 1; i >= 0 && age < S.window; i--) {
     const a = deck.history[i];
+    if (branchNo(a)) continue;
     let sign = 0;
     if (a.kind === 'swipe') sign = (a.dir === 'right' ? (a.strong ? S.strongYes : S.accept) : a.dir === 'up' ? S.maybe : a.strong ? S.strongNo : S.skip) * (a.learnScale ?? 1); // a no blamed on quality barely steers
     else if (a.kind === 'add') { if (a.quiet) continue; sign = S.add; }

@@ -65,26 +65,28 @@ export function swipeSignal(dir: SwipeDir, strong = false): number {
  * `strong` right = definitely yes: adds it and stars its mechanics like a 🎯 perfect fit.
  * `strong` left = definitely not: blacklisted for this deck at once, and its mechanics pushed down hard.
  */
-export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeDir, strong = false, grades?: Grades): { deck: Deck; settings: Settings } {
+export function swipeDeck(d: Deck, settings: Settings, name: string, dir: SwipeDir, strong = false, grades?: Grades, branch = false): { deck: Deck; settings: Settings } {
   const card = cached(name);
   strong = strong && dir !== 'up';
   const features = card ? featuresOf(card) : [];
   // A no is blamed on the card's weaker grade: a weak card on your theme makes the app pickier about that
   // theme (its Quality bar goes up) instead of teaching it you like the theme less (tuning.quality.learning).
-  const g = card && !card.isLand && tuning.quality.on ? grades ?? gradeCard(card, undefined, d) : undefined;
+  // A no while branching off is about that ask only: it rests the card and teaches nothing.
+  const quiet = branch && dir === 'left';
+  const g = !quiet && card && !card.isLand && tuning.quality.on ? grades ?? gradeCard(card, undefined, d) : undefined;
   // Unless it matched part of what your recent picks share but missed another part (an {X} card that isn't a Hydra):
   // then it's about what the card is, not how good it is.
   const blame = g && dir === 'left' ? (card && missesShared(d, card) ? 'fit' : blameFor(g)) : undefined;
-  const learnScale = blame ? themeShare(blame) : 1;
-  const r = learn(d.affinity, settings.globalAffinity, features, swipeSignal(dir, strong) * learnScale);
+  const learnScale = quiet ? 0 : blame ? themeShare(blame) : 1;
+  const r = quiet ? { deck: d.affinity, global: settings.globalAffinity } : learn(d.affinity, settings.globalAffinity, features, swipeSignal(dir, strong) * learnScale);
   const bars = g ? nextBars(d, g, dir, strong, blame) : undefined;
   const prevSkip = d.skips?.[name] ?? (d.skipped.includes(name) ? { n: 1, at: 0 } : undefined);
-  const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip, ...(strong ? { strong } : {}),
+  const action: DeckAction = { kind: 'swipe', name, dir, features, prevSkip, ...(strong ? { strong } : {}), ...(branch ? { branch } : {}),
     ...(blame ? { blame } : {}), ...(learnScale !== 1 ? { learnScale } : {}), ...(bars ? { prevBars: d.qualityBars || {} } : {}) };
   const nextSettings = { ...settings, globalAffinity: r.global };
   if (dir === 'right') nextSettings.pickCounts = { ...settings.pickCounts, [name]: (settings.pickCounts[name] || 0) + 1 };
   // Cross-deck record of cards you keep saying no to (engine/rejected.ts); a later pick wins some of it back.
-  const rejected = dir === 'left' ? noteReject(settings.rejected, name, d.id) : dir === 'right' ? notePick(settings.rejected, name) : settings.rejected;
+  const rejected = quiet ? settings.rejected : dir === 'left' ? noteReject(settings.rejected, name, d.id) : dir === 'right' ? notePick(settings.rejected, name) : settings.rejected;
   if (rejected !== settings.rejected) { action.prevReject = settings.rejected?.[name] ?? null; nextSettings.rejected = rejected; }
   const cards = [...d.cards];
   // A Maybe card brought back near the end: right adds it, Maybe and left keep it in the pile

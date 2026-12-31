@@ -92,7 +92,10 @@ interface Actions {
   restoreVersion(index: number): void;
   /** `strong`: definitely yes (right) / definitely not (left). */
   /** copies: how many to add on a right swipe (many-copies cards like Relentless Rats); one undo step takes them all back. */
-  swipe(name: string, dir: SwipeDir, strong?: boolean, copies?: number): void;
+  /** branch: swiped while branching off a card (engine/branch.ts). */
+  swipe(name: string, dir: SwipeDir, strong?: boolean, copies?: number, branch?: boolean): void;
+  /** Put these cards in the open deck's pool, so the main feed can show them. */
+  keepCards(names: string[]): Promise<void>;
   /** Home and Overview's new-card sheet: a swipe on a card for any deck, open or not. It never takes a card out, even
    *  past 100 (you choose the cuts after). Returns its undo (call newest first). */
   decideNew(deckId: string, name: string, dir: SwipeDir, strong?: boolean): () => void;
@@ -540,12 +543,14 @@ export const useStore = create<Store>((set, get) => {
       };
     },
 
-    swipe(name, dir, strong = false, copies = 1) {
+    keepCards: (names) => mergeCandidates(names.map((name) => ({ name, signals: {}, reasons: [] }))),
+
+    swipe(name, dir, strong = false, copies = 1, branch = false) {
       // Grade it the way the feed did (same pool and peers), so a no is blamed on the right thing.
       const sc = cached(name), { pool, poolCards } = get();
       const grades = sc && !sc.isLand ? gradeCard(sc, pool.get(name), deck()!, undefined, peerIndexNow(poolCards, pool)) : undefined;
       const settingsBefore = get().settings;
-      const r = swipeDeck(deck()!, settingsBefore, name, dir, strong, grades);
+      const r = swipeDeck(deck()!, settingsBefore, name, dir, strong, grades, branch);
       if (adminOn()) addEntry(describeSwipe(sc, name, dir, strong, deck()!, r.deck, settingsBefore, r.settings, momentum(r.deck, poolCards)));
       set({ settings: r.settings });
       const n = dir === 'right' && sc ? Math.min(copies, maxCopies(sc)) : 1;
@@ -554,7 +559,7 @@ export const useStore = create<Store>((set, get) => {
       const before = deck()!;
       const combo = comboPieces(get().combos.almost, before).has(name) || undefined; // completes a 2-3 card infinite
       mutateDeck(() => ac.deck);
-      logEvent('swipe', deck(), { card: name, data: { dir, strong, land: sc?.isLand, quality: grades?.quality, fit: grades?.fit, combo } });
+      logEvent('swipe', deck(), { card: name, data: { dir, strong, land: sc?.isLand, quality: grades?.quality, fit: grades?.fit, combo, ...(branch ? { from: 'branch' } : {}) } });
       noteFull(before);
       if (ac.cut) set({ landNote: { text: basicCutNote(ac.cut), at: Date.now() } });
       if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }

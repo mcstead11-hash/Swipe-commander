@@ -1,3 +1,4 @@
+import { branchNo, leanOn } from './lean';
 import { deckFits } from './rulebreaker';
 import { isPauper, legalInPauper } from './pauper';
 import { overBudget, priceOf, evenShare, budgetPace } from './budget';
@@ -64,7 +65,7 @@ export interface ScoreContext {
  * in full when the card is good enough: it's multiplied by the Quality gate (tuning.quality).
  */
 export const WANT_SIGNALS = new Set(['vision', 'visionPerfect', 'goal', 'tribe', 'steer', 'mechanicOverlap', 'affinity', 'theme', 'lookingFor',
-  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut', 'gameLean']);
+  'lookingFor.otag', 'lookingFor.found', 'edhrec.theme', 'edhrec.synergy', 'themeBalance', 'roleGap', 'cleanWipe', 'curveFit', 'comboSeek', 'spellbook.combo', 'spice.deepcut', 'gameLean', 'lean']);
 /** Signals that say "this card is popular". Their positive part is multiplied by the Fit gate (role cards are exempt: they come in through role slots). */
 export const POPULAR_SIGNALS = new Set(['edhrec.inclusion', 'scryfall.popularity']);
 
@@ -417,6 +418,13 @@ export function scoreCard(card: Card, cand: Candidate | undefined, ctx: ScoreCon
     }
   }
 
+  // Just back from a branch: what was left of it, for a while.
+  const left = leanOn(ctx.deck, card.name);
+  if (left) {
+    signals.lean = left;
+    full && reasons.unshift(`More from your ${ctx.deck.lean!.from.split(',')[0]} branch: ${ctx.deck.lean!.label}`);
+  }
+
   // Mechanic overlap with your picks (what makes spicy picks still fit)
   if (ctx.deckFeatures && ctx.deckFeatures.size) {
     const mine = featuresOf(card).filter((f) => isMechanic(f) && backsFeature(card, f));
@@ -760,7 +768,7 @@ export function goalParts(deck: Deck): GoalPart[] {
   let ago = 0;
   for (let i = deck.history.length - 1; i >= 0; i--) {
     const a = deck.history[i];
-    if (a.kind !== 'swipe') continue;
+    if (a.kind !== 'swipe' || branchNo(a)) continue;
     const c = cached(a.name);
     if (c) {
       for (const p of parts) {
@@ -791,7 +799,7 @@ export function sideGap(deck: Deck): number {
   let no = 0;
   for (let i = deck.history.length - 1; i >= 0; i--) {
     const a = deck.history[i];
-    if (a.kind !== 'swipe' && a.kind !== 'add') continue;
+    if ((a.kind !== 'swipe' && a.kind !== 'add') || branchNo(a)) continue;
     const c = cached(a.name);
     if (!c || c.isLand || goalFeaturesOn(c, gf).some((f) => gf.includes(f))) continue;
     if (a.kind === 'add' || a.dir !== 'left') break;
