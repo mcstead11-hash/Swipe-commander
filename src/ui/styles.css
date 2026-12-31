@@ -2722,6 +2722,16 @@ button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--pane
   .count-tick { display: inline-block; animation: tick .4s var(--ease); }
   .pub-like.on .icon { animation: pop .45s var(--ease); }
 
+  /* The spice you pick shakes: a slow sway for Plain, a fast rattle for Flaming, about 1.5s in all (Matt 2026-12-31).
+     The pepper in the top bar joins in while its menu is open. Peppers swing from the stem, the flame from its base. */
+  .spice-step.cur .pepper, .spice-icon.on .pepper { transform-origin: 75% 15%; animation: shake var(--shake-t) ease-in-out var(--shake-n); }
+  .pepper.heat-1 { --shake-t: .8s; --shake-n: 2; --shake-by: 9deg; }
+  .pepper.heat-2 { --shake-t: .52s; --shake-n: 3; --shake-by: 11deg; }
+  .pepper.heat-3 { --shake-t: .36s; --shake-n: 4; --shake-by: 13deg; }
+  .pepper.heat-4 { --shake-t: .22s; --shake-n: 7; --shake-by: 15deg; }
+  .pepper.heat-5 { --shake-t: .13s; --shake-n: 12; --shake-by: 16deg; }
+  .spice-step.cur .pepper.heat-5, .spice-icon.on .pepper.heat-5 { transform-origin: 50% 90%; }
+
   /* Idea tiles: the little hand opens under the pointer. */
   .idea-fan > .card-pic { transition: transform .2s var(--ease); }
 }
@@ -2736,5 +2746,6 @@ button.role-row:active, .role-row.on { background: color-mix(in srgb, var(--pane
 @keyframes glint { 20%, 100% { transform: translateX(101%); } }
 @keyframes bar-in { from { transform: scaleX(0); } }
 @keyframes rise { from { transform: scaleY(0); } }
+@keyframes shake { 25% { transform: rotate(calc(var(--shake-by) * -1)); } 75% { transform: rotate(var(--shake-by)); } }
 @keyframes pop { from { transform: scale(.6); } 50% { transform: scale(1.25); } }
 @keyframes tick { from { opacity: 0; transform: translateY(9px) scale(1.2); } }
