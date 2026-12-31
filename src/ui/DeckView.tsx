@@ -41,6 +41,7 @@ import { NotRealBox, OffColorBox } from './ChangeCommander';
 import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
 import { ownedSet, owns } from '../engine/collection';
+import { canRefine } from '../engine/cut';
 import { canLogGames } from '../engine/games';
 import { DeckNotesRow } from './DeckNotes';
 
@@ -172,7 +173,7 @@ function HoverPreview({ name, x, y }: { name: string; x: number; y: number }) {
 
 /* ---------- the Deck tab ---------- */
 
-export function DeckView() {
+export function DeckView({ onRefine }: { onRefine: () => void }) {
   const { deck, stats } = useStats();
   const { removeCard, changeCount, moveBoard, undo, unstar } = useStore();
   const toggle = (dc: DeckCard) => moveBoard(dc.name, dc.board === 'main' ? 'maybe' : 'main', dc.board);
@@ -340,6 +341,7 @@ export function DeckView() {
         </Menu>}
         {picks ? <button className="tool-btn primary select-done" onClick={() => setPicks(null)}>Done</button> : <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
           <MenuItem icon="check" title="Select Cards" sub="Tag, move or remove several" onClick={() => { setHover(null); setPicks(new Set()); }} />
+          {canRefine(deck, stats) && <MenuItem icon="refine" title="Refine" sub="Swipe out cards it's outgrown" onClick={onRefine} />}
           <MenuItem icon="share" title="Share Deck" sub="A link and an image to post" onClick={() => setSheet('share')} />
           <MenuItem icon="clipboard" title={`Copy for ${siteLabel}`} sub="Marks your commander for its import" onClick={() => copy()} />
           <MenuItem icon="doc" title="Copy for Cockatrice / Text" sub="Plain list, no headings" onClick={() => copy('plain')} />

@@ -108,7 +108,7 @@ export type DeckAction =
   | { kind: 'board'; name: string; from: Board; to?: Board; prevVision?: DeckVision }
   /** Cut mode: a card cut (to the Maybe Deck, or one copy of a basic) or kept. `before` is the deck entry as it was. */
   | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; prevVision?: DeckVision }
-  | { kind: 'keep'; name: string }
+  | { kind: 'keep'; name: string; /** Kept while refining (deck.refineKept), not in Cut mode. */ refine?: boolean }
   /** Several cards edited at once on the Deck tab (engine/bulk.ts). `before` = every entry it touched, `after` = where they ended up. */
   | { kind: 'bulk'; what: 'move' | 'remove' | 'tag' | 'untag'; to?: Board; tag?: string; count: number; /** Basics taken out by a move with dropBasics. */ basics?: number; before: DeckCard[]; after: Pick<DeckCard, 'name' | 'board'>[]; prevVision?: DeckVision };
 
@@ -172,6 +172,8 @@ export interface Deck {
   themePrompts?: Record<string, { n: number; at: number }>; // "You keep picking X" declined (✕ or timed out) n times, with at = deck cards in that theme then
   /** Cut mode: cards you chose to keep while cutting down to 100 (cleared once the deck is back to 100). */
   cutKept?: string[];
+  /** Refine: cards kept so far in a pass you haven't finished, so it picks up where you left off. */
+  refineKept?: string[];
   /** Where an imported deck came from (`moxfield:<publicId>` / `archidekt:<id>`), so a profile import skips decks already here. */
   importedFrom?: string;
   /** Themes read from an imported list, shown once on the swipe screen ("Reading your deck: ..."); cleared when it closes. */

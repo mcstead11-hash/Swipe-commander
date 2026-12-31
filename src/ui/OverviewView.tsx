@@ -19,6 +19,7 @@ import { DeckHero } from './DeckHero';
 import { RoleRow } from './RoleRows';
 import { CardDetails, CommanderSheet, Sheet } from './Sheets';
 import { ForThisDeck } from './Returns';
+import { canRefine } from '../engine/cut';
 import { relevantCombos } from '../engine/combos';
 import { BracketWhyBody } from './BracketWhy';
 import { bracketWhy, taggedBracket } from '../engine/bracketWhy';
@@ -33,7 +34,7 @@ const HistorySheet = lazyNamed(() => import('./History'), 'HistorySheet');
 export interface StatsStart { role: string; swipe?: boolean }
 
 /** The deck's front page (Matt 2026-12-30): what it is, how it's doing, and what to do next. Settings are one tap away. */
-export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, onCut }: { onSettings: () => void; onEditVision: () => void; onOpenStats: (at?: StatsStart) => void; onReveal?: () => void; onCut: () => void }) {
+export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, onCut, onRefine }: { onRefine: () => void; onSettings: () => void; onEditVision: () => void; onOpenStats: (at?: StatsStart) => void; onReveal?: () => void; onCut: () => void }) {
   const { deck, stats } = useStats();
   const { baseline, combos, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
@@ -127,6 +128,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
 
           <section className="panel ov-notes">
             {onReveal && stats.size === 100 && <button className="ov-note" onClick={onReveal}><span>See Your Deck Reveal</span><Icon name="chevron" size={16} /></button>}
+            {canRefine(deck, stats) && <button className="ov-note" onClick={onRefine}><span>Refine Your Deck</span><Icon name="chevron" size={16} /></button>}
             <button className="ov-note" onClick={() => setSheet('history')}><span>Version History{deck.versions?.length ? ` (${deck.versions.length})` : ''}</span><Icon name="chevron" size={16} /></button>
           </section>
         </div>

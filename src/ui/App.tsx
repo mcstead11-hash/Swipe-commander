@@ -296,6 +296,17 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const inSettings = deckSettings && screen === 'deck' && tab === 'overview' && !!deck;
   useBack(inSettings, () => setDeckSettings(false), LEVEL.step);
   useEffect(() => { setDeckSettings(false); }, [tab, screen, deck?.id]);
+  // Refine (ui/CutView.tsx) opens over the Deck or Overview tab, and closes the same ways.
+  const [refine, setRefine] = useState(false);
+  const refining = refine && screen === 'deck' && !!deck;
+  useBack(refining, () => setRefine(false), LEVEL.step);
+  useEffect(() => { setRefine(false); }, [tab, screen, deck?.id]);
+  /** Cuts made: on to new cards. An Upgrade deck becomes one being built, as its own Find Cuts does. */
+  const refill = () => {
+    if (!deck || !stats) return;
+    if (deck.mode === 'upgrade') updateDeck({ mode: 'build', upgradeStep: undefined, cutKept: undefined, halfwayCheck: true });
+    setRefine(false); setTab(spellsFull(stats) ? 'lands' : 'swipe');
+  };
   // Deck value over time (Stats > Value): today's value, once prices have had a moment to settle.
   useEffect(() => {
     if (!deck || !stats || screen !== 'deck') return;
@@ -309,7 +320,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [deck?.id, stats?.price, screen]);
   useReshareOnLeave(screen === 'deck' ? deck : undefined);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
-  useEffect(() => { const place = screen === 'deck' ? (inSettings ? 'deck/settings' : `deck/${tab}`) : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab, inSettings]);
+  useEffect(() => { const place = screen === 'deck' ? (inSettings ? 'deck/settings' : refining ? 'deck/refine' : `deck/${tab}`) : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab, inSettings, refining]);
   // Branching off a card (ui/Branch.tsx) takes over the Swipe tab until you go back to where you started it.
   const branch = useBranch((s) => s.run);
   const branching = !!branch && !!deck && branch.deckId === deck.id && screen === 'deck';
@@ -387,7 +398,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [hydrate]);
   const closeIntro = () => { setIntro(false); if (!useStore.getState().settings.introSeen) logStep('intro'); updateSettingsFn({ introSeen: Date.now() }); };
   // Background sparks run on every screen except the swipe stack, where they'd distract from the card.
-  const quiet = (screen === 'deck' && !!deck && tab === 'swipe') || screen === 'free';
+  const quiet = (screen === 'deck' && !!deck && (tab === 'swipe' || refining)) || screen === 'free';
   useEffect(() => { document.body.dataset.embers = quiet ? 'off' : 'on'; }, [quiet]);
 
   const openFromHome = (id: string, finished: boolean, to?: Tab) => {
@@ -455,7 +466,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
           <span className="deck-name">{deck.name}</span>
           {note ? <LearnNoteLine /> : stats && <span className="muted small">{sizeLabel(deck, stats.size)}{tab !== 'lands' && <span className={deck.budgetDeck ? 'land-count' : undefined}>{` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}</span>}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
-        {(tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
+        {!refining && (tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {finishPill && <FinishPill open={100 - stats.size} onClick={() => setFinishing(true)} />}
         {feedTab && <SpiceControl />}
         <button className="link" onClick={() => setSearch(true)} aria-label="Add a card" title="Add a card (/)"><Icon name="addCard" /></button>
@@ -467,14 +478,15 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         {tab === 'swipe' && (branching ? <BranchView key={branch!.id} onLeave={endBranch} /> : cutting ? <CutView onOpenDeck={() => setTab('deck')} /> : deck.mode === 'upgrade' ? <UpgradeView /> : <SwipeView filter={{ kind: 'main' }} onOpenLands={() => setTab('lands')} onEditVision={() => { setRedo(true); setScreen('direction'); }} />)}
         {tab === 'stats' && <StatsView start={statsAt} />}
         {tab === 'lands' && <LandsView note={landsNote} onBack={() => setTab('swipe')} onHideNote={() => setLandsNote(false)} />}
-        {tab === 'deck' && <DeckView />}
+        {refining && <CutView onOpenDeck={() => { setRefine(false); setTab('deck'); }} onRefill={refill} />}
+        {tab === 'deck' && !refining && <DeckView onRefine={() => setRefine(true)} />}
         {tab === 'overview' && inSettings && <DeckSettings onBack={() => setDeckSettings(false)} />}
-        {tab === 'overview' && !inSettings && <OverviewView onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
+        {tab === 'overview' && !inSettings && !refining && <OverviewView onRefine={() => setRefine(true)} onSettings={() => setDeckSettings(true)} onEditVision={() => { setRedo(true); setScreen('direction'); }} onOpenStats={(at) => { setStatsAt(at); setTab('stats'); }} onReveal={() => setReveal(true)} onCut={() => goCut(deck.id)} />}
         </Lazy>
       </main>
       <nav className="tabbar">
         {tabs.map(([k, label]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); }}><Icon name={k} size={20} /><span>{label}</span></button>
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setDeckSettings(false); setRefine(false); }}><Icon name={k} size={20} /><span>{label}</span></button>
         ))}
       </nav>
       {search && <SearchSheet onClose={() => setSearch(false)} />}

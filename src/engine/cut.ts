@@ -2,7 +2,8 @@ import { tuning } from '../config/tuning';
 import type { Baseline, Card, Deck, DeckCard } from '../data/types';
 import type { Candidate } from '../sources/types';
 import { cached, isBasic } from '../data/cards';
-import { gradeCard, gradeWords, blameFor, type Grades, type PeerIndex } from './quality';
+import { fitOf, gradeCard, gradeWords, blameFor, keyLabel, type Grades, type PeerIndex } from './quality';
+import { definingThemes, isThemeKey, themeOfFeature } from './themes';
 import { strengthWords } from './strength';
 import { rolesOf } from './roles';
 import { targets, landTarget, fmt, type DeckStats } from './stats';
@@ -23,6 +24,8 @@ import { deadCount, goodCount, inGames } from './games';
  * - lands: when the deck has more lands than it needs, basics first, then the least played nonbasics;
  *   otherwise every land comes after the spells;
  * - star picks (★) last. Cards you already kept this round are left out.
+ *
+ * Refine (refineOrder, Matt 2026-12-31) is the same stack at any size: checking early picks against what the deck became.
  */
 
 export interface CutPick {
@@ -75,11 +78,39 @@ function weakness(card: Card, g: Grades): string | undefined {
   return rare ? 'Rarely played, and weaker than your other cards' : undefined;
 }
 
-export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached): CutPick[] {
+/**
+ * Cards whose themes the deck moved on from: hardly anything else in it shares them. Each maps to its theme and how many
+ * others do it. Themes the goal or the commander asks for never count as left behind, nor do cards doing a staple job.
+ */
+export function leftBehind(deck: Deck, pool: Map<string, Candidate>, lookup: (n: string) => Card | undefined = cached): Map<string, { key: string; others: number }> {
+  const C = tuning.cut, out = new Map<string, { key: string; others: number }>();
+  const cmdrs = new Set(deck.commanders);
+  const spells = deck.cards.filter((dc) => dc.board === 'main' && !cmdrs.has(dc.name))
+    .map((dc) => ({ card: lookup(dc.name), qty: dc.qty })).filter((x): x is { card: Card; qty: number } => !!x.card && !x.card.isLand);
+  if (spells.reduce((n, x) => n + x.qty, 0) < C.aloneFrom) return out;
+  const counts = new Map<string, number>();
+  const rows = spells.map(({ card, qty }) => {
+    const fit = fitOf(card, deck, pool.get(card.name)?.signals);
+    for (const k of fit.matched) counts.set(k, (counts.get(k) || 0) + qty);
+    return { card, qty, fit };
+  });
+  const asked = new Set((deck.vision?.goalFeatures || []).map((f) => themeOfFeature(f) ?? f));
+  for (const n of deck.commanders) { const c = lookup(n); if (c) { for (const k of definingThemes(c)) asked.add(k); for (const k of fitOf(c, deck).matched) asked.add(k); } }
+  for (const { card, qty, fit } of rows) {
+    const key = fit.key;
+    if (!key || !(isThemeKey(key) || key.startsWith('sub:')) || fit.matched.some((k) => asked.has(k))) continue;
+    if (rolesOf(card).some((r) => tuning.phasing.stapleRoles.includes(r))) continue;
+    if (fit.matched.every((k) => counts.get(k)! - qty <= C.aloneUpTo)) out.set(card.name, { key, others: counts.get(key)! - qty });
+  }
+  return out;
+}
+
+export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached, refine = false): CutPick[] {
   const C = tuning.cut;
   const want = targets(baseline, stats, identity).roles;
   const extraLands = stats.lands - landTarget(stats);
-  const kept = new Set(deck.cutKept || []);
+  const kept = new Set((refine ? deck.refineKept : deck.cutKept) || []);
+  const alone = refine ? leftBehind(deck, pool, lookup) : undefined;
   const cmdrs = new Set(deck.commanders);
   const out: CutPick[] = [];
   const graded = new Map<string, Grades>();
@@ -92,6 +123,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
     if (dc.board !== 'main' || cmdrs.has(dc.name) || kept.has(dc.name)) continue;
     const card = lookup(dc.name);
     if (!card) continue;
+    if (refine && isBasic(card.name) && extraLands <= 0) continue; // nothing to decide on: the Lands tab sets basics
     const signals = pool.get(card.name)?.signals || {};
     let keep: number, why: string, grades: Grades | undefined, base: number | undefined, short: string[] = [];
     if (card.isLand) {
@@ -100,7 +132,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
         why = `${extraLands >= 1 ? fmt(extraLands) : 'A bit'} more ${extraLands > 1 ? 'lands' : 'land'} than this deck needs`;
       } else {
         keep = C.landKeep + (isBasic(card.name) ? C.basicKeep : C.nonbasicKeep + popularityOf(card, signals));
-        why = 'Your lands are right on target, so cutting one leaves you short';
+        why = extraLands < 0 ? `Lands: you're at ${fmt(stats.lands)} of ${fmt(landTarget(stats))}, so cutting it opens a gap` : 'Your lands are right on target, so cutting one leaves you short';
       }
     } else {
       grades = fairGrades(graded.get(dc.name)!, typical);
@@ -109,17 +141,30 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
       keep += short.length * C.roleKeep;
       why = short.length
         ? `${roleLabel(short[0])}: you're at ${fmt(stats.roles[short[0]] ?? 0)} of ${fmt(want[short[0]])}, so cutting it opens a gap`
-        : weakness(card, grades) ?? 'Good and on theme. A close call';
+        : weakness(card, grades) ?? (!refine ? 'Good and on theme. A close call' : blameFor(grades) !== 'soft' ? 'No clear reason to cut this one' : grades.fit === undefined ? 'A good card' : 'Good and on theme');
+      const left = alone?.get(card.name);
+      if (left) {
+        keep -= C.aloneCost;
+        const theme = keyLabel(left.key);
+        if (!short.length) why = left.others ? `Only ${left.others} other ${left.others === 1 ? 'card does' : 'cards do'} ${theme} now` : `Nothing else in the deck does ${theme} now`;
+      }
       // How it did in the games you logged.
       const G = tuning.games, dead = deadCount(deck, card.name);
       keep += (Math.min(G.maxMarks, goodCount(deck, card.name)) - Math.min(G.maxMarks, dead)) * G.deadKeep;
       if (dead && !short.length) why = `Felt dead in ${inGames(dead)}`;
     }
-    if (isStarPick(deck, card.name)) { keep += C.starKeep; why = 'One of your star picks'; }
+    if (isStarPick(deck, card.name)) { keep += refine ? C.refineStarKeep : C.starKeep; if (!refine) why = 'One of your star picks'; }
     out.push({ card, qty: dc.qty, keep, worth: base ?? keep, short, grades, why });
   }
   return out.sort((a, b) => a.keep - b.keep || a.card.name.localeCompare(b.card.name));
 }
+
+/** Refine: the whole deck, weakest for what it is now first. Basics only come up while there are more lands than it needs. */
+export const refineOrder = (deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached): CutPick[] =>
+  cutOrder(deck, stats, baseline, pool, peers, identity, lookup, true);
+
+/** Offered once there's a deck to judge against. Over 100, the Swipe tab is already Cut. */
+export const canRefine = (deck: Deck, stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => stats.size >= tuning.cut.refineFrom && !cutMode(deck, stats);
 
 const roleLabel = (key: string) => tuning.roles.find((r) => r.key === key)?.label || key;
 

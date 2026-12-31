@@ -580,6 +580,12 @@ export const tuning = {
     clearGain: 0.06, // swaps: the new card has to beat the cut by this much (0-1) to call it an upgrade
     basicKeep: -0.5, // keep score of a basic land when the deck has more lands than it needs (extra basics are the easiest cut)
     nonbasicKeep: 0.25, // nonbasic land floor (plus its play rate) when there are extra lands
+    // Refine (Matt 2026-12-31): the same stack for a deck of any size, judged against the deck as it is now.
+    refineFrom: 25, // offered from this many cards; before that there's no shape to judge against
+    refineStarKeep: 0.35, // star picks come later but not last: an early favorite may be what the deck outgrew
+    aloneFrom: 30, // spells the deck needs before a theme can count as left behind
+    aloneUpTo: 2, // a card is left behind when at most this many other cards share any theme it's here for
+    aloneCost: 0.2, // and that takes this off its keep score
     landKeep: 1.7, // added to every land when the deck isn't over its land target, so spells come up first
   },
 
