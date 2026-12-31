@@ -20,8 +20,8 @@ export function useReshareOnLeave(deck: Deck | undefined) {
     if (!prev?.shareId || prev.id === deck?.id) return;
     void (async () => {
       try {
-        const [{ shareSnapshot }, { shareThemes }, { publishShare }, { useStore }] = await Promise.all([
-          import('../engine/share'), import('./Share'), import('../state/account'), import('../state/store'),
+        const [{ shareSnapshot, shareThemes }, { publishShare }, { useStore }] = await Promise.all([
+          import('../engine/share'), import('../state/account'), import('../state/store'),
         ]);
         const cur = useStore.getState().decks.find((d) => d.id === prev.id);
         if (!cur?.shareId) return; // stopped sharing or deleted meanwhile

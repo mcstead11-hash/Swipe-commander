@@ -12,7 +12,6 @@ vi.mock('../src/state/account', () => ({
   publishShare: async () => { if (failing) throw new Error('offline'); calls.push('share'); return 'abcDEF12'; },
   publishDeck: async (_: string, listed: boolean) => { if (failing) throw new Error('offline'); calls.push(listed ? 'list' : 'unlist'); onPublish(listed); },
 }));
-vi.mock('../src/ui/Share', () => ({ shareThemes: () => ['Tokens'] }));
 vi.mock('../src/data/cards', async (orig) => ({ ...(await orig<object>()), getCards: async () => new Map() }));
 
 const { builtHere, publishesOnFinish, setWaiting, headedToBrowse, waitingDecks } = await import('../src/engine/autoPublish');

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { Deck } from '../data/types';
 import { getCards } from '../data/cards';
-import { shareSnapshot } from '../engine/share';
+import { shareSnapshot, shareThemes } from '../engine/share';
 import { setWaiting, waitingDecks } from '../engine/autoPublish';
 import { readMyShare } from '../engine/publicDecks';
 import { useStore } from '../state/store';
@@ -31,7 +31,6 @@ export async function publishNow(id: string): Promise<void> {
   const deck = find(id);
   if (!deck || gone()) return;
   await getCards([...deck.commanders, ...deck.cards.map((c) => c.name)]); // top themes read from the cards
-  const { shareThemes } = await import('./Share');
   if (gone()) return;
   const cur = find(id)!;
   const shareId = await publishShare(id, shareSnapshot(cur, shareThemes(cur)));

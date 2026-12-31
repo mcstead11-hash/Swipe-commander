@@ -1,5 +1,7 @@
 import { deckTag } from './bracketWhy';
 import type { Card, Deck } from '../data/types';
+import { fmt, type DeckStats } from './stats';
+import { topThemes } from './reveal';
 import type { ParsedDeck } from './importExport';
 import { isPrintId, pickFor } from '../data/printings';
 
@@ -153,6 +155,18 @@ export async function unpackShare(packed: string): Promise<SharedDeck | undefine
 }
 
 /* ---------- what the share image says ---------- */
+
+/** Top themes by the deck's own cards: the same ones, in the same words, as the finished-deck screen. */
+export function shareThemes(deck: Deck): string[] {
+  try { return topThemes(deck).map((t) => t.label).slice(0, SHARE_LIMITS.themes); } catch { return []; }
+}
+
+/** The small counts on the share image, written the way every screen writes them (fmt), so none of them disagree. */
+export function shareCounts(stats: DeckStats): [string, string][] {
+  const r = (k: string) => fmt(stats.roles[k] ?? 0);
+  const head: [string, string] = stats.size < 100 ? ['Cards', `${stats.size}/100`] : ['Avg MV', stats.avgMv.toFixed(2)];
+  return [head, ['Ramp', r('ramp')], ['Card Draw', r('draw')], ['Removal', r('removal')]];
+}
 
 /** Color identity of the commanders, WUBRG order (C when colorless). */
 export function shareColors(commanders: (Card | undefined)[]): string[] {

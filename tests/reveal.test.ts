@@ -3,6 +3,7 @@ import { seedCards } from '../src/data/cards';
 import { buildReveal, curveAvg, headline, interactionLine, paceLine, revealDue, shortName } from '../src/engine/reveal';
 import { readAverage } from '../src/sources/edhrec';
 import { deckStats, landTarget } from '../src/engine/stats';
+import { shareCounts, shareThemes } from '../src/engine/share';
 import type { Candidate } from '../src/sources/types';
 import type { Card, DeckCard } from '../src/data/types';
 import { card, deck, baseline } from './fixtures';
@@ -78,6 +79,25 @@ describe('plain-words plan', () => {
     expect(r.compare.find((c) => c.label === 'Lands')!.typical).toBe(String(landTarget(deckStats(d))));
     expect(r.edhrec).toBeUndefined();
     expect(r.stars.length).toBe(5);
+  });
+});
+
+// Matt 2026-12-31: a deck must never show two different numbers. The share picture used to round 8.5 ramp to 9.
+describe('the share picture agrees with the finished-deck screen', () => {
+  it('shows the same numbers and themes for one deck, half counts included', () => {
+    const d = full();
+    const real = deckStats(d);
+    for (const half of [0, 0.5]) {
+      const stats = { ...real, avgMv: 3.304, roles: { ...real.roles, ramp: 8 + half, draw: 16 + half, removal: 10 + half } };
+      const r = buildReveal({ deck: d, stats, baseline, identity: ['R', 'G'], combos: [] });
+      const yours = (label: string) => r.compare.find((c) => c.label === label)!.yours;
+      expect(shareCounts(stats)).toEqual([
+        ['Avg MV', yours('Avg Mana Value')], ['Ramp', yours('Ramp')], ['Card Draw', yours('Card Draw')], ['Removal', yours('Removal')],
+      ]);
+      expect(yours('Ramp')).toBe(half ? '8.5' : '8');
+      expect(shareThemes(d)).toEqual(r.themes.map((t) => t.label));
+    }
+    expect(shareThemes(d).length).toBeGreaterThan(0);
   });
 });
 
