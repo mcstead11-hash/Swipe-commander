@@ -161,10 +161,13 @@ export async function signIn(provider: ProviderId) {
  * code typed into the app, so they work on any device and inside the iPhone home-screen app. */
 export type CodeKind = 'signup' | 'recovery';
 
+/** What passwordSignIn says when the account never typed its emailed code; the form then opens the code step. */
+export const UNCONFIRMED = 'Confirm your email first.';
+
 const friendly = (m: string) =>
   /captcha/i.test(m) ? 'We couldn’t check that you’re a person. Try again, or turn off your ad blocker.'
   : /invalid login/i.test(m) ? 'Wrong email or password.'
-  : /not confirmed/i.test(m) ? 'Confirm your email first: we sent you a code.'
+  : /not confirmed/i.test(m) ? UNCONFIRMED
   : /already registered|already exists/i.test(m) ? 'That email already has an account. Sign in instead.'
   : /expired|invalid.*(otp|token)|token.*(expired|invalid)/i.test(m) ? 'That code didn’t work. Check it or send a new one.'
   : /rate limit|too many|security purposes/i.test(m) ? 'Too many tries. Wait a minute and try again.'
