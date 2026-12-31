@@ -119,6 +119,8 @@ interface Actions {
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
   cutCard(name: string): void;
   keepCard(name: string, refine?: boolean): void;
+  /** Playtest: flag a card to look at first in Refine, or take the flag off. */
+  flagCard(name: string): void;
   /** Takes the ★ off a star pick (no longer a perfect fit). */
   unstar(name: string): void;
   swapCard(outName: string, inName: string): void;
@@ -709,7 +711,22 @@ export const useStore = create<Store>((set, get) => {
 
     keepCard(name, refine) {
       const list = refine ? 'refineKept' : 'cutKept';
-      mutateDeck((d) => ({ ...d, [list]: [...new Set([...(d[list] || []), name])], history: [...d.history, { kind: 'keep', name, ...(refine ? { refine } : {}) }] }), !!refine); // a real edit in Refine, so your spot reaches your other devices
+      mutateDeck((d) => {
+        const flagged = !!refine && !!d.flagged?.includes(name);
+        return {
+          ...d, [list]: [...new Set([...(d[list] || []), name])], ...(flagged ? { flagged: d.flagged!.filter((n) => n !== name) } : {}),
+          history: [...d.history, { kind: 'keep', name, ...(refine ? { refine } : {}), ...(flagged ? { flagged } : {}) }],
+        };
+      }, !!refine); // a real edit in Refine, so your spot reaches your other devices
+    },
+
+    flagCard(name) {
+      mutateDeck((d) => {
+        if (d.flagged?.includes(name)) return { ...d, flagged: d.flagged.filter((n) => n !== name) };
+        // Flags on cards that have since left the deck go, and one you already kept in Refine comes up again.
+        const here = new Set(d.cards.filter((c) => c.board === 'main').map((c) => c.name));
+        return { ...d, flagged: [...(d.flagged || []).filter((n) => here.has(n)), name], refineKept: d.refineKept?.filter((n) => n !== name) };
+      });
     },
 
     unstar(name) {
@@ -760,6 +777,7 @@ export const useStore = create<Store>((set, get) => {
       let qualityBars = d.qualityBars;
       let cutKept = d.cutKept;
       let refineKept = d.refineKept;
+      const flagged = (last.kind === 'cut' || last.kind === 'keep') && last.flagged ? [...new Set([...(d.flagged || []), last.name])] : d.flagged;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
         ({ affinity, global } = reverse(last.features, swipeSignal(last.dir, last.strong) * (last.learnScale ?? 1)));
@@ -826,7 +844,7 @@ export const useStore = create<Store>((set, get) => {
       // A card that has since become the commander doesn't come back into the 99.
       cards = cards.filter((c) => !d.commanders.includes(c.name) || d.cards.some((x) => x.name === c.name));
       set({ settings: { ...settings, globalAffinity: global } });
-      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, refineKept, history: d.history.slice(0, -1) }));
+      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, refineKept, flagged, history: d.history.slice(0, -1) }));
     },
 
     acceptUpgrade(cut, add) {

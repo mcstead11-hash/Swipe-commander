@@ -1,4 +1,5 @@
 import { useBack } from './back';
+import { useStore } from '../state/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cached, shown } from '../data/cards';
 import { tokenCard } from '../data/tokens';
@@ -29,10 +30,19 @@ const signed = (n: number) => (n < 0 ? `−${-n}/−${-n}` : `+${n}/+${n}`);
 let saved: { key: string; past: PtState[]; s: PtState } | undefined;
 const UNDO_STEPS = 60;
 
+/** Flagged to look at first in Refine. Tokens and commanders never are. */
+const useFlagged = (c?: PtCard) => useStore((s) => !!c && !c.token && !c.commander && !!s.decks.find((d) => d.id === s.currentDeckId)?.flagged?.includes(c.name));
+
 function Face({ c }: { c: PtCard }) {
   const raw = c.tokenId ? undefined : cached(c.name);
   const images = c.tokenId ? tokenCard(c.tokenId)?.images : raw && shown(raw).images;
-  return <Pic src={images && ((c.back && images[1]) || images[0])} alt="" draggable={false} fallback={<span className="sc-fallback">{c.name}</span>} />;
+  const flagged = useFlagged(c);
+  return (
+    <>
+      <Pic src={images && ((c.back && images[1]) || images[0])} alt="" draggable={false} fallback={<span className="sc-fallback">{c.name}</span>} />
+      {flagged && <span className="pt-flag" role="img" aria-label="Flagged"><Icon name="flag" size={13} /></span>}
+    </>
+  );
 }
 
 /** A card on the table or in a pile. `n` alike tokens show as one with a count. */
@@ -96,6 +106,7 @@ function Stepper({ label, value, onStep, min }: { label: string; value: string |
 /** Goldfish playtester, full screen: opening hand (New Hand or Draw a Card), then turns with the table on top and the whole hand below. */
 export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** Seen enough: go cut what isn't working. */ onRefine: () => void }) {
   const { deck, stats } = useStats();
+  const flagCard = useStore((st) => st.flagCard);
   const pool = useMemo(() => {
     if (!deck) return [] as string[];
     const out: string[] = [];
@@ -118,6 +129,8 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
   useEffect(() => { saved = { key, ...game }; }, [key, game]);
 
   const { s } = game;
+  const focus = view === null ? undefined : s.cards.find((c) => c.uid === view);
+  const flagged = useFlagged(focus);
   /** Every change goes through here, so Undo covers all of it. */
   const act = (f: (s: PtState) => PtState) => setGame((g) => {
     const next = f(g.s);
@@ -152,7 +165,6 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
   const choosing = s.turn === 0;
   const landsInHand = hand.filter((c) => cached(c.name)?.isLand).length;
   const untouched = s.turn === 1 && !field.length && !count('graveyard') && !count('exile');
-  const focus = view === null ? undefined : s.cards.find((c) => c.uid === view);
 
   // Taking a card out of the library shuffles it first, like any search.
   const from = (g: PtState, uid: number) => (g.cards.find((c) => c.uid === uid)?.zone === 'library' ? shuffleLibrary(g) : g);
@@ -164,6 +176,14 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
   const step = (kind: 'plus' | 'counters', by: number) => act((g) => addCounters(g, picked, kind, by));
   const send = (to: Zone, where?: 'top' | 'bottom') => { if (focus) act((g) => move(from(g, focus.uid), focus.uid, to, where)); setView(null); };
   const newHand = () => { act(() => newGame(pool, deck.commanders)); setMenu(false); };
+  const refinable = !!stats && canRefine(deck, stats);
+  const flags = deck.cards.filter((c) => c.board === 'main' && deck.flagged?.includes(c.name)).length;
+  // Something feels off about a card: flag it and carry on, and Refine starts with it.
+  const flagButton = refinable && focus && !focus.token && !focus.commander && (
+    <button className="btn ghost pt-flagit" onClick={(e) => { e.stopPropagation(); flagCard(focus.name); setView(null); }}>
+      <Icon name="flag" size={16} /> {flagged ? 'Remove Flag' : 'Flag for Refine'}
+    </button>
+  );
   const fromMenu = (f: (s: PtState) => PtState) => { act(f); setMenu(false); };
 
   return (
@@ -174,7 +194,7 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
             <button className="pt-icon" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button>
             <span className="pt-turn">{choosing ? 'Opening Hand' : `Turn ${s.turn}`}</span>
             {choosing && game.past.length > 0 && <button className="link" onClick={undo}>Undo</button>}
-            {stats && canRefine(deck, stats) && <button className="pt-refine" onClick={onRefine} title="Swipe back through your deck">Refine</button>}
+            {refinable && <button className="pt-refine" onClick={onRefine} title="Swipe back through your deck" aria-label={flags ? `Refine, ${flags} flagged` : undefined}>Refine{flags > 0 && <b>{flags}</b>}</button>}
             {!choosing && (
               <>
                 <div className="pt-life" role="group" aria-label="Life">
@@ -274,7 +294,7 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
         <div className="pt-view" onClick={() => setView(null)}>
           <div className={'pt-view-in' + (focus.zone === 'battlefield' ? ' field' : '')}>
             <div className="pt-view-card">{focus.tokenId ? <Face c={focus} /> : cached(focus.name) ? <CardImage card={cached(focus.name)!} face={focus.back ? 1 : 0} /> : <h3>{focus.name}</h3>}</div>
-            {choosing ? <button className="btn ghost">Back</button> : (
+            {choosing ? <div className="pt-moves">{flagButton}<button className={'btn ghost' + (flagButton ? '' : ' full')}>Back</button></div> : (
               <div className="pt-moves" onClick={(e) => e.stopPropagation()}>
                 {alike.length > 1 && (
                   <div className="seg full" role="radiogroup" aria-label="Change">
@@ -303,7 +323,8 @@ export function PlaytestSheet({ onClose, onRefine }: { onClose: () => void; /** 
                 {!focus.token && (['hand', 'graveyard', 'exile'] as Zone[]).filter((z) => z !== focus.zone).map((z) => <button key={z} className="btn ghost" onClick={() => send(z)}>To {ZONE_LABEL[z]}</button>)}
                 {!focus.token && !focus.commander && <button className="btn ghost" onClick={() => send('library', 'top')}>Library Top</button>}
                 {!focus.token && !focus.commander && <button className="btn ghost" onClick={() => send('library', 'bottom')}>Library Bottom</button>}
-                <button className="btn ghost full" onClick={() => setView(null)}>Back</button>
+                {flagButton && <div className="pt-last full">{flagButton}<button className="btn ghost" onClick={() => setView(null)}>Back</button></div>}
+                {!flagButton && <button className="btn ghost full" onClick={() => setView(null)}>Back</button>}
               </div>
             )}
           </div>

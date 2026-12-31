@@ -9,7 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2026-12-31', date: 'December 31, 2026', title: 'Branch Off and Refine',
     items: [
-      'Decks change as you build them. Refine, in the ••• menu on the Deck tab, swipes you back through your own cards, oldest first, and remembers your spot. Turn off Lands at the top to skip those. Cut or keep each one, then swipe for replacements.',
+      'Decks change as you build them. Refine, in the ••• menu on the Deck tab, swipes you back through your own cards, oldest first, and remembers your spot. Turn off Lands at the top to skip those, or flag cards in Playtest to see them first. Cut or keep each one, then swipe for replacements.',
       'See a card and want more like it? Tap the fork beside Maybe, or Branch Off on any card in your deck, and you\'re swiping them right away. Chips on top narrow it, like Equipment with an Enters Trigger. After 4 adds, keep swiping, switch or go back.',
     ],
   },

@@ -1,6 +1,6 @@
 import { shown, pauperView, pdhPrintKnown, refreshPdhPrints } from '../data/cards';
 import { currency } from '../engine/budget';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBack } from './back';
 import type { Card, SwipeDir } from '../data/types';
@@ -145,7 +145,7 @@ interface Props {
   /** A quiet price tag on the card's corner (budget decks only). `pricey`: a big bite of what's left. */
   price?: { text: string; pricey?: boolean };
   /** A quiet note on the card's other corner (e.g. "From your Maybe pile"). */
-  tag?: string;
+  tag?: ReactNode;
   /** `strong`: definitely yes (right) / definitely not (left). */
   onSwipe: (dir: SwipeDir, strong?: boolean) => void;
   onTap: () => void;

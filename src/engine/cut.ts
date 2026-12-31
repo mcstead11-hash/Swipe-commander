@@ -35,6 +35,7 @@ export interface CutPick {
   worth: number; // keep before the role and star bonuses, 0-1 (lands: same as keep)
   short: string[]; // roles the deck is at or under target on that this card fills
   grades?: Grades;
+  flagged?: boolean; // you flagged it while playtesting (Refine)
   why: string; // one plain line: why it's up for a cut
 }
 
@@ -112,6 +113,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
   const kept = new Set((refine ? deck.refineKept : deck.cutKept) || []);
   const alone = refine ? leftBehind(deck, pool, lookup) : undefined;
   const cmdrs = new Set(deck.commanders);
+  const flags = new Set((refine && deck.flagged) || []);
   const out: CutPick[] = [];
   const graded = new Map<string, Grades>();
   for (const dc of deck.cards) {
@@ -123,7 +125,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
     if (dc.board !== 'main' || cmdrs.has(dc.name) || kept.has(dc.name)) continue;
     const card = lookup(dc.name);
     if (!card) continue;
-    if (refine && isBasic(card.name) && extraLands <= 0) continue; // nothing to decide on: the Lands tab sets basics
+    if (refine && isBasic(card.name) && extraLands <= 0 && !flags.has(dc.name)) continue; // nothing to decide on: the Lands tab sets basics
     const signals = pool.get(card.name)?.signals || {};
     let keep: number, why: string, grades: Grades | undefined, base: number | undefined, short: string[] = [];
     if (card.isLand) {
@@ -153,7 +155,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
       if (dead && !short.length) why = `Felt dead in ${inGames(dead)}`;
     }
     if (!refine && isStarPick(deck, card.name)) { keep += C.starKeep; why = 'One of your star picks'; }
-    out.push({ card, qty: dc.qty, keep, worth: base ?? keep, short, grades, why });
+    out.push({ card, qty: dc.qty, keep, worth: base ?? keep, short, grades, why, ...(flags.has(dc.name) ? { flagged: true } : {}) });
   }
   return out.sort((a, b) => a.keep - b.keep || a.card.name.localeCompare(b.card.name));
 }
@@ -170,10 +172,10 @@ function byAge(deck: Deck): Map<string, number> {
   return new Map([...main].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0) || spot.get(a)! - spot.get(b)!).map((n, i) => [n, i]));
 }
 
-/** Refine: the whole deck, oldest cards first (Matt). Basics only come up, at the end, while there are more lands than it needs. */
+/** Refine: cards you flagged while playtesting, then the whole deck, oldest first (Matt). Basics only come up, at the end, while there are more lands than it needs. */
 export const refineOrder = (deck: Deck, stats: DeckStats, baseline: Baseline, pool: Map<string, Candidate>, peers?: PeerIndex, identity?: readonly string[], lookup: (n: string) => Card | undefined = cached): CutPick[] => {
   const age = byAge(deck);
-  const rank = (p: CutPick) => (isBasic(p.card.name) ? age.size : 0) + (age.get(p.card.name) ?? age.size);
+  const rank = (p: CutPick) => (p.flagged ? -2 * age.size : 0) + (isBasic(p.card.name) ? age.size : 0) + (age.get(p.card.name) ?? age.size);
   return cutOrder(deck, stats, baseline, pool, peers, identity, lookup, true).sort((a, b) => rank(a) - rank(b));
 };
 
@@ -194,7 +196,8 @@ export function cutFrom(d: Deck, name: string): Deck {
   else if (many || d.cards.some((c) => c.name === name && c.board === 'maybe')) cards = d.cards.filter((c) => c !== dc);
   else { cards = d.cards.map((c) => (c === dc ? { ...c, board: 'maybe' as const } : c)); toMaybe = true; }
   const vision = unstarVision(d.vision, name);
-  return { ...d, cards, vision, history: [...d.history, { kind: 'cut', name, before: dc, toMaybe, ...(vision !== d.vision ? { prevVision: d.vision } : {}) }] };
+  const flagged = !!d.flagged?.includes(name);
+  return { ...d, cards, vision, ...(flagged ? { flagged: d.flagged!.filter((n) => n !== name) } : {}), history: [...d.history, { kind: 'cut', name, before: dc, toMaybe, ...(flagged ? { flagged } : {}), ...(vision !== d.vision ? { prevVision: d.vision } : {}) }] };
 }
 
 export interface Swap extends CutPick {
