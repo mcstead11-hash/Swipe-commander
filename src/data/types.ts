@@ -107,8 +107,8 @@ export type DeckAction =
   /** Moved between the deck and the Maybe Deck (moving to Maybe also takes off a ★). */
   | { kind: 'board'; name: string; from: Board; to?: Board; prevVision?: DeckVision }
   /** Cut mode: a card cut (to the Maybe Deck, or one copy of a basic) or kept. `before` is the deck entry as it was. */
-  | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; prevVision?: DeckVision }
-  | { kind: 'keep'; name: string; /** Kept while refining (deck.refineKept), not in Cut mode. */ refine?: boolean }
+  | { kind: 'cut'; name: string; before: DeckCard; toMaybe: boolean; /** It was flagged, so undo flags it again. */ flagged?: boolean; prevVision?: DeckVision }
+  | { kind: 'keep'; name: string; /** Kept while refining (deck.refineKept), not in Cut mode. */ refine?: boolean; flagged?: boolean }
   /** Several cards edited at once on the Deck tab (engine/bulk.ts). `before` = every entry it touched, `after` = where they ended up. */
   | { kind: 'bulk'; what: 'move' | 'remove' | 'tag' | 'untag'; to?: Board; tag?: string; count: number; /** Basics taken out by a move with dropBasics. */ basics?: number; before: DeckCard[]; after: Pick<DeckCard, 'name' | 'board'>[]; prevVision?: DeckVision };
 
@@ -174,6 +174,8 @@ export interface Deck {
   cutKept?: string[];
   /** Refine: cards kept so far in a pass you haven't finished, so it picks up where you left off. */
   refineKept?: string[];
+  /** Cards you flagged while playtesting: first in Refine, until you keep or cut them there. */
+  flagged?: string[];
   /** Where an imported deck came from (`moxfield:<publicId>` / `archidekt:<id>`), so a profile import skips decks already here. */
   importedFrom?: string;
   /** Themes read from an imported list, shown once on the swipe screen ("Reading your deck: ..."); cleared when it closes. */

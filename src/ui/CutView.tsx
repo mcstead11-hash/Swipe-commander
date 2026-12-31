@@ -10,6 +10,7 @@ import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './Cap';
 import { Loader } from './Loader';
+import { Icon } from './Icons';
 
 /**
  * Cut mode: the deck is over 100, so the Swipe tab shows the deck's own cards, the ones most worth cutting
@@ -26,9 +27,9 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
   // The card on screen stays until you decide on it, even when prices or tags arriving in the background reorder the
   // rest. Until the deck's play data is in, there's no fair order yet: wait for it rather than suggest a guess.
   const pin = useRef<string>();
-  // Refine's Lands switch: off leaves lands out, except one Undo just brought back. Flipping it never moves you off a spell.
+  // Refine's Lands switch: off leaves lands out, except one you flagged or Undo just brought back. Flipping it never moves you off a spell.
   const noLands = refine && !!settings.refineNoLands;
-  const order = noLands ? all.filter((p) => !p.card.isLand || p.card.name === pin.current) : all;
+  const order = noLands ? all.filter((p) => !p.card.isLand || p.flagged || p.card.name === pin.current) : all;
   const hasLands = refine && (all.some((p) => p.card.isLand) || !!deck?.cards.some((c) => c.board === 'main' && !isBasic(c.name) && cached(c.name)?.isLand));
   const setLands = (on: boolean) => {
     if (!on && cur?.card.isLand) pin.current = undefined;
@@ -86,7 +87,7 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
         )}
       </div>
       <p className="cut-intro muted small">
-        {refine ? (resumed ? <>Picking up where you left off. <button className="link" onClick={startOver}>Start Over</button></> : 'Oldest cards first. Left cuts to your Maybe Deck, right keeps. Stop anytime.') : free ? 'Suggested cuts first. Left cuts to your Maybe Deck, right keeps.' : 'You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.'}
+        {refine ? (resumed ? <>Picking up where you left off. <button className="link" onClick={startOver}>Start Over</button></> : `${all.some((p) => p.flagged) ? 'Your flagged cards, then oldest first' : 'Oldest cards first'}. Left cuts to your Maybe Deck, right keeps. Stop anytime.`) : free ? 'Suggested cuts first. Left cuts to your Maybe Deck, right keeps.' : 'You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.'}
       </p>
       <SwipeStack
         idOf={(c) => `${c.name}:${order.find((p) => p.card.name === c.name)?.qty ?? 0}`} // the same basic comes back with one fewer copy: a fresh card, not the one that flew off
@@ -94,7 +95,7 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
         upcoming={cur ? order.filter((p) => p !== cur).slice(0, 2).map((p) => p.card) : []}
         allowUp={false}
         labels={{ left: 'Cut', right: 'Keep' }}
-        tag={refine && cur && isStarPick(deck, cur.card.name) ? '★ Star Pick' : undefined}
+        tag={!refine || !cur ? undefined : cur.flagged ? <><Icon name="flag" size={13} /> Flagged</> : isStarPick(deck, cur.card.name) ? '★ Star Pick' : undefined}
         onTap={() => setDetails(true)}
         onSwipe={(dir) => decide(dir)}
         onUndo={back}

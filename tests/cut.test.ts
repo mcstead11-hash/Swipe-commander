@@ -127,6 +127,28 @@ describe('Refine', () => {
     expect(names(run({ cards: [...cards.slice(0, 2), main('Forest', 45)] }))).toEqual([tok[0].name, tok[1].name, 'Forest']);
   });
 
+  it('starts with flagged cards, lands included, and a keep or cut takes the flag off until undone', () => {
+    const [a, b, c] = tok.map((x) => x.name);
+    const cards = [main(a), main(b), main(c), main('Forest', 30)];
+    const out = run({ cards, flagged: ['Forest', c, 'Not In The Deck'] });
+    expect(names(out).slice(0, 2).sort()).toEqual(['Forest', c].sort());
+    expect(names(out).slice(2)).toEqual([a, b]);
+    expect(out.map((p) => !!p.flagged)).toEqual([true, true, false, false]);
+    const s = useStore.getState();
+    const d = s.createDeck({ commanders: ['Rf Cmdr'] });
+    useStore.setState({ currentDeckId: d.id });
+    const get = () => useStore.getState().decks.find((x) => x.id === d.id)!;
+    s.updateDeck({ cards, refineKept: [b] });
+    s.flagCard(b); s.flagCard(c);
+    expect(get()).toMatchObject({ flagged: [b, c], refineKept: [] }); // flagged after a keep: it comes up again
+    s.keepCard(b, true); s.cutCard(c);
+    expect(get().flagged).toEqual([]);
+    s.undo(); s.undo();
+    expect([...get().flagged!].sort()).toEqual([b, c].sort());
+    s.flagCard(b);
+    expect(get().flagged).toEqual([c]);
+  });
+
   it("a star pick's weakness still shows, and undo gives a keep back", () => {
     const starred = run({ cards: [...tok.map((c) => main(c.name)), main('Rf Life')], vision: { picks: ['Rf Life'], features: ['theme:lifegain', 'theme:tokens'], perfect: ['Rf Life'] } });
     expect(starred.find((p) => p.card.name === 'Rf Life')!.why).toMatch(/^Nothing else/);
