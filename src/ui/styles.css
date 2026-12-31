@@ -36,6 +36,13 @@
 html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 /* No double-tap zoom on iPhone: a quick second tap on a row or button used to zoom the page and push the tab bar off screen. */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Opened from the Home Screen, iOS 26 lays the page out one status bar short of the screen, leaving an empty strip under
+   the tab bar that nothing fixed can reach (WebKit bug 301108). A page at least as tall as the screen makes iOS hand
+   over the full height. The cap keeps it from ever scrolling, and it changes nothing where the page is already full
+   height. Never put overflow: hidden on html or body: it stops iOS growing the page. Test: tests/appShell.test.ts. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+}
 body { font: 15px/1.4 var(--font); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:disabled { opacity: .35; }

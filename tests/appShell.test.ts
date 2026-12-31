@@ -38,3 +38,14 @@ describe('no sideways panning', () => {
     expect(rules.some((r) => /(^|,)\s*\.content\s*(,|$)/.test(r.sel) && /overflow(-x)?:\s*(auto|scroll|visible)/.test(r.body) && !/overflow-y/.test(r.body))).toBe(false);
   });
 });
+
+describe('installed on an iPhone (iOS 26)', () => {
+  // Matt 2026-12-31: a strip as tall as the status bar sat empty under the tab bar on every screen.
+  it('asks for the whole screen, and nothing stops the page growing', () => {
+    expect(css).toMatch(/@media \(display-mode: standalone\)[^{]*\{\s*html \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top\)\)\); \}/);
+    const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const root = rules.filter((m) => m[1].split(',').some((s) => /^(html|body)$/.test(s.trim())));
+    expect(root.length).toBeGreaterThan(0);
+    for (const m of root) expect(m[2]).not.toMatch(/overflow(-y)?:\s*(hidden|clip)/);
+  });
+});
