@@ -5,6 +5,7 @@ import { BRAND } from '../config/brand';
 import { introEnv, introTiles, type IntroTile } from '../engine/intro';
 import { tuning } from '../config/tuning';
 import { MARKS } from './SwipeStack';
+import { Pepper } from './Pepper';
 
 /**
  * What each tile says. Plain, friendly copy; the picture carries the gesture.
@@ -72,7 +73,7 @@ function Picture({ tile }: { tile: IntroTile }) {
       return (
         <div className="intro-pic">
           <span className="intro-chilies" aria-hidden>
-            {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= 3 ? 'lit heat-' + n : ''}>{n === 5 ? '🔥' : '🌶'}</span>)}
+            {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= 3 ? 'lit' : ''}><Pepper level={n} /></span>)}
           </span>
         </div>
       );
