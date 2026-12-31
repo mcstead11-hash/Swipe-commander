@@ -450,32 +450,22 @@ export function nextRound(pool: Card[], cands: Map<string, Candidate>, picks: Ca
   return out.map((x) => x.c);
 }
 
-/**
- * Which vision picks go into the deck. Every starred pick is added unless the user
- * unticked it (addOff); anything the user ticked themselves (addPicks) stays ticked
- * even when unstarred. Works the same wherever the star was set (signpost rounds or
- * the vision review), so the checkbox always shows the real state.
- */
-export function visionAdds(picks: string[], perfect: Iterable<string>, addPicks: Iterable<string>, addOff: Iterable<string> = []): Set<string> {
-  const stars = new Set(perfect), ticked = new Set(addPicks), off = new Set(addOff);
-  return new Set(picks.filter((n) => ticked.has(n) || (stars.has(n) && !off.has(n))));
-}
-
-/** What a Deck Vision pick does: steers only, steers and goes in the deck, or goes in the deck as just the card (its themes don't count). */
-export type PickMode = 'steer' | 'both' | 'add';
-export function pickMode(name: string, adds: Set<string>, deckOnly: Set<string>): PickMode {
-  return deckOnly.has(name) ? 'add' : adds.has(name) ? 'both' : 'steer';
-}
-
-/** How many of your steering picks carry each theme chip (goal-only chips get 0). */
+/** How many of your picks carry each theme chip (goal-only chips get 0). */
 export function chipPickCounts(options: { key: string; features: string[] }[], picks: Card[]): Map<string, number> {
-  const out = new Map<string, number>();
-  const keysOf = picks.map((c) => new Set([...themeFeaturesOf(c, true), ...ownTribes(c)].map(chipKey)));
-  for (const o of options) {
-    const ks = new Set([o.key, ...o.features.map(chipKey)]);
-    out.set(o.key, keysOf.filter((s) => [...ks].some((k) => s.has(k))).length);
-  }
-  return out;
+  return new Map(options.map((o) => [o.key, picks.filter((c) => carriesChip(c, o)).length]));
+}
+function carriesChip(c: Card, o: { key: string; features: string[] }): boolean {
+  const own = new Set([...themeFeaturesOf(c, true), ...ownTribes(c)].map(chipKey));
+  return [o.key, ...o.features.map(chipKey)].some((k) => own.has(k));
+}
+
+/**
+ * A pick you want for itself, not its themes: you turned one of its theme chips off by hand and none of its others are on.
+ * It still goes in the deck, but without pulling the feed. A chip that merely started off doesn't count.
+ */
+export function justTheCard<O extends { key: string; features: string[] }>(card: Card, options: O[], isOn: (o: O) => boolean, turnedOff: (o: O) => boolean): boolean {
+  const own = options.filter((o) => carriesChip(card, o));
+  return own.some(turnedOff) && !own.some(isOn);
 }
 
 /** Nothing in it yet: still being set up. */

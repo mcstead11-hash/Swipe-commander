@@ -20,6 +20,7 @@ export const CHANGES: Release[] = [
       'Lists, Free Swipe and Upgrade / Finish show real cards. Tap an idea to start swiping it.',
       'Swiped enough? Once a deck has 25 cards, tap Finish at the top of the swipe screen and the app fills in the rest from your picks. You review every card first.',
       'Add a Card lists only cards your deck can legally run.',
+      'Deck Vision is simpler: every card you pick goes in your deck and steers what you see next. Mark one ★ Perfect Fit to steer harder.',
     ],
   },
   {
