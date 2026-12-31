@@ -137,12 +137,13 @@ export function cardFacts(name: string, prefs: ViewPrefs, price: number | null):
 
 /* ---------- table ---------- */
 
+/** No mana value column: the cost already shows it, and sorts by it (Matt 2026-12-31). */
 type Col = { key: string; label: string; sort?: SortBy };
 const COLS: Col[] = [
-  { key: 'name', label: 'Name', sort: 'name' }, { key: 'cost', label: 'Cost' }, { key: 'type', label: 'Type', sort: 'type' }, { key: 'role', label: 'Role' },
-  { key: 'rarity', label: 'Rarity', sort: 'rarity' }, { key: 'rank', label: 'Popularity', sort: 'rank' }, { key: 'mv', label: 'MV', sort: 'mv' }, { key: 'price', label: 'Price', sort: 'price' },
+  { key: 'name', label: 'Name', sort: 'name' }, { key: 'cost', label: 'Cost', sort: 'mv' }, { key: 'type', label: 'Type', sort: 'type' }, { key: 'role', label: 'Role' },
+  { key: 'rarity', label: 'Rarity', sort: 'rarity' }, { key: 'rank', label: 'Popularity', sort: 'rank' }, { key: 'price', label: 'Price', sort: 'price' },
 ];
-/** On a phone the table fits one more column beside name, mana value and price: the sorted one, else the cost. */
+/** On a phone the table fits one more column beside name and price: the sorted one, else the cost. */
 export const phoneCol = (s: SortBy) => (s === 'type' || s === 'rarity' || s === 'rank' ? s : 'cost');
 
 /** Column names. Tap one to sort by it, again to turn it around. */
@@ -172,7 +173,6 @@ export function TableCells({ card, price, cost }: { card: Card | undefined; pric
       <span className="tc-role">{isLandCard(card) ? '' : mainRole(card) || ''}</span>
       <span className={'tc-rarity ' + (card.rarity || '')}>{rarityLabel(card.rarity)}</span>
       <span className="tc-rank">{rankText(card)}</span>
-      <span className="tc-mv">{mvText(card)}</span>
       <span className="tc-price">{priceText(card, price)}</span>
     </>
   );
