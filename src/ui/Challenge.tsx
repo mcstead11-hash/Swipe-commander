@@ -8,6 +8,7 @@ import { Wheel } from './Wheel';
 import { goalFeatures, challengeChip } from '../engine/goal';
 import { tuning } from '../config/tuning';
 import { CardImage, onTop, typing } from './SwipeStack';
+import { Guide } from './Guide';
 import { Icon } from './Icons';
 import { CardZoom } from './Sheets';
 import { getCard, partnerKind } from '../data/cards';
@@ -189,6 +190,7 @@ export function ChallengeScreen({ onBack, onAccept }: { onBack: () => void; onAc
 
   return (
     <div className="pad challenge" ref={rootRef}>
+      <Guide id="challenge" without={stamps ? undefined : 'flag'} />
       <PageBar title="Challenge" onBack={onBack} right={<button className="link" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters</button>} />
       {showFilters && (
         <div className="panel">

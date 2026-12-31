@@ -446,7 +446,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <Lazy><ChallengeScreen onBack={() => setScreen('home')} onAccept={() => { enter('swipe'); setRedo(false); setScreen('direction'); }} /></Lazy>;
 
   if (screen === 'profile')
-    return <>{fab}<Lazy><ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} onIntro={() => setIntro(true)} /></Lazy></>;
+    return <>{fab}<Lazy><ProfileScreen onBack={() => setScreen('home')} onFeedback={openFeedback} onIntro={() => { setIntro(true); updateSettingsFn({ guidesSeen: undefined }); }} /></Lazy></>;
 
   if (screen === 'feedback')
     return <FeedbackScreen withDeck={feedbackFrom === 'deck'} onBack={closeFeedback} />;

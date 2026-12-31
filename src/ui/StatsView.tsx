@@ -11,6 +11,7 @@ import { cached } from '../data/cards';
 import type { Card } from '../data/types';
 import { useStats } from './hooks';
 import { SwipeView } from './SwipeView';
+import { Guide } from './Guide';
 import { Sheet, CardDetails, SwapSheet, themeSteerPatch } from './Sheets';
 import { themeBalance, type Side } from '../engine/themeBalance';
 import { deckChecks, guidedOn } from '../engine/checks';
@@ -106,6 +107,7 @@ export function StatsView({ start }: { /** Open on one role: its cards, or swipi
 
   return (
     <div className="pad overview stats" ref={page}>
+      {!start && <Guide id="stats" />}
       <GameNights key={deck.id} deck={deck} onAdd={() => setLogging(true)} onFind={setFinding} onSwap={setSwap} onOpenCard={setCard} />
       {logging && <Lazy quiet><GamesSheet onClose={() => setLogging(false)} /></Lazy>}
       {finding && <Lazy quiet><GamesSheet find={finding} onClose={() => setFinding(undefined)} /></Lazy>}

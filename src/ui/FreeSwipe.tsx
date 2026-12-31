@@ -11,6 +11,7 @@ import { SwipeStack, KeyHint, swipeVia, useLongPress } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
 import { Cap } from './Cap';
 import { ManaSymbol } from './Mana';
+import { Guide } from './Guide';
 import { Icon } from './Icons';
 import { ListsScreen } from './Lists';
 import { IdeaTiles } from './IdeaTiles';
@@ -287,6 +288,7 @@ export function FreeSwipeScreen({ onHome, onList, onBuild, start }: { onHome: ()
 
   return (
     <div className="app free-swipe">
+      <Guide id="free" />
       <header className="topbar">
         <button className="link home-btn" onClick={onHome} aria-label="Home" title="Home"><Icon name="home" /></button>
         <div className="title"><span className="deck-name">Free Swipe</span></div>

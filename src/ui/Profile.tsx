@@ -143,7 +143,7 @@ export function ProfileScreen({ onBack, onFeedback, onIntro }: { onBack: () => v
           <span><b>What's New</b>{news && <span className="news-pill">New</span>}<br /><span className="muted small">{CHANGES[0].title}</span></span><span className="muted">›</span>
         </button>
         <button className="fav folder-row" onClick={onIntro}>
-          <span><b>Replay the Intro</b><br /><span className="muted small">A quick look at the swipe moves</span></span><span className="muted">›</span>
+          <span><b>Replay the Intro</b><br /><span className="muted small">The swipe moves, then each screen's tips as you open it</span></span><span className="muted">›</span>
         </button>
       </div>
 
