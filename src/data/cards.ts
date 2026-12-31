@@ -320,9 +320,12 @@ function refreshLater(names: string[]) {
 
 /** Fetch cards by (normalized) name from Scryfall's collection endpoint, 75 at a time, and remember them. */
 async function fetchCollection(missing: string[], opts: FetchOpts) {
+  // Two-sided cards are asked for by their front: Scryfall answers "not found" to "Front // Back" here
+  // (checked live 2026-12-31), and remember() files the card under both names.
+  const names = [...new Set(missing.map(frontFace))];
   // All batches are queued at once: the Scryfall queue paces their starts, and their slow replies overlap.
   const batches: string[][] = [];
-  for (let i = 0; i < missing.length; i += 75) batches.push(missing.slice(i, i + 75));
+  for (let i = 0; i < names.length; i += 75) batches.push(names.slice(i, i + 75));
   await Promise.all(batches.map(async (batch) => {
     try {
       const res = await scryfallFetch(API + '/cards/collection', {

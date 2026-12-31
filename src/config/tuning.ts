@@ -1142,6 +1142,7 @@ export const tuning = {
     headline: 3, // ...and named in the headline
     themesPerDeck: 3, // a deck's top themes that count
     themes: 5, regulars: 8, // shown
+    missingOk: 3, // cards of a deck that may fail to load before that deck is left out for now
     tagWaitMs: 5000, // show the page after this even if card tags are still loading; the counts settle when they land
     stapleRank: 100, // cards in EDHREC's top this many are in everyone's decks, so never "yours"
   },

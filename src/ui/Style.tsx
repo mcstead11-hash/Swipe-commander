@@ -3,7 +3,8 @@ import { useStore } from '../state/store';
 import { cached, getCards } from '../data/cards';
 import type { Deck } from '../data/types';
 import { tuning } from '../config/tuning';
-import { buildStyle, loadStyleTags, styleDecks, styleNum, styleProgress, type Style, type Trait } from '../engine/style';
+import { buildStyle, loadedDecks, loadStyleTags, styleDecks, styleNum, styleProgress, type Style, type Trait } from '../engine/style';
+import { reportError } from '../engine/errorLog';
 import { typePlural } from '../engine/analytics';
 import { homeLists } from './Home';
 import { CardArt } from './CardArt';
@@ -28,6 +29,9 @@ export function StyleScreen({ onHome, onNew, onOpen }: { onHome: () => void; onN
   );
 }
 
+/** What the page is, said wherever it can't show itself yet. */
+const WHAT = ['What you run more or less of than most', 'The themes and colors you return to', 'The cards you keep picking'];
+
 function Locked({ decks, all, have, need, left, onNew, onOpen }: { decks: Deck[]; all: Deck[]; have: number; need: number; left: number; onNew: () => void; onOpen: (id: string, finished: boolean) => void }) {
   const resume = homeLists(all).resume?.d;
   return (
@@ -40,9 +44,7 @@ function Locked({ decks, all, have, need, left, onNew, onOpen }: { decks: Deck[]
       </div>
       <h5>What You'll Get</h5>
       <ul className="reveal-lines">
-        <li>What you run more or less of than most</li>
-        <li>The themes and colors you return to</li>
-        <li>The cards you keep picking</li>
+        {WHAT.map((w) => <li key={w}>{w}</li>)}
       </ul>
       {resume
         ? <button className="btn wide" onClick={() => onOpen(resume.id, false)}>Keep Building {resume.name}</button>
@@ -55,31 +57,44 @@ function Locked({ decks, all, have, need, left, onNew, onOpen }: { decks: Deck[]
 function Unlocked({ decks, onOpen }: { decks: Deck[]; onOpen: (id: string, finished: boolean) => void }) {
   const updateSettings = useStore((s) => s.updateSettings);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [ready, setReady] = useState<Deck[]>([]); // the decks whose cards loaded
   const [tagged, setTagged] = useState(0); // counts again once late card tags are in
   const [card, setCard] = useState<string>();
   const load = useCallback(async () => {
     setState('loading');
     const names = [...new Set(decks.flatMap((d) => [...d.commanders, ...d.cards.filter((c) => c.board === 'main').map((c) => c.name)]))];
-    try { await getCards(names); } catch { return setState('failed'); }
-    // Half-loaded decks would read as light on everything.
-    if (names.filter((n) => cached(n)).length < names.length * 0.98) return setState('failed');
-    const tags = loadStyleTags(decks).then(() => setTagged((n) => n + 1));
+    await getCards(names).catch(() => undefined);
+    const got = loadedDecks(decks);
+    setReady(got);
+    if (got.length < decks.length) reportError('source', 'Your Style: cards missing', { data: { decks: decks.length, loaded: got.length, cards: names.length, missing: names.filter((n) => !cached(n)).length } });
+    if (got.length < Math.min(decks.length, tuning.style.decks)) return setState('failed');
+    const tags = loadStyleTags(got).then(() => setTagged((n) => n + 1));
     await Promise.race([tags, new Promise((r) => setTimeout(r, tuning.style.tagWaitMs))]);
     setState('ready');
   }, [decks]);
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (state === 'ready') updateSettings({ styleSeen: Date.now() }); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const s = useMemo(() => (state === 'ready' ? buildStyle(decks) : undefined), [state, decks, tagged]); // eslint-disable-line react-hooks/exhaustive-deps
+  const s = useMemo(() => (state === 'ready' ? buildStyle(ready) : undefined), [state, ready, tagged]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (state === 'failed') return <div className="panel"><span>Couldn't load your cards.</span><button className="btn ghost" onClick={() => void load()}>Retry</button></div>;
+  if (state === 'failed') return (
+    <>
+      <p className="reveal-headline">How you build, from your {decks.length} finished deck{decks.length === 1 ? '' : 's'}.</p>
+      <ul className="reveal-lines">{WHAT.map((w) => <li key={w}>{w}</li>)}</ul>
+      <div className="panel">
+        <span>{navigator.onLine === false ? 'You\'re offline, so your cards can\'t load yet.' : 'Your cards didn\'t load. Your decks are fine.'}</span>
+        <button className="btn" onClick={() => void load()}>Retry</button>
+      </div>
+    </>
+  );
   if (!s) return <Loader what="your style" onRetry={() => void load()} />;
   const of = (n: number) => `${n} of ${s.decks}`;
   const opened = card ? cached(card) : undefined;
   return (
     <>
       <div className="style-hero">
-        <div className="style-hero-art" aria-hidden>{decks.slice(0, 5).map((d) => <CardArt key={d.id} name={d.commanders[0]} />)}</div>
+        <div className="style-hero-art" aria-hidden>{ready.slice(0, 5).map((d) => <CardArt key={d.id} name={d.commanders[0]} />)}</div>
         <p className="muted small">From your {s.decks} finished deck{s.decks === 1 ? '' : 's'}</p>
+        {ready.length < decks.length && <button className="link small" onClick={() => void load()}>{decks.length - ready.length} more didn't load. Retry</button>}
         <p className="reveal-headline">{s.headline}</p>
       </div>
 

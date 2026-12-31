@@ -12,7 +12,7 @@ const CARDS = [
 ];
 const answer = (_url: string, init: RequestInit) => {
   const ids = JSON.parse(String(init.body)).identifiers as { id?: string; name?: string }[];
-  const data = ids.map((x) => (x.id ? TOKENS.find((t) => t.id === x.id) : CARDS.find((c) => c.name.toLowerCase() === x.name))).filter(Boolean);
+  const data = ids.map((x) => (x.id ? TOKENS.find((t) => t.id === x.id) : CARDS.find((c) => c.name.split(' // ')[0].toLowerCase() === x.name))).filter(Boolean);
   return Promise.resolve(new Response(JSON.stringify({ data }), { status: 200 }));
 };
 afterEach(() => vi.unstubAllGlobals());

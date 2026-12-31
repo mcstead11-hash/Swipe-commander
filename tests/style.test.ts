@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import type { Card, Deck, DeckCard } from '../src/data/types';
-import { buildStyle, styleDecks, styleHeadline, styleProgress } from '../src/engine/style';
+import { buildStyle, loadedDecks, styleDecks, styleHeadline, styleProgress } from '../src/engine/style';
 import { tuning } from '../src/config/tuning';
 import { card, deck } from './fixtures';
 
@@ -100,5 +100,16 @@ describe('habits', () => {
     expect(styleHeadline(['go light on card draw'])).toBe('You go light on card draw.');
     expect(styleHeadline(['love artifacts', 'run heavy on recursion', 'play expensive spells', 'x'])).toBe('You love artifacts, run heavy on recursion and play expensive spells.');
     expect(styleHeadline(['run heavy on ramp', 'go light on card draw', 'run heavy on removal'])).toBe('You run heavy on ramp and removal, go light on card draw.');
+  });
+});
+
+describe('when some cards don\'t load', () => {
+  const gone = (d: Deck, n: number): Deck => ({ ...d, cards: d.cards.map((c, i) => (i < n ? { ...c, name: `Not Loaded ${i}` } : c)) });
+  it('keeps a deck missing a card or two, and leaves out a half-loaded one', () => {
+    const [a, b, c] = many(3);
+    expect(loadedDecks([a, gone(b, tuning.style.missingOk), gone(c, tuning.style.missingOk + 1)]).map((d) => d.id)).toEqual([a.id, b.id]);
+  });
+  it('leaves out a deck whose commander is missing', () => {
+    expect(loadedDecks([{ ...many(1)[0], commanders: ['Nobody'] }])).toEqual([]);
   });
 });

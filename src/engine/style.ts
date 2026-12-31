@@ -1,6 +1,6 @@
 import { tuning } from '../config/tuning';
 import type { Card, Color, Deck, Settings } from '../data/types';
-import { cached, isBasic } from '../data/cards';
+import { cached, isBasic, knownJunk } from '../data/cards';
 import { deckThemes, deckTypeCounts, hasType, TYPES, typePlural } from './analytics';
 import { builtHere } from './autoPublish';
 import { identityOf } from './commander';
@@ -21,6 +21,17 @@ export function styleDecks(decks: Deck[]): Deck[] {
   return decks
     .filter((d) => d.commanders.length > 0 && builtHere(d) && d.commanders.length + d.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0) === 100)
     .sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+}
+
+/**
+ * The decks whose cards are here to read. A half-loaded deck would look light on everything, so it's left out,
+ * but a stray missing card or two never hides a deck. Cards that can't be in a deck aren't waited for.
+ */
+export function loadedDecks(decks: Deck[]): Deck[] {
+  return decks.filter((d) => {
+    const names = [...new Set([...d.commanders, ...d.cards.filter((c) => c.board === 'main').map((c) => c.name)])];
+    return d.commanders.every((n) => cached(n)) && names.filter((n) => !cached(n) && !knownJunk(n)).length <= S().missingOk;
+  });
 }
 
 export interface StyleProgress { have: number; need: number; left: number; open: boolean; /** Unlocked, not looked at yet. */ fresh: boolean }
