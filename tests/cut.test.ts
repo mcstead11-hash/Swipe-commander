@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { seedCards } from '../src/data/cards';
 import { useStore } from '../src/state/store';
-import { cutOrder, cutMode } from '../src/engine/cut';
+import { canRefine, cutOrder, cutMode, leftBehind, refineOrder } from '../src/engine/cut';
 import { deckStats } from '../src/engine/stats';
 import { isStarPick } from '../src/engine/swipe';
 import type { DeckCard } from '../src/data/types';
@@ -82,5 +82,57 @@ describe('Cut mode', () => {
     expect(get().cutKept).toEqual(['Keeper']);
     s.undo();
     expect(get().cutKept).toEqual([]);
+  });
+});
+
+describe('Refine', () => {
+  const cmdr = card('Rf Cmdr', { identity: ['B'], typeLine: 'Legendary Creature — Human', oracle: 'Menace' });
+  const life = (n: string) => card(n, { typeLine: 'Enchantment', mv: 3, edhrecRank: 1500, oracle: 'Whenever you gain life, each opponent loses that much life.' });
+  const tok = Array.from({ length: 32 }, (_, i) => card(`Rf Token ${i}`, { typeLine: 'Enchantment', mv: 3, edhrecRank: 1500, oracle: 'Whenever a creature you control dies, create two 1/1 black Rat creature tokens.' }));
+  const names = (xs: ReturnType<typeof refineOrder>) => xs.map((p) => p.card.name);
+  const run = (p: Parameters<typeof deck>[0]) => { const d = deck({ commanders: ['Rf Cmdr'], ...p }); return refineOrder(d, deckStats(d), baseline, new Map()); };
+  seedCards([cmdr, life('Rf Life'), ...tok, card('Forest', { typeLine: 'Basic Land — Forest', isLand: true, mv: 0 })]);
+
+  it('is offered from 25 cards, and not while Cut mode is on', () => {
+    expect(canRefine(deck(), { size: 24 })).toBe(false);
+    expect(canRefine(deck(), { size: 25 })).toBe(true);
+    expect(canRefine(deck(), { size: 100 })).toBe(true);
+    expect(canRefine(deck(), { size: 101 })).toBe(false);
+    expect(canRefine(deck({ mode: 'upgrade' }), { size: 101 })).toBe(true);
+  });
+
+  it('brings up an early pick whose theme the deck moved on from', () => {
+    const cards = [...tok.map((c) => main(c.name)), main('Rf Life')];
+    const vision = { picks: [], features: ['theme:lifegain', 'theme:tokens'] };
+    const out = run({ cards, vision });
+    expect(out[0].card.name).toBe('Rf Life');
+    expect(out[0].why).toMatch(/^Nothing else in the deck does .+ now$/);
+    // Asked for in the goal: the deck is short on it, so it isn't left behind.
+    const goal = run({ cards, vision: { ...vision, goalFeatures: ['theme:lifegain'] } });
+    expect(goal.find((p) => p.card.name === 'Rf Life')!.why).not.toMatch(/Nothing else/);
+    // A small deck has no shape yet.
+    expect(leftBehind(deck({ commanders: ['Rf Cmdr'], cards: cards.slice(-10), vision }), new Map()).size).toBe(0);
+  });
+
+  it('skips basics unless there are too many lands, and what this pass kept', () => {
+    const cards = [main(tok[0].name), main(tok[1].name), main('Forest', 30)];
+    expect(names(run({ cards })).sort()).toEqual([tok[0].name, tok[1].name]);
+    expect(names(run({ cards, refineKept: [tok[0].name], cutKept: [tok[1].name] }))).toEqual([tok[1].name]);
+    expect(names(run({ cards: [...cards.slice(0, 2), main('Forest', 45)] }))[0]).toBe('Forest');
+  });
+
+  it("a star pick's weakness still shows, and undo gives a keep back", () => {
+    const starred = run({ cards: [...tok.map((c) => main(c.name)), main('Rf Life')], vision: { picks: ['Rf Life'], features: ['theme:lifegain', 'theme:tokens'], perfect: ['Rf Life'] } });
+    expect(starred.find((p) => p.card.name === 'Rf Life')!.why).toMatch(/^Nothing else/);
+    const s = useStore.getState();
+    const d = s.createDeck({ commanders: ['Rf Cmdr'] });
+    useStore.setState({ currentDeckId: d.id });
+    const get = () => useStore.getState().decks.find((x) => x.id === d.id)!;
+    s.updateDeck({ cards: [main('Rf Life')] });
+    s.keepCard('Rf Life', true);
+    expect(get().refineKept).toEqual(['Rf Life']);
+    expect(get().cutKept).toBeUndefined();
+    s.undo();
+    expect(get().refineKept).toEqual([]);
   });
 });

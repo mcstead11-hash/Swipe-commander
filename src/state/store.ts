@@ -118,7 +118,7 @@ interface Actions {
   bulkEdit(cards: CardRef[], op: BulkOp): void;
   /** Cut mode: cut a card to the Maybe Deck (one copy of a basic is removed), or keep it for this round. Undo reverses both. */
   cutCard(name: string): void;
-  keepCard(name: string): void;
+  keepCard(name: string, refine?: boolean): void;
   /** Takes the ★ off a star pick (no longer a perfect fit). */
   unstar(name: string): void;
   swapCard(outName: string, inName: string): void;
@@ -332,7 +332,7 @@ export const useStore = create<Store>((set, get) => {
       if (!cur || !v) return;
       const cards = cardsAt(cur, index).filter((c) => !cur.commanders.includes(c.name) || cur.cards.some((x) => x.name === c.name)); // it may lead the deck now
       const versions = recordVersion(cur.versions, cur.cards, cards, Date.now(), v.at);
-      mutateDeck((d) => ({ ...d, cards, versions, cutKept: undefined }));
+      mutateDeck((d) => ({ ...d, cards, versions, cutKept: undefined, refineKept: undefined }));
     },
 
     deleteDeck(id) {
@@ -518,7 +518,7 @@ export const useStore = create<Store>((set, get) => {
 
     updateDeck(patch, deckId) {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
-      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
+      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'refineKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping, deckId);
     },
 
@@ -707,8 +707,9 @@ export const useStore = create<Store>((set, get) => {
       mutateDeck((d) => cutFrom(d, name));
     },
 
-    keepCard(name) {
-      mutateDeck((d) => ({ ...d, cutKept: [...new Set([...(d.cutKept || []), name])], history: [...d.history, { kind: 'keep', name }] }), false);
+    keepCard(name, refine) {
+      const list = refine ? 'refineKept' : 'cutKept';
+      mutateDeck((d) => ({ ...d, [list]: [...new Set([...(d[list] || []), name])], history: [...d.history, { kind: 'keep', name, ...(refine ? { refine } : {}) }] }), false);
     },
 
     unstar(name) {
@@ -758,6 +759,7 @@ export const useStore = create<Store>((set, get) => {
       let vision = d.vision;
       let qualityBars = d.qualityBars;
       let cutKept = d.cutKept;
+      let refineKept = d.refineKept;
       const settings = { ...get().settings };
       if (last.kind === 'swipe') {
         ({ affinity, global } = reverse(last.features, swipeSignal(last.dir, last.strong) * (last.learnScale ?? 1)));
@@ -814,7 +816,8 @@ export const useStore = create<Store>((set, get) => {
         cards = undoBulk(cards, last);
         if (last.prevVision) vision = last.prevVision;
       } else if (last.kind === 'keep') {
-        cutKept = (cutKept || []).filter((n) => n !== last.name);
+        if (last.refine) refineKept = refineKept?.filter((n) => n !== last.name);
+        else cutKept = (cutKept || []).filter((n) => n !== last.name);
       } else if (last.kind === 'upgradePair') {
         if (last.accepted) cards = cards.map((c) => (c.name === last.add ? { name: last.cut, qty: 1, board: 'main', addedBy: 'import' } : c));
         else { const s = new Set(get().upgradeDismissed); s.delete(last.cut + '>' + last.add); set({ upgradeDismissed: s }); }
@@ -823,7 +826,7 @@ export const useStore = create<Store>((set, get) => {
       // A card that has since become the commander doesn't come back into the 99.
       cards = cards.filter((c) => !d.commanders.includes(c.name) || d.cards.some((x) => x.name === c.name));
       set({ settings: { ...settings, globalAffinity: global } });
-      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, history: d.history.slice(0, -1) }));
+      mutateDeck(() => ({ ...d, cards, skipped, skips, swipeCount, vision, affinity, qualityBars, cutKept, refineKept, history: d.history.slice(0, -1) }));
     },
 
     acceptUpgrade(cut, add) {

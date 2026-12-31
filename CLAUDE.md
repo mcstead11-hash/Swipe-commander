@@ -111,6 +111,10 @@
 - Text sizes: 11, 12, 13, 14, 15, 16, 18, 20, 24, 32. Corners: 4, 8, 12, 16 or a pill. `tests/sharedParts.test.ts` checks both.
 - An empty or opening screen shows cards, not a line of text on black: idea tiles are `src/ui/IdeaTiles.tsx`, their pictures `src/config/ideaCards.ts` (a new list idea or Free Swipe example needs a row there; `tests/sharedParts.test.ts` checks).
 
+## Refine (2026-12-31)
+- Swipe back through a deck's own cards at any size: Deck > ••• > Refine, and the bottom of Overview. Out of the way on purpose (Matt: not "front and center"); never on the swipe screen. It's `CutView` with `onRefill`, ordered by `refineOrder` (`src/engine/cut.ts`, `tuning.cut.refine*` / `alone*`).
+- Everything is judged against the deck as it is now. `leftBehind` finds cards whose theme the deck moved on from; themes the goal or commander asks for never count. Keeps live on `deck.refineKept` (Cut mode's are `cutKept`) until the pass is finished.
+
 ## Branch Off (2026-12-31)
 - One tap starts swiping (Matt: "too many steps to get to the swiping"): the fork beside Maybe, or Branch Off on a deck card or commander. It opens on the best guess (`branchGuesses`, order in `tuning.branch.guessWhen/guessDo`), chips on top narrow it, and after `tuning.branch.adds` adds a sheet asks, once: Keep Swiping, switch, or back. After that nothing interrupts for `tuning.branch.moreAdds` more adds, then a Branch Done sheet ends it (running out of cards also says so). It never leaves without a sheet (Matt). Never put a picker in front of the cards (`src/engine/branch.ts`, `src/ui/Branch.tsx`). A misread is fixed with a general trait or pattern in `src/engine/branchTraits.ts`, never for a named card, plus a line in `tests/branch.test.ts`.
 - Each trait is one pattern used twice: on our copy of the card and as a Scryfall regex search. Keep them to what both read (no `\b`, no lookbehind) and short: Scryfall drops one it finds "too complex" without failing the search (`searchChecked` says `dropped`, and the branch asks again more loosely). "When it enters" and what it makes must be in the same ability.
