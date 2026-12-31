@@ -98,6 +98,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1)
 export const SIGNAL_WORDS: Record<string, [string, string]> = {
   goal: ['Fits your goal', 'Works against your goal'], goalAvoid: ['', 'Your goal says no to this'],
   vision: ['Fits your deck vision', 'Off your deck vision'], visionPerfect: ['Has a theme you starred', 'Off your starred themes'],
+  lean: ['Left over from your last branch', ''],
   steer: ['Like your recent picks', 'Like cards you just skipped'], mechanicOverlap: ['Shares themes with your picks', ''],
   affinity: ['Like cards you\'ve added', 'Like cards you\'ve skipped'], theme: ['Matches a deck theme', ''], tribe: ['Your creature type', ''],
   lookingFor: ['Like your 🎯 card', ''], 'lookingFor.found': ['Like your 🎯 card', ''], 'lookingFor.otag': ['Does what your 🎯 card does', ''],

@@ -263,7 +263,7 @@ export function SwapSheet({ name, onClose }: { name: string; onClose: () => void
 }
 
 /** Tap the deck header: the commander card(s), plus the companion, big enough to read. DFCs keep their flip button. */
-export function CommanderSheet({ names, companion, onClose }: { names: string[]; companion?: string; onClose: () => void }) {
+export function CommanderSheet({ names, companion, onClose, onBranch }: { names: string[]; companion?: string; onClose: () => void; /** On an open deck: branch off a commander. */ onBranch?: (name: string) => void }) {
   const all = [...names.map((n) => ({ n, label: names.length > 1 ? 'Commander' : '' })), ...(companion ? [{ n: companion, label: 'Companion' }] : [])];
   const [cards, setCards] = useState<Record<string, Card | undefined>>(() => Object.fromEntries(all.map(({ n }) => [n, cached(n)])));
   useEffect(() => {
@@ -276,6 +276,7 @@ export function CommanderSheet({ names, companion, onClose }: { names: string[];
           <figure key={n}>
             {cards[n] ? <CardImage card={cards[n]!} className="cmdr-full" /> : <div className="cmdr-full card-img cmdr-loading">{n}</div>}
             {label && <figcaption className="muted small">{label}</figcaption>}
+            {onBranch && cards[n] && label !== 'Companion' && <button className="btn ghost with-icon" onClick={() => onBranch(n)}><Icon name="fork" size={18} /> Branch Off</button>}
           </figure>
         ))}
       </div>

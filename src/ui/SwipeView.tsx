@@ -1,4 +1,3 @@
-import { Icon } from './Icons';
 import { priceTag } from '../engine/budget';
 import { useEffect, useRef, useState } from 'react';
 import { tuning } from '../config/tuning';
@@ -26,12 +25,13 @@ import { adminOn, addEntry, describeShown } from '../engine/steerLog';
 import { momentum } from '../engine/steer';
 import { cached } from '../data/cards';
 import { lazyNamed, Lazy } from './lazy';
+import { BranchButton } from './Branch';
 
 const FinishSheet = lazyNamed(() => import('./Finish'), 'FinishSheet');
 
 export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filter: FeedFilter; header?: React.ReactNode; onOpenLands?: () => void; onEditVision?: () => void }) {
   const feed = useFeed(filter);
-  const { swipe, undo, loading, loadProgress, loadMore, superLike, updateDeck, openDeck, failedSources } = useStore();
+  const { swipe, undo, loading, loadProgress, loadMore, updateDeck, openDeck, failedSources } = useStore();
   const loadFailed = useStore((s) => s.loadWarning && !s.poolCards.length);
   const online = useOnline();
   const { stats } = useStats();
@@ -176,8 +176,9 @@ export function SwipeView({ filter, header, onOpenLands, onEditVision }: { filte
               <div className="details-swipe">
                 <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('left'); }}>✕ Skip</button>
                 <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('right'); }}>✓ Add</button>
-                <button className="btn with-icon" onClick={() => { setDetails(false); superLike(cur.card.name, true); }}><Icon name="target" size={18} /> Add + More Like This</button>
+                <button className="btn ghost" onClick={() => { setDetails(false); swipeVia('right', true); }}>★ Love It</button>
               </div>
+              <BranchButton name={cur.card.name} onOpen={() => setDetails(false)} />
               <button className="btn ghost back-to-swipe" onClick={() => setDetails(false)}>Back to Swiping</button>
             </>
           } />

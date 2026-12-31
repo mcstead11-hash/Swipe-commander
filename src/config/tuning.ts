@@ -45,6 +45,7 @@ export const tuning = {
     comboOff: -8, // completes a 2-3 card infinite and the deck's combo setting is Off
     comboSeek: 4, // completes a 2-3 card infinite and the setting is Seek
     recentSimilar: -2.5, // very similar to a card you just saw (same type, mechanic, mana value)
+    lean: 3, // left over from a branch you just added cards from (branch below); fades out over leanSwipes
     steer: 6, // pull from your last few swipes toward their mechanics, away from skipped ones (see steering below)
     mechanicOverlap: 0.75, // shares creature types, keywords or mechanics with cards you've picked
     lookingFor: 7, // resembles a card you marked 🎯 (features + oracle phrases); see lookingFor below
@@ -512,6 +513,18 @@ export const tuning = {
         weights: { 'edhrec.inclusion': -3, 'scryfall.popularity': -3, 'edhrec.synergy': 1.5, mechanicOverlap: 3.5, affinity: 3, theme: 3, 'spice.deepcut': 3, roleGap: 1.5, 'userDecks.frequency': 0.5, jitter: 1 } },
     } as Record<number, { label: string; blurb: string; explore: number; exploreDepth: number; deepPages: number; weights: Record<string, number> }>,
     // Scryfall query per theme: config/themes.ts (`query`).
+  },
+
+  /* ---------- Branch Off (engine/branch.ts) ---------- */
+  branch: {
+    batch: 8, // cards before it asks: more, or back?
+    pages: 2, // Scryfall result pages read per ask (175 cards each)
+    perThing: 0.8, // when you asked for token makers, each thing a card makes is worth this much...
+    maxThings: 4, // ...up to this many
+    cheapMv: 3, // a card costing this much or less offers a "2 Mana or Less" chip
+    leanSwipes: 20, // after a branch you added from, the main feed leans that way for this many swipes, fading out
+    leanCards: 60, // how many of the cards left in the branch it leans toward
+    preview: 4, // cards pictured while you pick what you want
   },
 
   /* ---------- 🎯 "What I'm looking for" ---------- */

@@ -93,7 +93,9 @@ export type DeckAction =
       /** A basic auto-cut to keep the land count when this added a nonbasic land (engine/basicCut.ts); undo puts it back. */
       basicCut?: DeckCard;
       /** Swiped while in the Maybe pile (brought back near the end, engine/maybeFeed.ts). `maybeBefore` = its pile entry, for undo. */
-      fromMaybe?: boolean; maybeBefore?: DeckCard }
+      fromMaybe?: boolean; maybeBefore?: DeckCard;
+      /** Swiped while branching off a card (engine/branch.ts): a no there teaches the main feed nothing. */
+      branch?: boolean }
   | { kind: 'add'; name: string; features: string[]; basicCut?: DeckCard; board?: Board; maybeBefore?: DeckCard; quiet?: boolean } // quiet: added as just the card (Deck Vision with its themes turned off), never steers or teaches
   | { kind: 'remove'; name: string; card: DeckCard }
   | { kind: 'count'; name: string; before: DeckCard }
@@ -188,6 +190,8 @@ export interface Deck {
   priceLog?: { d: string; v: number; c: Currency }[];
   /** Games you logged with "How did it play?", oldest first (engine/games.ts). */
   games?: PlayedGame[];
+  /** Set after branching off a card (engine/lean.ts): these cards sit higher in the main feed, fading from swipe `at`. */
+  lean?: { label: string; from: string; at: number; names: string[] };
   swipeCount?: number; // all swipes on this deck (history is capped, this isn't)
   history: DeckAction[];
   affinity: Record<string, number>;

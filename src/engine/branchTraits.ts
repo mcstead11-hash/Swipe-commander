@@ -76,7 +76,7 @@ export const TRAITS: Trait[] = [
   { key: 'do:landramp', label: 'Finds Lands', kind: 'do', re: ['search your library for [^.\\n]*(land|plains|island|swamp|mountain|forest)'], words: w('(?:finds?|fetch(?:es)?|searches for|tutors?) (?:for )?(?:a |basic )?lands?|land ramp') },
   { key: 'do:tutor', label: 'Searches Your Library', kind: 'do', re: ['search your library for (an?|up to [a-z]+|one|two|x) (?![^.\\n]*(land|plains|island|swamp|mountain|forest))'], words: w('tutors?|(?:searches|search) (?:my|your|the) library') },
   { key: 'do:mana', label: 'Makes Mana', kind: 'do', re: ['adds? (\\{|one mana|two mana|three mana|x mana|an amount|an additional)'], words: w('(?:makes?|adds?|taps? for) mana') },
-  { key: 'do:cheaper', label: 'Makes Spells Cheaper', kind: 'do', re: ['spells? [^.\\n]*costs? [^.\\n]*less to cast'], words: w('cost reduc(?:tion|ers?)|(?:makes? )?(?:spells?|things) cheaper') },
+  { key: 'do:cheaper', label: 'Makes Spells Cheaper', kind: 'do', re: ['spells [^.\\n]*cost [^.\\n]*less to cast'], words: w('cost reduc(?:tion|ers?)|(?:makes? )?(?:spells?|things) cheaper') },
   { key: 'do:counters', label: 'Adds +1/+1 Counters', kind: 'do', re: ['put [^.\\n]*\\+1/\\+1 counters? on'], words: /(?:(?:adds?|puts?|gives?) )?\+1\/\+1 counters?/g },
   { key: 'do:lifegain', label: 'Gains Life', kind: 'do', re: ['you gain [^.\\n]*life', '(you|~|creatures you control) (have|has|gains?) lifelink'], words: w('(?:gains?|gaining) (?:me |you )?life|life ?gain') },
   { key: 'do:drain', label: 'Drains Life', kind: 'do', re: ['(each opponent|target opponent|target player|that player|defending player) loses [^.\\n]*life', 'deals? [^.\\n]*damage to each (opponent|player)'], words: w('drains?(?: life)?|pings?(?: (?:each |every )?opponents?)?') },
@@ -220,7 +220,7 @@ export function partnerTraits(c: TextCard, cares: string = c.oracle, tribes: str
   add(/\+1\/\+1 counters? on/i.test(text), 'do:counters');
   add(own.has('do:recursion'), 'do:mill');
   add(own.has('when:tap'), 'do:untap');
-  return out.filter((k) => !own.has(k) || k.startsWith('when:'));
+  return out.filter((k) => !own.has(k));
 }
 
 /* ---------------- Typing it ---------------- */

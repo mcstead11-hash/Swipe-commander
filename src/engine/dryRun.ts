@@ -1,3 +1,4 @@
+import { branchNo } from './lean';
 import { tuning } from '../config/tuning';
 import type { Deck } from '../data/types';
 import { cached } from '../data/cards';
@@ -10,6 +11,7 @@ function run(deck: Deck): string[] {
   const out: string[] = [];
   for (let i = deck.history.length - 1; i >= 0; i--) {
     const a = deck.history[i];
+    if (branchNo(a)) continue;
     if (a.kind === 'add' || (a.kind === 'swipe' && a.dir !== 'left')) break;
     if (a.kind === 'swipe' && !cached(a.name)?.isLand) out.push(a.name);
   }
