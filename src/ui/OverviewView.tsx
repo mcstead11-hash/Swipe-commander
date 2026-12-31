@@ -136,7 +136,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
 
       {sheet === 'finish' && <Lazy quiet><FinishSheet onClose={close} /></Lazy>}
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={close} /></Lazy>}
-      {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onClose={close} /></Lazy>}
+      {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onRefine={onRefine} onClose={close} /></Lazy>}
       {sheet === 'history' && <Lazy quiet><HistorySheet deck={deck} onClose={close} /></Lazy>}
       {sheet === 'export' && <ExportSheet onClose={close} />}
       {sheet === 'commander' && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={close} />}

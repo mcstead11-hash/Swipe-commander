@@ -112,7 +112,7 @@
 - An empty or opening screen shows cards, not a line of text on black: idea tiles are `src/ui/IdeaTiles.tsx`, their pictures `src/config/ideaCards.ts` (a new list idea or Free Swipe example needs a row there; `tests/sharedParts.test.ts` checks).
 
 ## Refine (2026-12-31)
-- Swipe back through a deck's own cards at any size: Deck > ••• > Refine, and the bottom of Overview. Out of the way on purpose (Matt: not "front and center"); never on the swipe screen. It's `CutView` with `onRefill`, ordered by `refineOrder` (`src/engine/cut.ts`, `tuning.cut.refine*` / `alone*`).
+- Swipe back through a deck's own cards at any size: Deck > ••• > Refine, the bottom of Overview, the top of Playtest, and the finished-deck reveal (Matt). Otherwise out of the way on purpose (Matt: not "front and center"); never on the swipe screen. It's `CutView` with `onRefill`, ordered by `refineOrder` (`src/engine/cut.ts`, `tuning.cut.refine*` / `alone*`).
 - Everything is judged against the deck as it is now. `leftBehind` finds cards whose theme the deck moved on from; themes the goal or commander asks for never count. Keeps live on `deck.refineKept` (Cut mode's are `cutKept`) until the pass is finished.
 
 ## Branch Off (2026-12-31)

@@ -6,6 +6,7 @@ import type { DeckStats } from '../engine/stats';
 import { cached, shown } from '../data/cards';
 import { useStore } from '../state/store';
 import { useAccount } from '../state/account';
+import { canRefine } from '../engine/cut';
 import { buildReveal, diffWord, shortName } from '../engine/reveal';
 import { gradeCard, peerIndex } from '../engine/quality';
 import { commanderAverage, type CommanderAverage } from '../sources/edhrec';
@@ -61,9 +62,9 @@ function StyleNote({ onStyle }: { onStyle: () => void }) {
 
 /**
  * The finished-deck reveal (engine/reveal.ts): the payoff when a deck reaches 100. Full screen, one tap
- * (✕, Keep Tweaking or Escape) closes it. Next steps: Share Deck, Playtest, Publish.
+ * (✕, Keep Tweaking or Escape) closes it. Next steps: Share Deck, Refine Deck, Playtest, Publish.
  */
-export function RevealScreen({ deck, stats, onClose, onStyle }: { deck: Deck; stats: DeckStats; onClose: () => void; onStyle: () => void }) {
+export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck: Deck; stats: DeckStats; onClose: () => void; onRefine: () => void; onStyle: () => void }) {
   useBack(true, onClose);
   const { baseline, identity, combos, pool, poolCards } = useStore();
   const [avg, setAvg] = useState<CommanderAverage | null>();
@@ -181,6 +182,7 @@ export function RevealScreen({ deck, stats, onClose, onStyle }: { deck: Deck; st
         <section className="reveal-sec reveal-next">
           <button className="btn wide reveal-share" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share Deck</button>
           <div className="row">
+            {canRefine(deck, stats) && <button className="btn ghost" onClick={onRefine}>Refine Deck</button>}
             <button className="btn ghost" onClick={() => setSheet('playtest')}>Playtest</button>
             {accounts.publicDecks && !deck.published && !waitingToPublish(deck.id) && <button className="btn ghost" onClick={() => setSheet('share')}>Publish</button>}
           </div>
@@ -188,7 +190,7 @@ export function RevealScreen({ deck, stats, onClose, onStyle }: { deck: Deck; st
         </section>
       </div>
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
-      {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onClose={() => setSheet(null)} /></Lazy>}
+      {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onRefine={onRefine} onClose={() => setSheet(null)} /></Lazy>}
       {comboAt !== undefined && <ComboSheet combos={r.combos.slice(comboAt, comboAt + 1)} have={have} onClose={() => setComboAt(undefined)} />}
     </div>
   );
