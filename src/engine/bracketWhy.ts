@@ -97,12 +97,6 @@ export function deckTag(deck: Pick<Deck, 'bracket' | 'cardBracket' | 'cards' | '
   return taggedBracket(deck.bracket, deck.cardBracket ?? deck.bracket, size);
 }
 
-/** One line for the finished-deck screen when its bracket isn't the one picked, so 3 turning into 2 doesn't read as a miss. */
-export function bracketAim(deck: Parameters<typeof deckTag>[0] & Pick<Deck, 'format'>): string {
-  const tag = deckTag(deck);
-  return deck.format === 'pauper' || !deck.bracket || tag === deck.bracket ? '' : `You aimed for ${deck.bracket}. Your cards play at ${tag}.`;
-}
-
 /** What would push the cards up, grouped by the bracket each thing lands them in. */
 function upLine(cards: number): string | undefined {
   if (cards >= 5) return undefined;
