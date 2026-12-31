@@ -10,6 +10,7 @@ import { BudgetTracker } from './Budget';
 import { priceTag } from '../engine/budget';
 import { KeyHint, SwipeStack, swipeVia } from './SwipeStack';
 import { Sheet, CardDetails } from './Sheets';
+import { DeckCardSheet } from './DeckCardSheet';
 import { FinishOffer } from './FinishOffer';
 import { Cap } from './Cap';
 import { Guide } from './Guide';
@@ -139,7 +140,7 @@ export function LandsView({ note, onBack, onHideNote }: { note?: boolean; onBack
           {needs.any.cards.length > 0 && needGroup('Any Basic', needs.any, needs.any.lands === 1 ? 'basic' : 'basics')}
         </Sheet>
       )}
-      {openNeed && <Sheet onClose={() => setNeedCard(null)}><CardDetails card={openNeed} /></Sheet>}
+      <DeckCardSheet card={openNeed} onClose={() => setNeedCard(null)} />
     </div>
   );
 }

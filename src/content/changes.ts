@@ -13,6 +13,7 @@ export const CHANGES: Release[] = [
       'Decks change as you build them. Refine, in the ••• menu on the Deck tab, swipes you back through your own cards, oldest first, and remembers your spot. Turn off Lands at the top to skip those, or flag cards in Playtest to see them first. Cut or keep each one, then swipe for replacements.',
       'See a card and want more like it? Tap the fork beside Maybe, or Branch Off on any card in your deck, and you\'re swiping them right away. Chips on top narrow it, like Equipment with an Enters Trigger. After 4 adds, keep swiping, switch or go back.',
       'A shorter ••• menu on the Deck tab. Playtest and Share are now buttons at the top for every deck, and Select Cards is called Edit Several Cards.',
+      'Cut a card right from Stats: tap a role, tap the card, then Cut.',
       'Fixed: two-sided cards could go missing on a new phone or browser, which also kept Your Style from opening.',
     ],
   },

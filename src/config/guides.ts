@@ -43,7 +43,7 @@ export const GUIDES: Record<GuideId, GuideCopy> = {
     icon: 'stats', title: 'How Your Deck Stacks Up', lead: 'Your deck next to a typical one.',
     rows: [
       { icon: 'target', text: 'The mark on each bar is the typical count. Red is short, gold is extra.' },
-      { icon: 'swipe', text: 'Tap a role or card type to see its cards, or to swipe for more.' },
+      { icon: 'swipe', text: 'Tap a role or card type to see its cards and cut any, or to swipe for more.' },
     ],
   },
   free: {
