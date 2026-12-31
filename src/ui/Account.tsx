@@ -3,7 +3,7 @@ import { Sheet } from './Sheets';
 import { toAvatar } from './avatarImage';
 import { accounts, accountsOn } from '../config/accounts';
 import { useStore } from '../state/store';
-import { useAccount, signIn, signOut, deleteAccount, syncAccount, uploadAvatar, removeAvatar, passwordSignIn, signUp, sendCode, verifyCode, setPassword, usernameAvailable, setUsername } from '../state/account';
+import { useAccount, signIn, signOut, deleteAccount, syncAccount, uploadAvatar, removeAvatar, passwordSignIn, signUp, sendCode, verifyCode, UNCONFIRMED, setPassword, usernameAvailable, setUsername } from '../state/account';
 import { cleanUsername, usernameProblem } from '../engine/username';
 import { Avatar } from './ProfileButton';
 
@@ -155,7 +155,15 @@ export function EmailForm({ step, setStep }: { step: Step; setStep: (s: Step) =>
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (step === 'signin') void act(async () => { await passwordSignIn(email, pw); });
+    if (step === 'signin') void act(async () => {
+      try { await passwordSignIn(email, pw); } catch (e) {
+        if ((e as Error).message !== UNCONFIRMED) throw e;
+        // Signed up but never typed the code: open the code step with a fresh one, since the first has likely expired.
+        go('confirm', 'Confirm your email to finish signing up.');
+        await sendCode(email, 'signup');
+        setMsg(`Confirm your email to finish signing up. We sent a new code to ${email.trim()}.`);
+      }
+    });
     if (step === 'signup') void act(async () => { if (await signUp(email, pw, handle)) go('confirm', `We sent a code to ${email.trim()}.`); });
     if (step === 'confirm') void act(async () => { await verifyCode(email, code, 'signup'); });
     if (step === 'forgot') void act(async () => { await sendCode(email, 'recovery'); go('reset', `We sent a code to ${email.trim()}.`); });

@@ -4,7 +4,7 @@ import type { DeckStats } from './stats';
 import { halfwayDue } from './halfway';
 
 /**
- * Past halfway, a long run of skips means the feed has little left you want. Offer Finish My Deck then, a few
+ * A long run of skips means the feed has little left you want. Offer Finish My Deck then, a few
  * times per deck at most and well apart (tuning.finishOffer). Saying no keeps swiping as it was.
  */
 export function finishOfferDue(deck: Deck, stats: Pick<DeckStats, 'size' | 'nonland' | 'avgMv' | 'pickedLands'>): boolean {

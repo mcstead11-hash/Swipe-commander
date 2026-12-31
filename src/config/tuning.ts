@@ -626,7 +626,7 @@ export const tuning = {
     on: true,
     max: 3, // offers per deck
     again: 60, // swipes between offers
-    from: 50, // cards in the deck (commanders included)
+    from: 25, // cards in the deck (commanders included), same as the Finish button (finish.swipeFrom): people run dry well before 50
     lastSwipes: 25, // looks at this many of your latest swipes...
     maxAdds: 2, // ...and offers when no more than this many were adds
   },

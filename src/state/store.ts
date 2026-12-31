@@ -193,6 +193,8 @@ export const useStore = create<Store>((set, get) => {
     const next = touch ? { ...changed, updatedAt: Date.now() } : changed;
     set({ decks: get().decks.map((d) => (d.id === cur.id ? next : d)) });
     persist();
+    // Every way of filling a deck passes through here (basics and bulk edits too), so the moment it reaches 100 is logged once.
+    if (deckCount(cur) < 100 && deckCount(next) >= 100) logEvent('deck_full', next);
     if (cur.id !== get().currentDeckId) return;
     clearTimeout(comboTimer);
     comboTimer = setTimeout(() => get().refreshCombos(), 1500);
@@ -210,12 +212,6 @@ export const useStore = create<Store>((set, get) => {
       persist();
       get().refreshCombos(); // re-runs sources, including the 🎯 otag searches
     }).catch(() => undefined);
-  };
-
-  /** Log the moment a deck reaches 100. */
-  const noteFull = (before: Deck) => {
-    const after = deck();
-    if (after && deckCount(before) < 100 && deckCount(after) >= 100) logEvent('deck_full', after);
   };
 
   const applyLearning = (features: string[], signal: number) => {
@@ -534,8 +530,6 @@ export const useStore = create<Store>((set, get) => {
       // You just said yes to this one, so the cut flow doesn't ask about it again (Go Through Again does).
       mutateDeck(() => (dir === 'right' ? { ...r.deck, cutKept: [...new Set([...(before.cutKept || []), name])] } : r.deck), true, deckId);
       logEvent('swipe', before, { card: name, data: { dir, strong, land: card.isLand, from: 'new' } });
-      const after = get().decks.find((x) => x.id === deckId);
-      if (after && deckCount(before) < 100 && deckCount(after) >= 100) logEvent('deck_full', after);
       return () => {
         // Only what this decision touched goes back; anything else changed since (settings, printings) stays.
         const { globalAffinity, pickCounts, rejected } = settingsBefore;
@@ -562,7 +556,6 @@ export const useStore = create<Store>((set, get) => {
       const combo = comboPieces(get().combos.almost, before).has(name) || undefined; // completes a 2-3 card infinite
       mutateDeck(() => ac.deck);
       logEvent('swipe', deck(), { card: name, data: { dir, strong, land: sc?.isLand, quality: grades?.quality, fit: grades?.fit, combo, ...(branch ? { from: 'branch' } : {}) } });
-      noteFull(before);
       if (ac.cut) set({ landNote: { text: basicCutNote(ac.cut), at: Date.now() } });
       if (strong && dir === 'right') { const c = cached(name); if (c) starOtags(c); }
       // Steering pulls in more cards: accepting a card brings its mechanics' other cards into the pool.
@@ -604,7 +597,6 @@ export const useStore = create<Store>((set, get) => {
       const { affinity, global } = by === 'lands' || opts.quiet ? { affinity: deck()!.affinity, global: get().settings.globalAffinity } : applyLearning(features, tuning.learning.manualAdd);
       set({ settings: { ...get().settings, globalAffinity: global, ...(board === 'main' ? { rejected: notePick(get().settings.rejected, card.name) } : {}) } });
       let cut: string | undefined;
-      const before = deck()!;
       mutateDeck((d) => {
         const cards = [...d.cards];
         let maybeBefore: DeckCard | undefined; // its Maybe entry, so undo can put it back
@@ -620,7 +612,6 @@ export const useStore = create<Store>((set, get) => {
       });
       if (cut) set({ landNote: { text: basicCutNote(cut), at: Date.now() } });
       logEvent('add', deck(), { card: card.name, data: { by, board } });
-      if (before) noteFull(before);
     },
 
     removeCard(name, board) {
@@ -991,20 +982,17 @@ export const useStore = create<Store>((set, get) => {
         return { ...x, cards, vision, affinity, history: [...x.history, { kind: 'superLike', name: card.name, prevVision: d.vision, added: add, features }] };
       });
       logEvent('love', deck(), { card: card.name, data: { added: addToDeck } });
-      noteFull(d);
       starOtags(card);
     },
 
     applyFinish(adds, cuts = []) {
       if (!adds.length) return;
-      const before = deck();
       mutateDeck((d) => ({
         ...d,
         cards: applyAdds(d.cards, adds, cuts),
         history: [...d.history, { kind: 'finish', before: d.cards, added: adds.reduce((n, a) => n + a.qty, 0) }],
       }));
       logEvent('finish', deck(), { data: { added: adds.reduce((n, a) => n + a.qty, 0), cut: cuts.length } });
-      if (before) noteFull(before);
     },
 
     replaceAll(p) {

@@ -31,10 +31,11 @@ describe('Finish My Deck offer', () => {
     ...Array.from({ length: skips }, (_, i) => ({ kind: 'swipe' as const, name: 'n' + i, dir: 'left' as const, features: [] })),
   ];
   const at = (size: number) => ({ size, nonland: [], avgMv: 3, pickedLands: 0 }) as unknown as Parameters<typeof finishOfferDue>[1];
-  it('comes past 50 cards, after a long run of skips', () => {
+  it('comes from 25 cards, after a long run of skips', () => {
     const d = deck({ history: run(2, 23), halfwayCheck: true });
     expect(finishOfferDue(d, at(60))).toBe(true);
-    expect(finishOfferDue(d, at(49))).toBe(false);
+    expect(finishOfferDue(d, at(24))).toBe(false);
+    expect(finishOfferDue(d, at(34))).toBe(true);
     expect(finishOfferDue(d, at(100))).toBe(false);
     expect(finishOfferDue({ ...d, finishOffer: true }, at(60))).toBe(false);
     expect(finishOfferDue({ ...d, mode: 'upgrade' }, at(60))).toBe(false);
