@@ -71,7 +71,7 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
         )}
       </div>
       <p className="cut-intro muted small">
-        {refine ? (resumed ? <>Picking up where you left off. <button className="link" onClick={startOver}>Start Over</button></> : 'Weakest for this deck first. Left cuts to your Maybe Deck, right keeps. Stop anytime.') : free ? 'Suggested cuts first. Left cuts to your Maybe Deck, right keeps.' : 'You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.'}
+        {refine ? (resumed ? <>Picking up where you left off. <button className="link" onClick={startOver}>Start Over</button></> : 'Oldest cards first. Left cuts to your Maybe Deck, right keeps. Stop anytime.') : free ? 'Suggested cuts first. Left cuts to your Maybe Deck, right keeps.' : 'You pick what goes. Suggested cuts come first: left cuts to your Maybe Deck, right keeps.'}
       </p>
       <SwipeStack
         idOf={(c) => `${c.name}:${order.find((p) => p.card.name === c.name)?.qty ?? 0}`} // the same basic comes back with one fewer copy: a fresh card, not the one that flew off
