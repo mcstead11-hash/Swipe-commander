@@ -22,7 +22,7 @@ import { CardImage, KeyHint, SwipeStack, swipeVia, useLongPress } from './SwipeS
 
 /**
  * Branch Off (Matt 2026-12-31: "too many steps to get to the swiping"): one tap on a card and you're swiping cards that
- * do what it does, on the app's best guess. The chips on top narrow it. After a few adds it asks: keep going, or back?
+ * do what it does, on the app's best guess. The chips on top narrow it. After a few adds it asks once: keep going, or back?
  * engine/branch.ts makes the guess and finds the cards.
  */
 interface Run {
@@ -70,7 +70,8 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
   const [chips, setChips] = useState<string[]>([]); // their order never moves once shown
   const [saying, setSaying] = useState(false);
   const [trail, setTrail] = useState<string[]>([]);
-  const [before, setBefore] = useState(0); // cards decided on when it last asked
+  const [before, setBefore] = useState(0); // cards decided on when a sheet last closed
+  const [asked, setAsked] = useState(false); // it asks once, then runs to its end
   const [asking, setAsking] = useState(false);
   const [details, setDetails] = useState(false);
   const [copies, setCopies] = useState({ name: '', n: 1 });
@@ -142,8 +143,10 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
   const showing = useRef<string[]>([]);
   showing.current = open.slice(0, 2);
   const inDeck = (n: string) => !!deck?.cards.some((c) => c.name === n && c.board === 'main');
-  const added = trail.slice(before).filter(inDeck); // since it last asked
-  const enough = added.length >= tuning.branch.adds;
+  const added = trail.filter(inDeck);
+  const more = Math.max(0, added.length - tuning.branch.adds); // since it asked
+  const ended = added.length >= tuning.branch.adds + tuning.branch.moreAdds;
+  const enough = ended || (!asked && added.length >= tuning.branch.adds);
   const out = !!found?.cards.length && !found.more && !open.length && trail.length > before;
   const leave = () => {
     if (deck && ask && trail.some(inDeck) && open.length) {
@@ -153,8 +156,8 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
     onLeave();
   };
   useBack(true, leave, LEVEL.step);
-  // Time to ask. It never leaves on its own (Matt 2026-12-31: "don't like that it forced me out"). The last card flies
-  // off first, and Undo in that moment still counts.
+  // It asks once, after the first few adds; then nothing interrupts until its end, which says so instead of just leaving
+  // (Matt 2026-12-31). The last card flies off first, and Undo in that moment still counts.
   const done = enough || out;
   useEffect(() => {
     if (!done) return;
@@ -164,6 +167,7 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
   const keepOn = (switchTo?: string) => {
     setAsking(false);
     setBefore(trail.length);
+    if (added.length >= tuning.branch.adds) setAsked(true);
     if (switchTo) void look([{ from: run.from, keys: [switchTo], rest: '' }]);
   };
   if (!deck || !stats || !ctx) return null;
@@ -183,9 +187,11 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
         <div className="branch-top">
           <Icon name="fork" size={16} />
           <span className="branch-from">From {short(run.from)}</span>
-          <span className="branch-dots" role="img" aria-label={`Added ${added.length} of ${tuning.branch.adds}`}>
-            {Array.from({ length: tuning.branch.adds }, (_, i) => <i key={i} className={i < added.length ? 'full' : ''} />)}
-          </span>
+          {asked ? <span className="branch-more" aria-label={`Added ${more} of ${tuning.branch.moreAdds} more`}>{more}/{tuning.branch.moreAdds}</span> : (
+            <span className="branch-dots" role="img" aria-label={`Added ${added.length} of ${tuning.branch.adds}`}>
+              {Array.from({ length: tuning.branch.adds }, (_, i) => <i key={i} className={i < added.length ? 'full' : ''} />)}
+            </span>
+          )}
           <button className="link" onClick={() => setSaying((x) => !x)} aria-label="Say what you want" title="Say what you want" aria-expanded={saying}><Icon name="search" size={18} /></button>
           <button className="link" onClick={leave} aria-label="Leave the branch" title="Go back">✕</button>
         </div>
@@ -231,11 +237,11 @@ export function BranchView({ onLeave }: { onLeave: () => void }) {
       </div>
       <KeyHint up="Love It" />
       {asking && (
-        <Sheet onClose={() => keepOn()} title={out ? 'That\'s All of Them' : `${added.length} Added`} className="branch-ask">
+        <Sheet onClose={ended ? leave : () => keepOn()} title={ended ? `Branch Done, ${added.length} Added` : out ? 'That\'s All of Them' : `${added.length} Added`} className="branch-ask">
           {added.length > 0 && <div className="branch-added">{added.map((n) => <CardImage key={n} card={cached(n)!} className="mini" zoom />)}</div>}
-          {!out && <button className="btn wide" onClick={() => keepOn()}>Keep Swiping</button>}
-          <button className={'btn wide' + (out ? '' : ' ghost')} onClick={leave}>Back to {run.tab === 'swipe' ? 'Main Feed' : 'Your Deck'}</button>
-          {others.length > 0 && (
+          {!out && !ended && <button className="btn wide" onClick={() => keepOn()}>Keep Swiping</button>}
+          <button className={'btn wide' + (out || ended ? '' : ' ghost')} onClick={leave}>Back to {run.tab === 'swipe' ? 'Main Feed' : 'Your Deck'}</button>
+          {!ended && others.length > 0 && (
             <>
               <h5>Or Switch To</h5>
               <div className="chips">{others.map((k) => <button key={k} className="chip" onClick={() => keepOn(k)}>{traitLabel(k)}</button>)}</div>

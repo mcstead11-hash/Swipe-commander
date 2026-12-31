@@ -517,7 +517,8 @@ export const tuning = {
 
   /* ---------- Branch Off (engine/branch.ts) ---------- */
   branch: {
-    adds: 4, // after this many adds it asks: keep swiping, switch, or go back (Matt 2026-12-31: "until it's like 3-5 adds")
+    adds: 4, // after this many adds it asks, once: keep swiping, switch, or go back (Matt 2026-12-31: "until it's like 3-5 adds")
+    moreAdds: 10, // Keep Swiping runs this many more adds without asking, then the branch is done (Matt 2026-12-31)
     askMs: 500, // the last card flies off before it asks
     switchTo: 6, // other traits offered then
     enough: 5, // a best guess needs this many cards, else the next one is tried...
