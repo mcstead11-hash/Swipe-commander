@@ -136,3 +136,6 @@
 - Matt wants low-key animation for ambience. It lives in one block, "Motion" at the end of `src/ui/styles.css`, inside `prefers-reduced-motion: no-preference`. New ones go there: transform and opacity only, never endless (loops keep phones busy; the embers are the one ambient loop), under a second for anything you read, and nothing that delays a tap or touches the swipe card.
 - It has to be noticeable on a phone: Matt couldn't see the first, subtler version. Anything that can start below the fold gets `ref={onScreen}` (`src/ui/motion.ts`), so it plays when scrolled to.
 - `<Pic>` fades a picture in only when it wasn't loaded yet, so cards that move around a screen don't blink.
+
+## Paper printings (2027-01-01)
+- Cards never show an Arena or Magic Online printing when a paper one exists (Matt). Any new Scryfall card search goes through `paperQuery` (`src/data/cards.ts`), which also asks for the plain version over extended art. `/cards/collection` can't be asked for paper, so `getCards` looks those up again (`fetchPaper`).

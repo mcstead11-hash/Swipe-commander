@@ -10,6 +10,7 @@ export const CHANGES: Release[] = [
     id: '2027-01-01', date: 'January 1, 2027', title: 'Key Cards for Your Commander',
     items: [
       'The cards your commander\'s decks lean on most now come up sooner, even when they don\'t match the words in your goal. Finish My Deck makes room for them too. There are more of them at Plain and none at Flaming.',
+      'Fixed: some cards showed an Arena or Magic Online picture instead of a real paper printing.',
     ],
   },
   {
