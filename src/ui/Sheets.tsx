@@ -1,6 +1,6 @@
 import { Cap } from './Cap';
-import { priceLabel, currency, money } from '../engine/budget';
-import { priceHistory, priceMove } from '../data/priceHistory';
+import { priceLabel, priceInfo, currency, money } from '../engine/budget';
+import { priceHistory, priceMove, type PriceRow } from '../data/priceHistory';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Icons';
 import { useBack } from './back';
@@ -78,9 +78,11 @@ function useCheapestPrice(card: Card): string {
 }
 
 /** "↑ from $1.20 on Nov 30": how the cheapest paper price moved since it was first looked up on this device. */
-function PriceTrend({ name }: { name: string }) {
-  const [move, setMove] = useState<ReturnType<typeof priceMove>>(null);
-  useEffect(() => { let live = true; priceHistory(name).then((rows) => live && setMove(priceMove(rows, currency()))); return () => { live = false; }; }, [name]);
+function PriceTrend({ card }: { card: Card }) {
+  const [rows, setRows] = useState<PriceRow[]>([]);
+  const { value, approx } = priceInfo(card); // read on every draw: the price can arrive after the sheet opens
+  useEffect(() => { let live = true; setRows([]); priceHistory(card.name).then((r) => live && setRows(r)); return () => { live = false; }; }, [card.name]);
+  const move = priceMove(rows, currency(), approx ? null : value);
   if (!move) return null;
   const up = move.now > move.was;
   const day = new Date(move.day + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -142,7 +144,7 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
             <span>{price}</span>
             {card.edhrecRank && <span>EDHREC #{card.edhrecRank}</span>}
           </div>
-          {!shownPick(raw.name) && <PriceTrend name={raw.name} />}
+          {!shownPick(raw.name) && <PriceTrend card={raw} />}
           <OwnedNote name={raw.name} />
           {canPick(raw.name) && <PrintingLine card={raw} />}
         </div>

@@ -139,3 +139,4 @@
 
 ## Paper printings (2027-01-01)
 - Cards never show an Arena or Magic Online printing when a paper one exists (Matt). Any new Scryfall card search goes through `paperQuery` (`src/data/cards.ts`), which also asks for the plain version over extended art. `/cards/collection` can't be asked for paper, so `getCards` looks those up again (`fetchPaper`).
+- A card with no price passes every budget cap, so a missing price has to be rare: cards fresh from Scryfall are saved with `adopt` / `keep` (never `remember` alone), which hold on to the cheapest price already saved, and budget decks look up a missing price before offering the card (`mergeCandidates`).

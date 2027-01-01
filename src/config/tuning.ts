@@ -1211,6 +1211,7 @@ export const tuning = {
     trackAheadBy: 0.1, // budget tracker says "running ahead" when spend share leads deck-built share by this much
     trackRoomBy: 0.2, // ...and "plenty of room" when it trails by this much
     priceMaxAgeDays: 7, // cached cards are fetched again after this, so prices stay current
+    priceWaitMs: 4000, // budget decks: new cards with no price wait this long for one before they can be offered
     lowPriceBatch: 20, // names per cheapest-printing lookup (Scryfall search, prefer:usd-low)
   },
 

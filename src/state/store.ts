@@ -12,7 +12,7 @@ import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, Fa
 import { carrySaved } from '../engine/lists';
 import { startedFrom } from '../engine/listFeed';
 import { getCards, cached, norm, search, refreshLowPrices, needPauperLegality, refreshPdhPrints } from '../data/cards';
-import { setCurrency, currency } from '../engine/budget';
+import { setCurrency, currency, hasBudget, isBasicLand, priceOf } from '../engine/budget';
 import { kvGet, kvSet, requestPersistence } from '../data/cache';
 import { scryfallFailures, type FetchOpts } from '../data/http';
 import { earlyCards } from '../engine/fastStart';
@@ -232,8 +232,8 @@ export const useStore = create<Store>((set, get) => {
   };
 
   /** Price every card at its cheapest paper printing (in the background, deck first), then re-rank if any changed. */
-  const lowPrices = (d: Deck) => {
-    const names = [...d.commanders, ...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
+  const lowPrices = (d: Deck, only?: string[]) => {
+    const names = only ?? [...d.commanders, ...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
     refreshLowPrices(names, currency()).then((changed) => {
       if (changed && get().currentDeckId === d.id) set({ poolVersion: get().poolVersion + 1 });
     }).catch(() => undefined);
@@ -255,6 +255,16 @@ export const useStore = create<Store>((set, get) => {
     const db = await getCards(names, fetchOpts);
     // The deck was reopened (or another opened) while these cards were fetched: they belong to the old pool.
     if (gen !== loadGen) return;
+    const on = deck();
+    // A card with no price passes every budget cap, so a budget deck looks for one before offering it.
+    const blank = on && hasBudget(on) && !isPauper(on) ? [...db.values()].filter((c) => priceOf(c) == null && !isBasicLand(c)) : [];
+    if (blank.length) {
+      await Promise.race([
+        refreshLowPrices(blank.map((c) => c.name), currency(), Date.now(), fetchOpts).catch(() => 0),
+        new Promise((r) => setTimeout(r, tuning.budget.priceWaitMs)),
+      ]);
+      if (gen !== loadGen) return;
+    }
     const pool = new Map(get().pool);
     for (const c of cands) {
       const prev = pool.get(c.name);
@@ -271,6 +281,8 @@ export const useStore = create<Store>((set, get) => {
     const poolCards = [...get().poolCards, ...fresh.filter((c) => !c.isLand && !have.has(c.name) && (have.add(c.name), true))];
     const landCards = [...get().landCards, ...fresh.filter((c) => c.isLand && !haveLands.has(c.name) && (haveLands.add(c.name), true))];
     set({ pool, poolCards, landCards, poolVersion: get().poolVersion + 1 });
+    // Opening a deck prices its whole pool at the end; cards found later need their cheapest price too.
+    if (on && !get().loading && fresh.length && !pauper) lowPrices(on, fresh.map((c) => c.name));
   };
 
   return {
