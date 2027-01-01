@@ -23,6 +23,18 @@ const json = async (url) => {
 };
 const viaProxy = (url) => json(PROXY + encodeURIComponent(url));
 
+function readArchidekt(deck, id) {
+  const out = { url: `https://archidekt.com/decks/${id}`, commanders: [], cards: [] };
+  const off = new Set((deck.categories || []).filter((c) => c.includedInDeck === false).map((c) => c.name));
+  for (const e of deck.cards || []) {
+    const cats = e.categories || [];
+    const name = e.card?.oracleCard?.name;
+    if (cats.includes('Commander')) out.commanders.push(name);
+    else if (!cats.some((c) => /^sideboard$|maybe/i.test(c) || off.has(c))) out.cards.push([name, e.quantity]);
+  }
+  return out;
+}
+
 /** An oversized public deck: { url, commanders, cards: [[name, qty]] }, main deck only. */
 const find = {
   async archidekt() {
@@ -32,14 +44,7 @@ const find = {
         if (d.size !== undefined && (d.size < LOW || d.size > HIGH + 40)) continue;
         const deck = await viaProxy(`https://archidekt.com/api/decks/${d.id}/`).catch(() => undefined);
         if (!deck) continue;
-        const out = { url: `https://archidekt.com/decks/${d.id}`, commanders: [], cards: [] };
-        const off = new Set((deck.categories || []).filter((c) => c.includedInDeck === false).map((c) => c.name));
-        for (const e of deck.cards || []) {
-          const cats = e.categories || [];
-          const name = e.card?.oracleCard?.name;
-          if (cats.includes('Commander')) out.commanders.push(name);
-          else if (!cats.some((c) => /^sideboard$|maybe/i.test(c) || off.has(c))) out.cards.push([name, e.quantity]);
-        }
+        const out = readArchidekt(deck, d.id);
         if (usable(out)) return out;
       }
     }
@@ -51,6 +56,11 @@ function asMoxfield(d) {
   const answer = { name: 'Oversized deck', publicId: 'smoke-test', boards: { commanders: board(d.commanders.map((n) => [n, 1])), mainboard: board(d.cards) } };
   return { ...d, url: 'https://moxfield.com/decks/smoke-test', answer };
 }
+/** When no oversized public deck turns up (or Archidekt is busy), the other two ways in still get checked, with this one. */
+const SAMPLE = {
+  url: 'the built-in sample', commanders: ['Meren of Clan Nel Toth'],
+  cards: [...'Sol Ring|Arcane Signet|Golgari Signet|Cultivate|Kodama\'s Reach|Rampant Growth|Farseek|Nature\'s Lore|Sakura-Tribe Elder|Wood Elves|Solemn Simulacrum|Burnished Hart|Eternal Witness|Viscera Seer|Carrion Feeder|Blood Artist|Zulaport Cutthroat|Fleshbag Marauder|Merciless Executioner|Plaguecrafter|Grim Haruspex|Midnight Reaper|Skullclamp|Ashnod\'s Altar|Phyrexian Altar|Grave Pact|Dictate of Erebos|Pitiless Plunderer|Victimize|Reanimate|Animate Dead|Necromancy|Beast Within|Assassin\'s Trophy|Putrefy|Infernal Grasp|Go for the Throat|Feed the Swarm|Toxic Deluge|Damnation|Pernicious Deed|Harmonize|Night\'s Whisper|Phyrexian Arena|Sign in Blood|Read the Bones|Demonic Tutor|Diabolic Tutor|Birthing Pod|Spore Frog|Satyr Wayfinder|Stitcher\'s Supplier|Gravecrawler|Mitotic Slime|Woodfall Primus|Massacre Wurm|Grave Titan|Sheoldred, Whispering One|Avenger of Zendikar|Craterhoof Behemoth|Acidic Slime|Reclamation Sage|Shriekmaw|Ravenous Chupacabra|Gray Merchant of Asphodel|Golgari Grave-Troll|Living Death|Buried Alive|Swiftfoot Boots|Lightning Greaves'.split('|').map((n) => [n, 1]), ['Command Tower', 1], ['Overgrown Tomb', 1], ['Swamp', 18], ['Forest', 17]],
+};
 const size = (d) => d.commanders.length + d.cards.reduce((n, [, q]) => n + q, 0);
 const usable = (d) => d.commanders.length === 1 && size(d) >= LOW && size(d) <= HIGH && new Set(d.cards.map(([n]) => n)).size === d.cards.length;
 
@@ -74,6 +84,9 @@ async function walk(browser, from, deck) {
   });
   const page = await ctx.newPage();
   const problems = [];
+  // These are decks people are working on right now, so judge the app by the answer it got, not by the one the search saw.
+  let got;
+  if (from === 'archidekt') page.on('response', (r) => { if (r.ok() && /archidekt\.com\/api\/decks\/\d+/.test(decodeURIComponent(r.url()))) got = r.json().then((d) => readArchidekt(d, d.id), () => undefined); });
   page.on('pageerror', (e) => problems.push(e.message));
   const t0 = Date.now();
   const say = (what) => console.log(`ok  ${from.padEnd(10)} ${what.padEnd(44)} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
@@ -102,6 +115,8 @@ async function walk(browser, from, deck) {
       await page.getByLabel('Deck link').fill(deck.url);
       await page.getByRole('button', { name: 'Import', exact: true }).click();
     }
+    await until('the deck to be read', async () => /\/100\b/.test(await body()));
+    deck = (await got) || deck;
     const over = size(deck) - 100;
     await until(`the Cut screen saying ${over} to cut`, async () => new RegExp(`\\b${over} to cut\\b`).test(await body()));
     say('reading done, on the Cut screen');
@@ -169,8 +184,8 @@ async function walk(browser, from, deck) {
   for (const from of ways) {
     let deck;
     if (process.env.MOCK) deck = mockDeck();
-    else if (from === 'text') deck = last && { ...last, answer: undefined };
-    else if (from === 'moxfield') deck = last && asMoxfield(last);
+    else if (from === 'text') deck = { ...(last ?? SAMPLE), answer: undefined };
+    else if (from === 'moxfield') deck = asMoxfield(last ?? SAMPLE);
     else deck = await find[from]().catch((e) => console.log(`--  ${from}: couldn't search for a deck (${e.message})`));
     // No deck to try is the other site's doing, not ours: say so, but don't fail the run.
     if (!deck) { console.log(`--  ${from}: no oversized deck found, skipped`); continue; }
