@@ -23,23 +23,28 @@ const json = async (url) => {
 };
 const viaProxy = (url) => json(PROXY + encodeURIComponent(url));
 
+function readArchidekt(deck, id) {
+  const out = { url: `https://archidekt.com/decks/${id}`, commanders: [], cards: [] };
+  const off = new Set((deck.categories || []).filter((c) => c.includedInDeck === false).map((c) => c.name));
+  for (const e of deck.cards || []) {
+    const cats = e.categories || [];
+    const name = e.card?.oracleCard?.name;
+    if (cats.includes('Commander')) out.commanders.push(name);
+    else if (!cats.some((c) => /^sideboard$|maybe/i.test(c) || off.has(c))) out.cards.push([name, e.quantity]);
+  }
+  return out;
+}
+
 /** An oversized public deck: { url, commanders, cards: [[name, qty]] }, main deck only. */
 const find = {
   async archidekt() {
     for (let page = 1; page <= 12; page++) {
-      const res = process.env.DECK ? { results: [{ id: process.env.DECK }] } : await viaProxy(`https://archidekt.com/api/decks/v3/?deckFormat=3&orderBy=-updatedAt&page=${page}`);
+      const res = process.env.DECK ? { results: [{ id: process.env.DECK }] } : await viaProxy(`https://archidekt.com/api/decks/v3/?deckFormat=3&orderBy=-viewCount&page=${page}`);
       for (const d of res.results || []) {
         if (d.size !== undefined && (d.size < LOW || d.size > HIGH + 40)) continue;
         const deck = await viaProxy(`https://archidekt.com/api/decks/${d.id}/`).catch(() => undefined);
         if (!deck) continue;
-        const out = { url: `https://archidekt.com/decks/${d.id}`, commanders: [], cards: [] };
-        const off = new Set((deck.categories || []).filter((c) => c.includedInDeck === false).map((c) => c.name));
-        for (const e of deck.cards || []) {
-          const cats = e.categories || [];
-          const name = e.card?.oracleCard?.name;
-          if (cats.includes('Commander')) out.commanders.push(name);
-          else if (!cats.some((c) => /^sideboard$|maybe/i.test(c) || off.has(c))) out.cards.push([name, e.quantity]);
-        }
+        const out = readArchidekt(deck, d.id);
         if (usable(out)) return out;
       }
     }
@@ -74,6 +79,9 @@ async function walk(browser, from, deck) {
   });
   const page = await ctx.newPage();
   const problems = [];
+  // These are decks people are working on right now, so judge the app by the answer it got, not by the one the search saw.
+  let got;
+  if (from === 'archidekt') page.on('response', (r) => { if (r.ok() && /archidekt\.com\/api\/decks\/\d+/.test(decodeURIComponent(r.url()))) got = r.json().then((d) => readArchidekt(d, d.id), () => undefined); });
   page.on('pageerror', (e) => problems.push(e.message));
   const t0 = Date.now();
   const say = (what) => console.log(`ok  ${from.padEnd(10)} ${what.padEnd(44)} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
@@ -102,6 +110,8 @@ async function walk(browser, from, deck) {
       await page.getByLabel('Deck link').fill(deck.url);
       await page.getByRole('button', { name: 'Import', exact: true }).click();
     }
+    await until('the deck to be read', async () => /\/100\b/.test(await body()));
+    deck = (await got) || deck;
     const over = size(deck) - 100;
     await until(`the Cut screen saying ${over} to cut`, async () => new RegExp(`\\b${over} to cut\\b`).test(await body()));
     say('reading done, on the Cut screen');
