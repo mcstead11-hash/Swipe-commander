@@ -94,6 +94,10 @@
 - Matt wants some no's, never force-fed yeses. The pull from recent picks (`TASTE_SIGNALS` in `score.ts`) counts by Fit as well as Quality (`tuning.quality.fit.taste`); a new signal that follows picks goes in that set. The off-goal slot stays, so side themes can start, but comes less often while you turn those cards down (`sideGap`, `steering.sideBackoff`). `tools/eval/yesno.ts` compares before and after on sample cards.
 - 10 no's in a row bring back the deck's strongest theme cards for 5 cards (`src/engine/dryRun.ts`, `tuning.dryRun`), then the usual feed.
 
+## Signature cards (2027-01-01)
+- Every 4th feed card on Plain, 6th on Medium (`tuning.signature`, none at Flaming or bracket 1), and the same share of what Finish adds, is a card this commander's decks play far more than others do (`src/engine/signature.ts`). By synergy and Quality, never play rate. Tutors count; off-goal turns are never taken. Raising the synergy weight instead didn't work: goal matches are worth far more.
+- `tools/eval/trace.ts` follows a named card through sources, filters, score and feed on live data.
+
 ## Rulebreaker commanders (2026-12-29)
 - `src/engine/rulebreaker.ts` reads what a commander lets in off its own "Rulebreaker" line, never from a list of names. Anywhere a deck is involved, check colors with `deckFits` and search with `colorQuery`, not `fitsIdentity` or `id<=`.
 - The identity itself never widens (Command Tower stays in the commander's colors). Lands and basics use `basicColors` / `manaColors`. Tolabow's color is `deck.ruleColor`; sizes past 100 go through `overBy` / `overSize` (Whtz has no maximum).

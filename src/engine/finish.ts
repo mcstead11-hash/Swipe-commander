@@ -10,6 +10,7 @@ import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck, needsCleanWipe } from './stats';
 import { rank, scoreCard, deckFeatureCounts, goalParts, inPart, spiceLevel, type Scored, type ScoreContext } from './score';
 import { popularityOf, themeFitOf, offThemeStaple, freeAllowance, uncappedRole, rampFits, commanderMvOf } from './staples';
+import { signatureCards, signatureEvery } from './signature';
 import { comboPieces, comboMode } from './combos';
 import { rolesOf, unconditionalWipe } from './roles';
 
@@ -55,6 +56,9 @@ export interface FinishPlan {
 }
 
 export const BASICS: Record<string, string> = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
+
+/** The line about how many of this commander's decks play the card. */
+const sourceReason = (s: Scored) => s.reasons.find((r) => /% of .+ decks/.test(r));
 
 function groupOf(s: Scored): string {
   const gap = s.reasons.find((r) => r.startsWith('Fills '));
@@ -107,7 +111,11 @@ export function planFinish(input: FinishInput): FinishPlan {
     if (uncappedRole(s.roles)) return 'draw';
     return s.roles.find((r) => (freeLeft[r] ?? 0) > 0 && (r !== 'ramp' || rampFits(s.card, cmdrMv, identity.length, stats.curve[6] || 0, stats.bigMana?.need)));
   };
-  let shortlist = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity).slice(0, tuning.finish.poolDepth).map((s) => s.card);
+  const all = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity);
+  // Signature cards get every Nth spell, as in the feed (tuning.signature), so they stay on the list even when they rank low.
+  const sigEvery = signatureEvery(deck);
+  const keep = new Set(sigEvery ? signatureCards(all, deck).slice(0, Math.ceil(spellsWanted / sigEvery) * 2) : []);
+  let shortlist = all.filter((s, i) => i < tuning.finish.poolDepth || keep.has(s)).map((s) => s.card);
   let leftovers: Scored[] = [];
   // Every part of the goal keeps a small share of the spells, unless you kept skipping its cards.
   const G = tuning.finish.goalParts;
@@ -128,17 +136,19 @@ export function planFinish(input: FinishInput): FinishPlan {
     const isBlocked = blocker(deck, input, stats);
     // The deck cap (in rank's exclusions) keeps money back for every slot still to fill.
     const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    const choice = chooseSpell(partBehind(ranked) ?? ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats), free: freeRole });
+    const sig = sigEvery && i % sigEvery === 2 ? signatureCards(ranked, deck)[0] : undefined;
+    const choice = sig ? { s: sig, staple: false, free: undefined, instead: undefined } : chooseSpell(partBehind(ranked) ?? ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats), free: freeRole });
     if (!choice) break;
-    const best = choice.s;
+    // Cards from far down the ranking come without their reasons (tuning.feed.reasonsTop).
+    const best = choice.s.reasons.length ? choice.s : scoreCard(choice.s.card, pool.get(choice.s.card.name), { ...mk(deck), identity });
     if (choice.free) { staplesFree++; if (choice.free in freeLeft) freeLeft[choice.free]--; }
     else if (choice.staple) staplesAdded++;
-    const reason = choice.instead ? `More on theme than ${choice.instead}` : best.reasons[0] || '';
+    const reason = choice.instead ? `More on theme than ${choice.instead}` : (sig && !best.signals.goal && sourceReason(best)) || best.reasons[0] || '';
     adds.push({ name: best.card.name, qty: 1, group: groupOf(best), reason, kind: 'spell' });
     deck = withCards(deck, [...deck.cards, { name: best.card.name, qty: 1, board: 'main', addedBy: 'finish' }]);
     stats = deckStats(deck);
     shortlist = shortlist.filter((c) => c !== best.card);
-    leftovers = ranked.filter((s) => s !== best);
+    leftovers = ranked.filter((s) => s !== choice.s);
   }
 
   // Lands: the rest of the 100 (only up to the land target when spells ran out,

@@ -622,6 +622,15 @@ export const tuning = {
     minQuality: 6, minFit: 7.5, // what counts as a strong theme card (grades out of 10)
   },
 
+  // Signature cards: what this commander's decks play far more than other decks do, whether or not the text says the goal's
+  // words (Matt 2027-01-01, engine/signature.ts). By synergy and Quality, never by play rate.
+  signature: {
+    everyBySpice: { 1: 4, 2: 5, 3: 6, 4: 10, 5: 0 } as Record<number, number>, // one feed card in this many, and that share of Finish's spells (0 = none)
+    minSynergy: 0.15, // EDHREC synergy from here up
+    minQuality: 5, // and a decent card
+    drawFrom: 5, // the feed draws among this many of the best, so decks for one commander don't all open alike
+  },
+
   finishOffer: {
     on: true,
     max: 3, // offers per deck
