@@ -112,8 +112,10 @@ export const evenShare = (deck: Deck, st: BudgetView, card?: Pick<Card, 'isLand'
 
 /**
  * The most one card can cost right now under the deck cap (feeds, Finish, Upgrade):
- * - a single-card ceiling: tuning.budget.ceilingShare of the deck budget ($20 on $100), unless
- *   you set your own per-card cap, which wins;
+ * - a single-card ceiling: tuning.budget.ceilingShare of the money left, so it tightens as you spend
+ *   ($15 on a fresh $100, $4.50 once $30 is left). Over the last few slots that share would be less than
+ *   a fair split, so it never drops under ceilingEvenShares of one. Never over the same share of the whole
+ *   budget, and your own per-card cap wins over all of it;
  * - and enough kept back for every other open nonland slot (tuning.budget.reservePerSlot each,
  *   or an even share of what's left once money is tight).
  * `credit` = money freed by a card leaving in the same move (swap, upgrade cut).
@@ -129,7 +131,11 @@ export function maxCardPrice(deck: Deck, st: BudgetView, opts: { credit?: number
   const even = Math.max(0, left / (after + 1));
   const perSlot = Math.min(even, B.reservePerSlot, Math.max(B.reserveFloor, even * B.reserveTightShare));
   const room = left - after * perSlot;
-  return deck.budgetCard ? room : Math.min(room, B.ceilingShare * deck.budgetDeck);
+  if (deck.budgetCard) return room;
+  // Lands split what's left with the other nonbasics still to come, as in evenShare.
+  const split = Math.max(0, left) / (after + Math.max(1, opts.isLand ? openLandBuys(st) : 0));
+  const ceiling = Math.max(B.ceilingShare * left, B.ceilingEvenShares * split);
+  return Math.min(room, ceiling, B.ceilingShare * deck.budgetDeck);
 }
 
 /**
