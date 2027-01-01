@@ -55,10 +55,10 @@ export const GUIDES: Record<GuideId, GuideCopy> = {
     ],
   },
   challenge: {
-    icon: 'dice', title: 'Take the Challenge', lead: 'Spin a commander and a theme, then build that deck.',
+    icon: 'dice', title: 'Take the Challenge', lead: 'Get a random commander and theme, then build the deck.',
     rows: [
-      { icon: 'dice', text: 'Tap Both to spin again.' },
-      { icon: 'flag', text: 'Spin just one wheel, or drag it to what you want, and you\'re a Cheater.' },
+      { icon: 'dice', text: 'Don\'t like the match? Tap the Both button to spin a new one.' },
+      { icon: 'flag', text: 'You can respin one wheel or drag it to your pick, but you\'ll get a Cheater stamp.' },
     ],
   },
 };
