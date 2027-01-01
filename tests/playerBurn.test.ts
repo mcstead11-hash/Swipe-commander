@@ -7,6 +7,7 @@ import { card } from './fixtures';
 const PLAYERS: [string, string][] = [
   ['Spiteful Prankster', 'During your turn, this creature has first strike.\nWhenever another creature dies, this creature deals 1 damage to target player or planeswalker.'],
   ['Kindlespark Duo', '{T}: This creature deals 1 damage to target opponent.\nWhenever you cast a noncreature spell, untap this creature.'],
+  ['Hearthborn Battler', 'Haste\nWhenever a player casts their second spell each turn, this creature deals 2 damage to target opponent.'],
   ['Brion Stoutarm', "Lifelink\n{R}, {T}, Sacrifice another creature: Brion Stoutarm deals damage equal to the sacrificed creature's power to target player or planeswalker."],
   ['Theater of Horrors', 'At the beginning of your upkeep, exile the top card of your library.\n{3}{R}: This enchantment deals 1 damage to target opponent or planeswalker.'],
   ['Onakke Javelineer', 'Reach\n{T}: This creature deals 2 damage to target player or battle.'],
