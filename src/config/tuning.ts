@@ -1203,7 +1203,7 @@ export const tuning = {
     reserveFloor: 0.1, // ...but at least this (bulk commons), and never more than the even split itself
     landBuyShare: 0.45, // share of the lands still missing expected to be nonbasics you pay for (same as finish.nonbasicShareMulti): a land's price is weighed against what's left split over those too
     ceilingShare: 0.15, // Matt: no single card over this share of the money left (2027-01-01; was of the whole budget) in feeds/Finish/Upgrade ($15 on a fresh $100, $4.50 with $30 left; commanders exempt); your own per-card cap wins; search adds still allowed
-    ceilingEvenShares: 2, // ...but never under this many even shares of what's left, so the last few slots can still spend it
+    ceilingEvenShares: 1, // ...but never under this many even shares of what's left, so the last half dozen slots can still spend it (2 let a $4.68 card through on $50 with 10 slots to go)
     paceFreeShares: 2, // pacing: cards up to this many even per-slot shares are never pushed down
     paceFullAhead: 0.25, // pacing is at full strength when spend share runs this far ahead of fill share...
     paceFullShares: 8, // ...for cards this many even shares or pricier
