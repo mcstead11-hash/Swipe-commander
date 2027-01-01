@@ -293,6 +293,8 @@ export function seedCards(cards: Card[]) {
   remember(cards);
 }
 
+const unpriced = (c: Card) => c.priceUsd == null && c.priceEur == null;
+
 /** Fetch many cards by name. Missing names are simply absent from the result. */
 export async function getCards(names: string[], opts: FetchOpts = {}): Promise<Map<string, Card>> {
   const out = new Map<string, Card>();
@@ -305,7 +307,8 @@ export async function getCards(names: string[], opts: FetchOpts = {}): Promise<M
     // before use. Ones that are only over a week old are used as they are and refreshed in the
     // background, so reopening a deck after a week doesn't wait on re-downloading its whole pool.
     // If a fetch fails (offline) the cached copy is still used.
-    const incomplete = new Set(fromDb.filter((c) => !c.rarity || (pauperLegality && c.legalPauper === undefined)).map((c) => norm(c.name)));
+    // So are ones with no price that may be an Arena or Magic Online printing: budget checks need the real one.
+    const incomplete = new Set(fromDb.filter((c) => !c.rarity || (c.digital === undefined && unpriced(c)) || (pauperLegality && c.legalPauper === undefined)).map((c) => norm(c.name)));
     const old = fromDb.filter((c) => !incomplete.has(norm(c.name)) && isStale(c)).map((c) => norm(c.name));
     if (old.length) refreshLater(old);
     missing = missing.filter((n) => (!mem.has(n) && !junkNames.has(n)) || incomplete.has(n)); // known junk isn't fetched again
@@ -362,8 +365,19 @@ async function fetchCollection(missing: string[], opts: FetchOpts) {
   await fetchPaper(digital, opts);
 }
 
-const keep = (cards: Card[]) => {
+/**
+ * remember(), for cards fresh from Scryfall. Their saved copies are read first if they aren't loaded yet:
+ * otherwise a search right after the app starts wrote over a card's saved cheapest price with the default
+ * printing's, or with none (Parallax Wave, Matt 2027-01-01).
+ */
+async function adopt(cards: Card[]) {
+  const unread = [...new Set(cards.map((c) => norm(c.name)))].filter((n) => !mem.has(n));
+  if (unread.length) remember((await kvGetMany<Card>('cards', unread)).filter(Boolean) as Card[]);
   remember(cards);
+}
+
+const keep = async (cards: Card[]) => {
+  await adopt(cards);
   return kvSetMany('cards', cards.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
 };
 
@@ -398,9 +412,10 @@ export async function getCard(name: string): Promise<Card | undefined> {
  * digital-only one with no price (Goblin Chirurgeon's Masters Edition). Batched exact-name
  * searches with game:paper prefer:usd-low (or eur-low) find it; only the price is taken, so art and
  * printing details stay as they were. Looked up again after tuning.budget.priceMaxAgeDays.
- * Returns how many cards got cheaper.
+ * Cards still without any price get the last one this device saved, and are asked about again after a day.
+ * Returns how many cards' prices changed.
  */
-export async function refreshLowPrices(names: string[], cur: Currency = 'usd', now = Date.now()): Promise<number> {
+export async function refreshLowPrices(names: string[], cur: Currency = 'usd', now = Date.now(), fetchOpts: FetchOpts = { background: true }): Promise<number> {
   const maxAge = tuning.budget.priceMaxAgeDays * 86400e3;
   const seen = new Set<string>();
   const todo: Card[] = [];
@@ -408,7 +423,7 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
     const c = mem.get(norm(n));
     if (!c || seen.has(c.name) || isBasic(c.name)) continue;
     seen.add(c.name);
-    if (c.lowPriceAt && c.lowPriceCur === cur && now - c.lowPriceAt < maxAge) continue;
+    if (c.lowPriceAt && c.lowPriceCur === cur && now - c.lowPriceAt < (unpriced(c) ? 86400e3 : maxAge)) continue;
     todo.push(c);
   }
   let cheaper = 0;
@@ -424,7 +439,7 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
     let answered = true;
     try {
       while (url) {
-        const res = await scryfallFetch(url, undefined, { background: true }); // prices fill in behind whatever's on screen
+        const res = await scryfallFetch(url, undefined, fetchOpts); // in the background unless asked: prices fill in behind whatever's on screen
         if (!res.ok) { answered = res.status === 404; break; } // 404 = none matched; anything else: try again next time
         const json: any = await res.json();
         for (const raw of json.data || []) {
@@ -449,6 +464,14 @@ export async function refreshLowPrices(names: string[], cur: Currency = 'usd', n
     }
     // Names Scryfall didn't return still count as looked up, so they aren't asked about on every open.
     if (answered) for (const c of batch) if (!updated.some((u) => u.name === c.name)) updated.push({ ...newest(c), lowPriceAt: now, lowPriceCur: cur });
+    const blank = updated.filter(unpriced);
+    if (blank.length) {
+      const { priceHistory } = await import('./priceHistory');
+      await Promise.all(blank.map(async (c) => {
+        const last = (await priceHistory(c.name)).pop();
+        if (last) { [, c.priceUsd, c.priceEur] = last; cheaper++; }
+      }));
+    }
     remember(updated);
     if (updated.length) await kvSetMany('cards', updated.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
     if (updated.length) void import('./priceHistory').then((m) => m.recordPrices(updated.filter((c) => c.lowPriceAt === now), now)).catch(() => undefined);
@@ -508,7 +531,7 @@ async function fetchSearch(key: string, query: string, pages: number, order: str
     const fallback = await searchFallback(query, pages, order, stale, opts);
     if (fallback.length) return { cards: fallback, ok: false };
   }
-  remember(out);
+  await adopt(out);
   if (out.length) await kvSetMany('cards', out.map((c) => [norm(c.name), c] as [string, Card]));
   if (complete) {
     await kvSet('meta', key, { at: Date.now(), names: out.map((c) => c.name) });
@@ -531,7 +554,7 @@ async function searchFallback(query: string, pages: number, order: string, stale
     out.push(...trimReal(json.data));
     url = json.has_more && typeof json.next_page === 'string' ? json.next_page : null;
   }
-  remember(out);
+  await adopt(out);
   if (out.length) await kvSetMany('cards', out.map((c) => [norm(c.name), c] as [string, Card]));
   return out;
 }
@@ -552,7 +575,7 @@ export async function syntaxSearch(q: string, scope: string, page = 1, sort: { o
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok) return { cards: [], total: 0, error: json?.details || 'Scryfall couldn\'t read that search.' };
     const cards = trimReal(json.data || []);
-    remember(cards);
+    await adopt(cards);
     return { cards, total: json.total_cards ?? cards.length, more: !!json.has_more, warning: json.warnings?.[0] };
   } catch {
     return { cards: [], total: 0, error: 'Couldn\'t reach Scryfall. Try again in a moment.' };
@@ -590,7 +613,7 @@ export async function randomCard(query: string): Promise<Card | undefined> {
     const raw = await res.json();
     if (isJunk(raw)) return undefined;
     const c = trimCard(raw);
-    remember([c]);
+    await adopt([c]);
     return c;
   } catch {
     return undefined;

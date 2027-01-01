@@ -47,7 +47,8 @@ describe('Card price history', () => {
     rows = addRow(rows, ['2026-12-08', 2, 1.8]);
     expect(rows).toHaveLength(1);
     rows = addRow(rows, ['2026-12-15', 3, 2.5]);
-    expect(priceMove(rows, 'usd')).toEqual({ was: 2, day: '2026-12-01', now: 3 });
-    expect(priceMove([['2026-12-01', 2, null]], 'usd')).toBeNull();
+    expect(priceMove(rows, 'usd', 3)).toEqual({ was: 2, day: '2026-12-01', now: 3 });
+    expect(priceMove([['2026-12-01', 2, null]], 'usd', 2)).toBeNull();
+    expect(priceMove(rows, 'usd', null)).toBeNull(); // no price now: nothing to compare
   });
 });

@@ -40,7 +40,11 @@ type PrintPrice = Pick<Printing, 'priceUsd' | 'priceEur'> | null;
 export function priceInfo(card: Card, c: Currency = current, pick: PrintPrice = shownPick(card.name)): { value: number | null; approx: boolean } {
   // Pauper Commander decks price the printing they show: the cheapest paper common (uncommon for commanders).
   const print = pick ?? (pauperView() ? pdhPrintOf(cached(card.name) || card) : null);
-  const low = print ? { usd: print.priceUsd, eur: print.priceEur ?? null } : lowPrices.get(card.name);
+  let low = print ? { usd: print.priceUsd, eur: print.priceEur ?? null } : lowPrices.get(card.name);
+  if (!low && card.priceUsd == null && card.priceEur == null) { // an older copy of the card; a newer one may have a price
+    const c2 = cached(card.name);
+    if (c2) low = { usd: c2.priceUsd, eur: c2.priceEur ?? null };
+  }
   const usd = low ? low.usd : card.priceUsd ?? null;
   const eur = low ? low.eur : card.priceEur ?? null;
   const rate = tuning.budget.eurPerUsd;

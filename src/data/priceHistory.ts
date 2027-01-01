@@ -34,12 +34,11 @@ export async function priceHistory(name: string): Promise<PriceRow[]> {
   try { return (await kvGet<PriceRow[]>('meta', KEY(name))) || []; } catch { return []; }
 }
 
-/** The earliest saved price in this currency that differs from now: "was $X on <day>". */
-export function priceMove(rows: PriceRow[], cur: Currency): { was: number; day: string; now: number } | null {
+/** The earliest saved price in this currency, if it differs from `now` (the price shown): "was $X on <day>". No price now, no move. */
+export function priceMove(rows: PriceRow[], cur: Currency, now: number | null): { was: number; day: string; now: number } | null {
   const i = cur === 'eur' ? 2 : 1;
   const pts = rows.filter((r) => r[i] != null);
-  if (pts.length < 2) return null;
-  const now = pts[pts.length - 1][i] as number;
+  if (now == null || !pts.length) return null;
   const first = pts[0];
   if (first[i] === now) return null;
   return { was: first[i] as number, day: first[0], now };
