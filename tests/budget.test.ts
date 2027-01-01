@@ -141,14 +141,34 @@ describe('budget caps in the feed', () => {
     expect(deckStats(dk).price).toBeCloseTo(3 + 4, 5);
   });
 
-  it('deck cap: on $100, no single card over $15 in the feed (your own per-card cap wins)', () => {
-    const dk = d({ budgetDeck: 100 }); // $3 commander
+  it('deck cap: on $100, no single card over 15% of what is left in the feed (your own per-card cap wins)', () => {
+    const dk = d({ budgetDeck: 100 }); // $3 commander, $97 left
     const st = deckStats(dk);
-    expect(excluded(card('Fifteen', { ...G, priceUsd: 15 }), dk, st, ['G'])).toBeNull();
+    expect(excluded(card('Fourteen', { ...G, priceUsd: 14 }), dk, st, ['G'])).toBeNull();
     expect(excluded(card('Sixteen', { ...G, priceUsd: 16 }), dk, st, ['G'])).toBe('over deck budget');
-    expect(maxCardPrice(dk, st)).toBe(15);
+    expect(maxCardPrice(dk, st)).toBeCloseTo(14.55, 5);
     const own = d({ budgetDeck: 100, budgetCard: 30 });
     expect(excluded(card('TwentyFive', { ...G, priceUsd: 25 }), own, deckStats(own), ['G'])).toBeNull();
+  });
+
+  it('the ceiling tightens as you spend, but the last few slots can still use what is left', () => {
+    const dk = d({ budgetDeck: 50 });
+    const at = (price: number, size: number, lands = 0, opts = {}) => maxCardPrice(dk, { price, size, lands, pickedLands: 38 }, opts);
+    expect(at(0, 1)).toBeCloseTo(7.5, 5);
+    // Matt's deck (2027-01-01): 33 cards in, $20 of $50 spent, and a $7.24 card came up.
+    expect(at(20, 33)).toBeCloseTo(4.5, 5);
+    const st = { price: 20, size: 33, lands: 0, pickedLands: 38 };
+    expect(overBudget(card('Court', { priceUsd: 7.24 }), dk, st)).toBe('over deck budget');
+    expect(overBudget(card('Four', { priceUsd: 4 }), dk, st)).toBeNull();
+    expect(at(35, 45)).toBeLessThan(at(20, 33));
+    // Two spells to go with $6 left: 15% would be $0.90; two even shares ($6), less what's kept back, is the limit.
+    expect(at(44, 60)).toBeCloseTo(5.25, 5);
+    // ...and still never over 15% of the whole budget.
+    expect(at(20, 61)).toBeCloseTo(7.5, 5);
+    // Lands split what's left with the nonbasics still to come: $10 over about 17 of them.
+    expect(at(40, 62, 0, { isLand: true })).toBeCloseTo(1.5, 5);
+    // A swap counts the money the outgoing card frees.
+    expect(at(20, 33, 0, { swap: true, credit: 10 })).toBeCloseTo(6, 5);
   });
 
   it('deck cap keeps about $0.75 back per open nonland slot (lands to the target are basics, free)', () => {
@@ -166,9 +186,9 @@ describe('budget caps in the feed', () => {
     expect(maxCardPrice(roomy, deckStats(roomy))).toBeCloseTo(297 - 60 * 0.75, 5);
   });
 
-  it('a $15 deck: $2.25 ceiling, money kept back scales down, cheap cards win', () => {
+  it('a $15 deck: $2.25 ceiling to start, money kept back scales down, cheap cards win', () => {
     const dk = d({ budgetDeck: 15 }); // $3 commander counts...
-    expect(maxCardPrice(dk, deckStats(dk))).toBeCloseTo(2.25, 5); // $12 left keeps ~$9.44 back for 60 slots: $2.56 room, so the 15% ceiling decides
+    expect(maxCardPrice(dk, deckStats(dk))).toBeCloseTo(1.8, 5); // ...so 15% of the $12 left
     const free = d({ budgetDeck: 15, budgetSkipCommander: true }); // ...unless you say it doesn't
     expect(deckStats(free).price).toBe(0);
     const st = deckStats(free);
@@ -216,7 +236,8 @@ describe('budget caps in the feed', () => {
     expect(priceTone(cheapLand, dk, st)).toBeNull();
     expect(priceTag(cheapLand, dk, st)).toEqual({ text: '$0.50', pricey: false });
     expect(priceTag(dearLand, d(), st)).toBeUndefined(); // no budget, no tag
-    expect(excluded(dearLand, dk, st, ['G'])).toBeNull(); // leaned away from, not hidden: it's inside the caps
+    expect(excluded(dearLand, dk, st, ['G'])).toBe('over deck budget'); // over 15% of the $45 left
+    expect(excluded(card('Six Land', { ...L, priceUsd: 6 }), dk, st, ['G'])).toBeNull();
     const ctx = { deck: dk, stats: st, baseline, settings };
     const gap = (c: typeof ctx) => scoreCard(cheapLand, undefined, c).score - scoreCard(dearLand, undefined, c).score;
     expect(gap(ctx) - gap({ ...ctx, deck: d({ cards: dk.cards }) })).toBeGreaterThan(0.9);
@@ -283,7 +304,7 @@ describe('Upgrade: Cut cost', () => {
     const d = { ...dk, budgetDeck: 200 }; // ~$197 spent: +$50 -$30..35 goes over
     const pairs = upgradePairs('powerUp', p2, [shiny], { deck: d, stats: deckStats(d), baseline, settings }, ['B'], new Set());
     expect(pairs.some((p) => p.add.card.name === 'Shiny Kill')).toBe(false);
-    const roomy = { ...dk, budgetDeck: 400 }; // a $50 card is under the 15% ceiling here
+    const roomy = { ...dk, budgetDeck: 500 }; // about $303 left plus the $35 cut: a $50 card is under 15% of that
     const ok = upgradePairs('powerUp', p2, [shiny], { deck: roomy, stats: deckStats(roomy), baseline, settings }, ['B'], new Set());
     expect(ok.some((p) => p.add.card.name === 'Shiny Kill')).toBe(true);
   });
@@ -293,7 +314,7 @@ describe('Finish with a deck budget', () => {
   const G = { identity: ['G'] as Card['identity'], manaCost: '{1}{G}' };
   const cmdr = card('Thrift Cmdr', { typeLine: 'Legendary Creature — Elf', ...G, mv: 3, priceUsd: 1 });
   // The best-scoring cards are expensive: a greedy fill would spend the budget in the first few picks.
-  const fancy = Array.from({ length: 20 }, (_, i) => card('Fancy ' + i, { ...G, typeLine: 'Creature — Elf', oracle: 'Trample', mv: (i % 4) + 1, priceUsd: 9, edhrecRank: 10 + i }));
+  const fancy = Array.from({ length: 20 }, (_, i) => card('Fancy ' + i, { ...G, typeLine: 'Creature — Elf', oracle: 'Trample', mv: (i % 4) + 1, priceUsd: 8, edhrecRank: 10 + i }));
   const plain = Array.from({ length: 80 }, (_, i) => card('Plain ' + i, { ...G, typeLine: 'Creature — Elf', oracle: 'Trample', mv: (i % 4) + 1, priceUsd: 0.25, edhrecRank: 5000 + i }));
   const shocks = Array.from({ length: 10 }, (_, i) => card('Pricey Land ' + i, { typeLine: 'Land', isLand: true, producedMana: ['G'], mv: 0, manaCost: '', identity: ['G'], priceUsd: 15 }));
   const forest = card('Forest', { typeLine: 'Basic Land — Forest', isLand: true, producedMana: ['G'], mv: 0, manaCost: '', priceUsd: 0.1 });
