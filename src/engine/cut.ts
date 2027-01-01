@@ -10,6 +10,7 @@ import { targets, landTarget, fmt, type DeckStats } from './stats';
 import { popularityOf } from './staples';
 import { isStarPick, unstarVision } from './swipe';
 import { canHaveMany } from './copies';
+import { overSize } from './rulebreaker';
 import { deadCount, goodCount, inGames } from './games';
 
 /**
@@ -39,10 +40,16 @@ export interface CutPick {
   why: string; // one plain line: why it's up for a cut
 }
 
+/** How far over the list itself is. On a fresh open its cards are still being looked up, and `stats` would say it's under 100. */
+export const listOver = (deck: Deck) => overSize(deck, deck.commanders.length + deck.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0));
 export const overBy = (stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => (stats.noMaxSize ? 0 : Math.max(0, stats.size - 100));
 
-/** Cut mode is on for a build-mode deck over 100. */
-export const cutMode = (deck: Deck, stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => tuning.cut.on && deck.mode !== 'upgrade' && overBy(stats) > 0;
+/** An Upgrade deck being swapped card by card: it may run over 100 on purpose ("add, cut later") and has its own Choose Cuts. */
+export const swapping = (deck: Pick<Deck, 'mode' | 'upgradeStep' | 'history'>) =>
+  deck.mode === 'upgrade' && (deck.upgradeStep === 'swaps' || (!deck.upgradeStep && deck.history.some((h) => h.kind === 'upgradePair')));
+
+/** Cut mode is on for any deck over 100 that isn't mid-swap. */
+export const cutMode = (deck: Deck, stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => tuning.cut.on && !swapping(deck) && overBy(stats) > 0;
 
 /** How good a spell is in this deck, 0-1: Quality and Fit, the weaker one counting extra. */
 export function worth(card: Card, g: Grades): number {
@@ -66,13 +73,48 @@ function fairGrades(g: Grades, typical: number): Grades {
   return { ...g, quality: g.quality + (1 - g.strength.sure) * (typical - g.quality) };
 }
 
+/** Off theme: name what the card is about instead, and what it does for its mana, so several in a row don't all read the same. */
+function offTheme(card: Card, g: Grades, side?: Side): string {
+  const fit = gradeWords(card, g).fit;
+  if (g.fitLevel !== 'none') return fit;
+  const own = definingThemes(card)[0];
+  const does = g.strength && !unread(g) ? `. ${strengthWords(card, g.strength)}` : '';
+  if (side) return `One of ${side.count} ${keyLabel(side.key)} cards here${does}`;
+  return (own ? `${keyLabel(own)}, not one of your main themes` : fit) + does;
+}
+
+/**
+ * Side themes: a deck runs more than the two or three themes its chips have on, and a list you brought in never said
+ * which it cares about. What plenty of its spells share is part of the plan, so those cards aren't off theme (Matt's
+ * launch check, 2027-01-01: nine clones in a deck read as Mutate and Counters came up first). Each card's biggest one.
+ */
+interface Side { key: string; count: number }
+function sideThemes(spells: Card[]): Map<string, Side> {
+  const keys = new Map(spells.map((c) => [c.name, definingThemes(c)]));
+  const counts = new Map<string, number>();
+  for (const ks of keys.values()) for (const k of ks) counts.set(k, (counts.get(k) || 0) + 1);
+  const out = new Map<string, Side>();
+  for (const [name, ks] of keys) {
+    const key = ks.filter((k) => counts.get(k)! >= tuning.cut.sideFrom).sort((a, b) => counts.get(b)! - counts.get(a)!)[0];
+    if (key) out.set(name, { key, count: counts.get(key)! });
+  }
+  return out;
+}
+
 const GENERIC = 'Good, but the weakest of the lot';
+/** Ramp, removal and the like aren't here for the theme, so "off theme" is no reason to cut one. Having more than enough of them is. */
+function plenty(card: Card, g: Grades, stats: DeckStats, want: Record<string, number>): string | undefined {
+  if (g.fitLevel !== 'none' || g.strength?.missing) return undefined;
+  const r = rolesOf(card).find((x) => tuning.phasing.stapleRoles.includes(x) && want[x] > 0 && (stats.roles[x] ?? 0) > want[x]);
+  return r && `${roleLabel(r)}: you run ${fmt(stats.roles[r])}, and ${fmt(want[r])} is typical`;
+}
+
 /** The short reason a spell is up for a cut: what it's missing, that it's off theme, or that it does little for its mana. Undefined when it's just the weakest of good cards. */
-function weakness(card: Card, g: Grades): string | undefined {
+function weakness(card: Card, g: Grades, side?: Side): string | undefined {
   if (g.strength?.missing) return strengthWords(card, g.strength);
   const blame = g.fit === undefined ? 'quality' : blameFor(g);
   if (blame === 'soft') return undefined;
-  if (blame === 'fit') return gradeWords(card, g).fit;
+  if (blame === 'fit') return offTheme(card, g, side);
   const rare = !!card.edhrecRank && card.edhrecRank > tuning.quality.rankMid;
   if (unread(g)) return rare ? 'Rarely played in Commander' : 'No clear reason to cut this one';
   if (g.strength && g.strength.v < 0.62) return strengthWords(card, g.strength);
@@ -121,6 +163,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
     if (card && !card.isLand) graded.set(dc.name, gradeCard(card, pool.get(card.name), deck, undefined, peers));
   }
   const typical = typicalQuality([...graded.values()]);
+  const sides = sideThemes([...graded.keys()].map((n) => lookup(n)!));
   for (const dc of deck.cards) {
     if (dc.board !== 'main' || cmdrs.has(dc.name) || kept.has(dc.name)) continue;
     const card = lookup(dc.name);
@@ -138,12 +181,14 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
       }
     } else {
       grades = fairGrades(graded.get(dc.name)!, typical);
+      const side = sides.get(card.name);
+      if (side && grades.fit !== undefined) grades = { ...grades, fit: Math.max(grades.fit, C.sideFit) };
       keep = base = worth(card, grades);
       short = rolesOf(card).filter((r) => want[r] > 0 && (stats.roles[r] ?? 0) <= want[r]);
       keep += short.length * C.roleKeep;
       why = short.length
         ? `${roleLabel(short[0])}: you're at ${fmt(stats.roles[short[0]] ?? 0)} of ${fmt(want[short[0]])}, so cutting it opens a gap`
-        : weakness(card, grades) ?? (!refine ? 'Good and on theme. A close call' : blameFor(grades) !== 'soft' ? 'No clear reason to cut this one' : grades.fit === undefined ? 'A good card' : 'Good and on theme');
+        : plenty(card, grades, stats, want) ?? weakness(card, grades, side) ?? (!refine ? 'Good and on theme. A close call' : blameFor(grades) !== 'soft' ? 'No clear reason to cut this one' : grades.fit === undefined ? 'A good card' : 'Good and on theme');
       const left = alone?.get(card.name);
       if (left) {
         const theme = keyLabel(left.key);

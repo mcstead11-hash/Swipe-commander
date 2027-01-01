@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { useStats } from './hooks';
-import { cutOrder, overBy, refineOrder } from '../engine/cut';
+import { cutOrder, listOver, refineOrder } from '../engine/cut';
 import { cached, isBasic } from '../data/cards';
 import { isStarPick } from '../engine/swipe';
 import { peerIndex } from '../engine/quality';
@@ -21,7 +21,8 @@ import { Icon } from './Icons';
 export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => void; onDone?: () => void; onRefill?: () => void }) {
   const refine = !!onRefill;
   const { deck, stats } = useStats();
-  const { pool, poolCards, baseline, settings, identity, cutCard, keepCard, undo, updateDeck, updateSettings, loading, loadProgress } = useStore();
+  const { pool, poolCards, baseline, settings, identity, cutCard, keepCard, undo, updateDeck, updateSettings, loading: poolLoading, deckReady, loadProgress } = useStore();
+  const loading = poolLoading && !deckReady; // the pool of new cards can keep loading: cutting only needs the deck's own
   const [details, setDetails] = useState(false);
   const peers = useMemo(() => peerIndex(poolCards, pool), [poolCards, pool]);
   const all = useMemo(() => (deck && stats ? (refine ? refineOrder : cutOrder)(deck, stats, baseline, pool, peers, identity) : []), [deck, stats, baseline, pool, peers, identity, refine]);
@@ -51,7 +52,7 @@ export function CutView({ onOpenDeck, onDone, onRefill }: { onOpenDeck?: () => v
   finished.current = refine && !loading && !cur;
   useEffect(() => () => { if (finished.current) updateDeck({ refineKept: undefined }, deck?.id); }, [deck?.id, updateDeck]);
   if (!deck || !stats) return null;
-  const over = overBy(stats);
+  const over = listOver(deck);
   // Upgrade's "Help Me Find Cuts": a full deck, no number to hit. Cut as many as you like, then refill.
   const free = !!onDone;
   const cutSoFar = Math.max(0, 100 - stats.size);

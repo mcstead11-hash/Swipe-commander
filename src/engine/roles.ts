@@ -307,6 +307,12 @@ export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander',
   return found;
 }
 
+/** Just the most-played cards for each role, ahead of everything else queued: enough to start judging a deck's own cards (Cut mode). */
+export async function quickRoles(scope: string, format: string): Promise<void> {
+  const found = await Promise.all(tuning.roles.map((role) => search(`${roleQuery(role.key)} ${scope} ${format} -t:land`, 1, 'edhrec', { urgent: true })));
+  tuning.roles.forEach((role, i) => { for (const c of found[i]) tag(otagIndex, c.name, role.key); });
+}
+
 /** For tests: register otag roles directly. */
 export function setOtagRoles(name: string, roles: string[]) {
   touch(norm(name));

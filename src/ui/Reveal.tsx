@@ -24,6 +24,7 @@ import { StylePips } from './StylePips';
 import { setPrivate, useBuilder } from './autoPublish';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
+const ExportSheet = lazyNamed(() => import('./ExportSheet'), 'ExportSheet');
 const PlaytestSheet = lazyNamed(() => import('./Playtest'), 'PlaytestSheet');
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
@@ -68,7 +69,7 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
   useBack(true, onClose);
   const { baseline, identity, combos, pool, poolCards } = useStore();
   const [avg, setAvg] = useState<CommanderAverage | null>();
-  const [sheet, setSheet] = useState<null | 'share' | 'playtest'>(null);
+  const [sheet, setSheet] = useState<null | 'share' | 'playtest' | 'export'>(null);
   const [comboAt, setComboAt] = useState<number>();
 
   useEffect(() => {
@@ -93,6 +94,7 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
 
   const art = deck.commanders.map((n) => artOf(cached(n))).filter((u): u is string => !!u).slice(0, 2);
   const who = shortName(deck.commanders);
+  const imported = !builtHere(deck); // a list brought in and cut down: the way back out comes first
   const have = new Set([...deck.commanders, ...deck.cards.filter((c) => c.board === 'main').map((c) => c.name)]);
   const from = [
     r.compareFrom.edhrecDecks ? `Lands, curve and creatures: EDHREC's average of ${r.compareFrom.edhrecDecks.toLocaleString('en-US')} ${who} decks.` : '',
@@ -117,6 +119,7 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
           </div>
         </header>
         <PublishNote deck={deck} onPublish={() => setSheet('share')} />
+        {imported && <div className="reveal-publish"><span>At 100 cards. Take your list back with you.</span><button className="btn small" onClick={() => setSheet('export')}>Export</button></div>}
         <StyleNote onStyle={onStyle} />
 
         <section className="reveal-sec reveal-plan">
@@ -184,12 +187,14 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
           <div className="row">
             {canRefine(deck, stats) && <button className="btn ghost" onClick={onRefine}>Refine Deck</button>}
             <button className="btn ghost" onClick={() => setSheet('playtest')}>Playtest</button>
+            <button className="btn ghost" onClick={() => setSheet('export')}>Export</button>
             {accounts.publicDecks && !deck.published && !waitingToPublish(deck.id) && <button className="btn ghost" onClick={() => setSheet('share')}>Publish</button>}
           </div>
           <button className="link reveal-keep" onClick={onClose}>Keep Tweaking</button>
         </section>
       </div>
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
+      {sheet === 'export' && <Lazy quiet><ExportSheet onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onRefine={onRefine} onClose={() => setSheet(null)} /></Lazy>}
       {comboAt !== undefined && <ComboSheet combos={r.combos.slice(comboAt, comboAt + 1)} have={have} onClose={() => setComboAt(undefined)} />}
     </div>

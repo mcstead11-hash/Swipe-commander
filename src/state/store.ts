@@ -21,7 +21,7 @@ import type { Candidate, Narrow, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
 import { comboPieces } from '../engine/combos';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
-import { featuresOf, otagsOf, rolesOf } from '../engine/roles';
+import { featuresOf, otagsOf, quickRoles, rolesOf } from '../engine/roles';
 import { excluded, learn } from '../engine/score';
 import { deckStats } from '../engine/stats';
 import { hasType } from '../engine/analytics';
@@ -34,7 +34,7 @@ import { bumpOtagVersion, momentum } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
-import { cutFrom } from '../engine/cut';
+import { cutFrom, listOver } from '../engine/cut';
 import { identityOf, undoCommanders, withCommanders } from '../engine/commander';
 import { applyBulk, undoBulk, type BulkOp, type CardRef } from '../engine/bulk';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
@@ -64,6 +64,7 @@ interface Session {
   loadProgress: number; // 0..1, how far the current load has really got (drives the loader's progress bar)
   /** The commander page's cards are in the pool: signpost round 1 can start while the rest still loads (Matt 2026-12-14). */
   signpostsReady: boolean;
+  deckReady: boolean; // play data for the deck's own cards is in, so Cut mode can judge them (the pool may still be loading)
   signpostProgress: number; // 0..1, real progress toward signpostsReady (drives the Deck Direction loader)
   loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
   failedSources: string[]; // ids of the sources (or 'scryfall') that failed, for naming the site in the note (engine/outage.ts)
@@ -288,7 +289,7 @@ export const useStore = create<Store>((set, get) => {
   return {
     deletedNow: [],
     decks: [], favorites: [], packages: [], baseline: emptyBaseline, settings: defaultSettings,
-    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, deckReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
@@ -394,7 +395,7 @@ export const useStore = create<Store>((set, get) => {
       const failedBefore = scryfallFailures;
       let sourceFailed = false;
       const failed = new Set<string>();
-      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, signpostsReady: false, signpostProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, signpostsReady: false, deckReady: false, signpostProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
@@ -416,7 +417,17 @@ export const useStore = create<Store>((set, get) => {
         if (listed.length) void getCards(listed).then(() => { if (current()) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
+        const cutting = listOver(d) > 0;
         const ctx = sourceCtx()!;
+        // Over 100, the first thing on screen is the deck's own cards (Cut mode). Judging them takes the commander page and
+        // a first page of each role search, so those go first, and cutting starts as soon as both are in.
+        const rolesAhead = cutting ? quickRoles(colorQuery(identity, d), formatQuery(d)) : undefined;
+        const judge = async (found: Candidate[]) => {
+          const own = new Set(d.cards.map((c) => c.name));
+          await rolesAhead;
+          await mergeCandidates(found.filter((c) => own.has(c.name)), gen, { urgent: true });
+          if (current()) set({ deckReady: true });
+        };
         // Lands don't depend on the card sources, so their searches start now and overlap the EDHREC wait.
         const landsAhead = (async () => {
           const found: Card[] = await search(`t:land -t:basic ${colorQuery(identity, d)} ${formatQuery(d)}`, 2).catch(() => []);
@@ -429,6 +440,7 @@ export const useStore = create<Store>((set, get) => {
           sources.map(async (s) => {
             try {
               const found = await s.gather(ctx);
+              if (cutting && s.id === 'edhrec') void judge(found).catch(() => undefined);
               // Fast start: the commander page's best cards go in the pool right away (ahead of the other
               // searches), so the feed can show its first card while the rest of the pool keeps loading.
               // Then the rest of that page, also ahead of the role searches: once it's in, Deck Direction's first
@@ -440,8 +452,8 @@ export const useStore = create<Store>((set, get) => {
                   const early = earlyCards(found);
                   const first = new Set(early.map((c) => c.name));
                   void Promise.all([
-                    mergeCandidates(early, gen, { urgent: true }).then(() => signpostStep(0.6)),
-                    mergeCandidates(found.filter((c) => !first.has(c.name)), gen, { urgent: true }),
+                    mergeCandidates(early, gen, { urgent: !cutting }).then(() => signpostStep(0.6)),
+                    mergeCandidates(found.filter((c) => !first.has(c.name)), gen, { urgent: !cutting }),
                   ])
                     .then(() => {
                       if (!current()) return;
@@ -477,7 +489,7 @@ export const useStore = create<Store>((set, get) => {
       // Nothing at all came back: something failed even if no site said so. Offer Retry, never a silent empty feed.
       const empty = !get().poolCards.length && !get().landCards.length;
       if (empty) reportError('stuck', 'Deck opened with no cards to suggest', { place: 'openDeck', data: { failed: [...failed].join(','), commander: d.commanders.join(' + ').slice(0, 200) } });
-      set({ loading: '', loadProgress: 1, signpostsReady: true, signpostProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
+      set({ loading: '', loadProgress: 1, signpostsReady: true, deckReady: true, signpostProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
       get().refreshCombos();
       // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
       // Those printings carry their own prices, so the general cheapest-printing pass is skipped (it would only

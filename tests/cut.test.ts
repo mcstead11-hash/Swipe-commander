@@ -11,10 +11,12 @@ import { UNREAD, cardsFrom } from './strengthCards';
 const main = (name: string, qty = 1): DeckCard => ({ name, qty, board: 'main', addedBy: 'swipe' });
 
 describe('Cut mode', () => {
-  it('turns on only for a build deck over 100', () => {
+  it('turns on over 100, but not for a deck mid-swap', () => {
     expect(cutMode(deck(), { size: 101 })).toBe(true);
     expect(cutMode(deck(), { size: 100 })).toBe(false);
-    expect(cutMode(deck({ mode: 'upgrade' }), { size: 107 })).toBe(false);
+    // An Upgrade deck too (Matt 2027-01-01: paste an oversized list, get to cutting), unless it's being swapped card by card.
+    expect(cutMode(deck({ mode: 'upgrade' }), { size: 107 })).toBe(true);
+    expect(cutMode(deck({ mode: 'upgrade', upgradeStep: 'swaps' }), { size: 107 })).toBe(false);
   });
 
   it('puts star picks last, leaves out commanders, kept cards and the Maybe Deck', () => {
@@ -27,6 +29,27 @@ describe('Cut mode', () => {
     });
     const order = cutOrder(d, deckStats(d), baseline, new Map()).map((p) => p.card.name);
     expect(order).toEqual(['Plain Bear', 'Starred One']);
+  });
+
+  it('says a spare ramp spell is spare, not off theme', () => {
+    const names = Array.from({ length: 14 }, (_, i) => 'Spare Ramp ' + i);
+    seedCards([card('Ramp Cmdr', { identity: ['G'] }), ...names.map((n) => card(n, { typeLine: 'Sorcery', mv: 2, oracle: 'Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.' }))]);
+    const d = deck({ commanders: ['Ramp Cmdr'], cards: names.map((x) => main(x)), vision: { picks: [], features: ['otag:lifegain'] } });
+    expect(cutOrder(d, deckStats(d), baseline, new Map())[0].why).toMatch(/^Ramp: you run 14, and \d+ is typical$/);
+  });
+
+  it('never calls a theme the deck runs plenty of off theme', () => {
+    const landfall = (i: number) => card('Side Landfall ' + i, { typeLine: 'Creature — Beast', mv: 3, oracle: 'Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature.', keywords: ['Landfall'] });
+    const run = (n: number) => {
+      const names = Array.from({ length: n }, (_, i) => 'Side Landfall ' + i);
+      seedCards([card('Side Cmdr', { identity: ['G'] }), ...names.map((_, i) => landfall(i))]);
+      const d = deck({ commanders: ['Side Cmdr'], cards: names.map((x) => main(x)), vision: { picks: [], features: ['otag:lifegain'] } });
+      return cutOrder(d, deckStats(d), baseline, new Map());
+    };
+    expect(run(3).every((p) => /not one of your main themes/.test(p.why))).toBe(true);
+    const many = run(6);
+    expect(many.some((p) => /not one of|Off your themes/.test(p.why))).toBe(false);
+    expect(many[0].grades!.fit).toBeGreaterThanOrEqual(5);
   });
 
   it('offers basics first when the deck has extra lands, and lands last when it does not', () => {
@@ -98,7 +121,7 @@ describe('Refine', () => {
     expect(canRefine(deck(), { size: 25 })).toBe(true);
     expect(canRefine(deck(), { size: 100 })).toBe(true);
     expect(canRefine(deck(), { size: 101 })).toBe(false);
-    expect(canRefine(deck({ mode: 'upgrade' }), { size: 101 })).toBe(true);
+    expect(canRefine(deck({ mode: 'upgrade', upgradeStep: 'swaps' }), { size: 101 })).toBe(true);
   });
 
   it('goes oldest first, and a replacement counts as new wherever it sits in the list', () => {

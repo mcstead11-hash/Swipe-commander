@@ -1,5 +1,5 @@
 import type { Color } from '../data/types';
-import { picksColor } from '../engine/rulebreaker';
+import { overSize, picksColor } from '../engine/rulebreaker';
 import { RuleColor } from './RuleColor';
 import { logStep } from '../engine/events';
 import { LEVEL, useBack } from './back';
@@ -261,6 +261,7 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
     setBusy(true);
     const res = await importUrl(t, proxy);
     setBusy(false);
+    if ('error' in res) setPasting(true); // the way around a site that's down, already open
     done(res);
   };
   const goText = () => {
@@ -275,7 +276,7 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
     <div className="bring">
       {onProfile && <>
       <h2 className="screen-lead">Bring a deck you already have</h2>
-      <p className="muted screen-sub">Swap in better cards, or fill the empty slots.</p>
+      <p className="muted screen-sub">Cut it down to 100, swap in better cards or fill the empty slots.</p>
       <div className="panel bring-pair" aria-hidden>
         <figure><CardPic card={cached(SWAP_PAIR.out)} /><figcaption>Out</figcaption></figure>
         <Icon name="arrow" size={26} />
@@ -307,7 +308,7 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
 /** `list`: the commander came off this list, so its other cards can come along. `home`: tapped on Home. */
 export type NewDeckPreset = { commanders: string[]; list?: string; home?: boolean } | { imported: ParsedDeck; fork?: { id: string; by?: string } };
 
-export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'upgrade'; onDone: () => void; onCancel: () => void; preset?: NewDeckPreset }) {
+export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'upgrade'; onDone: (id: string, over: boolean) => void; onCancel: () => void; preset?: NewDeckPreset }) {
   const { createDeck, openDeck, updateDeck } = useStore();
   const [cmdr, setCmdr] = useState<Card | undefined>(() => (preset && 'commanders' in preset && preset.home ? cached(preset.commanders[0]) : undefined));
   const [second, setSecond] = useState<Card>();
@@ -331,6 +332,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
   // An imported list under 100 cards is a deck to finish: build mode (the swipe feed). A full one is an Upgrade deck.
   const finishing = mode === 'upgrade' && !!imported && isUnfinishedImport(imported);
   const deckMode = finishing ? 'build' : mode;
+  const cutting = !!imported && overSize({ commanders: cmdr ? [cmdr.name] : [] }, importedCount(imported)) > 0;
   // Scryfall's is:paupercommander knows who's allowed (uncommon creatures, Vehicles, Spacecraft, Backgrounds).
   useEffect(() => {
     setPauperOk(null);
@@ -364,6 +366,11 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     const c2 = d.commanders[1] ? db.get(norm(d.commanders[1])) : undefined;
     const comp = d.companion ? db.get(norm(d.companion)) : undefined;
     if (c1) setCmdr(c1);
+    else {
+      // No commander marked: lists usually open with it, so offer the first card when it can lead. You still confirm it.
+      const first = d.cards[0]?.qty === 1 ? db.get(norm(d.cards[0].name)) : undefined;
+      if (first && canBeCommander(first)) setCmdr(first);
+    }
     if (c2) setSecond(c2);
     if (comp) { setCompanion(comp); setShowCompanion(true); }
     // The list already decides Pauper Commander: every card printed at common reads as PDH.
@@ -374,7 +381,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     if (pdh && c1) pdh = (await Promise.all([c1, c2].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every((ok) => ok !== false);
     setPauper(pdh);
     // The list decides everything (Matt 2026-12-17): with a commander we can read, go straight in.
-    // Under 100 cards = finish it on the swipe feed; a full deck = Upgrade on Best Swaps.
+    // Under 100 cards = finish it on the swipe feed; over 100 = cut it down (see create); exactly 100 = Upgrade.
     // The commander, bracket, combos and budget stay editable on the deck's Overview and its Deck Settings.
     const b = inferBracket(found);
     setBracket(b);
@@ -388,7 +395,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
       : { imported, cmdr, second, companion, bracket, deckMode, pauper });
   };
 
-  const create = async ({ imported, cmdr, second, companion, bracket, deckMode, pauper }: { imported: ParsedDeck | null; cmdr?: Card; second?: Card; companion?: Card; bracket: number; deckMode: 'build' | 'upgrade'; pauper: boolean }) => {
+  const create = async ({ imported, cmdr, second, companion, bracket, deckMode: asked, pauper }: { imported: ParsedDeck | null; cmdr?: Card; second?: Card; companion?: Card; bracket: number; deckMode: 'build' | 'upgrade'; pauper: boolean }) => {
     if (!cmdr) return setErr('Pick a commander first.');
     if (pauper) {
       const ok = pauperOk ?? (await Promise.all([cmdr, second].filter((c): c is Card => !!c).map((c) => isPauperCommander(c.name)))).every(Boolean);
@@ -396,20 +403,23 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
     } else if (!canBeCommander(cmdr)) return setErr(`${cmdr.name} can't be a commander.`);
     const commanders = [cmdr.name, ...(second ? [second.name] : [])];
     const skip = new Set([...commanders, companion?.name].filter(Boolean).map((n) => norm(n!)));
+    const cards = imported ? importedCards(imported, (n) => skip.has(norm(n))) : [];
+    // Over 100: straight to swiping its own cards down to 100 (Matt 2027-01-01), as a deck being built.
+    const over = !!imported && overSize({ commanders }, commanders.length + cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0)) > 0;
+    const deckMode = over ? 'build' : asked;
     const created = createDeck({
       name: deckName(nick || (imported?.name && imported.name !== 'Imported deck' && mode === 'upgrade' ? imported.name : ''), commanders),
       commanders, companion: companion?.name, bracket, format: pauper ? 'pauper' : undefined, mode: deckMode, comboMode: combo, upgradeGoal: deckMode === 'upgrade' ? 'best' : undefined,
       budgetCard, budgetDeck, budgetSkipCommander: (budgetDeck && skipCmdr) || undefined, landTarget: lands, ruleColor, importedFrom: imported?.source,
       forkedFrom: preset && 'imported' in preset && imported === preset.imported ? preset.fork : undefined,
       fromList: deckMode === 'build' && !imported && !pauper ? listId : undefined,
-      cards: imported
-        ? importedCards(imported, (n) => skip.has(norm(n)))
-        : [],
+      cards,
     });
+    if (over) updateDeck({ halfwayCheck: true }); // the list is already past halfway
     // An imported deck's own cards say what it's about, so they set the theme chips (and steer Best Swaps).
     const read = imported ? importVision(created) : undefined;
     if (read) updateDeck({ vision: read.vision, importRead: read.on });
-    onDone();
+    onDone(created.id, over);
     await openDeck();
   };
 
@@ -419,7 +429,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
 
   return (
     <div className="pad setup">
-      <PageBar title={mode === 'build' ? 'New Deck' : 'Upgrade or Finish'} onBack={onCancel} />
+      <PageBar title={mode === 'build' ? 'New Deck' : 'Bring a Deck'} onBack={onCancel} />
       {mode === 'upgrade' && !imported && <DeckImport onParsed={onImported} onProfile={setProfile} />}
       {mode === 'upgrade' && imported && <p className="muted small">{starting ? 'Reading your deck…' : `Imported ${importedCount(imported)} cards from “${imported.name}”.${pauper ? ' Pauper Commander deck.' : ''}`}</p>}
       {(mode === 'build' || imported) && !starting && (
@@ -477,7 +487,7 @@ export function NewDeck({ mode, onDone, onCancel, preset }: { mode: 'build' | 'u
           </details>
           )}
           {err && <div className="error">{err}</div>}
-          <button className="btn wide" onClick={() => start()}>{mode === 'build' ? 'Next' : finishing ? 'Start Swiping' : 'Start Upgrading'}</button>
+          <button className="btn wide" onClick={() => start()}>{mode === 'build' ? 'Next' : finishing ? 'Start Swiping' : cutting ? 'Start Cutting' : 'Start Upgrading'}</button>
         </>
       )}
     </div>
