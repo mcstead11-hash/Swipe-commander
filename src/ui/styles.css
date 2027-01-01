@@ -962,21 +962,28 @@ button:disabled, .wheel-btn:disabled { opacity: 1; filter: saturate(.45) brightn
 /* Challenge layout (phone first): the cards fill the gap between the wheels above the reroll row; the Both reroll
    sits centered on the same line as the Commander and Theme rerolls; the "Build X around Y" line goes full width
    under the wheels so long names never collide with a button. */
-.wheels-stage { --stage: min(62vh, 560px); --d0: min(64vh, 560px); height: var(--stage); }
+.wheels-stage { --stage: min(62vh, 560px); --d0: min(64vh, 560px); /* stage middle to the top of the reroll row */ --row: calc(var(--d0) * .24); height: var(--stage); }
 .wheel-btn { white-space: nowrap; }
 /* Centered in the visible slice of its wheel, so a wide label never runs off the screen edge. */
 .wheel.left .wheel-btn { right: calc(var(--peek) / 2); translate: 50% 0; }
 .wheel.right .wheel-btn { left: calc(var(--peek) / 2); translate: -50% 0; }
-.wheels-stage > .wheel-btn.both { position: absolute; left: 50%; top: calc(50% + var(--d0) * .24); translate: -50% 0; pointer-events: auto; }
-.wheels-center { bottom: calc(50% - var(--d0) * .24 + 8px); padding-top: 8px; gap: 8px; }
-.wheels-center .challenge-card { width: min(100%, 260px, calc((var(--stage) / 2 + var(--d0) * .24 - 24px) / 1.395)); flex: none; }
-.wheels-center.duo .challenge-card { width: min(100%, 230px, calc((var(--stage) / 2 + var(--d0) * .24 - 32px) / 2 / 1.395)); }
+.wheels-stage > .wheel-btn.both { position: absolute; left: 50%; top: calc(50% + var(--row)); translate: -50% 0; pointer-events: auto; }
+.wheels-center { bottom: calc(50% - var(--row) + 8px); padding-top: 8px; gap: 8px; }
+.wheels-center .challenge-card { width: min(100%, 260px, calc((var(--stage) / 2 + var(--row) - 24px) / 1.395)); flex: none; }
+.wheels-center.duo .challenge-card { width: min(100%, 230px, calc((var(--stage) / 2 + var(--row) - 32px) / 2 / 1.395)); }
 .challenge-card img, .challenge-card .card-img { height: auto; }
 @media (max-width: 699px) {
   /* Phones: center the card on the wheel pointers, between the header and the reroll row. */
   /* (Two commanders stack in the whole space above the reroll row instead.) */
-  .wheels-center:not(.duo) { top: calc(50% - var(--d0) * .24 + 8px); padding-top: 0; }
-  .wheels-center:not(.duo) .challenge-card { width: min(100%, 260px, calc((var(--d0) * .48 - 16px) / 1.395)); }
+  /* Accept sits near the bottom of the screen with the reroll row just above its line, clear of the wheels' labels
+     (Matt 2026-12-31): the stage takes all the height the header, the line, Accept and the gaps leave. */
+  .pad.challenge { --foot: max(16px, calc(env(safe-area-inset-bottom) + 6px)); padding-bottom: var(--foot); }
+  .wheels-stage { --stage: max(56vh, calc(100dvh - 192px - env(safe-area-inset-top) - var(--foot))); --row: calc(var(--stage) / 2 - 58px); }
+  .challenge > .row { margin-bottom: 0; }
+  .wheel .wheel-btn { top: calc(50% + var(--row)); }
+  .wheel.small .wheel-btn { top: calc(50% + var(--row) - var(--stage) * .27); }
+  .wheels-center:not(.duo) { top: calc(50% - var(--row) + 8px); padding-top: 0; }
+  .wheels-center:not(.duo) .challenge-card { width: min(100%, 260px, calc((var(--row) * 2 - 16px) / 1.395)); }
 }
 .challenge > .challenge-prompt { font-size: 15px; line-height: 1.35; min-height: 2.7em; margin: 0; padding: 0 4px; text-wrap: balance; overflow-wrap: anywhere; }
 
