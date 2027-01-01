@@ -234,6 +234,8 @@ export interface PlayedGame {
   at: number; // when it was logged; also its id
   dead: { name: string; why?: DeadWhy }[];
   good: string[]; // cards that carried
+  won?: boolean; // left out = you didn't say
+  day?: string; // the day it was played, in your time zone (YYYY-MM-DD); left out on a note by itself and on games from before 2027-01-01
   note?: string; // what you typed about it (engine/gameNote.ts reads it)
   off?: string[]; // leans from this game you said no to (engine/games.ts Lean keys)
 }

@@ -44,6 +44,7 @@ import { ownedSet, owns } from '../engine/collection';
 import { canRefine } from '../engine/cut';
 import { canLogGames } from '../engine/games';
 import { DeckNotesRow } from './DeckNotes';
+import { GameLogRow } from './GameLog';
 
 /** Which commander a tap on the art header opens: with partners the art is split in halves, left = first. */
 export function heroPick(commanders: string[], x: number, rect: { left: number; width: number }): string {
@@ -321,6 +322,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
           <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={16} />Share</button>
         </div>
       )}
+      {!picks && <GameLogRow key={'games-' + deck.id} deck={deck} />}
       {!picks && <DeckNotesRow key={deck.id} deck={deck} onFind={setFinding} />}
 
       <div className="deck-toolbar">

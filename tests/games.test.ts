@@ -55,7 +55,7 @@ describe('How did it play?', () => {
   });
 
   it('only the latest games steer, and old ones drop off', () => {
-    const old = Array.from({ length: tuning.games.leanGames }, (_, i) => game(i + 2));
+    const old = Array.from({ length: tuning.games.leanGames }, (_, i) => game(i + 2, [], ["Gp Vanilla"]));
     expect(deckLeans(deck({ games: [game(1, [], ['Gp Artist']), ...old] }))).toEqual([]);
     let games: PlayedGame[] = [];
     for (let i = 0; i < tuning.games.keep + 5; i++) games = addGame(games, game(i));

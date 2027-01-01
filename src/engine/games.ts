@@ -4,6 +4,7 @@ import { cached } from '../data/cards';
 import { definingThemes, themeLabel, themesOf } from './themes';
 import { hasBalance, sidesOf } from './themeBalance';
 import { noteReads } from './gameNote';
+import { playedAt } from './gameLog';
 
 /**
  * "How did it play?" (Matt 2026-12-25): after a game you mark the cards that felt dead or carried. The marks live on
@@ -13,6 +14,9 @@ import { noteReads } from './gameNote';
 
 /** Something the marks say about what this deck wants more (up) or less of. */
 export interface Lean { key: string; up: boolean; label: string; from: string }
+
+/** You marked cards in this game. Only these steer anything; a win or a loss never does. */
+export const hasMarks = (g: PlayedGame) => g.dead.length > 0 || g.good.length > 0;
 
 type Lookup = (n: string) => Card | undefined;
 
@@ -42,7 +46,7 @@ export function gameLeans(g: PlayedGame, lookup: Lookup = cached): Lean[] {
 /** What a game's note asks for. A note is only a note (Matt 2026-12-27): it steers nothing, and this is read only for Find Cards. */
 export const wantsOf = (g: PlayedGame | undefined): string[] => noteReads(g?.note).filter((r) => r.up).map((r) => r.f);
 /** Games with a note, newest first. */
-export const deckNotes = (deck: Pick<Deck, 'games'>): PlayedGame[] => (deck.games || []).filter((g) => g.note).reverse();
+export const deckNotes = (deck: Pick<Deck, 'games'>): PlayedGame[] => (deck.games || []).filter((g) => g.note).reverse().sort((a, b) => playedAt(b) - playedAt(a));
 
 const leansCache = new WeakMap<PlayedGame[], Lean[]>();
 /** Every lean from the latest games, once per game it came up in, without the ones you turned off. */
@@ -51,7 +55,7 @@ export function deckLeans(deck: Pick<Deck, 'games'>, lookup: Lookup = cached): L
   if (!games?.length) return [];
   const hit = leansCache.get(games);
   if (hit) return hit;
-  const recent = games.slice(-tuning.games.leanGames);
+  const recent = games.filter(hasMarks).slice(-tuning.games.leanGames); // a game logged for its result alone changes nothing here
   const leans = recent.flatMap((g) => gameLeans(g, lookup).filter((l) => !g.off?.includes(l.key)));
   // Only remembered once every marked card's data is here.
   if (lookup === cached && recent.every((g) => [...g.good, ...g.dead.map((d) => d.name)].every((n) => lookup(n)))) leansCache.set(games, leans);
@@ -107,7 +111,7 @@ export const setWhy = (g: PlayedGame, name: string, why?: DeadWhy): PlayedGame =
 export interface GameRow { name: string; n: number; hits: boolean[] }
 /** Cards still in the deck that you marked, most often first; `hits` = which of the latest games, oldest first. */
 export function gameRows(deck: Deck, what: 'dead' | 'good', max = tuning.games.statRows): GameRow[] {
-  const recent = (deck.games || []).slice(-tuning.games.pips);
+  const recent = (deck.games || []).filter(hasMarks).slice(-tuning.games.pips);
   const marked = (g: PlayedGame, n: string) => (what === 'dead' ? g.dead.some((d) => d.name === n) : g.good.includes(n));
   const count = what === 'dead' ? deadCount : goodCount;
   return deck.cards.filter((c) => c.board === 'main')

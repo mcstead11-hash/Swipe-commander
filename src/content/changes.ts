@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2027-01-01', date: 'January 1, 2027', title: 'Key Cards for Your Commander',
     items: [
+      'Keep track of your games. Tap How Did It Play? on a finished deck, then Won or Lost. The Deck tab shows your record, when you last played, and how the deck has done since you changed its cards.',
       'Deck over 100? Paste the link or list and you go straight to cutting it, with a count of how many to go. At 100, Export is right there to take it back.',
       'The cards your commander\'s decks lean on most now come up sooner, even when they don\'t match the words in your goal. Finish My Deck makes room for them too. There are more of them at Plain and none at Flaming.',
       'Fixed: some cards showed an Arena or Magic Online picture instead of a real paper printing.',

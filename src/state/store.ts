@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { tuning } from '../config/tuning';
 import { BRACKET_RULES } from '../engine/bracketWhy';
 import { recordVersion, cardsAt } from '../engine/versions';
+import { lastLogged } from '../engine/gameLog';
 import { refreshPicks } from '../data/printSearch';
 import type { Printing } from '../data/types';
 import type { Baseline, Card, CardPackage, Color, Deck, DeckAction, DeckCard, FavoriteDeck, Settings, SwipeDir, AddSource, DeckConcept, Board } from '../data/types';
@@ -188,7 +189,7 @@ export const useStore = create<Store>((set, get) => {
     if (!cur) return;
     let changed = fn(cur);
     if (changed.cards !== cur.cards && changed.versions === cur.versions) { // fn didn't log it itself (restore does)
-      const versions = recordVersion(cur.versions, cur.cards, changed.cards);
+      const versions = recordVersion(cur.versions, cur.cards, changed.cards, undefined, undefined, undefined, lastLogged(cur.games));
       if (versions !== cur.versions) changed = { ...changed, versions };
     }
     const next = touch ? { ...changed, updatedAt: Date.now() } : changed;

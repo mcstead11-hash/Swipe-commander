@@ -4,6 +4,8 @@ import { useStore } from '../state/store';
 import { cached, fold } from '../data/cards';
 import type { Card, Deck, DeadWhy, PlayedGame } from '../data/types';
 import { addGame, editGame, gameLeans, markable, setWhy, wantsOf } from '../engine/games';
+import { isGame, localDay } from '../engine/gameLog';
+import { ResultPicker } from './GameLog';
 import { askedCards, replaceLine, replacements } from '../engine/replace';
 import { cutOrder } from '../engine/cut';
 import { tuning } from '../config/tuning';
@@ -21,7 +23,8 @@ import { Loader } from './Loader';
 type Mark = 'dead' | 'good';
 type Marks = Record<string, Mark>;
 /** Taps and words you haven't saved yet, per deck, so closing the sheet by accident doesn't lose them. */
-const drafts = new Map<string, { marks: Marks; note: string }>();
+interface Draft { marks: Marks; note: string; won?: boolean; day?: string }
+const drafts = new Map<string, Draft>();
 
 const WHYS: [DeadWhy, string][] = [['slow', 'Too Slow'], ['help', 'Needed Help'], ['weak', 'Too Weak']];
 /** One group per card type, in the Deck tab's order, A to Z inside each (Matt 2026-12-27). */
@@ -44,8 +47,7 @@ export function byType(cards: Card[]): [string, Card[]][] {
 export function GamesSheet({ find, onClose }: { find?: number; onClose: () => void }) {
   const { deck } = useStats();
   const { updateDeck, swapCard, undoSwap } = useStore();
-  const [marks, setMarks] = useState<Marks>(() => (deck && drafts.get(deck.id)?.marks) || {});
-  const [note, setNote] = useState(() => (deck && drafts.get(deck.id)?.note) || '');
+  const [draft, setDraft] = useState<Draft>(() => (deck && drafts.get(deck.id)) || { marks: {}, note: '' });
   const [step, setStep] = useState<'pick' | 'swap' | 'find' | 'done'>(find ? 'find' : 'pick');
   const [gameId, setGameId] = useState(find ?? 0);
   const [queue, setQueue] = useState<string[]>([]); // dead cards still to look at, the first on screen
@@ -53,16 +55,18 @@ export function GamesSheet({ find, onClose }: { find?: number; onClose: () => vo
   const [swaps, setSwaps] = useState<{ out: string; in: string }[]>([]);
   if (!deck) return null;
   const game = deck.games?.find((g) => g.at === gameId);
-  const mark = (m: Marks) => { setMarks(m); drafts.set(deck.id, { marks: m, note }); };
-  const write = (n: string) => { setNote(n); drafts.set(deck.id, { marks, note: n }); };
+  const change = (p: Partial<Draft>) => { const d = { ...draft, ...p }; setDraft(d); drafts.set(deck.id, d); };
 
   const save = (swapNow: boolean) => {
+    const { marks, won } = draft, note = draft.note.trim();
     const inDeck = new Set(markable(deck).map((c) => c.name)); // a card that left since it was tapped doesn't count
     const names = (m: Mark) => Object.keys(marks).filter((n) => marks[n] === m && inDeck.has(n));
-    const dead = names('dead');
+    const dead = names('dead'), good = names('good');
     const at = Date.now();
-    updateDeck({ games: addGame(deck.games, { at, dead: dead.map((name) => ({ name })), good: names('good'), ...(note.trim() ? { note: note.trim() } : {}) }) });
+    const played = won !== undefined || dead.length || good.length || draft.day; // a note by itself isn't a game
+    updateDeck({ games: addGame(deck.games, { at, dead: dead.map((name) => ({ name })), good, ...(won !== undefined ? { won } : {}), ...(played ? { day: draft.day || localDay(at) } : {}), ...(note ? { note } : {}) }) });
     drafts.delete(deck.id);
+    if (!dead.length && !good.length && !note) return onClose(); // just the result: two taps and you're out
     setGameId(at); setQueue(dead); setOf(dead.length);
     setStep(swapNow && dead.length ? 'swap' : 'done');
   };
@@ -72,7 +76,7 @@ export function GamesSheet({ find, onClose }: { find?: number; onClose: () => vo
   return (
     <Sheet onClose={onClose}>
       <div className={'gp gp-' + step}>
-        {step === 'pick' && <PickCards deck={deck} marks={marks} note={note} onNote={write} onMarks={mark} onSave={save} />}
+        {step === 'pick' && <PickCards deck={deck} draft={draft} onChange={change} onSave={save} />}
         {step === 'swap' && queue[0] && game && (
           <SwapOne key={queue[0]} name={queue[0]} at={of - queue.length + 1} of={of} why={game.dead.find((d) => d.name === queue[0])?.why}
             onWhy={(w) => edit((g) => setWhy(g, queue[0], w))}
@@ -94,7 +98,8 @@ export function GamesSheet({ find, onClose }: { find?: number; onClose: () => vo
   );
 }
 
-function PickCards({ deck, marks, note, onNote, onMarks, onSave }: { deck: Deck; marks: Marks; note: string; onNote: (n: string) => void; onMarks: (m: Marks) => void; onSave: (swapNow: boolean) => void }) {
+function PickCards({ deck, draft, onChange, onSave }: { deck: Deck; draft: Draft; onChange: (p: Partial<Draft>) => void; onSave: (swapNow: boolean) => void }) {
+  const { marks, note, won, day } = draft;
   const [brush, setBrush] = useState<Mark>('dead');
   const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<string>();
@@ -102,18 +107,19 @@ function PickCards({ deck, marks, note, onNote, onMarks, onSave }: { deck: Deck;
   const inDeck = new Set(groups.flatMap(([, cards]) => cards.map((c) => c.name)));
   const count = (m: Mark) => Object.keys(marks).filter((n) => marks[n] === m && inDeck.has(n)).length;
   const dead = count('dead'), good = count('good');
-  const tap = (n: string) => { const { [n]: was, ...rest } = marks; onMarks(was === brush ? rest : { ...rest, [n]: brush }); };
+  const tap = (n: string) => { const { [n]: was, ...rest } = marks; onChange({ marks: was === brush ? rest : { ...rest, [n]: brush } }); };
   const q = fold(filter);
   const shownGroups = groups.map(([k, cards]) => [k, q ? cards.filter((c) => fold(c.name).includes(q)) : cards] as const).filter(([, c]) => c.length);
   const openCard = open ? cached(open) : undefined;
   return (
     <>
       <h3 className="gp-title">How Did It Play?</h3>
-      <p className="gp-sub">Tap the cards that stood out. Hold one to read it.</p>
+      <ResultPicker won={won} day={day} onWon={(w) => onChange({ won: w })} onDay={(d) => onChange({ day: d })} />
       <div className="gp-note">
-        <input className="input" value={note} maxLength={tuning.games.noteLength} onChange={(e) => onNote(e.target.value)} enterKeyHint="done"
+        <input className="input" value={note} maxLength={tuning.games.noteLength} onChange={(e) => onChange({ note: e.target.value })} enterKeyHint="done"
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} placeholder="Add a note, like “needs haste enablers”" aria-label="Add a note" />
       </div>
+      <p className="gp-sub">Did any cards stand out? Tap them, or hold one to read it.</p>
       <div className="gp-bar">
         <div className="gp-brush" role="radiogroup" aria-label="Mark cards as">
           <button role="radio" aria-checked={brush === 'dead'} className={'dead' + (brush === 'dead' ? ' on' : '')} onClick={() => setBrush('dead')}>✕ Felt Dead <b>{dead}</b></button>
@@ -149,7 +155,7 @@ function PickCards({ deck, marks, note, onNote, onMarks, onSave }: { deck: Deck;
         {!shownGroups.length && <p className="muted small">No cards match.</p>}
       </div>
       <div className="gp-foot">
-        <button className="btn" disabled={!dead && !good && !note.trim()} onClick={() => onSave(false)}>Save</button>
+        <button className="btn" disabled={!dead && !good && !note.trim() && won === undefined} onClick={() => onSave(false)}>Save</button>
         {dead > 0 && <button className="btn" onClick={() => onSave(true)}>See Swaps for {dead}</button>}
       </div>
       {openCard && <Sheet onClose={() => setOpen(undefined)}><CardDetails card={openCard} /></Sheet>}
@@ -277,7 +283,7 @@ function Recap({ game, swaps, onUndo, onSwap, onOff, onClose }: { game: PlayedGa
   const kept = game.dead.filter((d) => !swaps.some((s) => s.out === d.name));
   return (
     <>
-      <h3 className="gp-title">{swaps.length ? `${swaps.length} Card${swaps.length === 1 ? '' : 's'} Swapped` : game.dead.length || game.good.length ? 'Game Saved' : 'Note Saved'}</h3>
+      <h3 className="gp-title">{swaps.length ? `${swaps.length} Card${swaps.length === 1 ? '' : 's'} Swapped` : isGame(game) ? 'Game Saved' : 'Note Saved'}</h3>
       {game.note && <p className="gp-said">“{game.note}”</p>}
       {(swaps.length > 0 || kept.length > 0) && (
         <ul className="gp-list">
