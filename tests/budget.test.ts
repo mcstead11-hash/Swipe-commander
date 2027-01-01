@@ -161,10 +161,13 @@ describe('budget caps in the feed', () => {
     expect(overBudget(card('Court', { priceUsd: 7.24 }), dk, st)).toBe('over deck budget');
     expect(overBudget(card('Four', { priceUsd: 4 }), dk, st)).toBeNull();
     expect(at(35, 45)).toBeLessThan(at(20, 33));
-    // Two spells to go with $6 left: 15% would be $0.90; two even shares ($6), less what's kept back, is the limit.
-    expect(at(44, 60)).toBeCloseTo(5.25, 5);
+    // 52 cards in, no lands, about $25 left for 10 spells: still 15%, so a $4.68 card stays out.
+    expect(at(25, 52)).toBeCloseTo(3.75, 5);
+    // Two spells to go with $6 left: 15% would be $0.90; a fair split is $3.
+    expect(at(44, 60)).toBeCloseTo(3, 5);
     // ...and still never over 15% of the whole budget.
     expect(at(20, 61)).toBeCloseTo(7.5, 5);
+    expect(at(25, 62)).toBeCloseTo(7.5, 5);
     // Lands split what's left with the nonbasics still to come: $10 over about 17 of them.
     expect(at(40, 62, 0, { isLand: true })).toBeCloseTo(1.5, 5);
     // A swap counts the money the outgoing card frees.

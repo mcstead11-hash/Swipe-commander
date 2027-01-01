@@ -458,6 +458,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return <>{fab}<Home onCommander={(name) => { setPreset({ commanders: [name], home: true }); setScreen('new'); }} onBrowse={accounts.publicDecks ? (tab) => { setBrowseTab(tab ?? 'top'); openBrowse(); } : undefined} onFree={() => setScreen('free')} onLists={() => { setListId(undefined); setScreen('lists'); }} onStyle={() => setScreen('style')} onProfile={() => setScreen('profile')} onNew={() => setScreen('new')} onUpgrade={() => setScreen('upgrade')} onChallenge={() => setScreen('challenge')} onCut={goCut} onOpen={openFromHome} /></>;
 
   const feedTab = tab === 'swipe' && !cutting && !branching && deck.mode !== 'upgrade'; // the main feed: its pepper and budget live in the top bar
+  const swipes = (tab === 'swipe' && !cutting) || tab === 'lands' || tab === 'stats'; // everywhere cards are offered, role feeds from Stats included: the budget shows
   const finishPill = feedTab && !!stats && showsFinishPill(deck, stats.size);
   const tabs: [Tab, string][] = [['swipe', cutting ? 'Cut' : deck.mode === 'upgrade' ? 'Upgrade' : 'Swipe'], ['stats', 'Stats'], ['lands', 'Lands'], ['deck', 'Deck'], ['overview', 'Overview']];
   return (
@@ -466,7 +467,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
         <button className="link home-btn" onClick={() => setScreen('home')} aria-label="Home" title="Home"><Icon name="home" /></button>
         <button className="title title-btn" onClick={() => (note ? useNote.setState({ open: true }) : setShowCmdr(true))} aria-label={note ? `${note.text}. Tap to see why` : 'Show commander'} title={note ? 'See why' : 'Show commander'}>
           <span className="deck-name">{deck.name}</span>
-          {note ? <LearnNoteLine /> : stats && <span className="muted small"><span key={stats.size} className="count-tick">{sizeLabel(deck, stats.size)}</span>{tab !== 'lands' && <span className={deck.budgetDeck ? 'land-count' : undefined}>{` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}</span>}{(feedTab || tab === 'lands') && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
+          {note ? <LearnNoteLine /> : stats && <span className="muted small"><span key={stats.size} className="count-tick">{sizeLabel(deck, stats.size)}</span>{tab !== 'lands' && <span className={deck.budgetDeck ? 'land-count' : undefined}>{` · ${fmt(stats.lands)} ${stats.lands === 1 ? 'land' : 'lands'}`}</span>}{swipes && <BudgetFigure deck={deck} stats={stats} />}{loading ? ` · ${loading}` : ''}</span>}
         </button>
         {!refining && (tab === 'deck' || tab === 'stats' || tab === 'overview') && <FeedbackButton variant="bar" onClick={openFeedback} />}
         {finishPill && <FinishPill open={100 - stats.size} onClick={() => setFinishing(true)} />}
