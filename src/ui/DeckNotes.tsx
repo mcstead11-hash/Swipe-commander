@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { useStore } from '../state/store';
 import type { Deck, PlayedGame } from '../data/types';
 import { deckNotes, editGame, wantsOf } from '../engine/games';
-
-const day = (at: number) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+import { dayText } from '../engine/gameLog';
 
 /** Notes from "How did it play?", newest first. They change nothing by themselves; Find Cards is there for when you want it (Matt 2026-12-27). */
 export function DeckNotes({ deck, onFind, max }: { deck: Deck; onFind: (game: number) => void; max?: number }) {
@@ -15,7 +14,7 @@ export function DeckNotes({ deck, onFind, max }: { deck: Deck; onFind: (game: nu
     <>
       <ul className="gp-list">
         {deckNotes(deck).slice(0, max).map((g) => (
-          <li key={g.at}><span className="gp-who">{g.note}<span className="muted small">{day(g.at)}</span></span>
+          <li key={g.at}><span className="gp-who">{g.note}<span className="muted small">{dayText(g)}</span></span>
             {wantsOf(g).length > 0 && <button className="link" onClick={() => onFind(g.at)}>Find Cards</button>}
             <button className="gp-x" aria-label={`Remove note: ${g.note}`} onClick={() => { setGone(g); setNote(g); }}>✕</button></li>
         ))}

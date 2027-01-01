@@ -52,6 +52,7 @@
 ## How did it play? (2026-12-25)
 - Finished decks log games from the Deck tab (never Home, per Matt). Marks live on `deck.games`; every effect on suggestions, swaps and Cut mode is worked out from them in `src/engine/games.ts` (numbers in `tuning.games`), never written into `affinity`, so removing a game removes its effect. Swaps only happen on a swipe.
 - Find Replacement and the after-game swaps share `src/engine/replace.ts`.
+- The record (2027-01-01, `src/engine/gameLog.ts`, `src/ui/GameLog.tsx`): Won or Lost and the day played, the count, and results since the cards last changed (read off `deck.versions`; a logged game starts a new version). Private, and wins and losses never steer suggestions (`hasMarks` games do). No life totals, opponents or standings. A note by itself isn't a game.
 
 ## The browser's Back (2026-12-25)
 - Back steps back inside the app (`src/ui/back.ts`, one history entry per open layer). `<Sheet>` handles itself; any other overlay, popover or sub-page calls `useBack`, and a new screen in App.tsx gets a line in `stepsIn` and `back`. Never call `history.pushState` elsewhere.

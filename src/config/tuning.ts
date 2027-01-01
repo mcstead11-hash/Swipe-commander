@@ -1231,11 +1231,12 @@ export const tuning = {
     noteLength: 200,
     notesShown: 3, // Stats > Game Nights: latest notes
     findCards: 24, // Find Cards: how many come up
-    leanGames: 10, // only the latest games steer suggestions
+    leanGames: 10, // only the latest games with marked cards steer suggestions
     slowFrom: 5, // "Too Slow" says something about other cards only from this mana value; below it, just about that card
     deadKeep: 0.12, // Cut mode: each game a card felt dead takes this off its keep score; each game it carried adds it (up to maxMarks)
     maxMarks: 3,
-    keep: 50, // games kept per deck
+    keep: 200, // games kept per deck (the record counts these)
+    logShown: 5, // the list of games: how many before Show All
     statRows: 4, // Stats > Game Nights: cards per list
     pips: 8, // ...and the latest games drawn as marks
   },

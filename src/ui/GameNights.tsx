@@ -1,18 +1,17 @@
 import { useState } from 'react';
-import { useStore } from '../state/store';
-import type { Deck, PlayedGame } from '../data/types';
+import type { Deck } from '../data/types';
 import { gameRows, inGames, type GameRow } from '../engine/games';
 import { CardArt } from './CardArt';
 import { DeckNotes } from './DeckNotes';
+import { GameLog } from './GameLog';
 import { tuning } from '../config/tuning';
 
-/** Stats > Game Nights: the cards that keep letting you down, and the ones that carry. Nothing until you log a game. */
+/** Stats > Game Nights: the record, the cards that keep letting you down, and the ones that carry. Nothing until you log a game. */
 export function GameNights({ deck, onAdd, onFind, onSwap, onOpenCard }: { deck: Deck; onAdd: () => void; onFind: (game: number) => void; onSwap: (name: string) => void; onOpenCard: (name: string) => void }) {
-  const updateDeck = useStore((s) => s.updateDeck);
-  const [gone, setGone] = useState<PlayedGame>();
+  const [had] = useState(() => !!deck.games?.length); // stays up so a removed game can be undone
   const [hadNotes] = useState(() => !!deck.games?.some((g) => g.note)); // stays up so a removed note can be undone
   const games = deck.games || [];
-  if (!games.length && !gone) return null;
+  if (!games.length && !had) return null;
   const list = (title: string, what: 'dead' | 'good', rows: GameRow[]) => rows.length > 0 && (
     <>
       <h6>{title}</h6>
@@ -32,14 +31,12 @@ export function GameNights({ deck, onAdd, onFind, onSwap, onOpenCard }: { deck: 
   );
   return (
     <section className="gp-nights" aria-label="Game Nights">
-      <div className="gp-nights-head"><b>Game Nights</b><span className="muted small">{inGames(games.length)}</span></div>
+      <div className="gp-nights-head"><b>Game Nights</b></div>
+      <GameLog deck={deck} />
       {list('Felt Dead', 'dead', gameRows(deck, 'dead'))}
       {list('Carried', 'good', gameRows(deck, 'good'))}
       {(games.some((g) => g.note) || hadNotes) && <><h6>Your Notes</h6><DeckNotes deck={deck} onFind={onFind} max={tuning.games.notesShown} /></>}
       <button className="btn ghost wide" onClick={onAdd}>Add a Game</button>
-      {gone
-        ? <p className="muted small" role="status">Last game removed. <button className="link" onClick={() => { updateDeck({ games: [...games, gone].sort((a, b) => a.at - b.at) }); setGone(undefined); }}>Undo</button></p>
-        : <button className="link muted small" onClick={() => { setGone(games[games.length - 1]); updateDeck({ games: games.slice(0, -1) }); }}>Remove Last Game</button>}
     </section>
   );
 }

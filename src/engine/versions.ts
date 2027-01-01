@@ -44,15 +44,16 @@ function mergeLines(a: VersionLine[], b: VersionLine[]): VersionLine[] {
 
 /**
  * Log a change to the deck's cards. Folds into the latest version when it came within
- * tuning.versions.foldMs of that version's last edit (and isn't a restore); otherwise starts a new one.
+ * tuning.versions.foldMs of that version's last edit (and isn't a restore); otherwise starts a new one. A game logged
+ * since that edit (`gameAt`) starts a new one too, so the record knows which cards were in for which games.
  */
-export function recordVersion(versions: DeckVersion[] | undefined, before: DeckCard[], after: DeckCard[], now = Date.now(), restoredTo?: number, cfg = tuning.versions): DeckVersion[] | undefined {
+export function recordVersion(versions: DeckVersion[] | undefined, before: DeckCard[], after: DeckCard[], now = Date.now(), restoredTo?: number, cfg = tuning.versions, gameAt = 0): DeckVersion[] | undefined {
   if (before === after) return versions;
   const lines = diffCards(before, after);
   if (!lines.length) return versions;
   const list = versions ?? [];
   const last = list[list.length - 1];
-  if (last && restoredTo === undefined && last.restoredTo === undefined && now - last.end < cfg.foldMs) {
+  if (last && restoredTo === undefined && last.restoredTo === undefined && now - last.end < cfg.foldMs && last.end >= gameAt) {
     const merged = mergeLines(last.lines, lines);
     const head = list.slice(0, -1);
     // A change undone within the window leaves nothing to show: drop the empty version.
