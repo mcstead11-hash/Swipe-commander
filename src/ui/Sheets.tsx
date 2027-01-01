@@ -111,14 +111,17 @@ function SaveToList({ name }: { name: string }) {
   );
 }
 
-/** For cards in the open deck: which printing it shows, and a button to choose another. */
-function PrintingLine({ card }: { card: Card }) {
+/** Quiet links under the card's facts: choose its printing (cards in the open deck only), and its Scryfall page. */
+function CardLinks({ card }: { card: Card }) {
   const [open, setOpen] = useState(false);
-  const pick = shownPick(card.name);
+  const mine = canPick(card.name);
+  const pick = mine ? shownPick(card.name) : null;
+  if (!mine && !card.scryfallUri) return null;
   return (
-    <div className="print-line">
+    <div className="card-links">
       {pick && <span className="muted small">{printLabel(pick)}</span>}
-      <button className="link small" onClick={() => setOpen(true)}>{pick ? 'Change Printing' : 'Choose Printing'}</button>
+      {mine && <button className="link small" onClick={() => setOpen(true)}>{pick ? 'Change Printing' : 'Choose Printing'}</button>}
+      {card.scryfallUri && <a className="link small" href={card.scryfallUri} target="_blank" rel="noreferrer">Scryfall</a>}
       {open && <Lazy quiet><PrintPicker card={card} picked={pick} onClose={() => setOpen(false)} /></Lazy>}
     </div>
   );
@@ -131,22 +134,18 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
   const roles = rolesOf(card);
   const themes = definingThemes(card);
   const price = useCheapestPrice(raw);
+  const text = (card.oracle || '').split('\n').filter((l) => l.trim());
   return (
     <div className="details">
       <div className="details-head">
         <CardImage card={card} className="thumb" zoom />
         <div>
           <h4>{card.name}</h4>
-          <ManaCost cost={card.manaCost} className="details-cost" />
-          <div className="muted">{card.typeLine}</div>
-          <div className="stat-row">
-            <span>MV {card.mv}</span>
-            <span>{price}</span>
-            {card.edhrecRank && <span>EDHREC #{card.edhrecRank}</span>}
-          </div>
+          <div className="details-type"><ManaCost cost={card.manaCost} className="details-cost" /><span>{card.typeLine}</span></div>
+          <div className="muted small details-facts"><b>{price}</b>{card.edhrecRank ? ` · EDHREC #${card.edhrecRank}` : ''}</div>
           {!shownPick(raw.name) && <PriceTrend card={raw} />}
           <OwnedNote name={raw.name} />
-          {canPick(raw.name) && <PrintingLine card={raw} />}
+          <CardLinks card={raw} />
         </div>
       </div>
       {flags.length > 0 && (
@@ -160,19 +159,13 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
           <ul className="reasons">{scored.reasons.slice(0, 6).map((r, i) => <li key={i}>{r}</li>)}</ul>
         </>
       )}
-      {roles.length > 0 && (
-        <>
-          <h5>Roles</h5>
-          <div className="tags">{roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>)}</div>
-        </>
+      {text.length > 0 && <div className="oracle">{text.map((line, i) => <p key={i}><ManaText text={line} /></p>)}</div>}
+      {(roles.length > 0 || themes.length > 0) && (
+        <dl className="details-tags">
+          {roles.length > 0 && <><dt>Roles</dt><dd className="tags">{roles.map((r) => <span key={r} className="tag">{roleLabel(r)}</span>)}</dd></>}
+          {themes.length > 0 && <><dt>Themes</dt><dd className="tags">{themes.map((t) => <span key={t} className="tag">{themeLabel(t)}</span>)}</dd></>}
+        </dl>
       )}
-      {themes.length > 0 && (
-        <>
-          <h5>Themes</h5>
-          <div className="tags">{themes.map((t) => <span key={t} className="tag">{themeLabel(t)}</span>)}</div>
-        </>
-      )}
-      <p className="oracle"><ManaText text={card.oracle} /></p>
       {scored && (
         <details className="score-debug">
           <summary>Score {scored.score.toFixed(2)}</summary>
@@ -187,7 +180,6 @@ export function CardDetails({ card: raw, scored, flags = [], actions }: { card: 
       <div className="sheet-actions">
         {actions}
         <SaveToList name={raw.name} />
-        {card.scryfallUri && <a className="btn ghost" href={card.scryfallUri} target="_blank" rel="noreferrer">Scryfall</a>}
       </div>
     </div>
   );
