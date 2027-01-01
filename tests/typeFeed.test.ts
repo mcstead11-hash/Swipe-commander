@@ -97,7 +97,7 @@ describe('finding more of one type', () => {
     useStore.setState({ decks: [d], currentDeckId: 'wipes', identity: ['G'], pool: new Map(), poolCards: oldCards, landCards: [], loading: '' });
     const wipes = { kind: 'role', role: 'wipe' } as const;
     expect(await useStore.getState().loadMore(wipes)).toBe(30);
-    expect(asked[0]).toMatch(/^\(otag:board-wipe or otag:sweeper or otag:fog\) id<=g .*-t:land/i);
+    expect(asked[0]).toMatch(/^\(\(otag:board-wipe or otag:sweeper or otag:fog\) id<=g .*-t:land/i);
     const found = useStore.getState().poolCards.find((c) => c.name === 'New Wipe 0')!;
     expect([...rolesOf(found)].sort()).toEqual(['ramp', 'wipe']);
     const ranked = finish(computeRank({ filter: wipes, deck: d, stats: deckStats(d), pool: useStore.getState().pool, poolCards: useStore.getState().poolCards, landCards: [], baseline, settings, identity: ['G'], combos: { almost: [] } })).ranked;

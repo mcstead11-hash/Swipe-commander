@@ -33,6 +33,8 @@ export interface Card {
   pdhCmdrPrintAt?: number;
   /** Scryfall layout (normal, transform, token, art_series...); left out on cards cached before it existed. */
   layout?: string;
+  /** This printing is only on Arena or Magic Online, so it isn't shown if there's a paper one (data/cards.ts paperQuery). Left out on cards cached before it existed. */
+  digital?: boolean;
   scryfallUri: string;
   // Printing details for bracket 1 concept rules (left out on cards cached before they existed).
   rarity?: string; // common | uncommon | rare | mythic | special | bonus

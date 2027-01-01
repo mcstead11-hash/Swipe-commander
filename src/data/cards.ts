@@ -28,9 +28,9 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-/** Cached before prices were dated, or older than tuning.budget.priceMaxAgeDays: fetch again when online. */
+/** Cached before prices were dated, older than tuning.budget.priceMaxAgeDays, or not known to be a paper printing: fetch again when online. */
 export const isStale = (c: Card, now = Date.now()) =>
-  !c.rarity || !c.fetchedAt || now - c.fetchedAt > tuning.budget.priceMaxAgeDays * 86400e3;
+  !c.rarity || c.digital !== false || !c.fetchedAt || now - c.fetchedAt > tuning.budget.priceMaxAgeDays * 86400e3;
 
 /**
  * While a Pauper Commander deck is open: cards cached before PDH legality was stored are fetched
@@ -75,10 +75,25 @@ export function pdhPrintKnown(c: Card): boolean {
   return pdhPrintFresh(latest, pauperCommanders.has(norm(c.name)));
 }
 
+/**
+ * Scryfall's default printing of a few cards in a hundred exists only on Arena or Magic Online, which
+ * redraw the card (Matt 2027-01-01: Pyrogoyf). Every search asks for paper printings, and among those the
+ * plain one rather than an extended-art or foil-only version. A query's own game: or prefer: wins.
+ */
+export function paperQuery(q: string): string {
+  const add = [!/\bgame:/i.test(q) && 'game:paper', !/\bprefer:/i.test(q) && 'prefer:default'].filter(Boolean).join(' ');
+  if (!add) return q;
+  return `${/\bor\b/i.test(q) ? `(${q})` : q} ${add}`; // "a or b game:paper" would only ask it of b
+}
+
 /** The card as it should look right now: the printing you chose in the deck on screen, its PDH printing while a Pauper Commander deck is open, else as is. */
 export function shown(c: Card): Card {
   const pick = shownPick(c.name);
   if (pick) return withPrint(c, pick);
+  if (c.digital !== false) { // a feed card picked up before its paper printing was found
+    const newest = mem.get(norm(c.name));
+    if (newest?.digital === false) c = newest;
+  }
   if (!pauperLegality) return c;
   const latest = mem.get(norm(c.name)) || c; // feed cards may be older copies, from before the printing was found
   return withPrint(c, pdhPrintOf(latest));
@@ -191,6 +206,7 @@ export function trimCard(c: any): Card {
     artist: c.artist ?? front.artist ?? undefined,
     power: c.power ?? front.power ?? undefined,
     toughness: c.toughness ?? front.toughness ?? undefined,
+    digital: c.digital === true || (Array.isArray(c.games) && !c.games.includes('paper')),
     released: c.reprint === false ? c.released_at || undefined : undefined,
   };
 }
@@ -326,6 +342,7 @@ async function fetchCollection(missing: string[], opts: FetchOpts) {
   // All batches are queued at once: the Scryfall queue paces their starts, and their slow replies overlap.
   const batches: string[][] = [];
   for (let i = 0; i < names.length; i += 75) batches.push(names.slice(i, i + 75));
+  const digital: string[] = [];
   await Promise.all(batches.map(async (batch) => {
     try {
       const res = await scryfallFetch(API + '/cards/collection', {
@@ -336,8 +353,35 @@ async function fetchCollection(missing: string[], opts: FetchOpts) {
       if (!res.ok) return;
       const json = await res.json();
       const cards = trimReal(json.data || []);
-      remember(cards);
-      await kvSetMany('cards', cards.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
+      digital.push(...cards.filter((c) => c.digital).map((c) => c.name));
+      await keep(cards);
+    } catch {
+      /* offline: skip */
+    }
+  }));
+  await fetchPaper(digital, opts);
+}
+
+const keep = (cards: Card[]) => {
+  remember(cards);
+  return kvSetMany('cards', cards.flatMap((c) => [[norm(c.name), c], [norm(frontFace(c.name)), c]] as [string, Card][]));
+};
+
+/**
+ * The collection endpoint can't be asked for paper, so cards it answered with an Arena or Magic Online
+ * printing are searched for again. If that fails they stay as they are, and isStale asks again next visit.
+ */
+async function fetchPaper(names: string[], opts: FetchOpts) {
+  const N = tuning.budget.lowPriceBatch;
+  const batches: string[][] = [];
+  for (let i = 0; i < names.length; i += N) batches.push(names.slice(i, i + N));
+  await Promise.all(batches.map(async (batch) => {
+    try {
+      const want = new Set(batch);
+      const q = paperQuery(batch.map((n) => `!"${frontFace(n).replace(/"/g, '')}"`).join(' or '));
+      const res = await scryfallFetch(`${API}/cards/search?unique=cards&q=${encodeURIComponent(q)}`, undefined, opts);
+      if (!res.ok) return;
+      await keep(trimReal((await res.json()).data || []).filter((c) => want.has(c.name) && !c.digital));
     } catch {
       /* offline: skip */
     }
@@ -443,7 +487,7 @@ function revalidate(key: string, run: () => Promise<unknown>) {
 
 async function fetchSearch(key: string, query: string, pages: number, order: string, opts: FetchOpts, stale?: string[]): Promise<{ cards: Card[]; ok: boolean; dropped?: boolean }> {
   const out: Card[] = [];
-  let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
+  let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(paperQuery(query))}`;
   let complete = true; // false when a page failed: don't cache a partial answer for a day
   for (let p = 0; p < pages && url; p++) {
     try {
@@ -480,7 +524,7 @@ async function searchFallback(query: string, pages: number, order: string, stale
     if (cards.length) return cards;
   }
   const out: Card[] = [];
-  let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(query)}`;
+  let url: string | null = `${API}/cards/search?order=${order}&q=${encodeURIComponent(paperQuery(query))}`;
   for (let p = 0; p < pages && url; p++) {
     const json: any = await fromServerCache(url);
     if (!json?.data) break;
@@ -503,7 +547,7 @@ export const isSyntaxQuery = (q: string) => SYNTAX.test(q.trim());
 export async function syntaxSearch(q: string, scope: string, page = 1, sort: { order?: string; dir?: string } = {}): Promise<{ cards: Card[]; total: number; more?: boolean; error?: string; warning?: string }> {
   const query = `(${q.trim()}) ${scope}`.trim();
   try {
-    const res = await scryfallFetch(`${API}/cards/search?order=${sort.order || 'edhrec'}${sort.dir && sort.dir !== 'auto' ? `&dir=${sort.dir}` : ''}&q=${encodeURIComponent(query)}${page > 1 ? `&page=${page}` : ''}`);
+    const res = await scryfallFetch(`${API}/cards/search?order=${sort.order || 'edhrec'}${sort.dir && sort.dir !== 'auto' ? `&dir=${sort.dir}` : ''}&q=${encodeURIComponent(paperQuery(query))}${page > 1 ? `&page=${page}` : ''}`);
     if (res.status === 404) return { cards: [], total: 0 };
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok) return { cards: [], total: 0, error: json?.details || 'Scryfall couldn\'t read that search.' };
@@ -541,7 +585,7 @@ export async function pickerSearch(q: string, filter: string, keep?: (c: Card) =
 /** One random card matching a Scryfall query (not cached, on purpose). */
 export async function randomCard(query: string): Promise<Card | undefined> {
   try {
-    const res = await scryfallFetch(`${API}/cards/random?q=${encodeURIComponent(query)}`);
+    const res = await scryfallFetch(`${API}/cards/random?q=${encodeURIComponent(paperQuery(query))}`);
     if (!res.ok) return undefined;
     const raw = await res.json();
     if (isJunk(raw)) return undefined;
