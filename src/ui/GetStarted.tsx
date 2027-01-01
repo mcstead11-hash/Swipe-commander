@@ -19,7 +19,7 @@ export function GetStarted({ onNew, onCommander, onChallenge, onUpgrade }: { onN
 
       <div className="gs-ways">
         <button className="hm-act" onClick={onChallenge}><Icon name="dice" /><b>Spin a Challenge</b><span className="muted small">Random commander and theme</span></button>
-        <button className="hm-act" onClick={onUpgrade}><Icon name="upgrade" /><b>Bring a Deck</b><span className="muted small">Upgrade or finish one you have</span></button>
+        <button className="hm-act" onClick={onUpgrade}><Icon name="upgrade" /><b>Bring a Deck</b><span className="muted small">Cut to 100, upgrade or finish it</span></button>
       </div>
     </section>
   );

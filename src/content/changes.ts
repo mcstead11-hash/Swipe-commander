@@ -9,6 +9,7 @@ export const CHANGES: Release[] = [
   {
     id: '2027-01-01', date: 'January 1, 2027', title: 'Key Cards for Your Commander',
     items: [
+      'Deck over 100? Paste the link or list and you go straight to cutting it, with a count of how many to go. At 100, Export is right there to take it back.',
       'The cards your commander\'s decks lean on most now come up sooner, even when they don\'t match the words in your goal. Finish My Deck makes room for them too. There are more of them at Plain and none at Flaming.',
       'Fixed: some cards showed an Arena or Magic Online picture instead of a real paper printing.',
       'Fixed: a card could say "no price" and slip past your budget when its price was known.',

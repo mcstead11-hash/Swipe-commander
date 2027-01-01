@@ -11,10 +11,12 @@ import { UNREAD, cardsFrom } from './strengthCards';
 const main = (name: string, qty = 1): DeckCard => ({ name, qty, board: 'main', addedBy: 'swipe' });
 
 describe('Cut mode', () => {
-  it('turns on only for a build deck over 100', () => {
+  it('turns on over 100, but not for a deck mid-swap', () => {
     expect(cutMode(deck(), { size: 101 })).toBe(true);
     expect(cutMode(deck(), { size: 100 })).toBe(false);
-    expect(cutMode(deck({ mode: 'upgrade' }), { size: 107 })).toBe(false);
+    // An Upgrade deck too (Matt 2027-01-01: paste an oversized list, get to cutting), unless it's being swapped card by card.
+    expect(cutMode(deck({ mode: 'upgrade' }), { size: 107 })).toBe(true);
+    expect(cutMode(deck({ mode: 'upgrade', upgradeStep: 'swaps' }), { size: 107 })).toBe(false);
   });
 
   it('puts star picks last, leaves out commanders, kept cards and the Maybe Deck', () => {
@@ -98,7 +100,7 @@ describe('Refine', () => {
     expect(canRefine(deck(), { size: 25 })).toBe(true);
     expect(canRefine(deck(), { size: 100 })).toBe(true);
     expect(canRefine(deck(), { size: 101 })).toBe(false);
-    expect(canRefine(deck({ mode: 'upgrade' }), { size: 101 })).toBe(true);
+    expect(canRefine(deck({ mode: 'upgrade', upgradeStep: 'swaps' }), { size: 101 })).toBe(true);
   });
 
   it('goes oldest first, and a replacement counts as new wherever it sits in the list', () => {

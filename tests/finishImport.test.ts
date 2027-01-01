@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { importedCount, isUnfinishedImport, parseText } from '../src/engine/importExport';
+import { importedCount, isUnfinishedImport, parseText, siteFor } from '../src/engine/importExport';
 import { inferBracket } from '../src/engine/power';
 import { card } from './fixtures';
 
@@ -13,6 +13,13 @@ describe('importing a deck to finish', () => {
     expect(importedCount(listed)).toBe(12);
     const full = parseText('Commander\n1 Errant, Street Artist\nDeck\n99 Island\n');
     expect(isUnfinishedImport(full)).toBe(false);
+  });
+
+  it('sends a deck back to the site it came from, unless you picked one', () => {
+    expect(siteFor(undefined, 'archidekt:12')).toBe('archidekt');
+    expect(siteFor(undefined, 'moxfield:abc')).toBe('moxfield');
+    expect(siteFor(undefined)).toBe('moxfield');
+    expect(siteFor('moxfield', 'archidekt:12')).toBe('moxfield');
   });
 
   it('guesses bracket 4 only past bracket 3 Game Changer limit', () => {

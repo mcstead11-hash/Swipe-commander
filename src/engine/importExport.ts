@@ -1,5 +1,5 @@
 import { getJson, withProxy } from '../data/http';
-import type { DeckCard } from '../data/types';
+import type { DeckCard, DeckSite } from '../data/types';
 
 /** Deck list import (text, Moxfield, Archidekt) and export. */
 
@@ -173,6 +173,10 @@ export const SITE_INFO = {
   moxfield: { label: 'Moxfield', open: 'https://moxfield.com/decks/personal', linkHint: 'moxfield.com/decks/…' },
   archidekt: { label: 'Archidekt', open: 'https://archidekt.com/sandbox', linkHint: 'archidekt.com/decks/…' },
 } as const;
+
+/** The site a deck goes back to: the one picked in Profile, else the one it came from. */
+export const siteFor = (picked?: DeckSite, importedFrom?: string): DeckSite =>
+  picked ?? (importedFrom?.startsWith('archidekt:') ? 'archidekt' : 'moxfield');
 
 /** Just the cards on one side board, one per line: Maybe and Sideboard are copied on their own, never with the deck. */
 export function boardText(cards: { name: string; qty: number; board?: string }[], board: 'maybe' | 'side'): string {

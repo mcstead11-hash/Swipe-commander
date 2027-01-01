@@ -333,6 +333,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   // Land time: the swipe that fills the last spell slot moves you to the Lands tab, once per deck per visit, with a
   // short note there. Swipe stays one tap away (the nudge on it still points back here). Not in Upgrade mode.
   const full = !!deck && !!stats && deck.mode !== 'upgrade' && spellsFull(stats);
+  const [cutFor, setCutFor] = useState<string>(); // the deck being cut to 100, which ends on its list (see below)
   const wasFull = useRef<{ id: string; full: boolean }>();
   const moved = useRef(new Set<string>());
   const [landsNote, setLandsNote] = useState(false);
@@ -340,7 +341,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     const prev = wasFull.current;
     wasFull.current = deck ? { id: deck.id, full } : undefined;
     if (!tuning.landFeed.autoSwitch || !deck || !prev || prev.id !== deck.id || prev.full || !full) return;
-    if (screen !== 'deck' || tab !== 'swipe' || branching || moved.current.has(deck.id)) return;
+    if (screen !== 'deck' || tab !== 'swipe' || branching || cutFor === deck.id || moved.current.has(deck.id)) return;
     moved.current.add(deck.id);
     setTab('lands');
     setLandsNote(true);
@@ -348,8 +349,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   }, [deck?.id, full]);
   useEffect(() => { if (tab !== 'lands') setLandsNote(false); }, [tab]);
   // Over 100: the Swipe tab becomes cut mode. Once back to 100, forget what was kept so a later cut starts fresh.
-  // Coming from the new cards, any deck over 100 (an Upgrade one too) goes through the same cut flow, then on to its list.
-  const [cutFor, setCutFor] = useState<string>();
+  // Coming from the new cards or an import, a deck over 100 (an Upgrade one too) goes through the same cut flow, then on to its list.
   const over = stats ? overBy(stats) : 0;
   const afterNew = !!deck && cutFor === deck.id;
   const cutting = !!deck && !!stats && (cutMode(deck, stats) || (afterNew && over > 0));
@@ -427,7 +427,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
 
   if (screen === 'new' || screen === 'upgrade')
     return <NewDeck mode={screen === 'new' ? 'build' : 'upgrade'} preset={preset} onCancel={() => { setPreset(undefined); setScreen('home'); }}
-      onDone={() => { setPreset(undefined); enter('swipe'); setRedo(false); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
+      onDone={(id, over) => { setPreset(undefined); enter('swipe'); setRedo(false); if (over) setCutFor(id); setScreen(screen === 'new' ? 'direction' : 'deck'); }} />;
 
   // Free Swipe: a swipe screen, so no Feedback button (menu screens only).
   if (screen === 'free')

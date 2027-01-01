@@ -49,6 +49,12 @@ jobs:
         run: node tools/smoke/smoke.cjs
         env:
           SHOTS: smoke-shots
+      - name: Cut an oversized deck to 100 on the live site
+        id: cut
+        if: always() && steps.smoke.outcome != 'skipped'
+        run: node tools/smoke/cut.cjs
+        env:
+          SHOTS: smoke-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,6 +69,7 @@ jobs:
             const fs = require('fs');
             let result = {};
             try { result = JSON.parse(fs.readFileSync('smoke-shots/result.json', 'utf8')); } catch {}
+            try { const cut = JSON.parse(fs.readFileSync('smoke-shots/cut-result.json', 'utf8')); if (cut.error) result.error = [result.error, 'Cutting to 100: ' + cut.error].filter(Boolean).join(' | '); } catch {}
             const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const body = `The live smoke test failed.\n\n**${result.error || 'The run failed before the test finished.'}**\n\nSite: ${process.env.BASE_URL}\nTimings: \`${JSON.stringify(result.timings || {})}\`\nRun and screenshots: ${run}\n`;
             const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, labels: 'smoke-test', state: 'open' });

@@ -41,8 +41,12 @@ export interface CutPick {
 
 export const overBy = (stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => (stats.noMaxSize ? 0 : Math.max(0, stats.size - 100));
 
-/** Cut mode is on for a build-mode deck over 100. */
-export const cutMode = (deck: Deck, stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => tuning.cut.on && deck.mode !== 'upgrade' && overBy(stats) > 0;
+/** An Upgrade deck being swapped card by card: it may run over 100 on purpose ("add, cut later") and has its own Choose Cuts. */
+export const swapping = (deck: Pick<Deck, 'mode' | 'upgradeStep' | 'history'>) =>
+  deck.mode === 'upgrade' && (deck.upgradeStep === 'swaps' || (!deck.upgradeStep && deck.history.some((h) => h.kind === 'upgradePair')));
+
+/** Cut mode is on for any deck over 100 that isn't mid-swap. */
+export const cutMode = (deck: Deck, stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => tuning.cut.on && !swapping(deck) && overBy(stats) > 0;
 
 /** How good a spell is in this deck, 0-1: Quality and Fit, the weaker one counting extra. */
 export function worth(card: Card, g: Grades): number {

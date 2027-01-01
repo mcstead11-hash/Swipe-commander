@@ -121,6 +121,10 @@
 - Text sizes: 11, 12, 13, 14, 15, 16, 18, 20, 24, 32. Corners: 4, 8, 12, 16 or a pill. `tests/sharedParts.test.ts` checks both.
 - An empty or opening screen shows cards, not a line of text on black: idea tiles are `src/ui/IdeaTiles.tsx`, their pictures `src/config/ideaCards.ts` (a new list idea or Free Swipe example needs a row there; `tests/sharedParts.test.ts` checks).
 
+## Bring a deck, cut it to 100 (2027-01-01)
+- This is the launch post's one moment, so keep it short: an import over 100 goes straight to Cut (`create` in Setup.tsx makes it a build deck), shows how many to go, and at 100 the reveal puts Export first. Never a question in between. `tools/smoke/cut.cjs` walks it on the live site after every deploy; change those buttons and update the script in the same PR.
+- Export opens the site the deck came from unless Profile says otherwise (`siteFor`).
+
 ## Refine (2026-12-31)
 - Swipe back through a deck's own cards at any size: Deck > ••• > Refine, the bottom of Overview, the top of Playtest, and the finished-deck reveal (Matt). Otherwise out of the way on purpose (Matt: not "front and center"); never on the swipe screen. It's `CutView` with `onRefill`, ordered by `refineOrder` (`src/engine/cut.ts`): oldest cards first (Matt), by when each went in.
 - The line under a card judges it against the deck as it is now. `leftBehind` (`tuning.cut.alone*`) finds cards whose theme the deck moved on from; themes the goal or commander asks for never count. Keeps live on `deck.refineKept` (Cut mode's are `cutKept`) until the pass is finished, so your spot survives leaving and closing the app.

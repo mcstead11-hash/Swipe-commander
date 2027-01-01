@@ -1,12 +1,10 @@
 import { SITE_INFO } from '../engine/importExport';
-import { useStore } from '../state/store';
 import { useCopyDeck } from './CopyExport';
 import { Sheet } from './Sheets';
 
 /** Every way to take the list somewhere else: Overview's Export button and the Deck tab's ••• menu. */
 export function ExportSheet({ onClose }: { onClose: () => void }) {
-  const site = useStore((s) => s.settings.deckSite ?? 'moxfield');
-  const { copy, copied, hasMaybe, hasSide } = useCopyDeck();
+  const { copy, copied, site, hasMaybe, hasSide } = useCopyDeck();
   const openSite = async () => { await copy('site'); window.open(SITE_INFO[site].open, '_blank'); };
   return (
     <Sheet onClose={onClose} title="Export">
