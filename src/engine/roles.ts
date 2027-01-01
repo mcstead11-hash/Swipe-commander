@@ -178,12 +178,33 @@ export function unconditionalWipe(card: Card): boolean {
   return text.split('\n').some((l) => CLEAN_WIPES.some((re) => re.test(l)));
 }
 
+/**
+ * Damage that can only go to players or planeswalkers (Spiteful Prankster, Kindlespark Duo, Lava Spike) isn't
+ * removal (Matt 2027-01-01). Scryfall's removal tag includes those cards, and "deals 1 damage to target" reads
+ * the same whoever the target is. "Any target" and creatures don't match, and a card that also does something
+ * to the board keeps the role: what's left of its text after the player damage is checked against HITS_BOARD.
+ */
+const PLAYER_DAMAGE = /\bdamage (?:(?:equal to|divided) (?:(?!\b(?:target|damage)\b)[^.])*? )?to (?:each of (?!them))?(?:up to \w+ )?(?:any |each |that |target |defending )?(?:other )?(?:players?|opponents?|them|its controller|their controller|its owner)\b(?:(?:,? or |, )(?:target |that |a )?(?:planeswalkers?|battles?)\b)*(?!(?:,? (?:or|and)|,)(?: to)? (?:each |target |another |up to |that |a )?(?:[\w-]+ )?(?:creature|permanent|planeswalker|battle))/gi;
+const HITS_BOARD = new RegExp([
+  /\bdamage to\b(?! you\b)|\bdamage (?:divided|equal)|\bdeals? damage\b(?! to)/,
+  /\bdestroys?\b|\bexiles? (?!the top|[^.]*\bgraveyard)/,
+  /\b(?:return|tap|untap|goad|detain)s? (?:up to \w+ )?(?:another |other )?(?:target|all|each|that|those|any number)\b(?! cards?)/,
+  /\bgain control\b|\bfights?\b|\bloses all\b|\bcan't (?:attack|block)\b|\bbecomes? a\b|\bdeathtouch\b/,
+  /\b(?:opponent|player|controller|they) sacrifices?\b|\bsacrifices? [^.:]*(?:of their choice|they control)/,
+  /\btarget (?:nonland )?permanent\b|\btarget (?:creature|artifact)[^.]*\b(?:shuffles|puts?)\b|\bput target\b/,
+  /\bgets? [-−]|[-−]\d\/[-−]|\bowner's (?:hand|library)|\benchanted (?:creature|permanent)\b/,
+].map((r) => r.source).join('|'), 'i');
+const onlyBurnsPlayers = (text: string) => {
+  const rest = text.replace(PLAYER_DAMAGE, ' ');
+  return rest !== text && !HITS_BOARD.test(rest);
+};
+
 function notReally(card: Card, roles: string[]): string[] {
   const text = spellText(card).replace(/\([^)]*\)/g, '');
   const out = roles.filter((r) => {
     if (r === 'tutor') return !searchesOnlyLands(card); // finding lands is ramp
     if (r === 'draw') return realDraw(card) !== false;
-    if (r === 'removal') return !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
+    if (r === 'removal') return !onlyBurnsPlayers(text) && !(OWN_FLICKER.test(text) && !HITS_THEIRS.test(text.replace(OWN_FLICKER, '')));
     if (r === 'recursion') return !(LAND_BACK.test(text) && !OTHER_BACK.test(text));
     return true;
   });
