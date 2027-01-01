@@ -10,7 +10,7 @@ import { cached, isBasic } from '../data/cards';
 import { deckStats, targets, bracketStatus, bracketFlags, isControlDeck, needsCleanWipe } from './stats';
 import { rank, scoreCard, deckFeatureCounts, goalParts, inPart, spiceLevel, type Scored, type ScoreContext } from './score';
 import { popularityOf, themeFitOf, offThemeStaple, freeAllowance, uncappedRole, rampFits, commanderMvOf } from './staples';
-import { isSignature, signatureCards, signatureEvery } from './signature';
+import { signatureCards, signatureEvery } from './signature';
 import { comboPieces, comboMode } from './combos';
 import { rolesOf, unconditionalWipe } from './roles';
 
@@ -112,11 +112,10 @@ export function planFinish(input: FinishInput): FinishPlan {
     return s.roles.find((r) => (freeLeft[r] ?? 0) > 0 && (r !== 'ramp' || rampFits(s.card, cmdrMv, identity.length, stats.curve[6] || 0, stats.bigMana?.need)));
   };
   const all = rank(input.poolCards.filter((c) => !c.isLand && !passed.has(c.name)), pool, mk(deck), identity);
-  // Signature cards keep a share of the fill (tuning.signature), so they stay on the list even when they rank low.
+  // Signature cards get every Nth spell, as in the feed (tuning.signature), so they stay on the list even when they rank low.
   const sigEvery = signatureEvery(deck);
   const keep = new Set(sigEvery ? signatureCards(all, deck).slice(0, Math.ceil(spellsWanted / sigEvery) * 2) : []);
   let shortlist = all.filter((s, i) => i < tuning.finish.poolDepth || keep.has(s)).map((s) => s.card);
-  let sigAdded = 0;
   let leftovers: Scored[] = [];
   // Every part of the goal keeps a small share of the spells, unless you kept skipping its cards.
   const G = tuning.finish.goalParts;
@@ -137,12 +136,11 @@ export function planFinish(input: FinishInput): FinishPlan {
     const isBlocked = blocker(deck, input, stats);
     // The deck cap (in rank's exclusions) keeps money back for every slot still to fill.
     const ranked = rank(shortlist, pool, mk(deck), identity).filter((s) => !isBlocked(s.card));
-    const sig = sigEvery && sigAdded < Math.round((i + 1) / sigEvery) ? signatureCards(ranked, deck)[0] : undefined;
+    const sig = sigEvery && i % sigEvery === 2 ? signatureCards(ranked, deck)[0] : undefined;
     const choice = sig ? { s: sig, staple: false, free: undefined, instead: undefined } : chooseSpell(partBehind(ranked) ?? ranked, { spice, capped: staplesAdded >= stapleCap, short: shortRoles(input, deck, stats), free: freeRole });
     if (!choice) break;
     // Cards from far down the ranking come without their reasons (tuning.feed.reasonsTop).
     const best = choice.s.reasons.length ? choice.s : scoreCard(choice.s.card, pool.get(choice.s.card.name), { ...mk(deck), identity });
-    if (isSignature(best)) sigAdded++;
     if (choice.free) { staplesFree++; if (choice.free in freeLeft) freeLeft[choice.free]--; }
     else if (choice.staple) staplesAdded++;
     const reason = choice.instead ? `More on theme than ${choice.instead}` : (sig && !best.signals.goal && sourceReason(best)) || best.reasons[0] || '';

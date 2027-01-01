@@ -7,6 +7,12 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2027-01-01', date: 'January 1, 2027', title: 'Key Cards for Your Commander',
+    items: [
+      'The cards your commander\'s decks lean on most now come up sooner, even when they don\'t match the words in your goal. Finish My Deck makes room for them too. There are more of them at Plain and none at Flaming.',
+    ],
+  },
+  {
     id: '2026-12-31', date: 'December 31, 2026', title: 'Branch Off and Refine',
     items: [
       'Playtest, Refine, Lands, Stats, Free Swipe and Challenge each show a quick how-to the first time you open them. See them again with Profile > Replay the Intro.',
