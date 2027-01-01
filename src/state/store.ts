@@ -34,7 +34,7 @@ import { bumpOtagVersion, momentum } from '../engine/steer';
 import { gather as gatherGoal } from '../sources/goal';
 import { gather as gatherConcept } from '../sources/concept';
 import { notePick, restoreReject } from '../engine/rejected';
-import { cutFrom } from '../engine/cut';
+import { cutFrom, listOver } from '../engine/cut';
 import { identityOf, undoCommanders, withCommanders } from '../engine/commander';
 import { applyBulk, undoBulk, type BulkOp, type CardRef } from '../engine/bulk';
 import { autoCutBasic, restoreBasic, basicCutNote } from '../engine/basicCut';
@@ -417,7 +417,19 @@ export const useStore = create<Store>((set, get) => {
         if (listed.length) void getCards(listed).then(() => { if (current()) set({ poolVersion: get().poolVersion + 1 }); }).catch(() => undefined);
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
-        const ctx = sourceCtx()!;
+        const cutting = listOver(d) > 0;
+        const ctx = { ...sourceCtx()!, cutting };
+        // Over 100, the first thing on screen is the deck's own cards (Cut mode). Judging them takes the commander page and
+        // the role searches, so those go first, and cutting starts as soon as both are in.
+        const own = new Set(d.cards.map((c) => c.name));
+        const judged = new Map<string, Candidate[]>();
+        const judge = async (id: string, found: Candidate[]) => {
+          if (!cutting || (id !== 'edhrec' && id !== 'scryfall')) return;
+          judged.set(id, found.filter((c) => own.has(c.name)));
+          if (judged.size < 2) return;
+          await mergeCandidates([...judged.values()].flat(), gen, { urgent: true });
+          if (current()) set({ deckReady: true });
+        };
         // Lands don't depend on the card sources, so their searches start now and overlap the EDHREC wait.
         const landsAhead = (async () => {
           const found: Card[] = await search(`t:land -t:basic ${colorQuery(identity, d)} ${formatQuery(d)}`, 2).catch(() => []);
@@ -430,6 +442,7 @@ export const useStore = create<Store>((set, get) => {
           sources.map(async (s) => {
             try {
               const found = await s.gather(ctx);
+              void judge(s.id, found).catch(() => undefined);
               // Fast start: the commander page's best cards go in the pool right away (ahead of the other
               // searches), so the feed can show its first card while the rest of the pool keeps loading.
               // Then the rest of that page, also ahead of the role searches: once it's in, Deck Direction's first
@@ -441,8 +454,8 @@ export const useStore = create<Store>((set, get) => {
                   const early = earlyCards(found);
                   const first = new Set(early.map((c) => c.name));
                   void Promise.all([
-                    mergeCandidates(early, gen, { urgent: true }).then(() => signpostStep(0.6)),
-                    mergeCandidates(found.filter((c) => !first.has(c.name)), gen, { urgent: true }),
+                    mergeCandidates(early, gen, { urgent: !cutting }).then(() => signpostStep(0.6)),
+                    mergeCandidates(found.filter((c) => !first.has(c.name)), gen, { urgent: !cutting }),
                   ])
                     .then(() => {
                       if (!current()) return;
@@ -457,11 +470,6 @@ export const useStore = create<Store>((set, get) => {
           0.15, 0.65,
         );
         if (!current()) return abandon();
-        // The deck's own cards first: their details are here already, so Cut mode can start judging them while the rest of the pool loads.
-        const own = new Set(d.cards.map((c) => c.name));
-        await mergeCandidates(results.flat().filter((c) => own.has(c.name)), gen);
-        if (!current()) return abandon();
-        set({ deckReady: true });
         await mergeCandidates(results.flat(), gen);
         progress(gen, 0.78);
         step(gen, 'Loading lands…');

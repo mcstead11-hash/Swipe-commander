@@ -1,8 +1,8 @@
 // Live check of the launch post's path (Matt 2027-01-01): a new visitor on a phone brings in a Commander deck that's
 // over 100, cuts it to exactly 100, and copies the list back out. Run by .github/workflows/smoke.yml after smoke.cjs.
 //
-//   BASE_URL=https://getswipeforge.com/ node tools/smoke/cut.cjs           finds an oversized public deck on each site
-//   FROM=moxfield|archidekt|text   just one way in (default: all three; text reuses a list read from a link)
+//   BASE_URL=https://getswipeforge.com/ node tools/smoke/cut.cjs           finds an oversized public deck to cut
+//   The deck comes from Archidekt; the Moxfield link and the pasted list use that same deck.
 //   MOCK=/path/to/mock.cjs         fake card sites: text only (offline check of the script itself)
 //   SHOTS=dir                      where screenshots go (default smoke-shots)
 const { chromium, devices } = require('playwright');
@@ -15,8 +15,6 @@ const PROXY = process.env.LINK_PROXY || 'https://jolly-wave-86e5.mcstead11.worke
 const WAIT_MS = 90_000;
 const [LOW, HIGH] = [104, 125]; // a deck someone is really trying to cut down
 
-const PAD = ['Mind Stone', 'Solemn Simulacrum', 'Burnished Hart', 'Wayfarer\'s Bauble', 'Palladium Myr', 'Hedron Archive', 'Duplicant', 'Meteor Golem', 'Pilgrim\'s Eye', 'Steel Hellkite', 'Thran Dynamo', 'Filigree Familiar'];
-
 const json = async (url) => {
   const r = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`${r.status} from ${url.slice(0, 120)}`);
@@ -26,23 +24,6 @@ const viaProxy = (url) => json(PROXY + encodeURIComponent(url));
 
 /** An oversized public deck: { url, commanders, cards: [[name, qty]] }, main deck only. */
 const find = {
-  async moxfield() {
-    // Moxfield's search refuses robots, so this is a known public deck, read through the app's own proxy. If it's at
-    // 100, colorless cards are added to Moxfield's answer on its way to the app (`pad`) until it's over.
-    for (const id of ['VsAJfGHgSUOPEgVfRFrjAw', '02CgATA9UHC_OMf7mjykMA']) {
-      const deck = await viaProxy(`https://api2.moxfield.com/v3/decks/all/${id}`).catch((e) => console.log(`--  moxfield ${id}: ${e.message}`));
-      if (!deck) continue;
-      const main = deck.boards.mainboard.cards;
-      const names = (b) => Object.values(deck.boards[b]?.cards || {}).map((e) => [e.card.name, e.quantity]);
-      const out = () => ({ url: `https://moxfield.com/decks/${id}`, commanders: names('commanders').map(([n]) => n), cards: names('mainboard'), pad: deck });
-      for (const name of PAD) {
-        if (size(out()) >= 108) break;
-        if (!names('mainboard').some(([n]) => n === name)) main[`pad-${name}`] = { quantity: 1, card: { name } };
-      }
-      if (usable(out())) return out();
-      console.log(`--  moxfield ${id}: ${size(out())} cards, can't be used`);
-    }
-  },
   async archidekt() {
     for (let page = 1; page <= 12; page++) {
       const res = await viaProxy(`https://archidekt.com/api/decks/v3/?deckFormat=3&orderBy=-updatedAt&page=${page}`);
@@ -63,6 +44,12 @@ const find = {
     }
   },
 };
+/** Moxfield refuses GitHub's machines, so its answer is stood in for: the same deck, in the shape Moxfield sends. */
+function asMoxfield(d) {
+  const board = (rows) => ({ cards: Object.fromEntries(rows.map(([name, quantity], i) => [`c${i}`, { quantity, card: { name } }])) });
+  const answer = { name: 'Oversized deck', publicId: 'smoke-test', boards: { commanders: board(d.commanders.map((n) => [n, 1])), mainboard: board(d.cards) } };
+  return { ...d, url: 'https://moxfield.com/decks/smoke-test', answer };
+}
 const size = (d) => d.commanders.length + d.cards.reduce((n, [, q]) => n + q, 0);
 const usable = (d) => d.commanders.length === 1 && size(d) >= LOW && size(d) <= HIGH && new Set(d.cards.map(([n]) => n)).size === d.cards.length;
 
@@ -78,7 +65,7 @@ async function walk(browser, from, deck) {
   // As in smoke.cjs: no guest account or activity log for the robot, and no person check it can't pass.
   await ctx.route(/supabase\.co\/(auth|rest)\/v1\//, (r) => r.abort());
   await ctx.route(/challenges\.cloudflare\.com/, (r) => r.abort());
-  if (deck.pad) await ctx.route((u) => /v3\/decks\/all\//.test(decodeURIComponent(u.href)), (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(deck.pad) }));
+  if (deck.answer) await ctx.route((u) => /v3\/decks\/all\//.test(decodeURIComponent(u.href)), (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(deck.answer) }));
   await ctx.addInitScript(() => {
     window.__copied = [];
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } } });
@@ -174,12 +161,13 @@ async function walk(browser, from, deck) {
   fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch();
   const failed = [];
-  const ways = process.env.MOCK ? ['text'] : process.env.FROM ? [process.env.FROM] : ['moxfield', 'archidekt', 'text'];
+  const ways = process.env.MOCK ? ['text'] : ['archidekt', 'moxfield', 'text'];
   let last;
   for (const from of ways) {
     let deck;
     if (process.env.MOCK) deck = mockDeck();
-    else if (from === 'text') deck = last;
+    else if (from === 'text') deck = last && { ...last, answer: undefined };
+    else if (from === 'moxfield') deck = last && asMoxfield(last);
     else deck = await find[from]().catch((e) => console.log(`--  ${from}: couldn't search for a deck (${e.message})`));
     // No deck to try is the other site's doing, not ours: say so, but don't fail the run.
     if (!deck) { console.log(`--  ${from}: no oversized deck found, skipped`); continue; }

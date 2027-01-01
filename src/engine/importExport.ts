@@ -129,7 +129,7 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
   if (mox) {
     const json = await fetchDeckJson(`https://api2.moxfield.com/v3/decks/all/${mox[1]}`, proxy);
     if (!json) return { error: proxy.trim()
-      ? `Moxfield didn't answer through your link proxy. ${MOXFIELD_HELP}`
+      ? `Moxfield didn't answer. You can paste the list instead. ${MOXFIELD_HELP}`
       : `Moxfield links need a link proxy (Profile > Advanced). ${MOXFIELD_HELP}` };
     const tagsOf: Record<string, string[]> = json.authorTags || {};
     const board = (b: any): ParsedCard[] => Object.values(b?.cards || {}).map((e: any) => {
@@ -150,7 +150,7 @@ export async function importUrl(url: string, proxy = ''): Promise<ParsedDeck | {
   const arch = url.match(/archidekt\.com\/(?:api\/)?decks\/(\d+)/);
   if (arch) {
     const json = await fetchDeckJson(`https://archidekt.com/api/decks/${arch[1]}/`, proxy);
-    if (!json) return { error: `Couldn't reach Archidekt${proxy.trim() ? '' : ' (a link proxy may help: Home > Collection & sync)'}. ${ARCHIDEKT_HELP}` };
+    if (!json) return { error: `Archidekt didn't answer. You can paste the list instead. ${ARCHIDEKT_HELP}` };
     const out: ParsedDeck = { name: json.name || 'Archidekt deck', commanders: [], cards: [], maybe: [], source: `archidekt:${arch[1]}` };
     const excludedCats = new Set((json.categories || []).filter((c: any) => c.includedInDeck === false).map((c: any) => c.name));
     for (const e of json.cards || []) {

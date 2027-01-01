@@ -261,6 +261,7 @@ export function DeckImport({ onParsed, onProfile }: { onParsed: (d: ParsedDeck) 
     setBusy(true);
     const res = await importUrl(t, proxy);
     setBusy(false);
+    if ('error' in res) setPasting(true); // the way around a site that's down, already open
     done(res);
   };
   const goText = () => {
