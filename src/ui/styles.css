@@ -359,7 +359,8 @@ select.input { appearance: none; }
 .goal-chips { margin: 12px 0; }
 .goal-read .chip.on button::before { content: '✓'; margin-right: 6px; font-weight: 700; }
 .goal-read .chip.off { background: transparent; color: var(--muted); border: 1px dashed rgba(255,255,255,.25); text-decoration: line-through; opacity: 1; }
-.goal-chips .chip .plus { margin-right: 6px; opacity: .55; }
+.goal-chips .chip .plus { display: inline-block; width: 1em; margin-right: 4px; text-align: center; opacity: .55; }
+.goal-chips .chip.on .plus { opacity: 1; }
 .goal-ideas { margin-top: 18px; }
 .goal-ideas + .goal-chips { margin-top: 6px; }
 .goal-read .chip button { margin: 0; opacity: 1; }

@@ -37,7 +37,7 @@
 - Idioms and whole phrases ("gain control of", "no cards in hand") are `REWRITES` in `goalWords.ts`, applied before synonyms.
 - Ideas no tag or theme covers (small creatures, small evasive ones, spells for one creature, everyone draws, punish drawing) are `GOAL_READS` in `goalBodies.ts`: a test read off the card, plus its Scryfall search. They only matter while the goal asks for them.
 - Everything typed in the goal starts on and stays through the feed (`startVision`); only themes read off picks start at the 2 strongest. A part unseen for a while gets a turn (`goalPartsDue`, `tuning.steering.goalTurn`), Finish keeps a share for each part (`tuning.finish.goalParts`), and both back off a part the player keeps skipping. A card that answers the goal is never held back as a staple (`answersGoal`). `tests/goalStartToEnd.test.ts` covers the whole path on sample cards.
-- Themes that are on sit under Looking For (solid, ✓); ideas you could add sit under Add More (+). A theme is never in both.
+- A goal that's only idea chips (`goalIsChips`) lights those chips in place, with no Looking For and no extra chips for what an idea brings along (Reanimator still looks for graveyard cards) (Matt 2027-01-01). Anything more: themes that are on sit under Looking For (solid, ✓), ideas you could add under Add More (+), and a theme is never in both.
 
 ## Reliability (2026-12-14)
 - Errors: `src/engine/errorLog.ts` sends crashes, uncaught errors, hung loads (`stuck`) and failed card sources to Supabase `public.app_errors` (insert-only). Matt reads `insights.errors`, `insights.errors_daily`, `insights.errors_recent`. Same privacy rule as feedback: app details only.

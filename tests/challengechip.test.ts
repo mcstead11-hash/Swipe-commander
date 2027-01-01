@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { challengeChip, chipInGoal, toggleGoalChip } from '../src/engine/goal';
+import { challengeChip, chipInGoal, goalIsChips, toggleGoalChip } from '../src/engine/goal';
 import { tuning } from '../src/config/tuning';
 
 describe('challenge theme chip', () => {
@@ -38,6 +38,20 @@ describe('tapping goal chips', () => {
     expect(toggleGoalChip('lifegain and drain', 'Lifegain & Drain')).toBe('');
     expect(toggleGoalChip('Tokens, tokens', 'Tokens')).toBe('');
     expect(toggleGoalChip('', 'Voltron')).toBe('Voltron');
+  });
+});
+
+describe('a goal that is only ideas', () => {
+  const chips = tuning.goal.chips;
+  it('needs no Looking For', () => {
+    for (const g of ['Reanimator', 'reanimator', 'Tokens, Lifegain and drain', 'Build around Landfall', ...chips]) expect(goalIsChips(g, chips), g).toBe(true);
+  });
+  it('does once it says anything else', () => {
+    for (const g of ['', 'Reanimator with big demons', 'Tokens, a little burn', 'no tokens']) expect(goalIsChips(g, chips), g).toBe(false);
+  });
+  it('still looks for what the idea brings along', async () => {
+    const { goalFeatures } = await import('../src/engine/goal');
+    expect(goalFeatures('Reanimator').length).toBeGreaterThan(1);
   });
 });
 
