@@ -3,6 +3,7 @@
 //
 //   BASE_URL=https://getswipeforge.com/ node tools/smoke/cut.cjs           finds an oversized public deck to cut
 //   The deck comes from Archidekt; the Moxfield link and the pasted list use that same deck.
+//   DECK=25821919                  one Archidekt deck by number instead of a search
 //   MOCK=/path/to/mock.cjs         fake card sites: text only (offline check of the script itself)
 //   SHOTS=dir                      where screenshots go (default smoke-shots)
 const { chromium, devices } = require('playwright');
@@ -26,7 +27,7 @@ const viaProxy = (url) => json(PROXY + encodeURIComponent(url));
 const find = {
   async archidekt() {
     for (let page = 1; page <= 12; page++) {
-      const res = await viaProxy(`https://archidekt.com/api/decks/v3/?deckFormat=3&orderBy=-updatedAt&page=${page}`);
+      const res = process.env.DECK ? { results: [{ id: process.env.DECK }] } : await viaProxy(`https://archidekt.com/api/decks/v3/?deckFormat=3&orderBy=-updatedAt&page=${page}`);
       for (const d of res.results || []) {
         if (d.size !== undefined && (d.size < LOW || d.size > HIGH + 40)) continue;
         const deck = await viaProxy(`https://archidekt.com/api/decks/${d.id}/`).catch(() => undefined);
@@ -121,11 +122,13 @@ async function walk(browser, from, deck) {
     for (let left = over; left > 0; left--) {
       await until(`${left} to cut`, async () => new RegExp(`\\b${left} to cut\\b`).test(await body()) && await cut.isEnabled().catch(() => false), 15_000);
       await page.waitForTimeout(700);
-      whys.push((await page.locator('.cut-why').innerText().catch(() => '')).trim());
+      const why = (await page.locator('.cut-why').innerText().catch(() => '')).trim();
+      const name = await page.locator('.cut-view img[alt]').last().getAttribute('alt').catch(() => '');
+      whys.push(why && `${name}: ${why}`);
       if (left === Math.ceil(over / 2)) await shot('3-halfway');
       await cut.click();
     }
-    console.log('    why: ' + whys.join(' / '));
+    console.log('    why: ' + whys.join('\n         '));
     if (whys.some((w) => !w)) throw new Error(`${from}: a card came up with no reason under it`);
     const sheet = page.locator('.reveal');
     await until('the finished deck', async () => sheet.isVisible(), 15_000);

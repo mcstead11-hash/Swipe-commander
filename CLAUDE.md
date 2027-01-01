@@ -123,6 +123,7 @@
 
 ## Bring a deck, cut it to 100 (2027-01-01)
 - This is the launch post's one moment, so keep it short: an import over 100 goes straight to Cut (`create` in Setup.tsx makes it a build deck), shows how many to go, and at 100 the reveal puts Export first. Never a question in between. `tools/smoke/cut.cjs` walks it on the live site after every deploy; change those buttons and update the script in the same PR.
+- An imported list has only its top 2-3 themes on, so a theme 5+ of its spells share counts as a side theme (`sideThemes` in `cut.ts`), never "off theme".
 - Export opens the site the deck came from unless Profile says otherwise (`siteFor`).
 
 ## Refine (2026-12-31)

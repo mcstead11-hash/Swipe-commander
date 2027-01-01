@@ -31,6 +31,20 @@ describe('Cut mode', () => {
     expect(order).toEqual(['Plain Bear', 'Starred One']);
   });
 
+  it('never calls a theme the deck runs plenty of off theme', () => {
+    const landfall = (i: number) => card('Side Landfall ' + i, { typeLine: 'Creature — Beast', mv: 3, oracle: 'Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature.', keywords: ['Landfall'] });
+    const run = (n: number) => {
+      const names = Array.from({ length: n }, (_, i) => 'Side Landfall ' + i);
+      seedCards([card('Side Cmdr', { identity: ['G'] }), ...names.map((_, i) => landfall(i))]);
+      const d = deck({ commanders: ['Side Cmdr'], cards: names.map((x) => main(x)), vision: { picks: [], features: ['otag:lifegain'] } });
+      return cutOrder(d, deckStats(d), baseline, new Map());
+    };
+    expect(run(3).every((p) => /not one of your main themes/.test(p.why))).toBe(true);
+    const many = run(6);
+    expect(many.some((p) => /not one of|Off your themes/.test(p.why))).toBe(false);
+    expect(many[0].grades!.fit).toBeGreaterThanOrEqual(5);
+  });
+
   it('offers basics first when the deck has extra lands, and lands last when it does not', () => {
     const forests = (n: number) => main('Forest', n);
     seedCards([card('Land Cmdr', { identity: ['G'] }), card('Forest', { typeLine: 'Basic Land — Forest', isLand: true, mv: 0 }), card('Some Spell', { mv: 3 })]);

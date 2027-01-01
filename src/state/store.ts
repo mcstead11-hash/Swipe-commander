@@ -21,7 +21,7 @@ import type { Candidate, Narrow, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
 import { comboPieces } from '../engine/combos';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
-import { featuresOf, otagsOf, rolesOf , quickRoles } from '../engine/roles';
+import { featuresOf, otagsOf, quickRoles, rolesOf } from '../engine/roles';
 import { excluded, learn } from '../engine/score';
 import { deckStats } from '../engine/stats';
 import { hasType } from '../engine/analytics';
