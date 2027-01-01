@@ -312,7 +312,9 @@ function useFeedInner(filter: FeedFilter) {
     };
     const q = feedQueue(pin.current, { key, histLen: deck.history.length, valid, pick, fresh: upToDate, buffer: Math.min(2, Math.max(1, tuning.feed.buffer)), saved: deck.pinned?.[feedKey], acted: actedOn(deck) });
     const scored = (n: string): Scored | undefined => {
-      const s = byName.get(n) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
+      const r = byName.get(n);
+      // Cards from far down the ranking were scored without their "why" text (tuning.feed.reasonsTop).
+      const s = (r?.reasons.length ? r : undefined) ?? (cached(n) ? scoreCard(cached(n)!, pool.get(n), ctxM) : undefined);
       return s && fromList?.cards.includes(n) ? { ...s, reasons: [`On your list: ${fromList.name}`, ...s.reasons] } : s;
     };
     const current = q.current ? scored(q.current) : undefined;

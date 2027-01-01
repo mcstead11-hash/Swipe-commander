@@ -1,4 +1,4 @@
-const m = {
+const p = {
   /* ---------- Scoring weights ----------
    * A card's score = sum(signal * weight). Signals are roughly 0..1
    * (synergy can be -1..1). Source signals are named "<source>.<signal>".
@@ -1314,6 +1314,18 @@ const m = {
     minFit: 7.5
     // what counts as a strong theme card (grades out of 10)
   },
+  // Signature cards: what this commander's decks play far more than other decks do, whether or not the text says the goal's
+  // words (Matt 2027-01-01, engine/signature.ts). By synergy and Quality, never by play rate.
+  signature: {
+    everyBySpice: { 1: 4, 2: 5, 3: 6, 4: 10, 5: 0 },
+    // one feed card in this many, and that share of Finish's spells (0 = none)
+    minSynergy: 0.15,
+    // EDHREC synergy from here up
+    minQuality: 5,
+    // and a decent card
+    drawFrom: 5
+    // the feed draws among this many of the best, so decks for one commander don't all open alike
+  },
   finishOffer: {
     on: !0,
     max: 3,
@@ -2601,9 +2613,9 @@ const m = {
     // taps on Profile's version line to turn admin tools on or off
   }
 };
-let Tt = 0;
-const Ea = (e) => new Promise((t) => setTimeout(t, e));
-async function _t(e, t, n = m.network.timeoutMs) {
+let _t = 0;
+const Ra = (e) => new Promise((t) => setTimeout(t, e));
+async function Bt(e, t, n = p.network.timeoutMs) {
   if (typeof AbortController > "u" || !(n > 0)) return fetch(e, t);
   const a = new AbortController(), r = setTimeout(() => a.abort(), n), o = t == null ? void 0 : t.signal;
   o && (o.aborted ? a.abort() : o.addEventListener("abort", () => a.abort(), { once: !0 }));
@@ -2613,71 +2625,71 @@ async function _t(e, t, n = m.network.timeoutMs) {
     clearTimeout(r);
   }
 }
-const Ne = { now: [], fg: [], bg: [] };
-let sa = 0, ia;
-function Ra() {
+const Ve = { now: [], fg: [], bg: [] };
+let ia = 0, la;
+function $a() {
   for (; ; ) {
-    if (sa >= Math.max(1, m.network.scryfallConcurrency)) return;
-    const e = Ne.now.length ? Ne.now : Ne.fg.length ? Ne.fg : Ne.bg, t = e[0];
+    if (ia >= Math.max(1, p.network.scryfallConcurrency)) return;
+    const e = Ve.now.length ? Ve.now : Ve.fg.length ? Ve.fg : Ve.bg, t = e[0];
     if (!t) return;
-    const n = La(t.url);
+    const n = Ta(t.url);
     if (n > 0) {
-      ia || (ia = setTimeout(() => {
-        ia = void 0, Ra();
+      la || (la = setTimeout(() => {
+        la = void 0, $a();
       }, n));
       return;
     }
-    e.shift(), Ys(t.url), sa++, t.run().finally(() => {
-      sa--, Ra();
+    e.shift(), Ks(t.url), ia++, t.run().finally(() => {
+      ia--, $a();
     });
   }
 }
-const zc = /\/cards\/(search|collection|named|random)\b/, pn = { limited: -1 / 0, other: -1 / 0 };
-let $a = 0;
-const Vs = (e) => zc.test(e) ? "limited" : "other";
-function La(e) {
-  const t = m.network, n = Vs(e), a = n === "limited" ? t.scryfallLimitedGapMs : t.scryfallDelayMs;
-  return Math.max(pn[n] + a, pn.limited + t.scryfallDelayMs, pn.other + t.scryfallDelayMs, $a) - Date.now();
+const Yc = /\/cards\/(search|collection|named|random)\b/, pn = { limited: -1 / 0, other: -1 / 0 };
+let La = 0;
+const Hs = (e) => Yc.test(e) ? "limited" : "other";
+function Ta(e) {
+  const t = p.network, n = Hs(e), a = n === "limited" ? t.scryfallLimitedGapMs : t.scryfallDelayMs;
+  return Math.max(pn[n] + a, pn.limited + t.scryfallDelayMs, pn.other + t.scryfallDelayMs, La) - Date.now();
 }
-const Ys = (e) => {
-  pn[Vs(e)] = Date.now();
+const Ks = (e) => {
+  pn[Hs(e)] = Date.now();
 };
-async function Gc(e) {
-  for (let t = La(e); t > 0; t = La(e)) await Ea(t);
-  Ys(e);
+async function Hc(e) {
+  for (let t = Ta(e); t > 0; t = Ta(e)) await Ra(t);
+  Ks(e);
 }
-function Hs(e, t, n = {}) {
-  const a = m.network;
+function Qs(e, t, n = {}) {
+  const a = p.network;
   return new Promise((r, o) => {
     const s = async () => {
       let i, l;
       for (let u = 0; u <= a.retries; u++)
         try {
-          if (u > 0 && await Gc(e), i = await _t(e, { ...t, headers: { Accept: "application/json", ...(t == null ? void 0 : t.headers) || {} } }), l = void 0, i.status !== 429 && i.status < 500) break;
+          if (u > 0 && await Hc(e), i = await Bt(e, { ...t, headers: { Accept: "application/json", ...(t == null ? void 0 : t.headers) || {} } }), l = void 0, i.status !== 429 && i.status < 500) break;
           const f = Number(i.headers.get("Retry-After")), d = f > 0 ? Math.min(f * 1e3, a.retryAfterCapMs) : a.retryBaseMs * 2 ** u;
-          i.status === 429 && ($a = Math.max($a, Date.now() + d)), await Ea(d);
+          i.status === 429 && (La = Math.max(La, Date.now() + d)), await Ra(d);
         } catch (f) {
           if (l = f, typeof navigator < "u" && navigator.onLine === !1) break;
-          await Ea(a.retryBaseMs * 2 ** u);
+          await Ra(a.retryBaseMs * 2 ** u);
         }
-      (l || !i || i.status === 429 || i.status >= 500) && Tt++, l ? o(l) : r(i);
+      (l || !i || i.status === 429 || i.status >= 500) && _t++, l ? o(l) : r(i);
     };
-    (n.urgent ? Ne.now : n.background ? Ne.bg : Ne.fg).push({ url: e, run: s }), Ra();
+    (n.urgent ? Ve.now : n.background ? Ve.bg : Ve.fg).push({ url: e, run: s }), $a();
   });
 }
-async function ro(e, t) {
+async function so(e, t) {
   try {
-    const n = await _t(e, t);
+    const n = await Bt(e, t);
     return n.ok ? await n.json() : null;
   } catch {
     return null;
   }
 }
-function Ks(e, t = m.network.corsProxy) {
+function Xs(e, t = p.network.corsProxy) {
   const n = t.trim();
   return n ? n.includes("{url}") ? n.replace("{url}", encodeURIComponent(e)) : n + encodeURIComponent(e) : e;
 }
-function mt(e) {
+function kt(e) {
   return new Promise((t, n) => {
     e.oncomplete = e.onsuccess = () => t(e.result), e.onabort = e.onerror = () => n(e.error);
   });
@@ -2685,117 +2697,117 @@ function mt(e) {
 function mn(e, t) {
   const n = indexedDB.open(e);
   n.onupgradeneeded = () => n.result.createObjectStore(t);
-  const a = mt(n);
+  const a = kt(n);
   return (r, o) => a.then((s) => o(s.transaction(t, r).objectStore(t)));
 }
-let la;
-function qt() {
-  return la || (la = mn("keyval-store", "keyval")), la;
+let ca;
+function jt() {
+  return ca || (ca = mn("keyval-store", "keyval")), ca;
 }
-function Uc(e, t = qt()) {
-  return t("readonly", (n) => mt(n.get(e)));
+function Kc(e, t = jt()) {
+  return t("readonly", (n) => kt(n.get(e)));
 }
-function Vc(e, t, n = qt()) {
-  return n("readwrite", (a) => (a.put(t, e), mt(a.transaction)));
+function Qc(e, t, n = jt()) {
+  return n("readwrite", (a) => (a.put(t, e), kt(a.transaction)));
 }
-function Yc(e, t = qt()) {
-  return t("readwrite", (n) => (e.forEach((a) => n.put(a[1], a[0])), mt(n.transaction)));
+function Xc(e, t = jt()) {
+  return t("readwrite", (n) => (e.forEach((a) => n.put(a[1], a[0])), kt(n.transaction)));
 }
-function Hc(e, t = qt()) {
-  return t("readonly", (n) => Promise.all(e.map((a) => mt(n.get(a)))));
+function Jc(e, t = jt()) {
+  return t("readonly", (n) => Promise.all(e.map((a) => kt(n.get(a)))));
 }
-function Kc(e = qt()) {
-  return e("readwrite", (t) => (t.clear(), mt(t.transaction)));
+function Zc(e = jt()) {
+  return e("readwrite", (t) => (t.clear(), kt(t.transaction)));
 }
-const Fn = /* @__PURE__ */ new Map(), gn = typeof indexedDB < "u", St = gn ? { cards: mn("sc-cards", "kv"), meta: mn("sc-meta", "kv"), app: mn("sc-app", "kv") } : null, oo = { cards: gn, meta: gn, app: gn }, Qc = /* @__PURE__ */ new Set(), ca = (e, t) => {
-  e === "app" && Qc.forEach((n) => n(t));
-}, Qs = Symbol("timeout");
-function Xc(e, t) {
-  const n = m.network.cacheTimeoutMs;
+const On = /* @__PURE__ */ new Map(), gn = typeof indexedDB < "u", $t = gn ? { cards: mn("sc-cards", "kv"), meta: mn("sc-meta", "kv"), app: mn("sc-app", "kv") } : null, io = { cards: gn, meta: gn, app: gn }, eu = /* @__PURE__ */ new Set(), ua = (e, t) => {
+  e === "app" && eu.forEach((n) => n(t));
+}, Js = Symbol("timeout");
+function tu(e, t) {
+  const n = p.network.cacheTimeoutMs;
   if (e === "app" || !(n > 0)) return t;
   let a;
   return Promise.race([t, new Promise((r) => {
-    a = setTimeout(() => r(Qs), n);
+    a = setTimeout(() => r(Js), n);
   })]).finally(() => clearTimeout(a));
 }
-async function On(e, t, n, a = !1) {
-  if (St && oo[e])
+async function An(e, t, n, a = !1) {
+  if ($t && io[e])
     try {
-      const r = await Xc(e, t(St[e]));
-      return r === Qs ? n() : (a && ca(e, !0), r);
+      const r = await tu(e, t($t[e]));
+      return r === Js ? n() : (a && ua(e, !0), r);
     } catch (r) {
       if (e !== "app" && (r == null ? void 0 : r.name) === "QuotaExceededError")
         try {
-          return await Kc(St[e]), await t(St[e]);
+          return await Zc($t[e]), await t($t[e]);
         } catch {
         }
       if (e === "app")
-        return a && ca(e, !1), n();
-      oo[e] = !1;
+        return a && ua(e, !1), n();
+      io[e] = !1;
     }
-  return a && St && ca(e, !1), n();
+  return a && $t && ua(e, !1), n();
 }
-function An(e, t) {
-  return On(e, (n) => Uc(t, n), () => Fn.get(e + ":" + t));
+function _n(e, t) {
+  return An(e, (n) => Kc(t, n), () => On.get(e + ":" + t));
 }
-function _n(e, t, n) {
-  return On(e, (a) => Vc(t, n, a), () => {
-    Fn.set(e + ":" + t, n);
+function qn(e, t, n) {
+  return An(e, (a) => Qc(t, n, a), () => {
+    On.set(e + ":" + t, n);
   }, !0);
 }
-function Jc(e, t) {
-  return On(e, (n) => Hc(t, n), () => t.map((n) => Fn.get(e + ":" + n)));
+function nu(e, t) {
+  return An(e, (n) => Jc(t, n), () => t.map((n) => On.get(e + ":" + n)));
 }
-function Ya(e, t) {
-  return On(e, (n) => Yc(t, n), () => {
-    for (const [n, a] of t) Fn.set(e + ":" + n, a);
+function Ka(e, t) {
+  return An(e, (n) => Xc(t, n), () => {
+    for (const [n, a] of t) On.set(e + ":" + n, a);
   }, !0);
 }
-async function Xs(e) {
-  const t = m.network.serverCache;
+async function Zs(e) {
+  const t = p.network.serverCache;
   if (!t || typeof navigator < "u" && navigator.onLine === !1) return null;
   try {
-    const n = await _t(`${t}?url=${encodeURIComponent(e)}`, void 0, m.network.serverCacheTimeoutMs);
+    const n = await Bt(`${t}?url=${encodeURIComponent(e)}`, void 0, p.network.serverCacheTimeoutMs);
     return n.ok ? await n.json() : null;
   } catch {
     return null;
   }
 }
-let Zc;
-const so = (e) => e.split(" // ")[0], yn = (e, t) => e === t || !!e && so(e) === so(t), eu = (e, t) => e.commanders.some((n) => yn(n, t)) || yn(e.companion, t) || e.cards.some((n) => yn(n.name, t));
-function Js(e, t) {
+let au;
+const lo = (e) => e.split(" // ")[0], yn = (e, t) => e === t || !!e && lo(e) === lo(t), ru = (e, t) => e.commanders.some((n) => yn(n, t)) || yn(e.companion, t) || e.cards.some((n) => yn(n.name, t));
+function ei(e, t) {
   var a;
   if (!(e != null && e.printings)) return null;
   const n = e.printings[t] ?? ((a = Object.entries(e.printings).find(([r]) => yn(r, t))) == null ? void 0 : a[1]);
-  return n && eu(e, t) ? n : null;
+  return n && ru(e, t) ? n : null;
 }
-const tu = (e) => Js(Zc, e);
-let Dt = "usd";
-const nu = () => Dt, au = (e = Dt) => e === "eur" ? "€" : "$", Zs = /* @__PURE__ */ new Map();
-function ru(e) {
-  Zs.set(e.name, { usd: e.priceUsd ?? null, eur: e.priceEur ?? null });
+const ou = (e) => ei(au, e);
+let It = "usd";
+const su = () => It, iu = (e = It) => e === "eur" ? "€" : "$", ti = /* @__PURE__ */ new Map();
+function lu(e) {
+  ti.set(e.name, { usd: e.priceUsd ?? null, eur: e.priceEur ?? null });
 }
-function ou(e, t = Dt, n = tu(e.name)) {
-  const a = n ?? (gu() ? yu(B(e.name) || e) : null), r = a ? { usd: a.priceUsd, eur: a.priceEur ?? null } : Zs.get(e.name), o = r ? r.usd : e.priceUsd ?? null, s = r ? r.eur : e.priceEur ?? null, i = m.budget.eurPerUsd;
-  return t === "eur" ? s != null ? { value: s, approx: !1 } : o != null ? { value: io(o * i), approx: !0 } : { value: null, approx: !1 } : o != null ? { value: o, approx: !1 } : s != null ? { value: io(s / i), approx: !0 } : { value: null, approx: !1 };
+function cu(e, t = It, n = ou(e.name)) {
+  const a = n ?? (vu() ? ku(B(e.name) || e) : null), r = a ? { usd: a.priceUsd, eur: a.priceEur ?? null } : ti.get(e.name), o = r ? r.usd : e.priceUsd ?? null, s = r ? r.eur : e.priceEur ?? null, i = p.budget.eurPerUsd;
+  return t === "eur" ? s != null ? { value: s, approx: !1 } : o != null ? { value: co(o * i), approx: !0 } : { value: null, approx: !1 } : o != null ? { value: o, approx: !1 } : s != null ? { value: co(s / i), approx: !0 } : { value: null, approx: !1 };
 }
-const gt = (e, t = Dt, n) => ou(e, t, n).value, su = (e, t, n = Dt) => gt(t, n, Js(e, t.name)), io = (e) => Math.round(e * 100) / 100, ei = (e) => Math.max(0, 100 - e.size - Math.max(0, (e.pickedLands ?? m.lands.target) - e.lands)), iu = (e) => Math.round(Math.max(0, (e.pickedLands ?? m.lands.target) - e.lands) * m.budget.landBuyShare), ti = (e, t, n) => e.budgetDeck ? Math.max(0, e.budgetDeck - t.price) / Math.max(1, ei(t) + (n != null && n.isLand || n != null && n.isMdfcLand ? iu(t) : 0)) : 1 / 0;
-function lu(e, t, n = {}) {
+const xt = (e, t = It, n) => cu(e, t, n).value, uu = (e, t, n = It) => xt(t, n, ei(e, t.name)), co = (e) => Math.round(e * 100) / 100, ni = (e) => Math.max(0, 100 - e.size - Math.max(0, (e.pickedLands ?? p.lands.target) - e.lands)), fu = (e) => Math.round(Math.max(0, (e.pickedLands ?? p.lands.target) - e.lands) * p.budget.landBuyShare), ai = (e, t, n) => e.budgetDeck ? Math.max(0, e.budgetDeck - t.price) / Math.max(1, ni(t) + (n != null && n.isLand || n != null && n.isMdfcLand ? fu(t) : 0)) : 1 / 0;
+function du(e, t, n = {}) {
   if (!e.budgetDeck) return 1 / 0;
-  const a = m.budget, r = e.budgetDeck - t.price + (n.credit ?? 0), o = Math.max(0, ei(t) - (n.swap || n.isLand ? 0 : 1)), s = Math.max(0, r / (o + 1)), i = Math.min(s, a.reservePerSlot, Math.max(a.reserveFloor, s * a.reserveTightShare)), l = r - o * i;
+  const a = p.budget, r = e.budgetDeck - t.price + (n.credit ?? 0), o = Math.max(0, ni(t) - (n.swap || n.isLand ? 0 : 1)), s = Math.max(0, r / (o + 1)), i = Math.min(s, a.reservePerSlot, Math.max(a.reserveFloor, s * a.reserveTightShare)), l = r - o * i;
   return e.budgetCard ? l : Math.min(l, a.ceilingShare * e.budgetDeck);
 }
-function ni(e, t, n, a = 0, r = !1) {
-  const o = gt(e);
-  return o == null || ai(e) ? null : t.budgetCard && o > t.budgetCard + 1e-9 ? "over card budget" : t.budgetDeck && o > a && o > lu(t, n, { credit: a, swap: r, isLand: e.isLand }) + 1e-9 ? "over deck budget" : null;
+function ri(e, t, n, a = 0, r = !1) {
+  const o = xt(e);
+  return o == null || oi(e) ? null : t.budgetCard && o > t.budgetCard + 1e-9 ? "over card budget" : t.budgetDeck && o > a && o > du(t, n, { credit: a, swap: r, isLand: e.isLand }) + 1e-9 ? "over deck budget" : null;
 }
-function cu(e, t, n) {
-  const a = gt(e);
+function hu(e, t, n) {
+  const a = xt(e);
   if (!t.budgetDeck || !a) return 0;
-  const r = m.budget, o = n.price / t.budgetDeck - n.size / 100, s = ti(t, n, e);
+  const r = p.budget, o = n.price / t.budgetDeck - n.size / 100, s = ai(t, n, e);
   return o <= 0 || a <= s * r.paceFreeShares ? 0 : Math.min(1, o / r.paceFullAhead) * Math.min(1, a / (s * r.paceFullShares));
 }
-const ai = (e) => /^Basic\b/.test(e.typeLine) || /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(e.name), ri = {
+const oi = (e) => /^Basic\b/.test(e.typeLine) || /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(e.name), si = {
   disruption: [
     "Aura Shards",
     "Braids, Cabal Minion",
@@ -2861,24 +2873,24 @@ const ai = (e) => /^Basic\b/.test(e.typeLine) || /^(Snow-Covered )?(Plains|Islan
     "Serra's Sanctum"
   ],
   comboPieces: ["Ad Nauseam", "Displacer Kitten", "Thassa's Oracle", "Underworld Breach"]
-}, uu = ["Biorhythm", "Coalition Victory", "Consecrated Sphinx", "Panoptic Mirror"], lt = (e) => e.split(" // ")[0].trim().toLowerCase(), fu = new Set(Object.values(ri).flat().map(lt)), du = new Set(uu.map(lt)), hu = new Set(ri.fastMana.map(lt)), oi = (e, t) => fu.has(lt(e)) ? !0 : du.has(lt(e)) ? !1 : t, qn = (e) => hu.has(lt(e)), Ha = "https://api.scryfall.com", Je = /* @__PURE__ */ new Map(), ae = (e) => e.trim().toLowerCase().replace(/\s+/g, " "), Te = (e) => e.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), Ta = (e) => e.split(" // ")[0], it = (e) => {
+}, pu = ["Biorhythm", "Coalition Victory", "Consecrated Sphinx", "Panoptic Mirror"], ht = (e) => e.split(" // ")[0].trim().toLowerCase(), mu = new Set(Object.values(si).flat().map(ht)), gu = new Set(pu.map(ht)), yu = new Set(si.fastMana.map(ht)), ii = (e, t) => mu.has(ht(e)) ? !0 : gu.has(ht(e)) ? !1 : t, Dn = (e) => yu.has(ht(e)), Qa = "https://api.scryfall.com", tt = /* @__PURE__ */ new Map(), te = (e) => e.trim().toLowerCase().replace(/\s+/g, " "), qe = (e) => e.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), Pa = (e) => e.split(" // ")[0], dt = (e) => {
   if (e == null || e === "") return null;
   const t = Number(e);
   return Number.isFinite(t) && t >= 0 ? t : null;
-}, pu = (e, t = Date.now()) => !e.rarity || !e.fetchedAt || t - e.fetchedAt > m.budget.priceMaxAgeDays * 864e5;
-let si = !1, mu = /* @__PURE__ */ new Set();
-const gu = () => si;
-function yu(e, t = mu.has(ae(e.name))) {
+}, bu = (e, t = Date.now()) => !e.rarity || !e.fetchedAt || t - e.fetchedAt > p.budget.priceMaxAgeDays * 864e5;
+let li = !1, wu = /* @__PURE__ */ new Set();
+const vu = () => li;
+function ku(e, t = wu.has(te(e.name))) {
   return t ? e.pdhCmdrPrint : e.pdhPrint;
 }
-function bu(e) {
-  var d, p, h, y, w, x, b, C;
+function xu(e) {
+  var d, m, h, y, w, x, b, C;
   const t = e.card_faces || [], n = t[0] || e, a = e.type_line || t.map(($) => $.type_line).join(" // "), r = n.type_line || a, o = ((d = t[1]) == null ? void 0 : d.type_line) || "", s = e.image_uris ? [e.image_uris.normal] : t.map(($) => {
     var S;
     return (S = $.image_uris) == null ? void 0 : S.normal;
   }).filter(Boolean), i = e.oracle_text ?? t.map(($) => $.oracle_text || "").join(`
 //
-`), l = /\bLand\b/.test(r), u = it((p = e.prices) == null ? void 0 : p.usd) ?? it((h = e.prices) == null ? void 0 : h.usd_foil) ?? it((y = e.prices) == null ? void 0 : y.usd_etched), f = it((w = e.prices) == null ? void 0 : w.eur) ?? it((x = e.prices) == null ? void 0 : x.eur_foil) ?? it((b = e.prices) == null ? void 0 : b.eur_etched);
+`), l = /\bLand\b/.test(r), u = dt((m = e.prices) == null ? void 0 : m.usd) ?? dt((h = e.prices) == null ? void 0 : h.usd_foil) ?? dt((y = e.prices) == null ? void 0 : y.usd_etched), f = dt((w = e.prices) == null ? void 0 : w.eur) ?? dt((x = e.prices) == null ? void 0 : x.eur_foil) ?? dt((b = e.prices) == null ? void 0 : b.eur_etched);
   return {
     name: e.name,
     id: e.id,
@@ -2894,7 +2906,7 @@ function bu(e) {
     priceEur: f,
     fetchedAt: Date.now(),
     edhrecRank: e.edhrec_rank ?? null,
-    gameChanger: oi(e.name, !!e.game_changer),
+    gameChanger: ii(e.name, !!e.game_changer),
     keywords: e.keywords || [],
     isLand: l,
     isMdfcLand: e.layout === "modal_dfc" && !l && /\bLand\b/.test(o),
@@ -2913,161 +2925,161 @@ function bu(e) {
     released: e.reprint === !1 && e.released_at || void 0
   };
 }
-const wu = /* @__PURE__ */ new Set(["token", "double_faced_token", "emblem", "art_series", "vanguard", "planar", "scheme", "augment", "host"]), vu = /\b(Stickers?|Attraction|Contraption|Token|Emblem|Dungeon|Plane|Phenomenon|Scheme|Vanguard|Conspiracy)\b|^Card\b/;
-function ku(e) {
+const Su = /* @__PURE__ */ new Set(["token", "double_faced_token", "emblem", "art_series", "vanguard", "planar", "scheme", "augment", "host"]), Mu = /\b(Stickers?|Attraction|Contraption|Token|Emblem|Dungeon|Plane|Phenomenon|Scheme|Vanguard|Conspiracy)\b|^Card\b/;
+function Cu(e) {
   return (e.manaCost ?? e.mana_cost) || /\bLand\b/.test(e.typeLine ?? e.type_line ?? "") ? !1 : e.layout ? e.layout === "meld" : e.manaCost === "" && (e.mv ?? 0) > 0;
 }
-function Dn(e) {
-  return !!(ku(e) || e.layout && wu.has(e.layout) || vu.test(e.typeLine ?? e.type_line ?? "") || e.set_type === "token" || e.set_type === "minigame" || e.security_stamp === "acorn" || e.oversized || e.border_color === "silver");
+function Wn(e) {
+  return !!(Cu(e) || e.layout && Su.has(e.layout) || Mu.test(e.typeLine ?? e.type_line ?? "") || e.set_type === "token" || e.set_type === "minigame" || e.security_stamp === "acorn" || e.oversized || e.border_color === "silver");
 }
-function xu(e) {
-  return !Dn(e) && e.legalCommander;
+function Eu(e) {
+  return !Wn(e) && e.legalCommander;
 }
-const Ka = /* @__PURE__ */ new Set();
-function Qa(e) {
+const Xa = /* @__PURE__ */ new Set();
+function Ja(e) {
   const t = [];
   for (const n of e) {
-    if (Dn(n)) {
-      Ka.add(ae(n.name || ""));
+    if (Wn(n)) {
+      Xa.add(te(n.name || ""));
       continue;
     }
-    t.push(bu(n));
+    t.push(xu(n));
   }
   return t;
 }
-function Wn(e) {
+function Bn(e) {
   for (const t of e) {
-    if (Dn(t)) {
-      Ka.add(ae(t.name));
+    if (Wn(t)) {
+      Xa.add(te(t.name));
       continue;
     }
-    const n = Je.get(ae(t.name));
+    const n = tt.get(te(t.name));
     if (n && t.pdhPrintAt === void 0 && n.pdhPrintAt !== void 0 && (t.pdhPrint = n.pdhPrint, t.pdhPrintAt = n.pdhPrintAt), n && t.pdhCmdrPrintAt === void 0 && n.pdhCmdrPrintAt !== void 0 && (t.pdhCmdrPrint = n.pdhCmdrPrint, t.pdhCmdrPrintAt = n.pdhCmdrPrintAt), n != null && n.lowPriceAt && t.lowPriceAt === void 0) {
       const a = n.lowPriceCur === "eur" ? "priceEur" : "priceUsd", r = n[a];
       r != null && (t[a] == null || r < t[a]) && (t[a] = r), t.lowPriceAt = n.lowPriceAt, t.lowPriceCur = n.lowPriceCur;
     }
-    t.gameChanger = oi(t.name, !!t.gameChanger), Je.set(ae(t.name), t), Je.set(ae(Ta(t.name)), t), t.lowPriceAt && ru(t);
+    t.gameChanger = ii(t.name, !!t.gameChanger), tt.set(te(t.name), t), tt.set(te(Pa(t.name)), t), t.lowPriceAt && lu(t);
   }
 }
 function B(e) {
-  return Je.get(ae(e));
+  return tt.get(te(e));
 }
 async function Sn(e, t = {}) {
-  const n = /* @__PURE__ */ new Map(), a = [...new Set(e.map(ae))];
-  let r = a.filter((o) => !Je.has(o));
+  const n = /* @__PURE__ */ new Map(), a = [...new Set(e.map(te))];
+  let r = a.filter((o) => !tt.has(o));
   if (r.length) {
-    const o = (await Jc("cards", r)).filter(Boolean);
-    Wn(o);
-    const s = new Set(o.filter((l) => !l.rarity || si).map((l) => ae(l.name))), i = o.filter((l) => !s.has(ae(l.name)) && pu(l)).map((l) => ae(l.name));
-    i.length && Su(i), r = r.filter((l) => !Je.has(l) && !Ka.has(l) || s.has(l));
+    const o = (await nu("cards", r)).filter(Boolean);
+    Bn(o);
+    const s = new Set(o.filter((l) => !l.rarity || li).map((l) => te(l.name))), i = o.filter((l) => !s.has(te(l.name)) && bu(l)).map((l) => te(l.name));
+    i.length && Ru(i), r = r.filter((l) => !tt.has(l) && !Xa.has(l) || s.has(l));
   }
-  await ii(r, t);
+  await ci(r, t);
   for (const o of a) {
-    const s = Je.get(o);
+    const s = tt.get(o);
     s && n.set(o, s);
   }
   return n;
 }
-const an = /* @__PURE__ */ new Set(), lo = /* @__PURE__ */ new Set();
-let ua;
-function Su(e) {
-  for (const t of e) lo.has(t) || (lo.add(t), an.add(t));
-  !an.size || ua || (ua = setTimeout(() => {
-    ua = void 0;
+const an = /* @__PURE__ */ new Set(), uo = /* @__PURE__ */ new Set();
+let fa;
+function Ru(e) {
+  for (const t of e) uo.has(t) || (uo.add(t), an.add(t));
+  !an.size || fa || (fa = setTimeout(() => {
+    fa = void 0;
     const t = [...an];
-    an.clear(), ii(t, { background: !0 }).catch(() => {
+    an.clear(), ci(t, { background: !0 }).catch(() => {
     });
   }, 50));
 }
-async function ii(e, t) {
-  const n = [...new Set(e.map(Ta))], a = [];
+async function ci(e, t) {
+  const n = [...new Set(e.map(Pa))], a = [];
   for (let r = 0; r < n.length; r += 75) a.push(n.slice(r, r + 75));
   await Promise.all(a.map(async (r) => {
     try {
-      const o = await Hs(Ha + "/cards/collection", {
+      const o = await Qs(Qa + "/cards/collection", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifiers: r.map((l) => ({ name: l })) })
       }, t);
       if (!o.ok) return;
-      const s = await o.json(), i = Qa(s.data || []);
-      Wn(i), await Ya("cards", i.flatMap((l) => [[ae(l.name), l], [ae(Ta(l.name)), l]]));
+      const s = await o.json(), i = Ja(s.data || []);
+      Bn(i), await Ka("cards", i.flatMap((l) => [[te(l.name), l], [te(Pa(l.name)), l]]));
     } catch {
     }
   }));
 }
-async function xe(e, t = 1, n = "edhrec", a = {}) {
-  return (await Mu(e, t, n, a)).cards;
+async function Se(e, t = 1, n = "edhrec", a = {}) {
+  return (await $u(e, t, n, a)).cards;
 }
-async function Mu(e, t = 1, n = "edhrec", a = {}) {
-  const r = `search:${n}:${t}:${e}`, o = await An("meta", r), s = o ? Date.now() - o.at : 1 / 0;
-  if (o && s < m.network.searchStaleDays * 864e5) {
-    s >= 864e5 && Cu(r, () => uo(r, e, t, n, { background: !0 }));
+async function $u(e, t = 1, n = "edhrec", a = {}) {
+  const r = `search:${n}:${t}:${e}`, o = await _n("meta", r), s = o ? Date.now() - o.at : 1 / 0;
+  if (o && s < p.network.searchStaleDays * 864e5) {
+    s >= 864e5 && Lu(r, () => ho(r, e, t, n, { background: !0 }));
     const i = await Sn(o.names, a);
-    return { cards: o.names.map((l) => i.get(ae(l))).filter(Boolean), ok: !0 };
+    return { cards: o.names.map((l) => i.get(te(l))).filter(Boolean), ok: !0 };
   }
-  return uo(r, e, t, n, a, o == null ? void 0 : o.names);
+  return ho(r, e, t, n, a, o == null ? void 0 : o.names);
 }
-const co = /* @__PURE__ */ new Set();
-function Cu(e, t) {
-  co.has(e) || (co.add(e), t().catch(() => {
+const fo = /* @__PURE__ */ new Set();
+function Lu(e, t) {
+  fo.has(e) || (fo.add(e), t().catch(() => {
   }).finally(() => {
   }));
 }
-async function uo(e, t, n, a, r, o) {
+async function ho(e, t, n, a, r, o) {
   const s = [];
-  let i = `${Ha}/cards/search?order=${a}&q=${encodeURIComponent(t)}`, l = !0;
+  let i = `${Qa}/cards/search?order=${a}&q=${encodeURIComponent(t)}`, l = !0;
   for (let u = 0; u < n && i; u++)
     try {
-      const f = await Hs(i, void 0, r);
+      const f = await Qs(i, void 0, r);
       if (!f.ok) {
         f.status !== 404 && (l = !1);
         break;
       }
       const d = await f.json();
-      if ((d.warnings || []).some((p) => /too complex/i.test(p))) return { cards: [], ok: !0, dropped: !0 };
-      s.push(...Qa(d.data || [])), i = d.has_more ? d.next_page : null;
+      if ((d.warnings || []).some((m) => /too complex/i.test(m))) return { cards: [], ok: !0, dropped: !0 };
+      s.push(...Ja(d.data || [])), i = d.has_more ? d.next_page : null;
     } catch {
       l = !1;
       break;
     }
   if (!l && !s.length && !r.background) {
-    const u = await Eu(t, n, a, o, r);
+    const u = await Tu(t, n, a, o, r);
     if (u.length) return { cards: u, ok: !1 };
   }
-  return Wn(s), s.length && await Ya("cards", s.map((u) => [ae(u.name), u])), l && await _n("meta", e, { at: Date.now(), names: s.map((u) => u.name) }), { cards: s, ok: l };
+  return Bn(s), s.length && await Ka("cards", s.map((u) => [te(u.name), u])), l && await qn("meta", e, { at: Date.now(), names: s.map((u) => u.name) }), { cards: s, ok: l };
 }
-async function Eu(e, t, n, a, r) {
+async function Tu(e, t, n, a, r) {
   if (a != null && a.length) {
-    const i = await Sn(a, r), l = a.map((u) => i.get(ae(u))).filter(Boolean);
+    const i = await Sn(a, r), l = a.map((u) => i.get(te(u))).filter(Boolean);
     if (l.length) return l;
   }
   const o = [];
-  let s = `${Ha}/cards/search?order=${n}&q=${encodeURIComponent(e)}`;
+  let s = `${Qa}/cards/search?order=${n}&q=${encodeURIComponent(e)}`;
   for (let i = 0; i < t && s; i++) {
-    const l = await Xs(s);
+    const l = await Zs(s);
     if (!(l != null && l.data)) break;
-    o.push(...Qa(l.data)), s = l.has_more && typeof l.next_page == "string" ? l.next_page : null;
+    o.push(...Ja(l.data)), s = l.has_more && typeof l.next_page == "string" ? l.next_page : null;
   }
-  return Wn(o), o.length && await Ya("cards", o.map((i) => [ae(i.name), i])), o;
+  return Bn(o), o.length && await Ka("cards", o.map((i) => [te(i.name), i])), o;
 }
 const Mn = (e) => e.length ? e.join("").toLowerCase() : "c";
-function fo(e, t) {
+function po(e, t) {
   return e.identity.every((n) => t.includes(n));
 }
-function Ve(e) {
+function Qe(e) {
   return /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)$/.test(e);
 }
-const Bn = (e) => (e == null ? void 0 : e.format) === "pauper", Re = (e) => Bn(e) ? "f:paupercommander" : "f:commander";
-function Ru(e) {
-  return Dn(e) ? !1 : Ve(e.name) ? !0 : e.legalPauper !== void 0 ? e.legalPauper : e.rarity === "common" && e.legalCommander;
+const jn = (e) => (e == null ? void 0 : e.format) === "pauper", Le = (e) => jn(e) ? "f:paupercommander" : "f:commander";
+function Pu(e) {
+  return Wn(e) ? !1 : Qe(e.name) ? !0 : e.legalPauper !== void 0 ? e.legalPauper : e.rarity === "common" && e.legalCommander;
 }
-const ho = "https://json.edhrec.com/pages/commanders/";
-function $u(e) {
+const mo = "https://json.edhrec.com/pages/commanders/";
+function Fu(e) {
   const t = (n) => n.split(" // ")[0].toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
   return e.map(t).sort().join("-");
 }
-function Lu(e) {
+function Ou(e) {
   var r, o, s, i;
   if (!e || typeof e.land != "number") return;
   const t = {};
@@ -3075,78 +3087,78 @@ function Lu(e) {
   const n = ((r = e.panels) == null ? void 0 : r.mana_curve) || {}, a = Array.from({ length: 8 }, (l, u) => Number(n[u] ?? n[String(u)] ?? 0) || 0);
   return { decks: Number((i = (s = (o = e.container) == null ? void 0 : o.json_dict) == null ? void 0 : s.card) == null ? void 0 : i.num_decks) || 0, lands: e.land, types: t, curve: a };
 }
-async function po(e) {
+async function go(e) {
   try {
-    const n = await _t(e);
+    const n = await Bt(e);
     if (n.status === 404 || n.status === 403) return "missing";
     if (n.ok) return await n.json();
   } catch {
   }
-  const t = await Xs(e);
+  const t = await Zs(e);
   if (t) return t;
   throw new Error("EDHREC unreachable");
 }
-async function fa(e) {
+async function da(e) {
   var u, f, d;
-  const t = "edhrec:" + e, n = await An("meta", t);
+  const t = "edhrec:" + e, n = await _n("meta", t);
   if (n && n.page.cards.length && Date.now() - n.at < 3 * 864e5 && (n.page.avg !== void 0 || e.includes("/"))) return n.page;
   let a;
   try {
-    a = await po(ho + e + ".json");
-    const p = typeof (a == null ? void 0 : a.redirect) == "string" ? a.redirect.replace(/^\/?commanders\//, "").replace(/^\//, "") : "";
-    p && p !== e && (a = await po(ho + p + ".json"));
-  } catch (p) {
+    a = await go(mo + e + ".json");
+    const m = typeof (a == null ? void 0 : a.redirect) == "string" ? a.redirect.replace(/^\/?commanders\//, "").replace(/^\//, "") : "";
+    m && m !== e && (a = await go(mo + m + ".json"));
+  } catch (m) {
     if (n != null && n.page.cards.length) return n.page;
-    throw p;
+    throw m;
   }
   if (a === "missing" || !a) return null;
   const r = ((f = (u = a.container) == null ? void 0 : u.json_dict) == null ? void 0 : f.cardlists) || [], o = /* @__PURE__ */ new Set(), s = [];
-  for (const p of r)
-    for (const h of p.cardviews || []) {
+  for (const m of r)
+    for (const h of m.cardviews || []) {
       if (o.has(h.name)) continue;
       o.add(h.name);
       const y = h.potential_decks ? (h.num_decks ?? h.inclusion ?? 0) / h.potential_decks : 0;
       s.push({ name: h.name, synergy: h.synergy ?? 0, inclusion: y });
     }
-  const i = (((d = a.panels) == null ? void 0 : d.taglinks) || []).map((p) => ({ label: p.value, slug: p.slug })), l = { cards: s, themes: i, avg: e.includes("/") ? void 0 : Lu(a) ?? null };
-  return await _n("meta", t, { at: Date.now(), page: l }), l;
+  const i = (((d = a.panels) == null ? void 0 : d.taglinks) || []).map((m) => ({ label: m.value, slug: m.slug })), l = { cards: s, themes: i, avg: e.includes("/") ? void 0 : Ou(a) ?? null };
+  return await qn("meta", t, { at: Date.now(), page: l }), l;
 }
-function Tu(e) {
+function Au(e) {
   var o, s, i;
   const t = Number(((o = e.match(/In (\d+) decks/)) == null ? void 0 : o[1]) || 0), n = [], a = /* @__PURE__ */ new Set(), r = /<a\s+class="gallery-item"([^>]*)>\s*<img[^>]*alt="([^"]+)"/g;
   for (let l = r.exec(e); l; l = r.exec(e)) {
     const u = l[1], f = l[2].replace(/&amp;/g, "&").replace(/&#39;|&#x27;/g, "'").replace(/&quot;/g, '"').trim();
     if (!f || a.has(f)) continue;
     a.add(f);
-    const d = Number(((s = u.match(/synergy="([-\d.e]+)"/)) == null ? void 0 : s[1]) || 0), p = Number(((i = u.match(/popularity="(\d+)"/)) == null ? void 0 : i[1]) || 0);
-    n.push({ name: f, synergy: Number.isFinite(d) ? d : 0, inclusion: t ? Math.min(1, p / t) : 0 });
+    const d = Number(((s = u.match(/synergy="([-\d.e]+)"/)) == null ? void 0 : s[1]) || 0), m = Number(((i = u.match(/popularity="(\d+)"/)) == null ? void 0 : i[1]) || 0);
+    n.push({ name: f, synergy: Number.isFinite(d) ? d : 0, inclusion: t ? Math.min(1, m / t) : 0 });
   }
   return n.length ? { cards: n, themes: [] } : null;
 }
-async function Pu(e, t) {
-  const n = "pdhrec:" + e, a = await An("meta", n);
+async function _u(e, t) {
+  const n = "pdhrec:" + e, a = await _n("meta", n);
   if (a && Date.now() - a.at < 3 * 864e5) return a.page;
   if (!t.trim()) return null;
   try {
-    const r = await _t(Ks(`https://www.pdhrec.com/commander/${e}/`, t));
+    const r = await Bt(Xs(`https://www.pdhrec.com/commander/${e}/`, t));
     if (!r.ok) return null;
-    const o = Tu(await r.text());
-    return o && await _n("meta", n, { at: Date.now(), page: o }), o;
+    const o = Au(await r.text());
+    return o && await qn("meta", n, { at: Date.now(), page: o }), o;
   } catch {
     return null;
   }
 }
-const Fu = /* @__PURE__ */ new Set(["want", "deck", "cards", "card", "that", "this", "with", "into", "more", "less", "lots", "play", "make", "have", "like", "some", "them", "they", "their", "from", "lean", "just", "game", "games", "good", "really", "should", "would", "every", "turn", "turns"]);
-function Ou(e, t) {
-  const n = e.toLowerCase().split(/[^a-z0-9+]+/).filter((a) => a.length > 3 && !Fu.has(a));
+const qu = /* @__PURE__ */ new Set(["want", "deck", "cards", "card", "that", "this", "with", "into", "more", "less", "lots", "play", "make", "have", "like", "some", "them", "they", "their", "from", "lean", "just", "game", "games", "good", "really", "should", "would", "every", "turn", "turns"]);
+function Du(e, t) {
+  const n = e.toLowerCase().split(/[^a-z0-9+]+/).filter((a) => a.length > 3 && !qu.has(a));
   return t.filter((a) => n.some((r) => a.label.toLowerCase().includes(r) || a.slug.includes(r))).slice(0, 2);
 }
-const Au = {
+const Wu = {
   id: "edhrec",
   label: "EDHREC",
   async gather(e) {
     var i, l;
-    const t = $u(e.deck.commanders), n = Bn(e.deck) ? await Pu(t, e.settings.corsProxy || m.network.corsProxy) : null, a = n || await fa(t);
+    const t = Fu(e.deck.commanders), n = jn(e.deck) ? await _u(t, e.settings.corsProxy || p.network.corsProxy) : null, a = n || await da(t);
     if (!a) return [];
     const r = n ? "PDHREC" : "EDHREC", o = /* @__PURE__ */ new Map();
     for (const u of a.cards)
@@ -3158,15 +3170,15 @@ const Au = {
     if (n) return [...o.values()];
     const s = [e.deck.theme, (i = e.deck.vision) == null ? void 0 : i.goal].filter(Boolean).join(" ");
     if (s)
-      for (const u of Ou(s, a.themes)) {
-        const f = await fa(`${t}/${u.slug}`).catch(() => null);
+      for (const u of Du(s, a.themes)) {
+        const f = await da(`${t}/${u.slug}`).catch(() => null);
         for (const d of (f == null ? void 0 : f.cards) || []) {
-          const p = o.get(d.name) || { name: d.name, signals: {}, reasons: [] };
-          p.signals["edhrec.theme"] = Math.max(p.signals["edhrec.theme"] || 0, d.inclusion), (l = p.signals)["edhrec.synergy"] ?? (l["edhrec.synergy"] = d.synergy), p.reasons.push(`Popular in ${u.label} builds`), o.set(d.name, p);
+          const m = o.get(d.name) || { name: d.name, signals: {}, reasons: [] };
+          m.signals["edhrec.theme"] = Math.max(m.signals["edhrec.theme"] || 0, d.inclusion), (l = m.signals)["edhrec.synergy"] ?? (l["edhrec.synergy"] = d.synergy), m.reasons.push(`Popular in ${u.label} builds`), o.set(d.name, m);
         }
       }
     if (e.deck.budgetCard || e.deck.budgetDeck) {
-      const u = await fa(`${t}/budget`).catch(() => null);
+      const u = await da(`${t}/budget`).catch(() => null);
       for (const f of (u == null ? void 0 : u.cards) || []) {
         const d = o.get(f.name) || { name: f.name, signals: { "edhrec.inclusion": f.inclusion }, reasons: [] };
         d.signals["edhrec.budget"] = 1, d.reasons.push("On the EDHREC budget list"), o.set(f.name, d);
@@ -3174,8 +3186,8 @@ const Au = {
     }
     return [...o.values()];
   }
-}, ct = ["W", "U", "B", "R", "G"], mo = (e) => e.replace(/\bcards?\b|\bany\b/gi, " ").split(/,|\band\b|\bor\b/i).map((t) => t.trim().toLowerCase().split(/\s+/).filter(Boolean)).filter((t) => t.length);
-function _u(e) {
+}, pt = ["W", "U", "B", "R", "G"], yo = (e) => e.replace(/\bcards?\b|\bany\b/gi, " ").split(/,|\band\b|\bor\b/i).map((t) => t.trim().toLowerCase().split(/\s+/).filter(Boolean)).filter((t) => t.length);
+function Bu(e) {
   var s, i;
   const t = e.split(`
 `).filter((l) => /^\s*Rulebreaker\b/i.test(l)).join(" ");
@@ -3184,25 +3196,25 @@ function _u(e) {
   if (a) {
     const l = /\s*with mana value (\d+)(?: or (greater|more|less))?/i.exec(a), u = l ? Number(l[1]) : void 0;
     n.push({
-      types: mo(l ? a.replace(l[0], "") : a),
+      types: yo(l ? a.replace(l[0], "") : a),
       mvMin: l && !/less/i.test(l[2] || "") ? u : void 0,
       mvMax: l && !/greater|more/i.test(l[2] || "") ? u : void 0
     });
   }
   const r = (i = /color identity of (.+?) cards? in your deck can include one color of your choice/i.exec(t)) == null ? void 0 : i[1];
-  r && n.push({ types: mo(r), oneColor: !0 });
+  r && n.push({ types: yo(r), oneColor: !0 });
   const o = /\bany land cards?\b/i.test(t);
   return { clauses: n, anyLands: o, anyBasics: o || /\bany basic land cards?\b/i.test(t), noMaxSize: /no maximum deck size/i.test(t) };
 }
-const da = /* @__PURE__ */ new Map();
-function Ye(e) {
+const ha = /* @__PURE__ */ new Map();
+function Xe(e) {
   var n;
   let t = null;
   for (const a of (e == null ? void 0 : e.commanders) || []) {
     const r = (n = B(a)) == null ? void 0 : n.oracle;
     if (!r) continue;
-    da.has(r) || da.set(r, _u(r));
-    const o = da.get(r);
+    ha.has(r) || ha.set(r, Bu(r));
+    const o = ha.get(r);
     o && (t = t ? {
       clauses: [...t.clauses, ...o.clauses],
       anyBasics: t.anyBasics || o.anyBasics,
@@ -3212,13 +3224,13 @@ function Ye(e) {
   }
   return t;
 }
-const nt = (e) => {
+const st = (e) => {
   const t = new Set((e.commanders || []).flatMap((n) => {
     var a;
     return ((a = B(n)) == null ? void 0 : a.identity) || [];
   }));
-  return ct.filter((n) => t.has(n));
-}, li = /* @__PURE__ */ new Set([
+  return pt.filter((n) => t.has(n));
+}, ui = /* @__PURE__ */ new Set([
   "artifact",
   "battle",
   "creature",
@@ -3257,101 +3269,101 @@ const nt = (e) => {
   "desert",
   "spacecraft"
 ]);
-function ci(e, t) {
-  return (e.layout === "split" ? e.typeLine : e.typeLine.split(" // ")[0]).toLowerCase().split(/[^a-z'-]+/).includes(t) ? !0 : !li.has(t) && (e.keywords.includes("Changeling") || e.oracle.startsWith(`${e.name} is every creature type`));
+function fi(e, t) {
+  return (e.layout === "split" ? e.typeLine : e.typeLine.split(" // ")[0]).toLowerCase().split(/[^a-z'-]+/).includes(t) ? !0 : !ui.has(t) && (e.keywords.includes("Changeling") || e.oracle.startsWith(`${e.name} is every creature type`));
 }
-const ui = (e, t) => t.types.some((n) => n.every((a) => ci(e, a))) && e.mv >= (t.mvMin ?? 0) && e.mv <= (t.mvMax ?? 1 / 0), go = /* @__PURE__ */ new WeakMap();
-function fi(e) {
+const di = (e, t) => t.types.some((n) => n.every((a) => fi(e, a))) && e.mv >= (t.mvMin ?? 0) && e.mv <= (t.mvMax ?? 1 / 0), bo = /* @__PURE__ */ new WeakMap();
+function hi(e) {
   var u, f;
   if (e.ruleColor) return e.ruleColor;
   const t = e.cards;
   if (!(t != null && t.length)) return;
-  const n = `${(e.commanders || []).join("|")}#${t.length}`, a = go.get(t);
+  const n = `${(e.commanders || []).join("|")}#${t.length}`, a = bo.get(t);
   if ((a == null ? void 0 : a.key) === n) return a.color;
-  const r = nt(e), o = ((u = Ye(e)) == null ? void 0 : u.clauses.filter((d) => d.oneColor)) || [], s = /* @__PURE__ */ new Map();
+  const r = st(e), o = ((u = Xe(e)) == null ? void 0 : u.clauses.filter((d) => d.oneColor)) || [], s = /* @__PURE__ */ new Map();
   let i = !0;
   for (const d of t) {
     if (d.board === "maybe") continue;
-    const p = B(d.name);
-    if (!p) {
+    const m = B(d.name);
+    if (!m) {
       i = !1;
       continue;
     }
-    const h = p.identity.filter((y) => !r.includes(y));
-    h.length === 1 && o.some((y) => ui(p, y)) && s.set(h[0], (s.get(h[0]) || 0) + 1);
+    const h = m.identity.filter((y) => !r.includes(y));
+    h.length === 1 && o.some((y) => di(m, y)) && s.set(h[0], (s.get(h[0]) || 0) + 1);
   }
-  const l = (f = [...s].sort((d, p) => p[1] - d[1])[0]) == null ? void 0 : f[0];
-  return i && go.set(t, { key: n, color: l }), l;
+  const l = (f = [...s].sort((d, m) => m[1] - d[1])[0]) == null ? void 0 : f[0];
+  return i && bo.set(t, { key: n, color: l }), l;
 }
-function Xa(e, t, n) {
-  const a = Ye(t);
-  if (!a || !t) return fo(e, n);
-  const r = nt(t);
-  return fo(e, r) || a.anyBasics && (Ve(e.name) || /^Basic\b.*\bLand\b/.test(e.typeLine)) || a.anyLands && ci(e, "land") ? !0 : a.clauses.some((o) => {
-    if (!ui(e, o)) return !1;
+function Za(e, t, n) {
+  const a = Xe(t);
+  if (!a || !t) return po(e, n);
+  const r = st(t);
+  return po(e, r) || a.anyBasics && (Qe(e.name) || /^Basic\b.*\bLand\b/.test(e.typeLine)) || a.anyLands && fi(e, "land") ? !0 : a.clauses.some((o) => {
+    if (!di(e, o)) return !1;
     if (!o.oneColor) return !0;
-    const s = e.identity.filter((l) => !r.includes(l)), i = fi(t);
+    const s = e.identity.filter((l) => !r.includes(l)), i = hi(t);
     return s.length === 1 && (!i || s[0] === i);
   });
 }
-function qu(e, t) {
-  const n = (o) => li.has(o) ? `t:${o}` : `(t:${o} or keyword:changeling)`, a = e.types.map((o) => o.length > 1 ? `(${o.map(n).join(" ")})` : n(o[0])), r = [a.length > 1 ? `(${a.join(" or ")})` : a[0]];
+function ju(e, t) {
+  const n = (o) => ui.has(o) ? `t:${o}` : `(t:${o} or keyword:changeling)`, a = e.types.map((o) => o.length > 1 ? `(${o.map(n).join(" ")})` : n(o[0])), r = [a.length > 1 ? `(${a.join(" or ")})` : a[0]];
   if (e.mvMin !== void 0 && r.push(`mv>=${e.mvMin}`), e.mvMax !== void 0 && r.push(`mv<=${e.mvMax}`), e.oneColor) {
-    const o = nt(t), s = fi(t), i = (s ? [s] : ct.filter((l) => !o.includes(l))).map((l) => `id<=${Mn([...o, l])}`);
+    const o = st(t), s = hi(t), i = (s ? [s] : pt.filter((l) => !o.includes(l))).map((l) => `id<=${Mn([...o, l])}`);
     r.push(i.length > 1 ? `(${i.join(" or ")})` : i[0]);
   }
   return r.length > 1 ? `(${r.join(" ")})` : r[0];
 }
-function di(e) {
+function pi(e) {
   var n;
-  const t = (((n = Ye(e)) == null ? void 0 : n.clauses) || []).filter((a) => a.types.length).map((a) => qu(a, e));
+  const t = (((n = Xe(e)) == null ? void 0 : n.clauses) || []).filter((a) => a.types.length).map((a) => ju(a, e));
   return t.length > 1 ? `(${t.join(" or ")})` : t[0] || "";
 }
-function Le(e, t) {
-  const n = Ye(t);
+function Fe(e, t) {
+  const n = Xe(t);
   if (!n || !t) return `id<=${Mn(e)}`;
-  const a = `id<=${Mn(nt(t))}`, r = [di(t), n.anyLands ? "t:land" : n.anyBasics ? "t:basic" : ""].filter(Boolean);
+  const a = `id<=${Mn(st(t))}`, r = [pi(t), n.anyLands ? "t:land" : n.anyBasics ? "t:basic" : ""].filter(Boolean);
   return r.length ? `(${[a, ...r].join(" or ")})` : a;
 }
-function Du(e, t) {
-  const n = Ye(e);
+function Iu(e, t) {
+  const n = Xe(e);
   if (!(n != null && n.anyBasics)) return [...t];
-  const a = nt(e), r = /* @__PURE__ */ new Set();
+  const a = st(e), r = /* @__PURE__ */ new Set();
   for (const o of e.cards || []) {
     if (o.board !== "main") continue;
     const s = B(o.name);
     if (s) {
       if (s.isLand) {
-        Ve(s.name) && s.identity.forEach((i) => r.add(i));
+        Qe(s.name) && s.identity.forEach((i) => r.add(i));
         continue;
       }
       for (const i of s.manaCost.match(/\{[^}]+\}/g) || []) {
-        const l = ct.filter((u) => i.includes(u));
+        const l = pt.filter((u) => i.includes(u));
         !/\d|P/.test(i) && !l.some((u) => a.includes(u)) && l.forEach((u) => r.add(u));
       }
     }
   }
-  return [...a, ...ct.filter((o) => r.has(o) && !a.includes(o))];
+  return [...a, ...pt.filter((o) => r.has(o) && !a.includes(o))];
 }
-const hi = (e, t) => {
+const mi = (e, t) => {
   var a;
-  if (!((a = Ye(e)) != null && a.anyLands)) return Du(e, t);
-  const n = nt(e);
-  return [...n, ...ct.filter((r) => !n.includes(r))];
+  if (!((a = Xe(e)) != null && a.anyLands)) return Iu(e, t);
+  const n = st(e);
+  return [...n, ...pt.filter((r) => !n.includes(r))];
 };
 function bn(e, t) {
-  if (!t || !/commander's color identity/i.test(e.oracle) || !Ye(t)) return e.producedMana;
-  const n = nt(t);
-  return e.producedMana.filter((a) => !ct.includes(a) || n.includes(a));
+  if (!t || !/commander's color identity/i.test(e.oracle) || !Xe(t)) return e.producedMana;
+  const n = st(t);
+  return e.producedMana.filter((a) => !pt.includes(a) || n.includes(a));
 }
-const Wu = (e) => {
+const Nu = (e) => {
   var t;
-  return !!((t = Ye(e)) != null && t.noMaxSize);
-}, Cn = (e) => e.typeLine.split(" // ")[0], yo = (e) => /Creature|Artifact|Enchantment|Planeswalker|Battle|Land/.test(Cn(e)), pi = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "Tribal"], Bu = /^(Equip|Crew|Cycling|Ninjutsu|Level up|Reconfigure|Outlast|Scavenge|Unearth|Embalm|Eternalize|Channel|Transmute|Forecast|Boast|Exhaust)\b/, bo = (e) => pi.filter((t) => Cn(e).includes(t)), ju = {
+  return !!((t = Xe(e)) != null && t.noMaxSize);
+}, Cn = (e) => e.typeLine.split(" // ")[0], wo = (e) => /Creature|Artifact|Enchantment|Planeswalker|Battle|Land/.test(Cn(e)), gi = ["Creature", "Artifact", "Enchantment", "Planeswalker", "Instant", "Sorcery", "Battle", "Kindred", "Tribal"], zu = /^(Equip|Crew|Cycling|Ninjutsu|Level up|Reconfigure|Outlast|Scavenge|Unearth|Embalm|Eternalize|Channel|Transmute|Forecast|Boast|Exhaust)\b/, vo = (e) => gi.filter((t) => Cn(e).includes(t)), Gu = {
   "Lurrus of the Dream-Den": {
     name: "Lurrus of the Dream-Den",
     rule: "Every permanent has mana value 2 or less",
-    check: (e) => yo(e) && e.mv > 2 ? `permanent with mana value ${e.mv}` : null
+    check: (e) => wo(e) && e.mv > 2 ? `permanent with mana value ${e.mv}` : null
   },
   "Keruga, the Macrosage": {
     name: "Keruga, the Macrosage",
@@ -3384,33 +3396,33 @@ const Wu = (e) => {
   "Zirda, the Dawnwaker": {
     name: "Zirda, the Dawnwaker",
     rule: "Every permanent has an activated ability",
-    check: (e) => yo(e) ? e.oracle.replace(/\([^)]*\)/g, "").replace(/"[^"]*"/g, "").split(`
-`).some((n) => /^[^:]{1,80}:/.test(n) || Bu.test(n)) ? null : "no activated ability" : null
+    check: (e) => wo(e) ? e.oracle.replace(/\([^)]*\)/g, "").replace(/"[^"]*"/g, "").split(`
+`).some((n) => /^[^:]{1,80}:/.test(n) || zu.test(n)) ? null : "no activated ability" : null
   },
   "Umori, the Collector": {
     name: "Umori, the Collector",
     rule: "Every nonland card shares a card type",
     check: (e, t) => {
-      const n = pi.map((r) => [r, t.filter((o) => bo(o).includes(r)).length]).sort((r, o) => o[1] - r[1]);
+      const n = gi.map((r) => [r, t.filter((o) => vo(o).includes(r)).length]).sort((r, o) => o[1] - r[1]);
       if (!n[0][1]) return null;
       const a = n[0][0];
-      return bo(e).includes(a) ? null : `not a ${a.toLowerCase()}`;
+      return vo(e).includes(a) ? null : `not a ${a.toLowerCase()}`;
     }
   },
   "Lutri, the Spellchaser": { name: "Lutri, the Spellchaser", rule: "No duplicate nonland cards (always true in Commander)", check: () => null },
   "Yorion, Sky Nomad": { name: "Yorion, Sky Nomad", rule: "Needs 20 extra cards, which Commander does not allow", check: () => null }
-}, Iu = (e) => e && ju[e] || null;
-function Nu(e, t, n = []) {
-  const a = Iu(t);
+}, Uu = (e) => e && Gu[e] || null;
+function Vu(e, t, n = []) {
+  const a = Uu(t);
   return !a || e.isLand || e.name === t ? null : a.check(e, n.filter((r) => !r.isLand && r.name !== e.name));
 }
-const wo = {
+const ko = {
   "Lurrus of the Dream-Den": "-(t:permanent mv>2)",
   "Keruga, the Macrosage": "mv>=3",
   "Gyruda, Doom of Depths": "mv:even",
   "Obosh, the Preypiercer": "mv:odd",
   "Kaheera, the Orphanguard": "-(t:creature -t:cat -t:elemental -t:nightmare -t:dinosaur -t:beast)"
-}, _e = (e) => e && wo[e] ? " " + wo[e] : "", vo = "(?:a|an|one|two|three|four|five|x|that many|\\d+)", ut = [
+}, Be = (e) => e && ko[e] ? " " + ko[e] : "", xo = "(?:a|an|one|two|three|four|five|x|that many|\\d+)", mt = [
   {
     key: "gifts",
     label: "Donate",
@@ -3533,7 +3545,7 @@ const wo = {
     weakOtags: ["self-mill", "recursion"],
     keywords: ["Dredge", "Threshold", "Delirium"],
     // recasting itself (Flashback, Escape, Delve) isn't caring about the graveyard
-    text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who|controller) )\\bmills? " + vo + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
+    text: ["for each [^.]*cards? in your graveyard", "(?:seven|\\w+|\\d+) or more cards in your graveyard", "number of [^.]*cards? in your graveyard", "(?:cast|play) [^.]*from your graveyard", "exile [^.]*cards? from your graveyard:", "your graveyard (?:has|contains)", "(?<!\\b(?:player|opponent|opponents|they|who|controller) )\\bmills? " + xo + " cards?", "put the top [^.]* cards? of your library into your graveyard", "whenever [^.]*cards? (?:are|is) put into your graveyard", "leaves? your graveyard"],
     not: ["exile (?:target|each) (?:player|opponent)'s graveyard"],
     query: '(otag:self-mill or o:"from your graveyard" or o:"cards in your graveyard")'
   },
@@ -3581,7 +3593,7 @@ const wo = {
     label: "Tokens",
     otags: ["synergy-token", "token-doubler"],
     keywords: ["Populate", "Amass", "Myriad", "Fabricate", "Squad", "Incubate"],
-    text: ["create (?:" + vo + "|a number of|that many|x)? ?[^.]*creature tokens?", "create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?", "creature tokens? you control", "tokens? you control", "whenever (?:you create|one or more) [^.]*tokens?", "\\bpopulate\\b", "twice that many [^.]*tokens", "for each token", "tokens? would be created", "those tokens plus"],
+    text: ["create (?:" + xo + "|a number of|that many|x)? ?[^.]*creature tokens?", "create [^.]*\\b(?:\\d+|x)/(?:\\d+|x)\\b[^.]*tokens?", "creature tokens? you control", "tokens? you control", "whenever (?:you create|one or more) [^.]*tokens?", "\\bpopulate\\b", "twice that many [^.]*tokens", "for each token", "tokens? would be created", "those tokens plus"],
     not: ["opponent creates"],
     query: '(otag:synergy-token or o:"create" o:"creature token")'
   },
@@ -4053,7 +4065,7 @@ const wo = {
     text: ["whenever you cycle", "cycle or discard", "cycling abilities"],
     query: '(o:"whenever you cycle")'
   }
-], mi = [
+], yi = [
   "advisor",
   "ally",
   "angel",
@@ -4157,7 +4169,7 @@ const wo = {
   "wolf",
   "wurm",
   "zombie"
-], Ja = [
+], er = [
   "flying",
   "haste",
   "vigilance",
@@ -4178,7 +4190,7 @@ const wo = {
   "skulk",
   "horsemanship",
   "prowess"
-], $e = {
+], Pe = {
   otag: 3,
   // a strong Scryfall tag
   weakOtag: 1,
@@ -4201,7 +4213,7 @@ const wo = {
   // most themes named for a card
   thirdAt: 0.6
   // a 3rd theme only if it scores this share of the card's top theme
-}, Za = ut.map((e) => ({
+}, tr = mt.map((e) => ({
   def: e,
   text: (e.text || []).map((t) => new RegExp(t, "im")),
   not: (e.not || []).map((t) => new RegExp(t, "im")),
@@ -4212,116 +4224,116 @@ const wo = {
   otags: new Set(e.otags || []),
   weak: new Set(e.weakOtags || []),
   kws: new Set((e.keywords || []).map((t) => t.toLowerCase()))
-})), Wt = new Map(ut.map((e) => [e.key, e])), Pt = /* @__PURE__ */ new Map(), Pa = /* @__PURE__ */ new Map(), gi = /* @__PURE__ */ new Set();
-for (const e of Za) for (const t of e.otags) gi.add(t);
-for (const e of Za) {
-  for (const t of [...e.otags, ...e.weak]) Pt.has(t) || Pt.set(t, e.def.key);
-  for (const t of e.kws) Pa.has(t) || Pa.set(t, e.def.key);
+})), Nt = new Map(mt.map((e) => [e.key, e])), qt = /* @__PURE__ */ new Map(), Fa = /* @__PURE__ */ new Map(), bi = /* @__PURE__ */ new Set();
+for (const e of tr) for (const t of e.otags) bi.add(t);
+for (const e of tr) {
+  for (const t of [...e.otags, ...e.weak]) qt.has(t) || qt.set(t, e.def.key);
+  for (const t of e.kws) Fa.has(t) || Fa.set(t, e.def.key);
 }
-const er = (e) => e.toLowerCase().trim().replace(/s matter$/, "").replace(/ matters?$/, "").replace(/s$/, ""), Fa = /* @__PURE__ */ new Map();
-for (const e of ut) for (const t of [e.key, e.label]) {
-  const n = er(t);
-  Fa.has(n) || Fa.set(n, e.key);
+const nr = (e) => e.toLowerCase().trim().replace(/s matter$/, "").replace(/ matters?$/, "").replace(/s$/, ""), Oa = /* @__PURE__ */ new Map();
+for (const e of mt) for (const t of [e.key, e.label]) {
+  const n = nr(t);
+  Oa.has(n) || Oa.set(n, e.key);
 }
-const yi = (e) => Fa.get(er(e)), zu = (e) => Wt.get(e), tr = (e) => Wt.has(e), jn = (e) => {
+const wi = (e) => Oa.get(nr(e)), Yu = (e) => Nt.get(e), ar = (e) => Nt.has(e), In = (e) => {
   var t;
-  return !!((t = Wt.get(e)) != null && t.broad);
-}, Ze = (e) => {
+  return !!((t = Nt.get(e)) != null && t.broad);
+}, nt = (e) => {
   var t;
-  return ((t = Wt.get(e)) == null ? void 0 : t.label) ?? e;
-}, nr = (e) => Pt.has(e) && !gi.has(e), bi = () => [...Pt.keys()];
-function ge(e) {
+  return ((t = Nt.get(e)) == null ? void 0 : t.label) ?? e;
+}, rr = (e) => qt.has(e) && !bi.has(e), vi = () => [...qt.keys()];
+function be(e) {
   const t = e.indexOf(":"), n = e.slice(0, t), a = e.slice(t + 1);
-  if (n === "theme") return Wt.has(a) ? a : void 0;
+  if (n === "theme") return Nt.has(a) ? a : void 0;
   if (e === "body:big") return "big-creatures";
-  if (n === "otag") return Pt.get(a);
-  if (n === "kw") return Pa.get(a);
+  if (n === "otag") return qt.get(a);
+  if (n === "kw") return Fa.get(a);
 }
-const Gu = (e) => kf(Uu(je(e))), Uu = (e) => e.split(`
+const Hu = (e) => Cf(Ku(Ge(e))), Ku = (e) => e.split(`
 `).filter((t) => {
   const n = /^[−-](\d+):/.exec(t.trim());
-  return !(n && Number(n[1]) >= m.bracketMld.ignoreUltimatesFrom);
+  return !(n && Number(n[1]) >= p.bracketMld.ignoreUltimatesFrom);
 }).join(`
-`), Vu = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i, ko = /* @__PURE__ */ new WeakMap();
-function wi(e) {
-  const t = He(e), n = ko.get(e);
+`), Qu = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i, So = /* @__PURE__ */ new WeakMap();
+function ki(e) {
+  const t = Je(e), n = So.get(e);
   if (n && n.v === t) return n;
-  const a = Hu(e), r = { v: t, all: a, s: a.filter((o) => o.raw >= $e.min) };
-  return ko.set(e, r), r;
+  const a = Ju(e), r = { v: t, all: a, s: a.filter((o) => o.raw >= Pe.min) };
+  return So.set(e, r), r;
 }
-const Yu = (e) => wi(e).all, Bt = (e) => wi(e).s;
-function Hu(e, t = !1) {
+const Xu = (e) => ki(e).all, zt = (e) => ki(e).s;
+function Ju(e, t = !1) {
   if (e.isLand && !t) return [];
-  const n = Gu(e), a = new Set(Me(e)), r = new Set(e.keywords.map((i) => i.toLowerCase())), o = e.isMdfcLand ? e.typeLine.split(" // ")[0] : e.typeLine, s = [];
-  return Za.forEach((i, l) => {
+  const n = Hu(e), a = new Set(Ee(e)), r = new Set(e.keywords.map((i) => i.toLowerCase())), o = e.isMdfcLand ? e.typeLine.split(" // ")[0] : e.typeLine, s = [];
+  return tr.forEach((i, l) => {
     const u = !!i.cost && i.cost.test(e.manaCost.split(" // ")[0]);
     if (i.def.needsCost && !u) return;
     let f = 0;
-    const d = [], p = [...i.otags].find((y) => a.has(y));
-    if (p)
-      f += $e.otag, d.push("otag:" + p);
+    const d = [], m = [...i.otags].find((y) => a.has(y));
+    if (m)
+      f += Pe.otag, d.push("otag:" + m);
     else {
       const y = [...i.weak].find((w) => a.has(w));
-      y && (f += $e.weakOtag, d.push("otag:" + y));
+      y && (f += Pe.weakOtag, d.push("otag:" + y));
     }
     const h = [...i.kws].find((y) => r.has(y));
-    if (h && (f += $e.keyword, d.push("kw:" + h)), !i.not.some((y) => y.test(n))) {
+    if (h && (f += Pe.keyword, d.push("kw:" + h)), !i.not.some((y) => y.test(n))) {
       const y = i.text.filter((C) => C.test(n)).length, w = n.split(`
-`), x = i.repeat.filter((C) => w.some(($) => C.test($) && Vu.test($))).length, b = !y && !x && i.repeat.some((C) => C.test(n));
-      y + x ? (f += $e.text + (y + x > 1 ? $e.textMore : 0), d.push("text")) : b && (f += $e.weakText, d.push("once"));
+`), x = i.repeat.filter((C) => w.some(($) => C.test($) && Qu.test($))).length, b = !y && !x && i.repeat.some((C) => C.test(n));
+      y + x ? (f += Pe.text + (y + x > 1 ? Pe.textMore : 0), d.push("text")) : b && (f += Pe.weakText, d.push("once"));
     }
-    i.types && i.types.test(o) && (!i.typeIf || i.typeIf.test(n)) && (f += $e.type, d.push("type")), u && (f += $e.cost, d.push("cost")), f > 0 && s.push({ key: i.def.key, score: f - l * 1e-4, raw: f, why: d });
+    i.types && i.types.test(o) && (!i.typeIf || i.typeIf.test(n)) && (f += Pe.type, d.push("type")), u && (f += Pe.cost, d.push("cost")), f > 0 && s.push({ key: i.def.key, score: f - l * 1e-4, raw: f, why: d });
   }), s.sort((i, l) => l.score - i.score);
 }
-const Ku = (e) => Yu(e), Be = (e) => Bt(e).map((t) => t.key);
-function et(e, t = $e.shown) {
+const Zu = (e) => Xu(e), ze = (e) => zt(e).map((t) => t.key);
+function at(e, t = Pe.shown) {
   var r;
-  const n = Bt(e), a = ((r = n[0]) == null ? void 0 : r.score) || 0;
-  return n.filter((o, s) => s < 2 || o.score >= a * $e.thirdAt).slice(0, t).map((o) => o.key);
+  const n = zt(e), a = ((r = n[0]) == null ? void 0 : r.score) || 0;
+  return n.filter((o, s) => s < 2 || o.score >= a * Pe.thirdAt).slice(0, t).map((o) => o.key);
 }
-function ft(e, t) {
-  return !t.startsWith("otag:") || !nr(t.slice(5)) ? !0 : Be(e).includes(ge(t));
+function gt(e, t) {
+  return !t.startsWith("otag:") || !rr(t.slice(5)) ? !0 : ze(e).includes(be(t));
 }
-const Rt = /* @__PURE__ */ new Map(), vi = /* @__PURE__ */ new Map(), wn = /* @__PURE__ */ new Map();
-function Ft(e, t) {
-  const n = ae(e);
-  Li(n), wn.has(n) || wn.set(n, /* @__PURE__ */ new Set());
+const Ft = /* @__PURE__ */ new Map(), xi = /* @__PURE__ */ new Map(), wn = /* @__PURE__ */ new Map();
+function Dt(e, t) {
+  const n = te(e);
+  Pi(n), wn.has(n) || wn.set(n, /* @__PURE__ */ new Set());
   for (const a of t) wn.get(n).add(a);
 }
-const Qu = /search (?:your|their|his or her) library for ([^.]*?)(?:,|\band\b|\bput\b|\breveal\b|\bthen\b|\.|$)/gim, Xu = /\b(?:lands?|forests?|plains|islands?|swamps?|mountains?|deserts?|gates?|caves?)\b/i, Ju = /\b(?:nonland|creature|artifact|enchantment|instant|sorcery|planeswalker|battle|permanent|equipment|aura|legendary|spell)s?\b|^(?:a|an|any|one|up to \w+) cards?\b/i;
-function ar(e) {
-  const t = [...e.oracle.replace(/\([^)]*\)/g, "").matchAll(Qu)].map((n) => n[1].trim());
-  return t.length > 0 && t.every((n) => Xu.test(n) && !Ju.test(n.replace(/\b(?:land|basic land) cards?\b/gi, "land")));
+const ef = /search (?:your|their|his or her) library for ([^.]*?)(?:,|\band\b|\bput\b|\breveal\b|\bthen\b|\.|$)/gim, tf = /\b(?:lands?|forests?|plains|islands?|swamps?|mountains?|deserts?|gates?|caves?)\b/i, nf = /\b(?:nonland|creature|artifact|enchantment|instant|sorcery|planeswalker|battle|permanent|equipment|aura|legendary|spell)s?\b|^(?:a|an|any|one|up to \w+) cards?\b/i;
+function or(e) {
+  const t = [...e.oracle.replace(/\([^)]*\)/g, "").matchAll(ef)].map((n) => n[1].trim());
+  return t.length > 0 && t.every((n) => tf.test(n) && !nf.test(n.replace(/\b(?:land|basic land) cards?\b/gi, "land")));
 }
-const xo = /* @__PURE__ */ new WeakMap();
-function Me(e) {
-  const t = xo.get(e), n = He(e);
+const Mo = /* @__PURE__ */ new WeakMap();
+function Ee(e) {
+  const t = Mo.get(e), n = Je(e);
   if (t && t.v === n) return t.t;
-  let a = [...wn.get(ae(e.name)) || []];
-  return a.includes("tutor") && ar(e) && (a = [...new Set(a.map((r) => r === "tutor" ? "tutor-land" : r))]), xo.set(e, { v: n, t: a }), a;
+  let a = [...wn.get(te(e.name)) || []];
+  return a.includes("tutor") && or(e) && (a = [...new Set(a.map((r) => r === "tutor" ? "tutor-land" : r))]), Mo.set(e, { v: n, t: a }), a;
 }
-const Zu = m.roles.map((e) => ({ key: e.key, res: e.patterns.map((t) => new RegExp(t, "i")) }));
-function je(e) {
+const af = p.roles.map((e) => ({ key: e.key, res: e.patterns.map((t) => new RegExp(t, "i")) }));
+function Ge(e) {
   const t = e.oracle.split(`
 //
 `), n = e.typeLine.split(" // ");
   return t.length < 2 || e.isLand ? e.oracle : t.filter((a, r) => !/\bLand\b/.test(n[r] || "")).join(`
 `) || t[0];
 }
-const ki = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
-function ef(e, t) {
+const Si = /\bwhenever\b|\bat the beginning of\b|^[^"]*:/i;
+function rf(e, t) {
   return e.split(`
 `).some((n) => t.some((a) => {
     const r = a.exec(n);
-    return r ? !(/^draws? a card/i.test(r[0]) && !/draws? a card for each/i.test(n.slice(r.index))) || ki.test(n) : !1;
+    return r ? !(/^draws? a card/i.test(r[0]) && !/draws? a card for each/i.test(n.slice(r.index))) || Si.test(n) : !1;
   }));
 }
-function xi(e) {
+function Mi(e) {
   if (e.isLand) return [];
-  const t = je(e).replace(/\([^)]*\)/g, "");
-  return Zu.filter((n) => n.key === "draw" ? ef(t, n.res) : n.res.some((a) => a.test(t))).map((n) => n.key);
+  const t = Ge(e).replace(/\([^)]*\)/g, "");
+  return af.filter((n) => n.key === "draw" ? rf(t, n.res) : n.res.some((a) => a.test(t))).map((n) => n.key);
 }
-const So = /* @__PURE__ */ new WeakMap(), Mo = /exile (?:up to \w+ )?(?:another )?(?:target )?(?:[\w-]+ )*?(?:creatures?|permanents?|artifacts?)[^.]*? you (?:control|own)[^.]*?(?:then return|return (?:it|them|that card|those cards) to the battlefield)|exile [^.]* you control\. (?:at the beginning of the next end step, )?return (?:it|that card|them|those cards) to the battlefield/i, tf = /(?:destroy|exile|return) (?:target|each|all|up to \w+ target)? ?(?:\w+ )*?(?:creatures?|permanents?|artifacts?|enchantments?|planeswalkers?)(?! you control)(?! you own)[^.]*?(?:an opponent controls|you don't control|your opponents control|(?:to|in)to (?:its|their) owner's (?:hand|library))|destroy target|deals? \d+ damage to (?:any )?target/i, nf = /\bland cards?\b[^.]*\bgraveyard|play (?:lands?|land cards?) from your graveyard|graveyard[^.]*\bland cards?\b/i, af = new RegExp("(?<!\\bland )\\b(?:(?:creature|artifact|enchantment|instant|sorcery|permanent|nonland|historic|legendary|planeswalker|target) )?cards?\\b(?! named)[^.]*?\\bfrom (?:your|a|any|their) graveyards?|(?:cast|play) (?!lands?\\b)[^.]*from your graveyard|return (?:it|this card) from your graveyard", "i"), rf = [
+const Co = /* @__PURE__ */ new WeakMap(), Eo = /exile (?:up to \w+ )?(?:another )?(?:target )?(?:[\w-]+ )*?(?:creatures?|permanents?|artifacts?)[^.]*? you (?:control|own)[^.]*?(?:then return|return (?:it|them|that card|those cards) to the battlefield)|exile [^.]* you control\. (?:at the beginning of the next end step, )?return (?:it|that card|them|those cards) to the battlefield/i, of = /(?:destroy|exile|return) (?:target|each|all|up to \w+ target)? ?(?:\w+ )*?(?:creatures?|permanents?|artifacts?|enchantments?|planeswalkers?)(?! you control)(?! you own)[^.]*?(?:an opponent controls|you don't control|your opponents control|(?:to|in)to (?:its|their) owner's (?:hand|library))|destroy target|deals? \d+ damage to (?:any )?target/i, sf = /\bland cards?\b[^.]*\bgraveyard|play (?:lands?|land cards?) from your graveyard|graveyard[^.]*\bland cards?\b/i, lf = new RegExp("(?<!\\bland )\\b(?:(?:creature|artifact|enchantment|instant|sorcery|permanent|nonland|historic|legendary|planeswalker|target) )?cards?\\b(?! named)[^.]*?\\bfrom (?:your|a|any|their) graveyards?|(?:cast|play) (?!lands?\\b)[^.]*from your graveyard|return (?:it|this card) from your graveyard", "i"), cf = [
   /\b(?:destroy|exile|return)s?\s+(?:all|each)\b[^.]*?\b(?:creatures?|permanents?)\b(?!\s+cards?)/i,
   /\b(?:all|each)\b[^.]*?\bcreatures?\b[^.]*?\bgets?\s+[-−]/i,
   /\bcreatures (?:your opponents control|you don't control)\b[^.]*?\bgets?\s+[-−]/i,
@@ -4330,146 +4342,146 @@ const So = /* @__PURE__ */ new WeakMap(), Mo = /exile (?:up to \w+ )?(?:another 
   /[-−]1\/[-−]1 counters? on each (?:other )?(?:[\w-]+ )?creature/i
   // Black Sun's Zenith
 ];
-function of(e) {
-  const t = je(e).replace(/\([^)]*\)/g, "");
-  return rf.some((n) => n.test(t)) ? !0 : /\boverload\b/i.test(e.oracle) && /\b(?:destroy|exile|return|damage to)\b[^.]*?\btarget (?:[\w-]+ )*?(?:creature|permanent)\b(?!\s+cards?)/i.test(t);
-}
-const sf = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, Co = /^(?:[\w-]+ )*?(?:[\w-]*cycling)\b(?! abilit)[^.:]*$/i, lf = /\bdraws? (?:up to )?(?:(that many|an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|x|half(?: that many)?) )?(?:additional )?cards?\b([^.]*)/gi, cf = /\bexile the top (?:(two|three|four|five|six|seven|x|\d+) )?cards? of (?:your|their|each player's) librar(?:y|ies)[^.]*\.?[^.]*\byou may (?:play|cast)/gi, Eo = /\bdiscards? (a|an|one|two|three|four|\d+) cards?/gi, En = (e) => sf[e.toLowerCase()] ?? (Number(e) || 1);
 function uf(e) {
+  const t = Ge(e).replace(/\([^)]*\)/g, "");
+  return cf.some((n) => n.test(t)) ? !0 : /\boverload\b/i.test(e.oracle) && /\b(?:destroy|exile|return|damage to)\b[^.]*?\btarget (?:[\w-]+ )*?(?:creature|permanent)\b(?!\s+cards?)/i.test(t);
+}
+const ff = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, Ro = /^(?:[\w-]+ )*?(?:[\w-]*cycling)\b(?! abilit)[^.:]*$/i, df = /\bdraws? (?:up to )?(?:(that many|an?|one|two|three|four|five|six|seven|eight|nine|ten|\d+|x|half(?: that many)?) )?(?:additional )?cards?\b([^.]*)/gi, hf = /\bexile the top (?:(two|three|four|five|six|seven|x|\d+) )?cards? of (?:your|their|each player's) librar(?:y|ies)[^.]*\.?[^.]*\byou may (?:play|cast)/gi, $o = /\bdiscards? (a|an|one|two|three|four|\d+) cards?/gi, En = (e) => ff[e.toLowerCase()] ?? (Number(e) || 1);
+function pf(e) {
   let t = 0, n = !1;
-  for (const a of e.matchAll(lf)) {
+  for (const a of e.matchAll(df)) {
     const r = (a[1] || "").toLowerCase();
     !r || r === "x" || r.startsWith("that many") || r.startsWith("half") || /^\s*(?:for each|equal to)/i.test(a[2] || "") || /^ equal/.test(a[2] || "") ? n = !0 : t += En(r);
   }
-  for (const a of e.matchAll(cf))
+  for (const a of e.matchAll(hf))
     (a[1] || "").toLowerCase() === "x" ? n = !0 : t += a[1] ? En(a[1]) : 1;
   return { n: t, variable: n };
 }
-function ff(e) {
-  const n = je(e).replace(/\([^)]*\)/g, "").split(`
-`).map((i) => i.trim()).filter(Boolean), a = n.some((i) => Co.test(i)), r = n.filter((i) => !Co.test(i));
+function mf(e) {
+  const n = Ge(e).replace(/\([^)]*\)/g, "").split(`
+`).map((i) => i.trim()).filter(Boolean), a = n.some((i) => Ro.test(i)), r = n.filter((i) => !Ro.test(i));
   let o = !1;
-  const s = r.filter((i) => /additional cost/i.test(i)).reduce((i, l) => i + [...l.matchAll(Eo)].reduce((u, f) => u + En(f[1]), 0), 0);
+  const s = r.filter((i) => /additional cost/i.test(i)).reduce((i, l) => i + [...l.matchAll($o)].reduce((u, f) => u + En(f[1]), 0), 0);
   for (const i of r) {
-    const { n: l, variable: u } = uf(i);
+    const { n: l, variable: u } = pf(i);
     if (!l && !u) continue;
     o = !0;
     let f = /additional cost/i.test(i) ? 0 : s;
-    for (const p of i.matchAll(Eo)) f += En(p[1]);
+    for (const m of i.matchAll($o)) f += En(m[1]);
     if (u) return !0;
     const d = l - f;
-    if (d >= 2 || d >= 1 && ki.test(i)) return !0;
+    if (d >= 2 || d >= 1 && Si.test(i)) return !0;
   }
   return o || a ? !1 : void 0;
 }
-const Ro = "(?:(?:artifacts?|enchantments?|planeswalkers?|battles?|lands?|tokens?),? (?:and |or )?)*", df = [
-  new RegExp(`\\b(?:destroy|exile)s? (?:all|each) (?:other )?${Ro}(?:creatures?|nonland permanents?|permanents?)(?:,? (?:and |or )?${Ro.slice(0, -1)})?(?: (?:your opponents control|you don't control|on the battlefield|target (?:player|opponent) controls))?(?=\\s*(?:[.,;]|and\\b|then\\b|$))`, "i"),
+const Lo = "(?:(?:artifacts?|enchantments?|planeswalkers?|battles?|lands?|tokens?),? (?:and |or )?)*", gf = [
+  new RegExp(`\\b(?:destroy|exile)s? (?:all|each) (?:other )?${Lo}(?:creatures?|nonland permanents?|permanents?)(?:,? (?:and |or )?${Lo.slice(0, -1)})?(?: (?:your opponents control|you don't control|on the battlefield|target (?:player|opponent) controls))?(?=\\s*(?:[.,;]|and\\b|then\\b|$))`, "i"),
   /\b(?:all|each) (?:other )?creatures?(?: your opponents control| you don't control)? gets? [-−]x\/[-−]x\b/i,
   /\bput (?:x|that many) [-−]1\/[-−]1 counters on each (?:other )?creature\b(?! (?:with|that|without))/i,
   /\b(?:each player|each opponent|all players|your opponents) sacrifices? all (?:other )?(?:creatures|nonland permanents|permanents)(?: (?:they|you) control)?(?=\s*[.,;])/i
 ];
-function Si(e) {
-  return of(e) ? je(e).replace(/\([^)]*\)/g, "").split(`
-`).some((n) => df.some((a) => a.test(n))) : !1;
+function Ci(e) {
+  return uf(e) ? Ge(e).replace(/\([^)]*\)/g, "").split(`
+`).some((n) => gf.some((a) => a.test(n))) : !1;
 }
-function hf(e, t) {
-  const n = je(e).replace(/\([^)]*\)/g, "");
-  return t.filter((r) => r === "tutor" ? !ar(e) : r === "draw" ? ff(e) !== !1 : r === "removal" ? !(Mo.test(n) && !tf.test(n.replace(Mo, ""))) : r === "recursion" ? !(nf.test(n) && !af.test(n)) : !0);
+function yf(e, t) {
+  const n = Ge(e).replace(/\([^)]*\)/g, "");
+  return t.filter((r) => r === "tutor" ? !or(e) : r === "draw" ? mf(e) !== !1 : r === "removal" ? !(Eo.test(n) && !of.test(n.replace(Eo, ""))) : r === "recursion" ? !(sf.test(n) && !lf.test(n)) : !0);
 }
-function ke(e) {
-  const t = So.get(e), n = He(e);
+function xe(e) {
+  const t = Co.get(e), n = Je(e);
   if (t && t.v === n) return t.r;
-  const a = Rt.get(ae(e.name)), r = hf(e, a && a.size ? [...a] : xi(e));
-  return So.set(e, { v: n, r }), r;
+  const a = Ft.get(te(e.name)), r = yf(e, a && a.size ? [...a] : Mi(e));
+  return Co.set(e, { v: n, r }), r;
 }
-function Mi(e) {
+function Ei(e) {
   return e.split(`
 `).filter((t) => {
     const n = /^[−-](\d+):/.exec(t.trim());
-    return !(n && Number(n[1]) >= m.bracketMld.ignoreUltimatesFrom);
+    return !(n && Number(n[1]) >= p.bracketMld.ignoreUltimatesFrom);
   }).join(`
 `);
 }
-function pf(e) {
-  const t = Mi(e.oracle);
-  return m.bracketMld.confirm.some((n) => new RegExp(n, "i").test(t));
+function bf(e) {
+  const t = Ei(e.oracle);
+  return p.bracketMld.confirm.some((n) => new RegExp(n, "i").test(t));
 }
-function Ci(e) {
-  const t = new Set(vi.get(ae(e.name)) || []), n = e.oracle;
-  for (const [a, r] of Object.entries(m.bracketPatterns))
-    r.some((o) => new RegExp(o, "i").test(a === "massLandDenial" ? Mi(n) : n)) && t.add(a);
-  return t.has("massLandDenial") && !pf(e) && t.delete("massLandDenial"), [...t];
+function Ri(e) {
+  const t = new Set(xi.get(te(e.name)) || []), n = e.oracle;
+  for (const [a, r] of Object.entries(p.bracketPatterns))
+    r.some((o) => new RegExp(o, "i").test(a === "massLandDenial" ? Ei(n) : n)) && t.add(a);
+  return t.has("massLandDenial") && !bf(e) && t.delete("massLandDenial"), [...t];
 }
 function Rn(e, t, n) {
   var r;
-  const a = ae(t);
-  (r = e.get(a)) != null && r.has(n) || (Li(a), e.has(a) || e.set(a, /* @__PURE__ */ new Set()), e.get(a).add(n));
+  const a = te(t);
+  (r = e.get(a)) != null && r.has(n) || (Pi(a), e.has(a) || e.set(a, /* @__PURE__ */ new Set()), e.get(a).add(n));
 }
-function Ei(e) {
-  const t = m.roles.find((a) => a.key === e);
+function $i(e) {
+  const t = p.roles.find((a) => a.key === e);
   if (!(t != null && t.otags.length)) return;
   const n = (t.excludeOtags || []).map((a) => ` -otag:${a}`).join("");
   return `(${t.otags.map((a) => `otag:${a}`).join(" or ")})${n}`;
 }
-function mf(e, t) {
+function wf(e, t) {
   for (const n of e) {
-    const a = Rt.get(ae(n.name));
+    const a = Ft.get(te(n.name));
     if (!(a != null && a.has(t))) {
-      if (!(a != null && a.size)) for (const r of xi(n)) Rn(Rt, n.name, r);
-      Rn(Rt, n.name, t);
+      if (!(a != null && a.size)) for (const r of Mi(n)) Rn(Ft, n.name, r);
+      Rn(Ft, n.name, t);
     }
   }
 }
-async function gf(e, t = "f:commander", n) {
-  const a = e === "all" ? "" : ` ${n ?? `id<=${Mn(e)}`}`, r = [], o = await Promise.all(m.roles.map((i) => xe(`${Ei(i.key)}${a} ${t} -t:land`, m.roleIndexPages))), s = await Promise.all(Object.values(m.bracketOtags).map((i) => xe(`(${i.map((l) => `otag:${l}`).join(" or ")})${a} ${t}`, 1)));
-  return m.roles.forEach((i, l) => {
-    for (const u of o[l]) Rn(Rt, u.name, i.key);
+async function vf(e, t = "f:commander", n) {
+  const a = e === "all" ? "" : ` ${n ?? `id<=${Mn(e)}`}`, r = [], o = await Promise.all(p.roles.map((i) => Se(`${$i(i.key)}${a} ${t} -t:land`, p.roleIndexPages))), s = await Promise.all(Object.values(p.bracketOtags).map((i) => Se(`(${i.map((l) => `otag:${l}`).join(" or ")})${a} ${t}`, 1)));
+  return p.roles.forEach((i, l) => {
+    for (const u of o[l]) Rn(Ft, u.name, i.key);
     r.push(...o[l]);
-  }), Object.keys(m.bracketOtags).forEach((i, l) => {
-    for (const u of s[l]) Rn(vi, u.name, i);
+  }), Object.keys(p.bracketOtags).forEach((i, l) => {
+    for (const u of s[l]) Rn(xi, u.name, i);
   }), r;
 }
-function yt(e, t) {
+function St(e, t) {
   const a = t.replace(/^sub:/, "").replace(/[^a-z-]/g, ""), r = new RegExp(`\\b(?:${a}(s|es)?${/f$/.test(a) ? `|${a.slice(0, -1)}ves` : ""})\\b`, "i"), o = e.name.split(" // ")[0];
   return r.test(e.oracle.split(o).join(""));
 }
-function bt(e) {
-  const t = we(e), n = Aa.get(e);
-  return n.s || (n.s = t.filter((a) => !a.startsWith("mv:") && !yf.has(a) && (!a.startsWith("sub:") || yt(e, a)))), n.s;
+function Mt(e) {
+  const t = ke(e), n = _a.get(e);
+  return n.s || (n.s = t.filter((a) => !a.startsWith("mv:") && !kf.has(a) && (!a.startsWith("sub:") || St(e, a)))), n.s;
 }
-const yf = new Set(Ja.map((e) => "kw:" + e));
-let Oa = 0;
-const Ri = () => Oa, $i = /* @__PURE__ */ new Map();
-let bf = 0;
-function Li(e) {
-  Oa++, $i.set(e, Oa);
+const kf = new Set(er.map((e) => "kw:" + e));
+let Aa = 0;
+const Li = () => Aa, Ti = /* @__PURE__ */ new Map();
+let xf = 0;
+function Pi(e) {
+  Aa++, Ti.set(e, Aa);
 }
-const $o = /* @__PURE__ */ new WeakMap();
-function He(e) {
-  let t = $o.get(e);
-  return t === void 0 && (t = ae(e.name), $o.set(e, t)), Math.max(bf, $i.get(t) ?? 0);
+const To = /* @__PURE__ */ new WeakMap();
+function Je(e) {
+  let t = To.get(e);
+  return t === void 0 && (t = te(e.name), To.set(e, t)), Math.max(xf, Ti.get(t) ?? 0);
 }
-const Aa = /* @__PURE__ */ new WeakMap();
-function we(e) {
-  const t = Aa.get(e), n = He(e);
+const _a = /* @__PURE__ */ new WeakMap();
+function ke(e) {
+  const t = _a.get(e), n = Je(e);
   if (t && t.v === n) return t.f;
-  const a = wf(e);
-  return Aa.set(e, { v: n, f: a }), a;
+  const a = Sf(e);
+  return _a.set(e, { v: n, f: a }), a;
 }
-function wf(e) {
+function Sf(e) {
   const t = [];
-  for (const a of ke(e)) t.push("role:" + a);
+  for (const a of xe(e)) t.push("role:" + a);
   e.typeLine.split(" // ").forEach((a, r) => {
     const o = a.split(/\s+—\s+|\s+-\s+/);
     for (const s of (o[0] || "").split(" ")) s && s !== "Legendary" && s !== "Basic" && (r === 0 || s !== "Land") && t.push("type:" + s.toLowerCase());
     for (const s of (o[1] || "").split(" ")) s && t.push("sub:" + s.toLowerCase());
   }), t.push("mv:" + Math.min(6, Math.round(e.mv)));
   for (const a of e.keywords.slice(0, 6)) t.push("kw:" + a.toLowerCase());
-  for (const a of Be(e)) t.push("theme:" + a);
-  for (const a of Me(e)) t.push("otag:" + a);
+  for (const a of ze(e)) t.push("theme:" + a);
+  for (const a of Ee(e)) t.push("otag:" + a);
   return t;
 }
-const ha = "(?:player|opponent|creature|battle|permanent)s?", vf = [
+const pa = "(?:player|opponent|creature|battle|permanent)s?", Mf = [
   [/\([^)]*\)/g, ""],
   // The card's own evergreen keywords ("Flying, vigilance") say nothing about what the deck does.
   [/^(?:(?:flying|haste|vigilance|trample|reach|defender|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|flash|ward(?: ?\{[^}]*\})*|protection from [a-z ]+)(?:, |$))+$/gim, ""],
@@ -4477,106 +4489,106 @@ const ha = "(?:player|opponent|creature|battle|permanent)s?", vf = [
   // "you or a planeswalker you control" (attack restrictions, pillowfort)
   [/\byou(?:,| or|, or) (?:an? |one or more )?planeswalkers? you control\b/gi, "you"],
   // "player or planeswalker", "creature, player, or planeswalker", "planeswalker or player"
-  [new RegExp(`\\b${ha}(?:,? (?:or|and) |, )(?:${ha}(?:,? (?:or|and) |, ))*planeswalkers?\\b`, "gi"), "player"],
-  [new RegExp(`\\bplaneswalkers?(?:,? (?:or|and) |, )${ha}\\b`, "gi"), "player"],
+  [new RegExp(`\\b${pa}(?:,? (?:or|and) |, )(?:${pa}(?:,? (?:or|and) |, ))*planeswalkers?\\b`, "gi"), "player"],
+  [new RegExp(`\\bplaneswalkers?(?:,? (?:or|and) |, )${pa}\\b`, "gi"), "player"],
   // Removal / counter clauses that don't target your own stuff
   [/\b(?:destroy|exile|counter)s? (?:up to (?:one|two|three|x|\d+) )?(?:another )?(?:target|all|each|any number of target)\b(?![^.;\n]*\b(?:you (?:control|own)|onto the battlefield)\b)[^.;\n]*/gi, "remove"]
 ];
-function kf(e) {
+function Cf(e) {
   let t = e;
-  for (const [n, a] of vf) t = t.replace(n, a);
+  for (const [n, a] of Mf) t = t.replace(n, a);
   return t;
 }
-const Lo = 175;
-function pa(e) {
+const Po = 175;
+function ma(e) {
   const t = e.edhrecRank ? Math.max(0, 1 - Math.log10(e.edhrecRank) / 4.5) : 0;
   return { name: e.name, signals: { "scryfall.popularity": t }, reasons: [] };
 }
-const xf = {
+const Ef = {
   id: "scryfall",
   label: "Scryfall",
   async gather(e) {
-    return (await gf(e.identity, Re(e.deck), Le(e.identity, e.deck))).filter((n) => !n.isLand).map(pa);
+    return (await vf(e.identity, Le(e.deck), Fe(e.identity, e.deck))).filter((n) => !n.isLand).map(ma);
   },
   async more(e, t) {
-    const n = `${Le(e.identity, e.deck)} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`;
-    return (await xe(n, t + 1)).slice(t * Lo).map(pa);
+    const n = `${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`;
+    return (await Se(n, t + 1)).slice(t * Po).map(ma);
   },
   async moreOf(e, t, n) {
-    const a = t.kind === "type" ? `t:${t.type.toLowerCase()}` : Ei(t.role);
+    const a = t.kind === "type" ? `t:${t.type.toLowerCase()}` : $i(t.role);
     if (!a) return [];
-    const r = `${a} ${Le(e.identity, e.deck)} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`, o = await xe(r, n + 1);
-    return t.kind === "role" && mf(o, t.role), o.slice(n * Lo).map(pa);
+    const r = `${a} ${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`, o = await Se(r, n + 1);
+    return t.kind === "role" && wf(o, t.role), o.slice(n * Po).map(ma);
   }
 };
-function rr(e) {
-  return e.filter((t) => t.legal !== !1 && !t.templates && t.cards.length >= 2 && t.cards.length <= m.combos.maxCards && (!m.combos.infiniteOnly || t.produces.some((n) => /infinite/i.test(n))));
+function sr(e) {
+  return e.filter((t) => t.legal !== !1 && !t.templates && t.cards.length >= 2 && t.cards.length <= p.combos.maxCards && (!p.combos.infiniteOnly || t.produces.some((n) => /infinite/i.test(n))));
 }
-const or = (e) => e.comboMode ?? m.combos.default;
-function sr(e, t) {
+const ir = (e) => e.comboMode ?? p.combos.default;
+function lr(e, t) {
   const n = /* @__PURE__ */ new Set([...t.commanders, ...t.cards.filter((r) => r.board === "main").map((r) => r.name)]), a = /* @__PURE__ */ new Map();
-  for (const r of rr(e)) {
+  for (const r of sr(e)) {
     const o = r.cards.filter((s) => !n.has(s));
     o.length === 1 && a.set(o[0], [...a.get(o[0]) || [], r]);
   }
   return a;
 }
-const ma = "https://backend.commanderspellbook.com/find-my-combos", ga = (e) => typeof e == "string" ? e.split(/\n+/).map((t) => t.trim()).filter(Boolean) : [];
-let To = "", Po = { included: [], almost: [] };
-async function Sf(e, t, n) {
+const ga = "https://backend.commanderspellbook.com/find-my-combos", ya = (e) => typeof e == "string" ? e.split(/\n+/).map((t) => t.trim()).filter(Boolean) : [];
+let Fo = "", Oo = { included: [], almost: [] };
+async function Rf(e, t, n) {
   var f, d;
   const a = e.join("|") + "#" + [...t].sort().join("|");
-  if (a === To) return Po;
+  if (a === Fo) return Oo;
   const r = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ commanders: e.map((p) => ({ card: p })), main: t.map((p) => ({ card: p })) })
-  }, o = Ks(ma, n);
-  let s = o !== ma ? await ro(o, r) : null;
-  s || (s = await ro(ma, r));
-  const i = (p) => {
+    body: JSON.stringify({ commanders: e.map((m) => ({ card: m })), main: t.map((m) => ({ card: m })) })
+  }, o = Xs(ga, n);
+  let s = o !== ga ? await so(o, r) : null;
+  s || (s = await so(ga, r));
+  const i = (m) => {
     var h;
     return {
-      cards: (p.uses || []).map((y) => {
+      cards: (m.uses || []).map((y) => {
         var w;
         return (w = y.card) == null ? void 0 : w.name;
       }).filter(Boolean),
-      images: (p.uses || []).filter((y) => {
+      images: (m.uses || []).filter((y) => {
         var w;
         return (w = y.card) == null ? void 0 : w.name;
       }).map((y) => y.card.imageUriFrontNormal || y.card.imageUriFrontSmall || void 0),
-      id: p.id != null ? String(p.id) : void 0,
-      prereqs: [...ga(p.easyPrerequisites), ...ga(p.notablePrerequisites)],
-      steps: ga(p.description),
-      mana: typeof p.manaNeeded == "string" && p.manaNeeded.trim() ? p.manaNeeded.trim() : void 0,
-      produces: (p.produces || []).map((y) => {
+      id: m.id != null ? String(m.id) : void 0,
+      prereqs: [...ya(m.easyPrerequisites), ...ya(m.notablePrerequisites)],
+      steps: ya(m.description),
+      mana: typeof m.manaNeeded == "string" && m.manaNeeded.trim() ? m.manaNeeded.trim() : void 0,
+      produces: (m.produces || []).map((y) => {
         var w;
         return ((w = y.feature) == null ? void 0 : w.name) || y.name;
       }).filter(Boolean),
-      templates: (p.requires || []).reduce((y, w) => y + (w.quantity || 1), 0),
-      popularity: typeof p.popularity == "number" ? p.popularity : void 0,
-      legal: ((h = p.legalities) == null ? void 0 : h.commander) !== !1
+      templates: (m.requires || []).reduce((y, w) => y + (w.quantity || 1), 0),
+      popularity: typeof m.popularity == "number" ? m.popularity : void 0,
+      legal: ((h = m.legalities) == null ? void 0 : h.commander) !== !1
     };
-  }, l = (p, h) => (h.popularity ?? 0) - (p.popularity ?? 0), u = {
+  }, l = (m, h) => (h.popularity ?? 0) - (m.popularity ?? 0), u = {
     included: (((f = s == null ? void 0 : s.results) == null ? void 0 : f.included) || []).map(i).sort(l),
     almost: (((d = s == null ? void 0 : s.results) == null ? void 0 : d.almostIncluded) || []).map(i).sort(l),
     available: !!(s != null && s.results)
   };
-  return u.available && (To = a, Po = u), u;
+  return u.available && (Fo = a, Oo = u), u;
 }
-async function Fo(e) {
-  if (or(e.deck) !== "seek") return [];
+async function Ao(e) {
+  if (ir(e.deck) !== "seek") return [];
   const t = e.deck.cards.filter((a) => a.board === "main").map((a) => a.name);
   if (!t.length) return [];
-  const { almost: n } = await Sf(e.deck.commanders, t, e.settings.corsProxy);
-  return [...sr(n, e.deck).keys()].map((a) => ({ name: a, signals: { "spellbook.combo": 1 }, reasons: [] }));
+  const { almost: n } = await Rf(e.deck.commanders, t, e.settings.corsProxy);
+  return [...lr(n, e.deck).keys()].map((a) => ({ name: a, signals: { "spellbook.combo": 1 }, reasons: [] }));
 }
-const Mf = {
+const $f = {
   id: "spellbook",
   label: "Commander Spellbook",
-  gather: Fo,
-  refresh: Fo
-}, Cf = {
+  gather: Ao,
+  refresh: Ao
+}, Lf = {
   id: "userDecks",
   label: "Your decks",
   async gather(e) {
@@ -4593,19 +4605,19 @@ const Mf = {
     }
     return [...t.values()];
   }
-}, Ge = (e) => e.kind === "swipe" && !!e.branch && e.dir === "left";
-function Ef(e, t) {
+}, He = (e) => e.kind === "swipe" && !!e.branch && e.dir === "left";
+function Tf(e, t) {
   const n = e.lean;
-  return !n || !n.names.includes(t) ? 0 : Math.max(0, 1 - ((e.swipeCount ?? 0) - n.at) / m.branch.leanSwipes);
+  return !n || !n.names.includes(t) ? 0 : Math.max(0, 1 - ((e.swipeCount ?? 0) - n.at) / p.branch.leanSwipes);
 }
-const Oo = /* @__PURE__ */ new Map();
-function jt(e) {
+const _o = /* @__PURE__ */ new Map();
+function Gt(e) {
   if (!e.isLand && !e.isMdfcLand) return;
   const t = e.name + "|" + e.oracle;
-  let n = Oo.get(t);
-  return n || Oo.set(t, n = Rf(e)), n;
+  let n = _o.get(t);
+  return n || _o.set(t, n = Pf(e)), n;
 }
-function Rf(e) {
+function Pf(e) {
   const t = e.oracle.split(/\n\/\/\n/);
   let n = e.isMdfcLand ? t[t.length - 1] : t[0];
   for (const s of e.name.split(" // ")) s && (n = n.split(s).join("~"));
@@ -4615,110 +4627,110 @@ function Rf(e) {
     /(?:^|\s)(?:~|this land|it) enters(?: the battlefield)? tapped\b/i.test(s) && (/\bunless\b/i.test(s) || /^\s*if\b/i.test(s) ? o = !0 : r = !0);
   return r && /\byou may (?:pay|reveal)\b[^.]*\.\s*if you don't/i.test(n) && (r = !1, o = !0), r ? "tapped" : o ? "maybe" : "untapped";
 }
-function $f(e) {
-  const t = m.lands.untapped;
+function Ff(e) {
+  const t = p.lands.untapped;
   let n = 0;
   for (const a of e.cards) {
     if (a.board !== "main") continue;
-    const r = B(a.name), o = r && jt(r);
-    !o || o === "untapped" || (n += a.qty * (o === "tapped" ? 1 : t.maybeCounts) * (r.isMdfcLand ? m.lands.mdfcLandValue : 1));
+    const r = B(a.name), o = r && Gt(r);
+    !o || o === "untapped" || (n += a.qty * (o === "tapped" ? 1 : t.maybeCounts) * (r.isMdfcLand ? p.lands.mdfcLandValue : 1));
   }
   return n;
 }
-function _a(e) {
-  const t = m.lands.untapped;
+function qa(e) {
+  const t = p.lands.untapped;
   return t.on ? Math.max(0, Math.min(1, (e - t.startAt) / Math.max(1e-9, t.fullAt - t.startAt))) : 0;
 }
-function Ti(e) {
-  const t = jt(e);
-  return t ? t === "untapped" ? 1 : t === "tapped" ? -1 : 1 - 2 * m.lands.untapped.maybeCounts : 0;
+function Fi(e) {
+  const t = Gt(e);
+  return t ? t === "untapped" ? 1 : t === "tapped" ? -1 : 1 - 2 * p.lands.untapped.maybeCounts : 0;
 }
-const qa = /* @__PURE__ */ new Set(["a", "an", "the", "of", "to", "and", "or", "you", "your", "it", "its", "that", "this", "is", "are", "on", "in", "for", "with", "from", "at", "as", "be", "if", "may", "each", "until", "end", "turn", "card", "cards", "control", "target", "~", "#"]);
-function Pi(e) {
+const Da = /* @__PURE__ */ new Set(["a", "an", "the", "of", "to", "and", "or", "you", "your", "it", "its", "that", "this", "is", "are", "on", "in", "for", "with", "from", "at", "as", "be", "if", "may", "each", "until", "end", "turn", "card", "cards", "control", "target", "~", "#"]);
+function Oi(e) {
   let t = e.oracle.replace(/\([^)]*\)/g, " ");
   for (const n of e.name.split(" // ")) t = t.split(n).join("~");
   return t.replace(/\b(this (creature|artifact|enchantment|card|saga))\b/gi, "~");
 }
-function Fi(e) {
+function Ai(e) {
   return e.replace(/\{[^}]+\}/g, " ").replace(/[+-]?\d+\/[+-]?\d+|\b\d+\b|\bx\b/gi, "#").toLowerCase().replace(/[^a-z#~'\s/-]/g, " ").replace(/\s+/g, " ").trim();
 }
-function Lf(e) {
-  return Fi(Pi(e));
+function Of(e) {
+  return Ai(Oi(e));
 }
-function Tf(e, t = 3) {
+function Af(e, t = 3) {
   const n = e.split(" ").filter(Boolean), a = /* @__PURE__ */ new Set();
   for (let r = 0; r + t <= n.length; r++) {
     const o = n.slice(r, r + t);
-    o.filter((s) => !qa.has(s)).length >= 1 && a.add(o.join(" "));
+    o.filter((s) => !Da.has(s)).length >= 1 && a.add(o.join(" "));
   }
   return a;
 }
-const Ao = /* @__PURE__ */ new Map();
-function _o(e) {
-  const t = e.name + "#" + Me(e).length, n = Ao.get(t);
+const qo = /* @__PURE__ */ new Map();
+function Do(e) {
+  const t = e.name + "#" + Ee(e).length, n = qo.get(t);
   if (n) return n;
   const a = {
     name: e.name,
-    features: new Set(bt(e)),
-    phrases: Tf(Lf(e))
+    features: new Set(Mt(e)),
+    phrases: Af(Of(e))
   };
-  return Ao.set(t, a), a;
+  return qo.set(t, a), a;
 }
-function Pf(e, t) {
+function _f(e, t) {
   if (!e.size || !t.size) return 0;
   let n = 0;
   for (const a of e) t.has(a) && n++;
   return n / (e.size + t.size - n);
 }
-function Ff(e, t) {
-  const n = _o(e), a = _o(t), r = Pf(n.features, a.features);
+function qf(e, t) {
+  const n = Do(e), a = Do(t), r = _f(n.features, a.features);
   let o = 0;
   for (const y of n.phrases) a.phrases.has(y) && o++;
-  const s = n.phrases.size && a.phrases.size ? Math.min(1, o / Math.min(n.phrases.size, a.phrases.size) * 1.5) : 0, i = m.lookingFor, l = Math.min(1, i.featureShare * r + i.phraseShare * s), u = Me(t);
+  const s = n.phrases.size && a.phrases.size ? Math.min(1, o / Math.min(n.phrases.size, a.phrases.size) * 1.5) : 0, i = p.lookingFor, l = Math.min(1, i.featureShare * r + i.phraseShare * s), u = Ee(t);
   if (!u.length) return l;
-  const f = new Set(Me(e)), d = (y) => nr(y) ? i.weakOtagWeight : 1, h = u.filter((y) => f.has(y)).reduce((y, w) => y + d(w), 0) / Math.max(i.otagMinWeight, u.reduce((y, w) => y + d(w), 0));
+  const f = new Set(Ee(e)), d = (y) => rr(y) ? i.weakOtagWeight : 1, h = u.filter((y) => f.has(y)).reduce((y, w) => y + d(w), 0) / Math.max(i.otagMinWeight, u.reduce((y, w) => y + d(w), 0));
   return Math.min(1, i.otagShare * Math.min(1, h * 2) + (1 - i.otagShare) * l);
 }
-const qo = /* @__PURE__ */ new WeakMap();
-function Of(e, t) {
-  const n = Ri();
-  let a = qo.get(e);
-  (!a || a.v !== n) && qo.set(e, a = { v: n, m: /* @__PURE__ */ new Map() });
+const Wo = /* @__PURE__ */ new WeakMap();
+function Df(e, t) {
+  const n = Li();
+  let a = Wo.get(e);
+  (!a || a.v !== n) && Wo.set(e, a = { v: n, m: /* @__PURE__ */ new Map() });
   const r = a.m;
   let o = r.get(t);
-  return o === void 0 && r.set(t, o = Ff(e, t)), o;
+  return o === void 0 && r.set(t, o = qf(e, t)), o;
 }
-function Af(e, t) {
+function Wf(e, t) {
   let n = 0, a;
   for (const r of t) {
     if (r.name === e.name) continue;
-    const o = Of(e, r);
+    const o = Df(e, r);
     o > n && (n = o, a = r);
   }
   return { value: n, target: a };
 }
-function _f(e, t = 3) {
-  const n = Pi(e).split(/[.;:\n•—]|\/\/|, then |\bwhenever\b|\bwhen\b|\bif you do\b/i).map(Fi).map((a) => a.replace(/^(~ )?(enters|attacks)( the battlefield)?\s*,?\s*/, "").replace(/^[\s,]+|[\s,]+$/g, "")).filter((a) => a.split(" ").length >= 3 && a.split(" ").length <= 16 && !/^(i|ii|iii|iv)( |$)/.test(a));
+function Bf(e, t = 3) {
+  const n = Oi(e).split(/[.;:\n•—]|\/\/|, then |\bwhenever\b|\bwhen\b|\bif you do\b/i).map(Ai).map((a) => a.replace(/^(~ )?(enters|attacks)( the battlefield)?\s*,?\s*/, "").replace(/^[\s,]+|[\s,]+$/g, "")).filter((a) => a.split(" ").length >= 3 && a.split(" ").length <= 16 && !/^(i|ii|iii|iv)( |$)/.test(a));
   return [...new Set(n)].slice(0, t);
 }
-function qf(e) {
+function jf(e) {
   const t = e.split(" ").filter((r) => !["~", "#"].includes(r));
   let n = null, a = 0;
   for (let r = 3; r >= 2; r--)
     for (let o = 0; o + r <= t.length; o++) {
-      const s = t.slice(o, o + r), i = s.filter((l) => !qa.has(l)).length + r * 0.1;
-      i > a && s.filter((l) => !qa.has(l)).length >= 2 && (n = s, a = i);
+      const s = t.slice(o, o + r), i = s.filter((l) => !Da.has(l)).length + r * 0.1;
+      i > a && s.filter((l) => !Da.has(l)).length >= 2 && (n = s, a = i);
     }
   return n ? `o:"${n.join(" ")}"` : null;
 }
-const Df = { need: 0, top: 0, x: 0, extraRamp: 0 }, ya = (e) => /\{X\}/.test(e.manaCost.split(" // ")[0] || ""), Do = (e) => Math.max(0, Math.min(1, e));
-function Wf(e, t = []) {
-  const n = m.bigMana, a = e.filter((f) => !ke(f).includes("ramp"));
-  if (a.length < n.minSpells) return Df;
-  const r = a.reduce((f, d) => f + d.mv, 0) / a.length, o = a.filter((f) => f.mv >= n.topMv).length, s = a.filter((f) => ya(f) && f.mv < n.topMv).length, i = (o + n.xWeight * s) / a.length, l = Math.max((r - n.avgFrom) / (n.avgFull - n.avgFrom), (i - n.shareFrom) / (n.shareFull - n.shareFrom)), u = Do(Do(l) + (t.some(ya) ? n.commanderX : 0));
-  return { need: u, top: o, x: a.filter(ya).length, extraRamp: Math.round(u * n.extraRamp) };
+const If = { need: 0, top: 0, x: 0, extraRamp: 0 }, ba = (e) => /\{X\}/.test(e.manaCost.split(" // ")[0] || ""), Bo = (e) => Math.max(0, Math.min(1, e));
+function Nf(e, t = []) {
+  const n = p.bigMana, a = e.filter((f) => !xe(f).includes("ramp"));
+  if (a.length < n.minSpells) return If;
+  const r = a.reduce((f, d) => f + d.mv, 0) / a.length, o = a.filter((f) => f.mv >= n.topMv).length, s = a.filter((f) => ba(f) && f.mv < n.topMv).length, i = (o + n.xWeight * s) / a.length, l = Math.max((r - n.avgFrom) / (n.avgFull - n.avgFrom), (i - n.shareFrom) / (n.shareFull - n.shareFrom)), u = Bo(Bo(l) + (t.some(ba) ? n.commanderX : 0));
+  return { need: u, top: o, x: a.filter(ba).length, extraRamp: Math.round(u * n.extraRamp) };
 }
-const Bf = [
+const zf = [
   /add (?:two|three|four|five|x|that much|an amount of)\b[^.]*mana/i,
   /add (?:\{[WUBRGC]\}){2,}/i,
   // Thran Dynamo, Sol Ring, Gilded Lotus-style symbols
@@ -4732,147 +4744,147 @@ const Bf = [
   /search your library for (?:up to )?(?:two|three|x|that many)\b[^.]*lands?[^.]*put them onto the battlefield/i,
   // Explosive Vegetation, Skyshroud Claim (not Cultivate)
   /put (?:two|three|x|any number of) [^.]*land cards? [^.]*onto the battlefield/i
-], jf = [
+], Gf = [
   /search your library for [^.]*\blands?\b[^.]*onto the battlefield/i,
   /put (?:a|an|that|up to one) [^.]*land card[^.]*onto the battlefield/i,
   /play (?:an|two|\w+) additional lands?/i,
   /you may put a land card from your hand onto the battlefield/i
 ];
-function If(e) {
-  if (e.isLand || !ke(e).includes("ramp")) return "other";
+function Uf(e) {
+  if (e.isLand || !xe(e).includes("ramp")) return "other";
   const t = e.oracle.replace(/\([^)]*\)/g, "").split(`
 `).filter((r) => !/^\{\d+\}, \{T\}:/.test(r)).join(`
-`), n = Me(e);
-  return /\b(?:Instant|Sorcery)\b/.test(e.typeLine) && !/search your library/i.test(t) ? "small" : Bf.some((r) => r.test(t)) || n.some((r) => r === "mana-doubler" || r === "mana-doubling") ? "big" : jf.some((r) => r.test(t)) || n.some((r) => r === "land-ramp" || r === "extra-land") ? "land" : "small";
+`), n = Ee(e);
+  return /\b(?:Instant|Sorcery)\b/.test(e.typeLine) && !/search your library/i.test(t) ? "small" : zf.some((r) => r.test(t)) || n.some((r) => r === "mana-doubler" || r === "mana-doubling") ? "big" : Gf.some((r) => r.test(t)) || n.some((r) => r === "land-ramp" || r === "extra-land") ? "land" : "small";
 }
-function Nf(e, t) {
+function Vf(e, t) {
   if (t.need <= 0) return 0;
-  const n = m.bigMana, a = If(e);
+  const n = p.bigMana, a = Uf(e);
   return a === "big" ? t.need : a === "land" ? t.need * n.landShare : a === "small" ? t.need * n.smallPenalty : 0;
 }
-function zf(e) {
+function Yf(e) {
   const t = [];
-  return e.top && t.push(`${e.top} spell${e.top === 1 ? "" : "s"} at ${m.bigMana.topMv}+ mana`), e.x && t.push(`${e.x} X spell${e.x === 1 ? "" : "s"}`), t.join(" and ") || "a high curve";
+  return e.top && t.push(`${e.top} spell${e.top === 1 ? "" : "s"} at ${p.bigMana.topMv}+ mana`), e.x && t.push(`${e.x} X spell${e.x === 1 ? "" : "s"}`), t.join(" and ") || "a high curve";
 }
-const ir = () => m.reliability;
-function lr(e) {
-  return je(e).replace(/\([^)]*\)/g, "").split(`
+const cr = () => p.reliability;
+function ur(e) {
+  return Ge(e).replace(/\([^)]*\)/g, "").split(`
 `).map((t) => t.trim().replace(/^(?:[A-Z][\w',’ -]*|[IVX, ]+) — /, "").replace(/^• /, "")).filter(Boolean);
 }
-const Gf = (e) => /^(?:whenever|when|at)\b/i.test(e) ? e.split(",")[0] : "", Uf = /\blands?\b[^,]*\b(?:an opponent|opponents?)\b|\bopponents?\b[^,]*\blands?\b/i, Vf = /\bcontrols? more (?:lands|creatures|artifacts)\b[^.]*\bthan you\b|\bmore cards in (?:hand|their hand) than you\b/i;
-function cr(e) {
-  const t = Gf(e);
-  return Vf.test(e) || !!t && Uf.test(t);
+const Hf = (e) => /^(?:whenever|when|at)\b/i.test(e) ? e.split(",")[0] : "", Kf = /\blands?\b[^,]*\b(?:an opponent|opponents?)\b|\bopponents?\b[^,]*\blands?\b/i, Qf = /\bcontrols? more (?:lands|creatures|artifacts)\b[^.]*\bthan you\b|\bmore cards in (?:hand|their hand) than you\b/i;
+function fr(e) {
+  const t = Hf(e);
+  return Qf.test(e) || !!t && Kf.test(t);
 }
-const Yf = /(?:^|")\s*([^:"]*\{T\}[^:"]*):\s*add\b/i, Hf = /^[+−-]?\d+:\s*add\b/i, Kf = /search your library for [^.]*onto the battlefield/i, Qf = /tapped for mana, [^.]*adds? (?:an )?additional|twice as much (?:of that )?mana|double the amount of mana|adds? (?:one )?additional (?:mana|\{)/i, Xf = /^(?:whenever|at the beginning of)\b/i, ba = /\badd\b|\bcreate\b[^.]*\btreasure\b/i, Jf = ["mana-rock", "mana-dork", "mana-doubler", "mana-doubling"];
-function Zf(e) {
-  const t = /\b(?:Instant|Sorcery)\b/.test(e.typeLine), n = lr(e);
+const Xf = /(?:^|")\s*([^:"]*\{T\}[^:"]*):\s*add\b/i, Jf = /^[+−-]?\d+:\s*add\b/i, Zf = /search your library for [^.]*onto the battlefield/i, ed = /tapped for mana, [^.]*adds? (?:an )?additional|twice as much (?:of that )?mana|double the amount of mana|adds? (?:one )?additional (?:mana|\{)/i, td = /^(?:whenever|at the beginning of)\b/i, wa = /\badd\b|\bcreate\b[^.]*\btreasure\b/i, nd = ["mana-rock", "mana-dork", "mana-doubler", "mana-doubling"];
+function ad(e) {
+  const t = /\b(?:Instant|Sorcery)\b/.test(e.typeLine), n = ur(e);
   let a = !1;
   for (const o of n) {
-    const s = cr(o);
-    if (Kf.test(o)) {
+    const s = fr(o);
+    if (Zf.test(o)) {
       if (a = !0, !s) return !0;
       continue;
     }
     if (t) {
-      ba.test(o) && (a = !0);
+      wa.test(o) && (a = !0);
       continue;
     }
-    const i = Yf.exec(o);
+    const i = Xf.exec(o);
     if (i) {
       if (a = !0, !/sacrifice/i.test(i[1]) && !s) return !0;
       continue;
     }
-    if (Hf.test(o) || Qf.test(o)) return !0;
-    if (Xf.test(o) && ba.test(o)) {
+    if (Jf.test(o) || ed.test(o)) return !0;
+    if (td.test(o) && wa.test(o)) {
       if (a = !0, !s) return !0;
       continue;
     }
-    (ba.test(o) || /additional lands?|land card from your hand|costs? \{\d+\} less|cost \{\d+\} less/i.test(o)) && (a = !0);
+    (wa.test(o) || /additional lands?|land card from your hand|costs? \{\d+\} less|cost \{\d+\} less/i.test(o)) && (a = !0);
   }
   if (a) return !1;
-  const r = Me(e);
-  return Jf.some((o) => r.includes(o)) || !r.some((o) => ["extra-land", "ritual", "cost-reducer"].includes(o));
+  const r = Ee(e);
+  return nd.some((o) => r.includes(o)) || !r.some((o) => ["extra-land", "ritual", "cost-reducer"].includes(o));
 }
-const ed = /\b(?:destroy|exile|return)s? (?:up to (?:one|\w+) )?(?:other |another )?target\b|\bdeals? (?:\d+|x) damage to (?:any |up to \w+ )?(?:other |another )?target\b|\btarget (?:player|opponent) sacrifices\b|\btarget [^.]*\bgets? [-−](?:\d+|x)\/[-−]|\bfights?\b|\bdeals damage equal to its power to\b/i, td = /\btarget ([^.;:]*)/i, nd = /\b(?:attacking|blocking|tapped)\b|\bwith (?:flying|power|toughness|mana value|converted mana cost)\b|\b(?:power|toughness|mana value|converted mana cost) \d+ or (?:less|greater)\b|\bthat (?:dealt|attacked|blocked)\b/i, ad = /^(?:artifact|enchantment|planeswalker|land|aura|equipment|vehicle|battle|token)s?\b(?!,? (?:or|and)\b|,)/i, rd = /\bif you (?:control|have|cast|attacked|gained)\b|\bonly if\b/i;
-function od(e) {
+const rd = /\b(?:destroy|exile|return)s? (?:up to (?:one|\w+) )?(?:other |another )?target\b|\bdeals? (?:\d+|x) damage to (?:any |up to \w+ )?(?:other |another )?target\b|\btarget (?:player|opponent) sacrifices\b|\btarget [^.]*\bgets? [-−](?:\d+|x)\/[-−]|\bfights?\b|\bdeals damage equal to its power to\b/i, od = /\btarget ([^.;:]*)/i, sd = /\b(?:attacking|blocking|tapped)\b|\bwith (?:flying|power|toughness|mana value|converted mana cost)\b|\b(?:power|toughness|mana value|converted mana cost) \d+ or (?:less|greater)\b|\bthat (?:dealt|attacked|blocked)\b/i, id = /^(?:artifact|enchantment|planeswalker|land|aura|equipment|vehicle|battle|token)s?\b(?!,? (?:or|and)\b|,)/i, ld = /\bif you (?:control|have|cast|attacked|gained)\b|\bonly if\b/i;
+function cd(e) {
   var n;
   let t = !1;
-  for (const a of lr(e)) {
-    if (!ed.test(a) || (t = !0, cr(a) || rd.test(a)) || /\bfights?\b|\bdeals damage equal to its power to\b/i.test(a)) continue;
+  for (const a of ur(e)) {
+    if (!rd.test(a) || (t = !0, fr(a) || ld.test(a)) || /\bfights?\b|\bdeals damage equal to its power to\b/i.test(a)) continue;
     const r = /\bdeals? (\d+) damage\b|\bgets? [-−](\d+)\/[-−]/i.exec(a);
-    if (r && Number(r[1] || r[2]) < ir().fixedFrom) continue;
-    const o = (((n = td.exec(a)) == null ? void 0 : n[1]) || "").replace(/^(?:non\w+ )+/i, "");
-    if (!(nd.test(o) || ad.test(o)))
+    if (r && Number(r[1] || r[2]) < cr().fixedFrom) continue;
+    const o = (((n = od.exec(a)) == null ? void 0 : n[1]) || "").replace(/^(?:non\w+ )+/i, "");
+    if (!(sd.test(o) || id.test(o)))
       return !0;
   }
   return !t;
 }
-const sd = /\bdraws? (?:up to )?(?:\w+ )?(?:additional )?cards?\b|\bexile the top [^.]*\byou may (?:play|cast)/i;
-function id(e) {
+const ud = /\bdraws? (?:up to )?(?:\w+ )?(?:additional )?cards?\b|\bexile the top [^.]*\byou may (?:play|cast)/i;
+function fd(e) {
   let t = !1;
-  for (const n of lr(e))
-    if (!(!sd.test(n) || /cycling\b/i.test(n)) && (t = !0, !cr(n)))
+  for (const n of ur(e))
+    if (!(!ud.test(n) || /cycling\b/i.test(n)) && (t = !0, !fr(n)))
       return !0;
   return !t;
 }
-const Wo = { ramp: Zf, removal: od, draw: id }, Bo = /* @__PURE__ */ new WeakMap();
-function ur(e) {
-  const t = ke(e), n = Bo.get(e);
+const jo = { ramp: ad, removal: cd, draw: fd }, Io = /* @__PURE__ */ new WeakMap();
+function dr(e) {
+  const t = xe(e), n = Io.get(e);
   if (n && n.roles === t) return n.out;
-  const a = e.isLand ? [] : ir().roles.filter((r) => t.includes(r) && Wo[r] && !Wo[r](e));
-  return Bo.set(e, { roles: t, out: a }), a;
+  const a = e.isLand ? [] : cr().roles.filter((r) => t.includes(r) && jo[r] && !jo[r](e));
+  return Io.set(e, { roles: t, out: a }), a;
 }
-const Oi = (e, t) => ur(e).includes(t), fr = (e, t) => Oi(e, t) ? ir().conditional : 1;
-function ld(e) {
+const _i = (e, t) => dr(e).includes(t), hr = (e, t) => _i(e, t) ? cr().conditional : 1;
+function dd(e) {
   return e.cards.filter((t) => t.board === "main").map((t) => ({ card: B(t.name), qty: t.qty })).filter((t) => t.card);
 }
-function It(e) {
+function Ut(e) {
   const t = e.vision, n = [...(t == null ? void 0 : t.goalFeatures) || [], ...(t == null ? void 0 : t.features) || [], ...(t == null ? void 0 : t.starred) || []], a = new Set((t == null ? void 0 : t.goalAvoid) || []);
-  return n.some((r) => m.balance.controlFeatures.includes(r) && !a.has(r));
+  return n.some((r) => p.balance.controlFeatures.includes(r) && !a.has(r));
 }
-function Pe(e) {
-  var V;
-  const t = ld(e), n = Object.fromEntries(m.roles.map((q) => [q.key, 0])), a = Array(7).fill(0), r = { W: 0, U: 0, B: 0, R: 0, G: 0 }, o = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+function De(e) {
+  var G;
+  const t = dd(e), n = Object.fromEntries(p.roles.map((_) => [_.key, 0])), a = Array(7).fill(0), r = { W: 0, U: 0, B: 0, R: 0, G: 0 }, o = { W: 0, U: 0, B: 0, R: 0, G: 0 };
   let s = 0, i = 0, l = 0, u = 0, f = 0;
-  const d = [], p = {}, h = [], y = [], w = [], x = [], b = [], C = [], $ = [...t, ...e.commanders.map((q) => ({ card: B(q), qty: 1 })).filter((q) => q.card)], S = e.budgetSkipCommander ? new Set(e.commanders) : null;
-  for (const { card: q, qty: I } of $) {
-    S != null && S.has(q.name) || (l += (ai(q) ? 0 : su(e, q) || 0) * I), q.gameChanger && y.push(q.name), q.gameChanger && qn(q.name) && h.push(q.name);
-    const H = Ci(q);
-    if (H.includes("massLandDenial") && w.push(q.name), H.includes("extraTurn") && x.push(q.name), ke(q).includes("tutor") && b.push(q.name), q.isLand) {
+  const d = [], m = {}, h = [], y = [], w = [], x = [], b = [], C = [], $ = [...t, ...e.commanders.map((_) => ({ card: B(_), qty: 1 })).filter((_) => _.card)], S = e.budgetSkipCommander ? new Set(e.commanders) : null;
+  for (const { card: _, qty: I } of $) {
+    S != null && S.has(_.name) || (l += (oi(_) ? 0 : uu(e, _) || 0) * I), _.gameChanger && y.push(_.name), _.gameChanger && Dn(_.name) && h.push(_.name);
+    const H = Ri(_);
+    if (H.includes("massLandDenial") && w.push(_.name), H.includes("extraTurn") && x.push(_.name), xe(_).includes("tutor") && b.push(_.name), _.isLand) {
       s += I;
-      for (const _ of bn(q, e)) _ in o && (o[_] += I);
+      for (const q of bn(_, e)) q in o && (o[q] += I);
       continue;
     }
-    if (q.isMdfcLand) {
+    if (_.isMdfcLand) {
       i += I;
-      for (const _ of bn(q, e)) _ in o && (o[_] += I * m.lands.mdfcLandValue);
-    } else if (q.producedMana.length && ke(q).includes("ramp"))
-      for (const _ of bn(q, e)) _ in o && (o[_] += I * m.analytics.rockSourceValue);
-    if (!e.commanders.includes(q.name)) {
-      d.push(q), f += I, u += q.mv * I, a[Math.min(6, Math.round(q.mv))] += I;
-      for (const _ of ke(q)) _ in n && (n[_] += I * fr(q, _));
-      for (const _ of ur(q)) (p[_] || (p[_] = [])).push(q.name);
-      Si(q) && C.push(q.name);
-      for (const _ of q.manaCost.match(/\{[^}]+\}/g) || [])
-        for (const ie of "WUBRG") _.includes(ie) && (r[ie] += I);
+      for (const q of bn(_, e)) q in o && (o[q] += I * p.lands.mdfcLandValue);
+    } else if (_.producedMana.length && xe(_).includes("ramp"))
+      for (const q of bn(_, e)) q in o && (o[q] += I * p.analytics.rockSourceValue);
+    if (!e.commanders.includes(_.name)) {
+      d.push(_), f += I, u += _.mv * I, a[Math.min(6, Math.round(_.mv))] += I;
+      for (const q of xe(_)) q in n && (n[q] += I * hr(_, q));
+      for (const q of dr(_)) (m[q] || (m[q] = [])).push(_.name);
+      Ci(_) && C.push(_.name);
+      for (const q of _.manaCost.match(/\{[^}]+\}/g) || [])
+        for (const pe of "WUBRG") q.includes(pe) && (r[pe] += I);
     }
   }
-  const R = It(e) && e.commanders.some((q) => {
+  const R = Ut(e) && e.commanders.some((_) => {
     var I;
-    return (I = B(q)) == null ? void 0 : I.identity.includes("U");
-  }), F = m.balance.counterAsRemoval, O = ((V = m.roles.find((q) => q.key === "counter")) == null ? void 0 : V.target) ?? 2, D = R ? Math.min(F.cap, Math.max(0, n.counter - O) * F.each) : 0;
+    return (I = B(_)) == null ? void 0 : I.identity.includes("U");
+  }), F = p.balance.counterAsRemoval, O = ((G = p.roles.find((_) => _.key === "counter")) == null ? void 0 : G.target) ?? 2, D = R ? Math.min(F.cap, Math.max(0, n.counter - O) * F.each) : 0;
   return n.removal += D, {
-    size: t.reduce((q, I) => q + I.qty, 0) + e.commanders.length,
-    noMaxSize: Wu(e) || void 0,
+    size: t.reduce((_, I) => _ + I.qty, 0) + e.commanders.length,
+    noMaxSize: Nu(e) || void 0,
     nonland: d,
     roles: n,
     removalFromCounters: D,
     curve: a,
     realLands: s,
     mdfcs: i,
-    tappedLands: $f(e),
-    lands: s + i * m.lands.mdfcLandValue,
+    tappedLands: Ff(e),
+    lands: s + i * p.lands.mdfcLandValue,
     pickedLands: e.landTarget,
     pips: r,
     sources: o,
@@ -4884,220 +4896,257 @@ function Pe(e) {
     extraTurns: x,
     tutors: b,
     cleanWipes: C,
-    conditional: p,
-    bigMana: Wf(d, e.commanders.map((q) => B(q)).filter((q) => !!q))
+    conditional: m,
+    bigMana: Nf(d, e.commanders.map((_) => B(_)).filter((_) => !!_))
   };
 }
-function dr(e) {
-  return (e == null ? void 0 : e.pickedLands) ?? cd(e);
+function pr(e) {
+  return (e == null ? void 0 : e.pickedLands) ?? hd(e);
 }
-function cd(e) {
-  const t = m.lands;
+function hd(e) {
+  const t = p.lands;
   return !e || e.nonland.length < t.lowCurveMinSpells || e.avgMv >= t.lowCurveBelow ? t.target : Math.max(t.minTarget, t.target - Math.ceil((t.lowCurveBelow - e.avgMv) / t.lowCurveStep - 1e-9));
 }
-function ud(e, t) {
+function pd(e, t) {
   var a;
   if (!t) return !0;
-  const n = (a = m.roles.find((r) => r.key === e)) == null ? void 0 : a.colors;
+  const n = (a = p.roles.find((r) => r.key === e)) == null ? void 0 : a.colors;
   return !n || n.some((r) => t.includes(r));
 }
-function In(e, t, n) {
+function Nn(e, t, n) {
   var r;
   const a = {};
-  for (const o of m.roles) a[o.key] = ud(o.key, n) ? e.deckCount ? e.roles[o.key] ?? o.target : o.target : 0;
+  for (const o of p.roles) a[o.key] = pd(o.key, n) ? e.deckCount ? e.roles[o.key] ?? o.target : o.target : 0;
   return a.ramp && ((r = t == null ? void 0 : t.bigMana) != null && r.extraRamp) && (a.ramp += t.bigMana.extraRamp), {
     roles: a,
-    curve: e.deckCount ? e.curve : m.defaults.curve,
-    lands: dr(t)
+    curve: e.deckCount ? e.curve : p.defaults.curve,
+    lands: pr(t)
   };
 }
-function Ai(e, t) {
-  return !!e.cleanWipes && t > 0 && e.cleanWipes.length < m.wipes.unconditionalMin;
+function qi(e, t) {
+  return !!e.cleanWipes && t > 0 && e.cleanWipes.length < p.wipes.unconditionalMin;
 }
-function _i(e, t, n) {
+function Di(e, t, n) {
   if (e.format === "pauper") return { within: !0, problems: [] };
-  const a = m.brackets[e.bracket], r = [];
+  const a = p.brackets[e.bracket], r = [];
   t.gameChangers.length > a.gameChangers && r.push(`${t.gameChangers.length} Game Changers (limit ${a.gameChangers})`), t.fastManaGameChangers.length > a.fastManaGameChangers && r.push(`${t.fastManaGameChangers.length} fast-mana Game Changers (limit ${a.fastManaGameChangers})`), !a.massLandDenial && t.massLandDenial.length && r.push(`Mass land denial: ${t.massLandDenial.join(", ")}`), t.extraTurns.length > a.extraTurns && r.push(`${t.extraTurns.length} extra-turn cards`), t.tutors.length > a.tutors && r.push(`${t.tutors.length} tutors (limit ${a.tutors})`);
-  const o = rr(n).filter((s) => s.cards.length === 2);
+  const o = sr(n).filter((s) => s.cards.length === 2);
   return !a.twoCardCombos && o.length && r.push(`Two-card combo: ${o[0].cards.join(" + ")}`), { within: r.length === 0, problems: r };
 }
-function qi(e, t, n, a, r) {
+function Wi(e, t, n, a, r) {
   if (!a.within || t.format === "pauper") return [];
-  const o = m.brackets[t.bracket], s = [];
-  e.gameChanger && n.gameChangers.length + 1 > o.gameChangers ? s.push("Game Changer") : e.gameChanger && qn(e.name) && n.fastManaGameChangers.length + 1 > o.fastManaGameChangers && s.push("Fast-mana Game Changer");
-  const i = Ci(e);
-  return i.includes("massLandDenial") && !o.massLandDenial && s.push("Mass land denial"), i.includes("extraTurn") && n.extraTurns.length + 1 > o.extraTurns && s.push("Extra turns"), ke(e).includes("tutor") && n.tutors.length + 1 > o.tutors && s.push("Tutor limit"), !o.twoCardCombos && rr(r).some((l) => l.cards.length === 2 && l.cards.includes(e.name)) && s.push("Two-card combo"), s;
+  const o = p.brackets[t.bracket], s = [];
+  e.gameChanger && n.gameChangers.length + 1 > o.gameChangers ? s.push("Game Changer") : e.gameChanger && Dn(e.name) && n.fastManaGameChangers.length + 1 > o.fastManaGameChangers && s.push("Fast-mana Game Changer");
+  const i = Ri(e);
+  return i.includes("massLandDenial") && !o.massLandDenial && s.push("Mass land denial"), i.includes("extraTurn") && n.extraTurns.length + 1 > o.extraTurns && s.push("Extra turns"), xe(e).includes("tutor") && n.tutors.length + 1 > o.tutors && s.push("Tutor limit"), !o.twoCardCombos && sr(r).some((l) => l.cards.length === 2 && l.cards.includes(e.name)) && s.push("Two-card combo"), s;
 }
-const fd = /\bthis spell costs [^.\n]*less to cast|rather than pay this spell's mana cost|\bwithout paying this spell's mana cost/i, Di = ["cycling", "channel", "bloodrush", "reinforce"], hr = "cheaper-than-mv", dd = ["evoke", "affinity", "convoke", "emerge", "delve", "improvise", "dash", "blitz", "undaunted", "surge", "prowl", "spectacle", "offering", "prototype"], Wi = (e) => e.typeLine.split(" // ")[0], jo = (e) => /\bCreature\b/.test(Wi(e)) && e.mv <= m.goal.bodies.smallMv && (Number(e.power) || 0) <= m.goal.bodies.smallPower, Io = ["flying", "shadow", "horsemanship", "fear", "intimidate", "skulk", "menace"], Mt = (e) => e.oracle.replace(/\([^)]*\)/g, ""), Bi = (e) => Mt(e).split(e.name.split(" // ")[0]).join("~").split(e.name.split(",")[0]).join("~"), No = /whenever (?:an opponent|a player|each player|that player)[^.,]*\bdraws?\b[^.]*\./gi, hd = /(?:^|\n|\. )(?:[^.\n]*, )?(?:this creature|~)[^.\n]* can't be blocked/i, Ue = {
-  "body:small": { label: "small creatures", test: jo, query: () => `(t:creature mv<=${m.goal.bodies.smallMv} pow<=${m.goal.bodies.smallPower})` },
+const md = /\bthis spell costs [^.\n]*less to cast|rather than pay this spell's mana cost|\bwithout paying this spell's mana cost/i, Bi = ["cycling", "channel", "bloodrush", "reinforce"], mr = "cheaper-than-mv", gd = ["evoke", "affinity", "convoke", "emerge", "delve", "improvise", "dash", "blitz", "undaunted", "surge", "prowl", "spectacle", "offering", "prototype"], ji = (e) => e.typeLine.split(" // ")[0], No = (e) => /\bCreature\b/.test(ji(e)) && e.mv <= p.goal.bodies.smallMv && (Number(e.power) || 0) <= p.goal.bodies.smallPower, zo = ["flying", "shadow", "horsemanship", "fear", "intimidate", "skulk", "menace"], Lt = (e) => e.oracle.replace(/\([^)]*\)/g, ""), Ii = (e) => Lt(e).split(e.name.split(" // ")[0]).join("~").split(e.name.split(",")[0]).join("~"), Go = /whenever (?:an opponent|a player|each player|that player)[^.,]*\bdraws?\b[^.]*\./gi, yd = /(?:^|\n|\. )(?:[^.\n]*, )?(?:this creature|~)[^.\n]* can't be blocked/i, Ke = {
+  "body:small": { label: "small creatures", test: No, query: () => `(t:creature mv<=${p.goal.bodies.smallMv} pow<=${p.goal.bodies.smallPower})` },
   "body:sneaky": {
     label: "small evasive creatures",
-    test: (e) => jo(e) && (e.keywords.some((t) => Io.includes(t.toLowerCase())) || hd.test(Bi(e))),
-    query: () => `(t:creature mv<=${m.goal.bodies.smallMv} pow<=${m.goal.bodies.smallPower} (${Io.map((e) => `keyword:${e}`).join(" or ")} or o:"can't be blocked"))`
+    test: (e) => No(e) && (e.keywords.some((t) => zo.includes(t.toLowerCase())) || yd.test(Ii(e))),
+    query: () => `(t:creature mv<=${p.goal.bodies.smallMv} pow<=${p.goal.bodies.smallPower} (${zo.map((e) => `keyword:${e}`).join(" or ")} or o:"can't be blocked"))`
   },
   // Spells that go on one creature to help it, not ones that shrink or kill it.
   "body:one-target": {
     label: "one-creature spells",
-    test: (e) => /\b(?:Instant|Sorcery)\b/.test(Wi(e)) && /target creature(?: you control)? (?:gets? \+|gains|can't be blocked|has )|counters? on target creature/i.test(Mt(e)) && !/-1\/-1 counters? on target/i.test(e.oracle),
+    test: (e) => /\b(?:Instant|Sorcery)\b/.test(ji(e)) && /target creature(?: you control)? (?:gets? \+|gains|can't be blocked|has )|counters? on target creature/i.test(Lt(e)) && !/-1\/-1 counters? on target/i.test(e.oracle),
     query: () => `((t:instant or t:sorcery) (o:"target creature gets +" or o:"target creature gains" or o:"target creature you control gains" or o:"target creature you control gets +" or o:"+1/+1 counter on target creature" or o:"target creature can't be blocked"))`
   },
   "body:table-draw": {
     label: "everyone draws",
-    test: (e) => /\b(?:each|every|that) (?:other )?(?:player|opponent)(?:(?! you )[^.])*\bdraws?\b(?! step)/i.test(Mt(e).replace(No, "")),
+    test: (e) => /\b(?:each|every|that) (?:other )?(?:player|opponent)(?:(?! you )[^.])*\bdraws?\b(?! step)/i.test(Lt(e).replace(Go, "")),
     query: () => '(o:"each player draws" or o:"each opponent draws" or o:"that player draws" or (o:"each player" o:"then draws") or otag:wheel)'
   },
   "body:draw-punish": {
     label: "punish drawing",
-    test: (e) => (Mt(e).match(No) ?? []).some((t) => /damage|loses?\b|sacrifice|discard/i.test(t)) || /(?:damage|loses? life)[^.]*(?:equal to|for each)[^.]*cards? in (?:that player's|their) hand/i.test(Mt(e)),
+    test: (e) => (Lt(e).match(Go) ?? []).some((t) => /damage|loses?\b|sacrifice|discard/i.test(t)) || /(?:damage|loses? life)[^.]*(?:equal to|for each)[^.]*cards? in (?:that player's|their) hand/i.test(Lt(e)),
     query: () => `(o:"whenever an opponent draws" or o:"whenever a player draws" or o:"cards in that player's hand" or o:"cards in their hand")`
   }
-}, Da = "body:gives-", pd = ["haste", "trample", "flying", "deathtouch", "lifelink", "vigilance", "menace", "first strike", "double strike", "hexproof", "indestructible"];
-for (const e of pd) {
+}, Wa = "body:gives-", bd = ["haste", "trample", "flying", "deathtouch", "lifelink", "vigilance", "menace", "first strike", "double strike", "hexproof", "indestructible"];
+for (const e of bd) {
   const t = new RegExp(`\\b(?:creatures?|permanents?|commanders?)\\b[^.\\n~]*\\b(?:have|has|gains?)\\b[^.\\n]*\\b${e}\\b`, "i");
-  Ue[`body:gives-${e.replace(" ", "-")}`] = {
+  Ke[`body:gives-${e.replace(" ", "-")}`] = {
     label: `${e} enablers`,
-    test: (n) => t.test(Bi(n).replace(/this creature/gi, "~").replace(/creatures? your opponents control/gi, "")),
+    test: (n) => t.test(Ii(n).replace(/this creature/gi, "~").replace(/creatures? your opponents control/gi, "")),
     query: () => `(o:"${e}" (o:"creatures you control" or o:"creature you control" or o:"target creature" or o:"equipped creature" or o:"enchanted creature" or o:"creatures have" or o:"creatures gain"))`
   };
 }
-function ji(e) {
+function Ni(e) {
   if (e.isLand) return [];
-  let t = zo.get(e);
-  return t || zo.set(e, t = Object.keys(Ue).filter((n) => !n.startsWith(Da) && Ue[n].test(e))), [...md(e), ...t];
+  let t = Uo.get(e);
+  return t || Uo.set(e, t = Object.keys(Ke).filter((n) => !n.startsWith(Wa) && Ke[n].test(e))), [...wd(e), ...t];
 }
-const zo = /* @__PURE__ */ new WeakMap();
-function md(e) {
-  const t = m.goal.bodies;
+const Uo = /* @__PURE__ */ new WeakMap();
+function wd(e) {
+  const t = p.goal.bodies;
   if (e.isLand || !/\bCreature\b/.test(e.typeLine.split(" // ")[0])) return [];
   const n = [];
   e.mv >= t.bigMv && n.push("body:big");
-  const a = () => Me(e).includes(hr) && !e.keywords.some((r) => Di.some((o) => r.toLowerCase().endsWith(o)));
-  return e.mv >= t.discountMv && (fd.test(e.oracle) || e.keywords.some((r) => dd.some((o) => r.toLowerCase().startsWith(o))) || a()) && n.push("body:discount"), n;
+  const a = () => Ee(e).includes(mr) && !e.keywords.some((r) => Bi.some((o) => r.toLowerCase().endsWith(o)));
+  return e.mv >= t.discountMv && (md.test(e.oracle) || e.keywords.some((r) => gd.some((o) => r.toLowerCase().startsWith(o))) || a()) && n.push("body:discount"), n;
 }
-function Ii(e) {
-  const t = m.goal.bodies;
-  return Ue[e] ? Ue[e].query() : e === "body:big" ? `(t:creature mv>=${t.bigMv})` : e === "body:discount" ? `(t:creature mv>=${t.discountMv} otag:${hr} ${[...Di, "typecycling", "landcycling"].map((n) => `-keyword:${n}`).join(" ")})` : null;
+function zi(e) {
+  const t = p.goal.bodies;
+  return Ke[e] ? Ke[e].query() : e === "body:big" ? `(t:creature mv>=${t.bigMv})` : e === "body:discount" ? `(t:creature mv>=${t.discountMv} otag:${mr} ${[...Bi, "typecycling", "landcycling"].map((n) => `-keyword:${n}`).join(" ")})` : null;
 }
-const Go = /* @__PURE__ */ new Map();
-function gd(e, t) {
-  let n = Go.get(t);
-  return n || Go.set(t, n = new RegExp("\\b" + t.slice(5).replace(/[^a-z0-9]+/gi, "[^a-z0-9]+"), "i")), n.test(e.oracle.replace(/\([^)]*\)/g, ""));
+const Vo = /* @__PURE__ */ new Map();
+function vd(e, t) {
+  let n = Vo.get(t);
+  return n || Vo.set(t, n = new RegExp("\\b" + t.slice(5).replace(/[^a-z0-9]+/gi, "[^a-z0-9]+"), "i")), n.test(e.oracle.replace(/\([^)]*\)/g, ""));
 }
-const yd = (e) => `o:"${e.slice(5)}"`;
-function We(e, t) {
+const kd = (e) => `o:"${e.slice(5)}"`;
+function Ne(e, t) {
   const n = t.filter((r) => {
     var o;
-    return r.startsWith("text:") && gd(e, r) || r.startsWith(Da) && !e.isLand && !!((o = Ue[r]) != null && o.test(e));
-  }), a = t.some((r) => r.startsWith("body:") && !r.startsWith(Da));
-  return n.length || a ? [.../* @__PURE__ */ new Set([...we(e), ...a ? ji(e) : [], ...n])] : we(e);
+    return r.startsWith("text:") && vd(e, r) || r.startsWith(Wa) && !e.isLand && !!((o = Ke[r]) != null && o.test(e));
+  }), a = t.some((r) => r.startsWith("body:") && !r.startsWith(Wa));
+  return n.length || a ? [.../* @__PURE__ */ new Set([...ke(e), ...a ? Ni(e) : [], ...n])] : ke(e);
 }
-function Nt(e) {
-  if (e.isLand || ar(e)) return !1;
+function rt(e) {
+  if (e.isLand || or(e)) return !1;
   const t = e.oracle;
-  return /search your library for (a|an|up to \w+|any number of|two|three)? ?(\w+ )?(card|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|equipment|aura|permanent)s?\b/i.test(t) ? !0 : ke(e).includes("tutor");
+  return /search your library for (a|an|up to \w+|any number of|two|three)? ?(\w+ )?(card|creature|artifact|enchantment|instant|sorcery|planeswalker|legendary|equipment|aura|permanent)s?\b/i.test(t) ? !0 : xe(e).includes("tutor");
 }
-function pr(e, t) {
+function gr(e, t) {
   if (e.isLand) return !1;
-  const n = m.phasing, a = (t == null ? void 0 : t.signals) || {};
+  const n = p.phasing, a = (t == null ? void 0 : t.signals) || {};
   return (a["edhrec.synergy"] ?? 0) >= n.synergyCutoff || a["spellbook.combo"] ? !1 : e.edhrecRank != null && e.edhrecRank <= n.ubiquitousRank ? !0 : (a["edhrec.inclusion"] ?? 0) >= n.ubiquitousInclusion && (a["edhrec.synergy"] ?? 0) < 0.05;
 }
-function Nn(e, t, n = !1) {
+function zn(e, t, n = !1) {
   if (e.isLand) return !1;
-  const a = m.phasing;
-  if (pr(e, t) || Nt(e)) return !0;
-  if (!ke(e).some((s) => a.stapleRoles.includes(s))) return !1;
+  const a = p.phasing;
+  if (gr(e, t) || rt(e)) return !0;
+  if (!xe(e).some((s) => a.stapleRoles.includes(s))) return !1;
   const o = (t == null ? void 0 : t.signals) || {};
   return !((o["edhrec.synergy"] ?? 0) >= a.synergyCutoff || o["spellbook.combo"] || o["edhrec.theme"] || n);
 }
-function Ni(e, t) {
+function Gi(e, t) {
   const n = t.vision, a = new Set(n == null ? void 0 : n.goalLight), r = ((n == null ? void 0 : n.goalFeatures) || []).filter((o, s) => !a.has(o) && (!o.startsWith("role:") || s === 0));
-  return r.length > 0 && We(e, r).some((o) => r.includes(o));
+  return r.length > 0 && Ne(e, r).some((o) => r.includes(o));
 }
-function zi(e, t) {
-  const n = m.phasing;
+function Ui(e, t) {
+  const n = p.phasing;
   let a = 0;
   for (const r of e.cards) {
     if (r.board !== "main") continue;
     const o = B(r.name);
-    !o || o.isLand || Nn(o, t.get(o.name), Ni(o, e)) || (a += r.qty);
+    !o || o.isLand || zn(o, t.get(o.name), Gi(o, e)) || (a += r.qty);
   }
   return a <= n.coreUntil ? 0 : Math.min(1, (a - n.coreUntil) / Math.max(1, n.rampUp));
 }
-const Wa = (e) => Math.max(0, Math.min(1, e));
-function mr(e, t) {
-  const n = m.finish.rounds.staple, a = Wa((t["edhrec.inclusion"] ?? 0) / n.inclusionFull), r = e.edhrecRank;
-  return Math.max(a, r ? Wa(1 - Math.log10(r) / Math.log10(n.rankFloor)) : 0);
+const xd = (e, t) => {
+  var n, a;
+  return e.skipped.includes(t) || !!((a = (n = e.vision) == null ? void 0 : n.passed) != null && a.includes(t));
+};
+function Vi(e) {
+  return e.bracket === 1 ? 0 : p.signature.everyBySpice[e.spice ?? p.spice.unsetDefault] ?? 0;
 }
-function zn(e) {
+function Yi(e) {
+  var n;
+  const t = p.signature;
+  return !e.card.isLand && (e.signals["edhrec.synergy"] ?? 0) >= t.minSynergy && (((n = e.grades) == null ? void 0 : n.quality) ?? 0) >= t.minQuality;
+}
+const $n = (e) => {
+  var t;
+  return (e.signals["edhrec.synergy"] ?? 0) * (((t = e.grades) == null ? void 0 : t.quality) ?? 0);
+};
+function Ba(e, t) {
+  let n;
+  const a = () => {
+    var r;
+    return n ?? (n = t.cards.filter((o) => {
+      const s = o.board === "main" ? B(o.name) : void 0;
+      return !!s && rt(s);
+    }).length >= (((r = p.bracketPower.tutors[t.bracket]) == null ? void 0 : r.cap) ?? p.phasing.tutorCap));
+  };
+  return e.filter((r) => Yi(r) && !r.signals.goalAvoid && !r.signals.comboOff && !r.signals.rejected && !xd(t, r.card.name) && !(rt(r.card) && a())).sort((r, o) => $n(o) - $n(r));
+}
+function Sd(e) {
+  const t = Vi(e);
+  return t > 0 && (e.swipeCount ?? 0) % t === 2;
+}
+function Md(e, t, n) {
+  const a = Ba(e, t).slice(0, p.signature.drawFrom);
+  let r = n() * a.reduce((o, s) => o + $n(s), 0);
+  for (const o of a) if ((r -= $n(o)) <= 0) return o;
+  return a[0];
+}
+const ja = (e) => Math.max(0, Math.min(1, e));
+function yr(e, t) {
+  const n = p.finish.rounds.staple, a = ja((t["edhrec.inclusion"] ?? 0) / n.inclusionFull), r = e.edhrecRank;
+  return Math.max(a, r ? ja(1 - Math.log10(r) / Math.log10(n.rankFloor)) : 0);
+}
+function Gn(e) {
   const t = e;
-  return Wa(Math.max(t.visionPerfect ?? 0, t.vision ?? 0, t.goal ? 1 : 0, t.theme ?? 0, t.lookingFor ?? 0, t.concept ?? 0, (t["edhrec.theme"] ?? 0) * 2));
+  return ja(Math.max(t.visionPerfect ?? 0, t.vision ?? 0, t.goal ? 1 : 0, t.theme ?? 0, t.lookingFor ?? 0, t.concept ?? 0, (t["edhrec.theme"] ?? 0) * 2));
 }
-function Gi(e, t) {
-  const n = m.finish.staples;
-  return t.powerStaple ? !1 : !e.isLand && mr(e, t) >= n.stapleAt && zn(t) < n.onThemeAt;
+function Hi(e, t) {
+  const n = p.finish.staples;
+  return t.powerStaple ? !1 : !e.isLand && yr(e, t) >= n.stapleAt && Gn(t) < n.onThemeAt;
 }
-function Ui(e) {
-  return { ...m.finish.staples.freeByRole };
+function Ki(e) {
+  return { ...p.finish.staples.freeByRole };
 }
-const gr = (e) => e.some((t) => m.finish.staples.uncappedRoles.includes(t)), bd = /search your library for (?:up to )?(?:two|2) basic land cards?[^.]*into your hand/i;
-function Vi(e, t) {
+const br = (e) => e.some((t) => p.finish.staples.uncappedRoles.includes(t)), Cd = /search your library for (?:up to )?(?:two|2) basic land cards?[^.]*into your hand/i;
+function Qi(e, t) {
   return Math.max(0, ...e.map((n) => {
     var a;
     return ((a = t(n)) == null ? void 0 : a.mv) ?? 0;
   }));
 }
-function Yi(e, t, n, a, r = 0) {
-  const o = m.finish.staples.rampFit;
-  return !(!(r >= m.bigMana.relaxFitAt) && t > 0 && t < o.anyMvFrom && e.mv >= t || bd.test(e.oracle) && n < o.fixingColors && a < o.fixingTopEnd);
+function Xi(e, t, n, a, r = 0) {
+  const o = p.finish.staples.rampFit;
+  return !(!(r >= p.bigMana.relaxFitAt) && t > 0 && t < o.anyMvFrom && e.mv >= t || Cd.test(e.oracle) && n < o.fixingColors && a < o.fixingTopEnd);
 }
-const Ba = m.checks.list.map((e) => ({ ...e, res: e.patterns.map((t) => new RegExp(t, "i")) })), wd = (e) => (e == null ? void 0 : e.guided) !== !1;
-function Hi(e) {
-  if (e.isLand && !/\/\//.test(e.oracle)) return Ba.filter((a) => a.key === "landAnswer" && a.res.some((r) => r.test(e.oracle))).map((a) => a.key);
-  const t = je(e).replace(/\([^)]*\)/g, ""), n = ke(e);
-  return Ba.filter((a) => a.role ? n.includes(a.role) : a.res.some((r) => r.test(t))).map((a) => a.key);
+const Ia = p.checks.list.map((e) => ({ ...e, res: e.patterns.map((t) => new RegExp(t, "i")) })), Ed = (e) => (e == null ? void 0 : e.guided) !== !1;
+function Ji(e) {
+  if (e.isLand && !/\/\//.test(e.oracle)) return Ia.filter((a) => a.key === "landAnswer" && a.res.some((r) => r.test(e.oracle))).map((a) => a.key);
+  const t = Ge(e).replace(/\([^)]*\)/g, ""), n = xe(e);
+  return Ia.filter((a) => a.role ? n.includes(a.role) : a.res.some((r) => r.test(t))).map((a) => a.key);
 }
-function vd(e) {
-  return Ba.map((t) => {
-    const n = e.filter((a) => Hi(a).includes(t.key));
+function Rd(e) {
+  return Ia.map((t) => {
+    const n = e.filter((a) => Ji(a).includes(t.key));
     return { key: t.key, label: t.label, hint: t.hint, want: t.want, count: n.length, ok: n.length >= t.want, cards: n };
   });
 }
-const Uo = /* @__PURE__ */ new WeakMap();
-function kd(e, t, n) {
-  if (!wd(t) || e.nonland.length < m.checks.fromSpells) return /* @__PURE__ */ new Set();
-  let a = Uo.get(e);
-  return a || (a = new Set(vd(n()).filter((r) => !r.ok).map((r) => r.key)), Uo.set(e, a)), a;
+const Yo = /* @__PURE__ */ new WeakMap();
+function $d(e, t, n) {
+  if (!Ed(t) || e.nonland.length < p.checks.fromSpells) return /* @__PURE__ */ new Set();
+  let a = Yo.get(e);
+  return a || (a = new Set(Rd(n()).filter((r) => !r.ok).map((r) => r.key)), Yo.set(e, a)), a;
 }
-const xd = {
+const Ld = {
   gameChanger: "Game Changer",
   fastMana: "fast mana",
   tutor: "efficient tutor",
   freeSpell: "free spell",
   cheapInteraction: "cheap interaction",
   clunky: "expensive"
-}, Sd = /\badd (\{[WUBRGC]\}|one mana|mana|two mana|three mana|x mana|an amount)/i, Md = /\badd (\{[WUBRGC]\}\{[WUBRGC]\}|two mana|three mana|\{C\}\{C\})/i, Cd = /rather than pay this spell's mana cost|cast this spell without paying its mana cost/i, rn = /* @__PURE__ */ new Map();
-function Ed(e) {
+}, Td = /\badd (\{[WUBRGC]\}|one mana|mana|two mana|three mana|x mana|an amount)/i, Pd = /\badd (\{[WUBRGC]\}\{[WUBRGC]\}|two mana|three mana|\{C\}\{C\})/i, Fd = /rather than pay this spell's mana cost|cast this spell without paying its mana cost/i, rn = /* @__PURE__ */ new Map();
+function Od(e) {
   const t = rn.get(e.name);
   if (t) return t;
-  const n = m.bracketPower, a = [];
+  const n = p.bracketPower, a = [];
   if (!e.isLand) {
-    const r = ke(e);
-    e.gameChanger && a.push({ tag: "gameChanger", share: 1 }), (r.includes("ramp") || Sd.test(e.oracle)) && !/search your library/i.test(e.oracle) && (e.mv <= n.fastManaMv || e.mv === 2 && Md.test(e.oracle)) && a.push({ tag: "fastMana", share: 1 }), Nt(e) && a.push({ tag: "tutor", share: e.mv <= n.tutorMv ? 1 : e.mv <= n.tutorMv + 1 ? 0.6 : 0.3 }), Cd.test(e.oracle) && a.push({ tag: "freeSpell", share: 1 }), (r.includes("removal") || r.includes("counter")) && e.mv <= n.cheapMv && a.push({ tag: "cheapInteraction", share: 1 }), e.mv >= n.clunkyMv && a.push({ tag: "clunky", share: 1 });
+    const r = xe(e);
+    e.gameChanger && a.push({ tag: "gameChanger", share: 1 }), (r.includes("ramp") || Td.test(e.oracle)) && !/search your library/i.test(e.oracle) && (e.mv <= n.fastManaMv || e.mv === 2 && Pd.test(e.oracle)) && a.push({ tag: "fastMana", share: 1 }), rt(e) && a.push({ tag: "tutor", share: e.mv <= n.tutorMv ? 1 : e.mv <= n.tutorMv + 1 ? 0.6 : 0.3 }), Fd.test(e.oracle) && a.push({ tag: "freeSpell", share: 1 }), (r.includes("removal") || r.includes("counter")) && e.mv <= n.cheapMv && a.push({ tag: "cheapInteraction", share: 1 }), e.mv >= n.clunkyMv && a.push({ tag: "clunky", share: 1 });
   }
   return rn.size > 5e3 && rn.clear(), rn.set(e.name, a), a;
 }
-const qe = (e) => Math.min(5, Math.max(1, Math.round(e.bracket || 3))), Ki = (e, t) => t.format !== "pauper" && m.brackets[qe(t)].fastManaGameChangers === 0 && qn(e.name);
-function Qi(e, t, n = { gameChangers: !0, tutors: !0 }, a = !1) {
+const je = (e) => Math.min(5, Math.max(1, Math.round(e.bracket || 3))), Zi = (e, t) => t.format !== "pauper" && p.brackets[je(t)].fastManaGameChangers === 0 && Dn(e.name);
+function el(e, t, n = { gameChangers: !0, tutors: !0 }, a = !1) {
   var f;
-  const r = m.bracketPower, o = ((f = r.levels[qe(t)]) == null ? void 0 : f.tags) || {}, s = e.gameChanger && qn(e.name) && n.fastManaGameChangers === !1;
+  const r = p.bracketPower, o = ((f = r.levels[je(t)]) == null ? void 0 : f.tags) || {}, s = e.gameChanger && Dn(e.name) && n.fastManaGameChangers === !1;
   let i = 0, l = 0, u;
-  for (const { tag: d, share: p } of Ed(e)) {
-    let h = (o[d] ?? 0) * p;
-    h > 0 && (d === "gameChanger" && !n.gameChangers || d === "tutor" && !n.tutors || s) && (h = 0), h < 0 && d === "tutor" && a && qe(t) <= r.onThemeTutorsUpTo && (h = 0), i += h, Math.abs(h) > Math.abs(l) && (l = h, u = d);
+  for (const { tag: d, share: m } of Od(e)) {
+    let h = (o[d] ?? 0) * m;
+    h > 0 && (d === "gameChanger" && !n.gameChangers || d === "tutor" && !n.tutors || s) && (h = 0), h < 0 && d === "tutor" && a && je(t) <= r.onThemeTutorsUpTo && (h = 0), i += h, Math.abs(h) > Math.abs(l) && (l = h, u = d);
   }
   return { value: Math.min(r.maxBoost, i), top: u };
 }
-const Rd = /* @__PURE__ */ new Set([
+const Ad = /* @__PURE__ */ new Set([
   "the",
   "and",
   "with",
@@ -5135,47 +5184,47 @@ const Rd = /* @__PURE__ */ new Set([
   "any",
   "every",
   "everything"
-]), $d = (e) => e.length > 4 && e.endsWith("ies") ? e.slice(0, -3) + "y" : e.length > 3 && /[^s]s$/.test(e) ? e.slice(0, -1) : e;
-function yr(e) {
-  return e != null && e.text ? [...new Set(Te(e.text).split(" ").filter((t) => t.length > 2 && !Rd.has(t)).map($d))] : [];
+]), _d = (e) => e.length > 4 && e.endsWith("ies") ? e.slice(0, -3) + "y" : e.length > 3 && /[^s]s$/.test(e) ? e.slice(0, -1) : e;
+function wr(e) {
+  return e != null && e.text ? [...new Set(qe(e.text).split(" ").filter((t) => t.length > 2 && !Ad.has(t)).map(_d))] : [];
 }
-function Xi(e, t) {
-  const n = yr(t);
+function tl(e, t) {
+  const n = wr(t);
   if (!n.length) return { value: 0, hits: [] };
-  const a = " " + Te([e.name, e.typeLine, e.oracle, e.flavorText || "", e.artist || ""].join(" ")) + " ", r = n.filter((o) => Ld(o).test(a));
-  return { value: Math.min(1, r.length / Math.min(m.concept.wordsForFull, n.length)), hits: r };
+  const a = " " + qe([e.name, e.typeLine, e.oracle, e.flavorText || "", e.artist || ""].join(" ")) + " ", r = n.filter((o) => qd(o).test(a));
+  return { value: Math.min(1, r.length / Math.min(p.concept.wordsForFull, n.length)), hits: r };
 }
-const Ld = (e) => new RegExp(`\\b(?:${e}|${e}s|${e}es${e.endsWith("y") ? `|${e.slice(0, -1)}ies` : ""})\\b`), Td = /* @__PURE__ */ new Set(["rare", "mythic", "special", "bonus"]), Ae = (e, t) => e == null ? void 0 : e.rules.find((n) => n.key === t);
-function Ji(e, t) {
+const qd = (e) => new RegExp(`\\b(?:${e}|${e}s|${e}es${e.endsWith("y") ? `|${e.slice(0, -1)}ies` : ""})\\b`), Dd = /* @__PURE__ */ new Set(["rare", "mythic", "special", "bonus"]), We = (e, t) => e == null ? void 0 : e.rules.find((n) => n.key === t);
+function nl(e, t) {
   var r, o, s, i;
   if (!(t != null && t.rules.length) || /^Basic/.test(e.typeLine)) return null;
-  if (Ae(t, "commonsOnly") && e.rarity && e.rarity !== "common") return "Commons only";
-  if (Ae(t, "noRares") && e.rarity && Td.has(e.rarity)) return "No rares";
-  if (Ae(t, "cheap") && (gt(e) ?? 0) > m.concept.cheapUsd) return `Over ${au()}${m.concept.cheapUsd}`;
-  const n = (o = (r = Ae(t, "oneSet")) == null ? void 0 : r.value) == null ? void 0 : o.trim();
-  if (n && e.set && Te(e.set) !== Te(n) && Te(e.setName || "") !== Te(n)) return `Not from ${n}`;
-  const a = (i = (s = Ae(t, "oneType")) == null ? void 0 : s.value) == null ? void 0 : i.trim();
-  return a && /\bCreature\b/.test(e.typeLine) && !e.keywords.includes("Changeling") && !new RegExp(`\\b${Te(a).replace(/s$/, "")}`).test(Te(e.typeLine)) ? `Not a ${a}` : null;
+  if (We(t, "commonsOnly") && e.rarity && e.rarity !== "common") return "Commons only";
+  if (We(t, "noRares") && e.rarity && Dd.has(e.rarity)) return "No rares";
+  if (We(t, "cheap") && (xt(e) ?? 0) > p.concept.cheapUsd) return `Over ${iu()}${p.concept.cheapUsd}`;
+  const n = (o = (r = We(t, "oneSet")) == null ? void 0 : r.value) == null ? void 0 : o.trim();
+  if (n && e.set && qe(e.set) !== qe(n) && qe(e.setName || "") !== qe(n)) return `Not from ${n}`;
+  const a = (i = (s = We(t, "oneType")) == null ? void 0 : s.value) == null ? void 0 : i.trim();
+  return a && /\bCreature\b/.test(e.typeLine) && !e.keywords.includes("Changeling") && !new RegExp(`\\b${qe(a).replace(/s$/, "")}`).test(qe(e.typeLine)) ? `Not a ${a}` : null;
 }
-function Pd(e) {
+function Wd(e) {
   var r, o, s, i;
   const t = [];
-  Ae(e, "commonsOnly") ? t.push("r:c") : Ae(e, "noRares") && t.push("r<=u"), Ae(e, "cheap") && t.push(`${nu()}<=${m.concept.cheapUsd}`);
-  const n = (o = (r = Ae(e, "oneSet")) == null ? void 0 : r.value) == null ? void 0 : o.trim();
+  We(e, "commonsOnly") ? t.push("r:c") : We(e, "noRares") && t.push("r<=u"), We(e, "cheap") && t.push(`${su()}<=${p.concept.cheapUsd}`);
+  const n = (o = (r = We(e, "oneSet")) == null ? void 0 : r.value) == null ? void 0 : o.trim();
   n && t.push(/^[a-z0-9]{2,5}$/i.test(n) ? `e:${n}` : `set:"${n}"`);
-  const a = (i = (s = Ae(e, "oneType")) == null ? void 0 : s.value) == null ? void 0 : i.trim();
-  return a && t.push(`(-t:creature OR t:${Te(a).replace(/\s+/g, "")})`), t.join(" ");
+  const a = (i = (s = We(e, "oneType")) == null ? void 0 : s.value) == null ? void 0 : i.trim();
+  return a && t.push(`(-t:creature OR t:${qe(a).replace(/\s+/g, "")})`), t.join(" ");
 }
-function Fd(e) {
-  const t = yr(e).slice(0, m.concept.maxWords), n = Pd(e), a = t.map((r) => `(name:${r} OR t:${r} OR o:${r} OR ft:${r} OR a:${r})${n ? " " + n : ""}`);
+function Bd(e) {
+  const t = wr(e).slice(0, p.concept.maxWords), n = Wd(e), a = t.map((r) => `(name:${r} OR t:${r} OR o:${r} OR ft:${r} OR a:${r})${n ? " " + n : ""}`);
   return !a.length && n && a.push(n), a;
 }
-function Od(e) {
+function jd(e) {
   var r;
   const t = /search your library for (?:a|an|up to \w+) ([a-z]+)(?: or [a-z]+)? (?:card|creature|permanent|spell)/i.exec(e.oracle), n = (r = t == null ? void 0 : t[1]) == null ? void 0 : r.toLowerCase();
   return n && !["creature", "artifact", "enchantment", "instant", "sorcery", "planeswalker", "legendary", "basic", "land", "nonland", "noncreature", "permanent", "card", "historic"].includes(n) ? n : void 0;
 }
-const Ad = {
+const Id = {
   gifts: { does: "Hand opponents things they don't want" },
   theft: { does: "Take their best cards and use them yourself" },
   "group-hug": { does: "Give the whole table extra cards and mana" },
@@ -5260,10 +5309,10 @@ const Ad = {
   chaos: { does: "Flip coins, roll dice and embrace the chaos" },
   "face-down": { does: "Play cards face down and flip them at the right time" },
   cycling: { does: "Cycle through your deck and get rewarded" }
-}, _d = (e) => {
+}, Nd = (e) => {
   var t;
-  return !!e && !!((t = Ad[e]) != null && t.wins);
-}, qd = new Set("abort accelerant accelerating addition agitated aline aloha along alter animal animals answer atone attach attached attaches attaching barrow basil basin basis beard beauties beavers became beefs betters blacked blank bleep blend blind blond bloom bluffs boast boobs boots boring bouncy breakdown breed briny brood bugger burrow burrowing burrows carbs cares carts chanting chaps chats chatting cheap check checking cheering chest chick chunk clean cleaning close closes clove cloves clubs cluck clusters coasters coats colts command commanded commandeer commanding commando commandos commands commend commended commoner cones copied copier cords counted countess counties countless couriers creaking creating creative creator creators crone defend defended defending defends defense defenses dental depend depended depending depends depth deviation devoting discord disrupting disruptive doable docks donut doris dorms doubt drips drown dukes dunes eater eaters emery endearing enduring energies ensuring enticing evermore evict excessive exiting experiencing explosive expressive extensive farce farewell fiend fiends filed finish finished finishes finishing fitch flask flesh fletch flies flight flights fling floor flush folder fonder foretold forge forged formed forte foyer friend fright fryer frying gases gates generating generator grace grade grand grant grape grate gravy graze greet grove hangs hanks harts hating hazing heaving historian histories horse hunts hurst infested infraction inject injected injecting insect insects instance instances instincts integration interacting interactive intersection kinda kings kinks lager laker lanes largo laser latex lather latter layer lease lends libraries limes lines liter lived liven liver livers loaves loved lover lovers lovey mainland males manic march mares markers master masters mater mates mikes milking mitch monastery monitors monster multiplied multiplying mutter mutters newer nicht nobodies otter pacifier pacifist panty parry parts pasty patch patty percussion phase phrases piece pieced pinch pining pinning pinot pivot plans poker powder prayer prayers prays process production project projected projecting projection projections projects prosecution protest protested protesters protesting protests publisher racks ramming ransom raping rapping recession recourse relay relive renounce repay replace replaced replaces replacing retaining retiring revise rooks rummaging saving saying scuff sells semen serves sever sewing shack shacking shall shell shells shingle shock sister skids skier skill skins skips slack slacking slash sleeper sleepers sling smack smacking smart smells smock snack snell snitch snitched snitches snitching snuff soccer spacing speak spies spills spirit spirited spiritus staff stalk stamp stank stare starr stars stash stead steam steel stems steppers steven stiff sting stoop store story stride strife stripe strive stroke stump stumpy sucking suing surgeries suspense swatches sweaters sweeter swell swells swill swink sword swung taking taming tapes taping theaters thine think thinks thong thongs thread threads three throat throats tides tiles tires tonic topic toughest toxin trace treasury treat trial tumor turds turks twine tying tyres ultimate ultimatum untie vague valve wails wales walker walks walla wells whatever wheezing whine whirling white whomever whose wiles wills wines wires witter wives world wound wreath".split(" ")), Zi = new Set("a an the and or but so if then than that this these those there here when whenever while until before after once again also just only even still really very super pretty quite too i me my mine we us our you your he him his she her it its they them their who whom whose what which where why how one ones two three four five six seven eight nine ten is are was were be been being am do does did done doing have has had having can could will would should may might must shall let lets get gets getting got give gives giving want wants wanted wanna need needs needed like likes liked love loves prefer try trying go goes going gonna come comes coming make makes making made put puts putting take takes taking use uses used using play plays played playing run runs running build builds building built keep keeps keeping turn turns turning set sets start starts end ends win wins winning lose look looks looking feel feels think know see say call called work works working help helps allow allows able around about based focus focused focusing focuses centered lean leans leaning to of in on at by for from with without into onto out over under up down off through across between against as per via plus every each all any some many much more most less least few lot lots ton tons bunch pile little bit touch splash light lightly minor slight small big large huge heavy heavily main mainly mostly maybe perhaps possibly probably both either neither other others another same different good great best better nice cool fun strong powerful solid decent bad worst new old fast slow quick early late mid long short high low full whole entire extra additional multiple single double deck decks card cards game games table player players opponent opponents people everyone everybody anybody someone nobody friend friends enemy enemies thing things stuff piece pieces way ways kind kinds sort type types theme themes strategy strategies plan style idea synergy synergies synergistic synergize payoff payoffs payoffs engine engines enabler enablers effect effects ability abilities trigger triggers triggered mechanic mechanics support value commander commanders general creature creatures spell spells permanent permanents board battlefield field hand library mana color colors cost costs free cheap cheaply effective efficient time times point part side top bottom back cast casting enter enters entering leave leaves activate activated return returns returning gain gains add adds adding have include includes including need finish finisher finishers close closing threat threats lead leads create creates please also etc ok okay yes no not dont doesnt wont cant isnt im id ive youre theyre lets versus vs instead rather because since though although however always never often usually sometimes ever first second third last next right left able hard easy enough else such own per amount number numbers level levels body bodies attackers blockers attacker blocker power interaction interactive generic target targets targeting day days night nights year years bracket casual competitive cedh edh magic mtg precon pod playgroup budget upgrade upgraded ish style vibe flavor possible drop drops matter matters anything everything something nothing chill dumb silly guy guys dude dudes hoard hoarding subtheme overall random approach plays overwhelm crush outvalue snowball explode explosive grow grows growing bigger biggest stay alive survive safe protect protects protecting protected pressure tempo midrange combo combos".split(" ")), Dd = /\b(?:a (?:little|tiny|small)(?: bit| amount)?(?: of)?|a bit(?: of)?|(?:a |the )?(?:touch|splash|dash|hint|sprinkle|pinch)(?: of)|slight|light|lightly|slightly|minor|sub-?theme|side theme|secondary|on the side)\b(?!-)/, Wd = /\b(?:(?:with|plus|having) )?(?:(?:maybe |also )?(?:a (?:little|tiny|small)(?: bit| amount)?(?: of)?|a bit of|(?:a |the )?(?:touch|splash|dash|hint|sprinkle|pinch) of|slight|minor))\b(?!-)/g, Bd = /^(?:(?:and|also|with|plus|needs?|wants?|have|has|add|maybe|include|run|i|we|it|then)\s+)*(?:some|a few)\b/, el = "(?:abilit(?:y|ies)|triggers?|triggered|effects?|mechanics?|text|keywords?|themes?|strategy|game ?plan|thing|deal|gimmick)", jd = [
+  return !!e && !!((t = Id[e]) != null && t.wins);
+}, zd = new Set("abort accelerant accelerating addition agitated aline aloha along alter animal animals answer atone attach attached attaches attaching barrow basil basin basis beard beauties beavers became beefs betters blacked blank bleep blend blind blond bloom bluffs boast boobs boots boring bouncy breakdown breed briny brood bugger burrow burrowing burrows carbs cares carts chanting chaps chats chatting cheap check checking cheering chest chick chunk clean cleaning close closes clove cloves clubs cluck clusters coasters coats colts command commanded commandeer commanding commando commandos commands commend commended commoner cones copied copier cords counted countess counties countless couriers creaking creating creative creator creators crone defend defended defending defends defense defenses dental depend depended depending depends depth deviation devoting discord disrupting disruptive doable docks donut doris dorms doubt drips drown dukes dunes eater eaters emery endearing enduring energies ensuring enticing evermore evict excessive exiting experiencing explosive expressive extensive farce farewell fiend fiends filed finish finished finishes finishing fitch flask flesh fletch flies flight flights fling floor flush folder fonder foretold forge forged formed forte foyer friend fright fryer frying gases gates generating generator grace grade grand grant grape grate gravy graze greet grove hangs hanks harts hating hazing heaving historian histories horse hunts hurst infested infraction inject injected injecting insect insects instance instances instincts integration interacting interactive intersection kinda kings kinks lager laker lanes largo laser latex lather latter layer lease lends libraries limes lines liter lived liven liver livers loaves loved lover lovers lovey mainland males manic march mares markers master masters mater mates mikes milking mitch monastery monitors monster multiplied multiplying mutter mutters newer nicht nobodies otter pacifier pacifist panty parry parts pasty patch patty percussion phase phrases piece pieced pinch pining pinning pinot pivot plans poker powder prayer prayers prays process production project projected projecting projection projections projects prosecution protest protested protesters protesting protests publisher racks ramming ransom raping rapping recession recourse relay relive renounce repay replace replaced replaces replacing retaining retiring revise rooks rummaging saving saying scuff sells semen serves sever sewing shack shacking shall shell shells shingle shock sister skids skier skill skins skips slack slacking slash sleeper sleepers sling smack smacking smart smells smock snack snell snitch snitched snitches snitching snuff soccer spacing speak spies spills spirit spirited spiritus staff stalk stamp stank stare starr stars stash stead steam steel stems steppers steven stiff sting stoop store story stride strife stripe strive stroke stump stumpy sucking suing surgeries suspense swatches sweaters sweeter swell swells swill swink sword swung taking taming tapes taping theaters thine think thinks thong thongs thread threads three throat throats tides tiles tires tonic topic toughest toxin trace treasury treat trial tumor turds turks twine tying tyres ultimate ultimatum untie vague valve wails wales walker walks walla wells whatever wheezing whine whirling white whomever whose wiles wills wines wires witter wives world wound wreath".split(" ")), al = new Set("a an the and or but so if then than that this these those there here when whenever while until before after once again also just only even still really very super pretty quite too i me my mine we us our you your he him his she her it its they them their who whom whose what which where why how one ones two three four five six seven eight nine ten is are was were be been being am do does did done doing have has had having can could will would should may might must shall let lets get gets getting got give gives giving want wants wanted wanna need needs needed like likes liked love loves prefer try trying go goes going gonna come comes coming make makes making made put puts putting take takes taking use uses used using play plays played playing run runs running build builds building built keep keeps keeping turn turns turning set sets start starts end ends win wins winning lose look looks looking feel feels think know see say call called work works working help helps allow allows able around about based focus focused focusing focuses centered lean leans leaning to of in on at by for from with without into onto out over under up down off through across between against as per via plus every each all any some many much more most less least few lot lots ton tons bunch pile little bit touch splash light lightly minor slight small big large huge heavy heavily main mainly mostly maybe perhaps possibly probably both either neither other others another same different good great best better nice cool fun strong powerful solid decent bad worst new old fast slow quick early late mid long short high low full whole entire extra additional multiple single double deck decks card cards game games table player players opponent opponents people everyone everybody anybody someone nobody friend friends enemy enemies thing things stuff piece pieces way ways kind kinds sort type types theme themes strategy strategies plan style idea synergy synergies synergistic synergize payoff payoffs payoffs engine engines enabler enablers effect effects ability abilities trigger triggers triggered mechanic mechanics support value commander commanders general creature creatures spell spells permanent permanents board battlefield field hand library mana color colors cost costs free cheap cheaply effective efficient time times point part side top bottom back cast casting enter enters entering leave leaves activate activated return returns returning gain gains add adds adding have include includes including need finish finisher finishers close closing threat threats lead leads create creates please also etc ok okay yes no not dont doesnt wont cant isnt im id ive youre theyre lets versus vs instead rather because since though although however always never often usually sometimes ever first second third last next right left able hard easy enough else such own per amount number numbers level levels body bodies attackers blockers attacker blocker power interaction interactive generic target targets targeting day days night nights year years bracket casual competitive cedh edh magic mtg precon pod playgroup budget upgrade upgraded ish style vibe flavor possible drop drops matter matters anything everything something nothing chill dumb silly guy guys dude dudes hoard hoarding subtheme overall random approach plays overwhelm crush outvalue snowball explode explosive grow grows growing bigger biggest stay alive survive safe protect protects protecting protected pressure tempo midrange combo combos".split(" ")), Gd = /\b(?:a (?:little|tiny|small)(?: bit| amount)?(?: of)?|a bit(?: of)?|(?:a |the )?(?:touch|splash|dash|hint|sprinkle|pinch)(?: of)|slight|light|lightly|slightly|minor|sub-?theme|side theme|secondary|on the side)\b(?!-)/, Ud = /\b(?:(?:with|plus|having) )?(?:(?:maybe |also )?(?:a (?:little|tiny|small)(?: bit| amount)?(?: of)?|a bit of|(?:a |the )?(?:touch|splash|dash|hint|sprinkle|pinch) of|slight|minor))\b(?!-)/g, Vd = /^(?:(?:and|also|with|plus|needs?|wants?|have|has|add|maybe|include|run|i|we|it|then)\s+)*(?:some|a few)\b/, rl = "(?:abilit(?:y|ies)|triggers?|triggered|effects?|mechanics?|text|keywords?|themes?|strategy|game ?plan|thing|deal|gimmick)", Yd = [
   "haste",
   "trample",
   "vigilance",
@@ -5313,7 +5362,7 @@ const Ad = {
   "transmute",
   "undying",
   "unearth"
-], Id = "(?:creatures?|artifacts?|permanents?|enchantments?|tokens?|commanders?|lands?|dragons?|legends?)", Nd = "(?:more|lots of|loads of|tons of|a ton of|a bunch of|a pile of|piles of|an army of|endless|infinite|so many|as many)", on = "(?:everyone|everybody|each player|every player|the (?:whole )?table|(?:my |all )?(?:opponents|players)|people|them)", zd = [
+], Hd = "(?:creatures?|artifacts?|permanents?|enchantments?|tokens?|commanders?|lands?|dragons?|legends?)", Kd = "(?:more|lots of|loads of|tons of|a ton of|a bunch of|a pile of|piles of|an army of|endless|infinite|so many|as many)", on = "(?:everyone|everybody|each player|every player|the (?:whole )?table|(?:my |all )?(?:opponents|players)|people|them)", Qd = [
   // Idioms whose words name a mechanic they don't mean.
   [/\bto death\b/g, ""],
   // "ping everyone to death" isn't about creatures dying
@@ -5329,11 +5378,11 @@ const Ad = {
   [/\bexil(?:e|es|ing) (?:my|your|our)(?: [a-z]+){1,3}(?: and| then|,)+ (?:bring|return|put)(?:ing)? (?:them|it|those) (?:right )?back\b/g, "blink"],
   [/\b(bring|brings|bringing|get|gets|getting) (?:them|it|those|everything|stuff)(?: all)? back\b(?! to (?:my |the )?hand)/g, "bring back"],
   // Copying a thing, not a spell.
-  [new RegExp(`\\b(?:copy|copies|copying|duplicate|duplicating)(?: of)?(?: (?!spells?\\b|instants?\\b|sorcer|and\\b|or\\b|then\\b|to\\b|with\\b)[a-z]+){0,3} (?=${Id}\\b)`, "g"), "clone "],
+  [new RegExp(`\\b(?:copy|copies|copying|duplicate|duplicating)(?: of)?(?: (?!spells?\\b|instants?\\b|sorcer|and\\b|or\\b|then\\b|to\\b|with\\b)[a-z]+){0,3} (?=${Hd}\\b)`, "g"), "clone "],
   [/\b(?:into|as|become|becomes|a|are|just) cop(?:y|ies) of\b/g, "clone"],
   [/\bcopies\b/g, "copy"],
   // Making a lot of something is tokens, whatever they're called.
-  [new RegExp(`\\b(mak(?:e|es|ing)|creat(?:e|es|ing)|churn(?:s|ing)? out|spit(?:s|ting)? out|pump(?:s|ing)? out) (?=${Nd} (?!mana\\b|cards?\\b|treasures?\\b|clues?\\b|foods?\\b|copy\\b|life\\b|damage\\b|counters?\\b))`, "g"), "$1 tokens "],
+  [new RegExp(`\\b(mak(?:e|es|ing)|creat(?:e|es|ing)|churn(?:s|ing)? out|spit(?:s|ting)? out|pump(?:s|ing)? out) (?=${Kd} (?!mana\\b|cards?\\b|treasures?\\b|clues?\\b|foods?\\b|copy\\b|life\\b|damage\\b|counters?\\b))`, "g"), "$1 tokens "],
   // Taking things.
   [/\b(?:gain|gains|gaining|take|takes|taking|seize|get) control of\b/g, "steal"],
   // Making things cost more, slowing the table.
@@ -5359,23 +5408,23 @@ const Ad = {
   [/\bface[- ]up\b/g, "face down"],
   // turned face up, so played face down
   [/\buntap(?:s|ping)? (?:all )?(?:of )?(?:my |the )?lands\b/g, "untap"]
-], Gd = /* @__PURE__ */ new Set(["time", "lord", "mine", "tower", "plant", "power-plant", "case", "role", "town"]), Ud = /\bpower (?:of )?(\d) (?:or|and) (less|lower|under|smaller|more|greater|higher|up)\b/g, Vd = /\b(swing|win|kill (?:them|everyone|the table|people|opponents|my opponents)|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/, tt = (e) => e.replace(/['\u2018\u2019]/g, ""), br = (e) => e.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), Yd = /* @__PURE__ */ new Set(), Hd = [
-  ...ut.filter((e) => !e.broad).flatMap((e) => (e.keywords || []).map((t) => [t.toLowerCase() + "$", "theme:" + e.key])).filter(([e]) => !["support$", "training$", "sneak$"].includes(e)),
-  ...jd.map((e) => [e + "$", "kw:" + e])
-], Vo = /* @__PURE__ */ new Map();
-function Kd(e) {
-  let t = Vo.get(e);
-  return t || Vo.set(e, t = new RegExp("(^|[^a-z])" + br(tt(e.replace(/\$$/, ""))) + (e.endsWith("$") ? "(?![a-z])" : ""), "g")), t.lastIndex = 0, t;
+], Xd = /* @__PURE__ */ new Set(["time", "lord", "mine", "tower", "plant", "power-plant", "case", "role", "town"]), Jd = /\bpower (?:of )?(\d) (?:or|and) (less|lower|under|smaller|more|greater|higher|up)\b/g, Zd = /\b(swing|win|kill (?:them|everyone|the table|people|opponents|my opponents)|finish|attack|beat|overrun|alpha|one[- ]shot|close (it|the game)|drain|burn (them|everyone)|lethal|take over)/, ot = (e) => e.replace(/['\u2018\u2019]/g, ""), vr = (e) => e.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), eh = /* @__PURE__ */ new Set(), th = [
+  ...mt.filter((e) => !e.broad).flatMap((e) => (e.keywords || []).map((t) => [t.toLowerCase() + "$", "theme:" + e.key])).filter(([e]) => !["support$", "training$", "sneak$"].includes(e)),
+  ...Yd.map((e) => [e + "$", "kw:" + e])
+], Ho = /* @__PURE__ */ new Map();
+function nh(e) {
+  let t = Ho.get(e);
+  return t || Ho.set(e, t = new RegExp("(^|[^a-z])" + vr(ot(e.replace(/\$$/, ""))) + (e.endsWith("$") ? "(?![a-z])" : ""), "g")), t.lastIndex = 0, t;
 }
-let Yo = /* @__PURE__ */ new Set();
-function Qd(e, t) {
-  if (!Yo.size) return [];
-  const n = [...e.matchAll(/[a-z0-9]+/g)].filter((r) => !r[0].startsWith(De)).map((r) => ({ w: r[0], from: r.index, to: r.index + r[0].length })), a = [];
+let Ko = /* @__PURE__ */ new Set();
+function ah(e, t) {
+  if (!Ko.size) return [];
+  const n = [...e.matchAll(/[a-z0-9]+/g)].filter((r) => !r[0].startsWith(Ie)).map((r) => ({ w: r[0], from: r.index, to: r.index + r[0].length })), a = [];
   for (let r = 0; r < n.length; r++)
     for (let o = Math.min(5, n.length - r); o > 0; o--) {
       const s = n.slice(r, r + o), i = s[0].from, l = s[o - 1].to;
-      if (/[^a-z0-9 -]/.test(e.slice(i, l)) || s.every((d) => Zi.has(d.w)) || o === 1 && (s[0].w.length < 5 || $n(s[0].w).some((d) => al.has(d)) || t.some(([d, p]) => d < l && p > i))) continue;
-      const u = s.slice(0, -1).map((d) => d.w), f = $n(s[o - 1].w).map((d) => [...u, d].join("-")).find((d) => Yo.has(d));
+      if (/[^a-z0-9 -]/.test(e.slice(i, l)) || s.every((d) => al.has(d.w)) || o === 1 && (s[0].w.length < 5 || Ln(s[0].w).some((d) => il.has(d)) || t.some(([d, m]) => d < l && m > i))) continue;
+      const u = s.slice(0, -1).map((d) => d.w), f = Ln(s[o - 1].w).map((d) => [...u, d].join("-")).find((d) => Ko.has(d));
       if (f) {
         a.push({ tag: f, from: i, to: l }), r += o - 1;
         break;
@@ -5383,41 +5432,41 @@ function Qd(e, t) {
     }
   return a;
 }
-const Xd = /"\s*([a-z][a-z0-9' -]{2,39})"/g;
-function $t(e, t = []) {
+const rh = /"\s*([a-z][a-z0-9' -]{2,39})"/g;
+function Ot(e, t = []) {
   const n = (o) => {
-    const s = Kd(o);
+    const s = nh(o);
     let i = !1;
     for (let l = s.exec(e); l; l = s.exec(e))
       i = !0, t.push([l.index + l[1].length, l.index + l[0].length]);
     return i;
   }, a = /* @__PURE__ */ new Map(), r = (o, s) => a.set(o, Math.max(a.get(o) || 0, s));
-  for (const [o, s] of Object.entries(m.goal.otags)) n(o) && s.forEach((i) => r("otag:" + i, o.length));
-  for (const o of [...m.steering.otags, ...Yd]) (n(o.replace(/-/g, " ")) || n(o)) && r("otag:" + o, o.length);
-  for (const [o, s] of Object.entries(m.goal.keywords)) n(o) && s.forEach((i) => r(i, o.length));
-  for (const [o, s] of Hd) n(o) && r(s, o.length - 1);
-  for (const o of e.matchAll(Xd))
-    o[1].includes(De) || $t(o[1]).length || (r("text:" + o[1].trim(), o[1].length), t.push([o.index, o.index + o[0].length]));
-  for (const o of Qd(e, t))
+  for (const [o, s] of Object.entries(p.goal.otags)) n(o) && s.forEach((i) => r("otag:" + i, o.length));
+  for (const o of [...p.steering.otags, ...eh]) (n(o.replace(/-/g, " ")) || n(o)) && r("otag:" + o, o.length);
+  for (const [o, s] of Object.entries(p.goal.keywords)) n(o) && s.forEach((i) => r(i, o.length));
+  for (const [o, s] of th) n(o) && r(s, o.length - 1);
+  for (const o of e.matchAll(rh))
+    o[1].includes(Ie) || Ot(o[1]).length || (r("text:" + o[1].trim(), o[1].length), t.push([o.index, o.index + o[0].length]));
+  for (const o of ah(e, t))
     r("otag:" + o.tag, o.to - o.from), t.push([o.from, o.to]), /^(?:tribal|typal)-/.test(o.tag) && a.delete("theme:tribal");
   if (a.has("body:small") && a.has("otag:gives-evasion") && (r("body:sneaky", 99), a.delete("body:small")), /\bpay\w* (?:my |own |some |all my )*life\b/.test(e) && !/gain|lifelink/.test(e) && a.delete("theme:lifegain"), /\bbig creature|\bhigh mana value creature/.test(e) && !/\bbig (?:x )?spell|\bx spell/.test(e) && a.delete("theme:big"), a.has("otag:graveyard-hate") && !/\b(my|mine|own)\b/.test(e)) for (const o of ["otag:self-mill", "otag:reanimate", "otag:recursion", "theme:graveyard", "otag:mill", "theme:mill"]) a.delete(o);
   return [...a].sort((o, s) => s[1] - o[1] || Number(s[0].startsWith("otag:")) - Number(o[0].startsWith("otag:"))).map(([o]) => o);
 }
 let sn = null;
-function wr() {
+function kr() {
   if (sn) return sn;
-  const e = m.goal, t = [
+  const e = p.goal, t = [
     ...Object.keys(e.otags),
     ...Object.keys(e.keywords),
     ...Object.keys(e.synonyms),
     ...Object.values(e.synonyms).flat(),
-    ...m.steering.otags.map((o) => o.replace(/-/g, " ")),
+    ...p.steering.otags.map((o) => o.replace(/-/g, " ")),
     ...e.chips.map((o) => o.toLowerCase())
-  ], n = new Set(t.flatMap((o) => tt(o).split(/[^a-z]+/)).filter((o) => o.length >= 3));
-  for (const o of Jd) n.add(o);
+  ], n = new Set(t.flatMap((o) => ot(o).split(/[^a-z]+/)).filter((o) => o.length >= 3));
+  for (const o of oh) n.add(o);
   const a = /* @__PURE__ */ new Map();
-  for (const [o, s] of Object.entries(e.synonyms)) for (const i of s) a.set(tt(i), o);
-  const r = [...a.keys()].sort((o, s) => s.length - o.length).map(br);
+  for (const [o, s] of Object.entries(e.synonyms)) for (const i of s) a.set(ot(i), o);
+  const r = [...a.keys()].sort((o, s) => s.length - o.length).map(vr);
   return sn = {
     words: n,
     synMap: a,
@@ -5426,7 +5475,7 @@ function wr() {
     syn: new RegExp(`(^|[^a-z0-9+/])(${r.join("|")})(?![a-z])`, "g")
   }, sn;
 }
-const Jd = [
+const oh = [
   "drawn",
   "these",
   "those",
@@ -5491,7 +5540,7 @@ const Jd = [
   "using",
   "being"
 ];
-function ja(e, t, n) {
+function Na(e, t, n) {
   if (Math.abs(e.length - t.length) > n) return n + 1;
   const a = Array.from({ length: e.length + 1 }, (r, o) => [o, ...Array(t.length).fill(0)]);
   for (let r = 0; r <= t.length; r++) a[0][r] = r;
@@ -5506,105 +5555,105 @@ function ja(e, t, n) {
   return a[e.length][t.length];
 }
 const ln = (e) => e.replace(/(?:ings?|ers?|ed|es|e|s)$/, "");
-function Zd(e, t = qd) {
-  const n = wr();
-  if (e.length < 5 || t.has(e) || e.startsWith(De) || n.words.has(e) || n.stems.some((i) => e.startsWith(i)) || /ly$/.test(e)) return e;
+function sh(e, t = zd) {
+  const n = kr();
+  if (e.length < 5 || t.has(e) || e.startsWith(Ie) || n.words.has(e) || n.stems.some((i) => e.startsWith(i)) || /ly$/.test(e)) return e;
   let a = "", r = 3, o = !1;
   const s = ln(e);
   for (const i of n.long) {
     if (i[0] !== e[0]) continue;
-    const l = ln(i), u = Math.min(e.length, i.length) >= 8 ? 2 : 1, f = Math.min(ja(e, i, u), s.length >= 6 && l.length >= 6 && ja(s, l, 1) <= 1 ? 1 : u + 1);
+    const l = ln(i), u = Math.min(e.length, i.length) >= 8 ? 2 : 1, f = Math.min(Na(e, i, u), s.length >= 6 && l.length >= 6 && Na(s, l, 1) <= 1 ? 1 : u + 1);
     f > u || (f < r ? (a = i, r = f, o = !1) : f === r && ln(i) !== ln(a) && (o = !0));
   }
   return a && !o ? a : e;
 }
-const De = "qqcmdr";
-function eh(e, t) {
-  const n = wr(), a = t.map((r, o) => tt(r.toLowerCase()).split(" // ")[0].split(",")[0].split(/[^a-z]+/).filter((s) => s.length >= 4 && !n.words.has(s) && !n.stems.some((i) => s.startsWith(i))).map((s) => [s, o])).flat();
+const Ie = "qqcmdr";
+function ih(e, t) {
+  const n = kr(), a = t.map((r, o) => ot(r.toLowerCase()).split(" // ")[0].split(",")[0].split(/[^a-z]+/).filter((s) => s.length >= 4 && !n.words.has(s) && !n.stems.some((i) => s.startsWith(i))).map((s) => [s, o])).flat();
   return a.length ? e.replace(/[a-z]+/g, (r) => {
-    const o = a.find(([s]) => r === s || r.length >= 4 && r[0] === s[0] && ja(r, s, 2) <= (s.length >= 5 ? 2 : 1));
-    return o ? " " + De + "abcd"[o[1]] + " " : r;
+    const o = a.find(([s]) => r === s || r.length >= 4 && r[0] === s[0] && Na(r, s, 2) <= (s.length >= 5 ? 2 : 1));
+    return o ? " " + Ie + "abcd"[o[1]] + " " : r;
   }).replace(/(qqcmdr[a-d])(?: qqcmdr[a-d])+/g, "$1").replace(/\s+/g, " ") : e;
 }
-const Ho = /* @__PURE__ */ new Map();
-function tl(e) {
-  const t = Ho.get(e.name), n = He(e);
+const Qo = /* @__PURE__ */ new Map();
+function ol(e) {
+  const t = Qo.get(e.name), n = Je(e);
   if (t && t.c === e && t.v === n) return t.f;
   const a = e.oracle.split(`
-`).map((s) => Ja.some((i) => s.toLowerCase().startsWith(i)) ? s : s.replace(/[()]/g, " ")).join(`
-`), o = [.../* @__PURE__ */ new Set([...Be(e), ...Be({ ...e, oracle: a })])].filter((s) => !jn(s)).map((s) => "theme:" + s);
-  return /mana value of (?:the|that) (?:[\w-]+ )?(?:creature|permanent)|(?:that|the) creatures? mana value|greatest mana value among creatures/.test(tt(e.oracle.toLowerCase())) && o.push("body:big"), Ho.set(e.name, { c: e, v: n, f: o }), o;
+`).map((s) => er.some((i) => s.toLowerCase().startsWith(i)) ? s : s.replace(/[()]/g, " ")).join(`
+`), o = [.../* @__PURE__ */ new Set([...ze(e), ...ze({ ...e, oracle: a })])].filter((s) => !In(s)).map((s) => "theme:" + s);
+  return /mana value of (?:the|that) (?:[\w-]+ )?(?:creature|permanent)|(?:that|the) creatures? mana value|greatest mana value among creatures/.test(ot(e.oracle.toLowerCase())) && o.push("body:big"), Qo.set(e.name, { c: e, v: n, f: o }), o;
 }
-function th(e, t) {
+function lh(e, t) {
   const n = [];
   for (const a of e.matchAll(/qqcmdr([a-d])/g)) {
     const r = B(t["abcd".indexOf(a[1])] || "");
     if (r)
-      for (const o of tl(r)) n.includes(o) || n.push(o);
+      for (const o of ol(r)) n.includes(o) || n.push(o);
   }
   return n;
 }
-const dt = "(?:my|the|our|his|her|its|their|this)", ht = "(?:commanders?|generals?)", nh = new RegExp(`\\b${dt} ${ht}(?: (?!and\\b|or\\b|with\\b|to\\b|then\\b)[a-z-]+){0,3}? ${el}\\b|\\b(?:what|whatever|how) ${dt} ${ht} (?:does|do|wants?|cares? about|works)\\b`, "g"), ah = new RegExp(`\\b((?:build |built )?around|synerg\\w+ (?:with|for)|works? with|combos? with|triggers?|triggering|abuse|exploit|fuel|feed|enable|maximi[sz]e|take advantage of) ${dt} ${ht}\\b`, "g"), Ko = new RegExp(`\\b(?:pump|buff|boost|grow|strengthen|enhance|beef up|power up|juice up|bulk up|enlarge)(?:ing|s)? (?:up )?${dt} ${ht}\\b|\\bmake ${dt} ${ht} (?:big|bigger|huge|massive|strong|stronger|giant|lethal|a threat)\\b`, "g");
-function Qo(e, t) {
-  if (!t.length) return e.replace(Ko, " voltron ");
-  const n = t.slice(0, 4).map((a, r) => De + "abcd"[r]).join(" ");
+const yt = "(?:my|the|our|his|her|its|their|this)", bt = "(?:commanders?|generals?)", ch = new RegExp(`\\b${yt} ${bt}(?: (?!and\\b|or\\b|with\\b|to\\b|then\\b)[a-z-]+){0,3}? ${rl}\\b|\\b(?:what|whatever|how) ${yt} ${bt} (?:does|do|wants?|cares? about|works)\\b`, "g"), uh = new RegExp(`\\b((?:build |built )?around|synerg\\w+ (?:with|for)|works? with|combos? with|triggers?|triggering|abuse|exploit|fuel|feed|enable|maximi[sz]e|take advantage of) ${yt} ${bt}\\b`, "g"), Xo = new RegExp(`\\b(?:pump|buff|boost|grow|strengthen|enhance|beef up|power up|juice up|bulk up|enlarge)(?:ing|s)? (?:up )?${yt} ${bt}\\b|\\bmake ${yt} ${bt} (?:big|bigger|huge|massive|strong|stronger|giant|lethal|a threat)\\b`, "g");
+function Jo(e, t) {
+  if (!t.length) return e.replace(Xo, " voltron ");
+  const n = t.slice(0, 4).map((a, r) => Ie + "abcd"[r]).join(" ");
   return t.slice(0, 4).forEach((a, r) => {
     var o;
     for (const s of ((o = B(a)) == null ? void 0 : o.keywords) ?? []) {
-      const i = tt(s.toLowerCase());
-      if (Ja.includes(i) || ge("kw:" + i) || i.length < 5) continue;
+      const i = ot(s.toLowerCase());
+      if (er.includes(i) || be("kw:" + i) || i.length < 5) continue;
       const l = i.split(/[^a-z]+/).filter(Boolean), u = l.pop(), f = u.replace(/(?:ing|ers?|ed|s)$/, "");
-      e = e.replace(new RegExp(`\\b${[...l, f.length >= 3 ? f : u].map(br).join("[^a-z]*")}(?:ing|er|ed|s)*\\b(?: ${el}\\b)?`, "g"), ` ${De}${"abcd"[r]} `);
+      e = e.replace(new RegExp(`\\b${[...l, f.length >= 3 ? f : u].map(vr).join("[^a-z]*")}(?:ing|er|ed|s)*\\b(?: ${rl}\\b)?`, "g"), ` ${Ie}${"abcd"[r]} `);
     }
-  }), e = e.replace(/\s+/g, " ").replace(new RegExp(`\\b${dt} ${ht} (${De}[a-d])`, "g"), "$1").replace(nh, ` ${n} `).replace(ah, `$1 ${n}`).replace(new RegExp(`\\b(?:pump|buff|boost|grow|strengthen|enhance|power up|beef up)(?:ing|s)? (?:up )?(?=${De})`, "g"), ""), e.replace(Ko, " voltron ");
+  }), e = e.replace(/\s+/g, " ").replace(new RegExp(`\\b${yt} ${bt} (${Ie}[a-d])`, "g"), "$1").replace(ch, ` ${n} `).replace(uh, `$1 ${n}`).replace(new RegExp(`\\b(?:pump|buff|boost|grow|strengthen|enhance|power up|beef up)(?:ing|s)? (?:up )?(?=${Ie})`, "g"), ""), e.replace(Xo, " voltron ");
 }
-const rh = "(?:highe?r?|highest|big|bigger|biggest|large|huge|heavy|expensive|massive|top[- ]end)", wa = "(?:mv|cmc|mana values?|converted mana costs?|mana costs?|casting costs?|costed|costs?)", va = "(?: (creatures?|spells?|instants?|sorcer(?:y|ies)|cards?|stuff|things?|permanents?))?", oh = [
-  new RegExp(`\\b${rh}[- ]${wa}\\b${va}`, "g"),
-  new RegExp(`\\b(?:[6-9]|1[0-9]|six|seven|eight|nine|ten)(?:\\+|[- ]plus)?[- ](?:drops?|mana|${wa})\\b${va}`, "g"),
-  new RegExp(`\\b${wa} (?:of )?(?:[6-9]|1[0-9])(?:\\+| or (?:more|greater|higher|above))?${va}`, "g"),
+const fh = "(?:highe?r?|highest|big|bigger|biggest|large|huge|heavy|expensive|massive|top[- ]end)", va = "(?:mv|cmc|mana values?|converted mana costs?|mana costs?|casting costs?|costed|costs?)", ka = "(?: (creatures?|spells?|instants?|sorcer(?:y|ies)|cards?|stuff|things?|permanents?))?", dh = [
+  new RegExp(`\\b${fh}[- ]${va}\\b${ka}`, "g"),
+  new RegExp(`\\b(?:[6-9]|1[0-9]|six|seven|eight|nine|ten)(?:\\+|[- ]plus)?[- ](?:drops?|mana|${va})\\b${ka}`, "g"),
+  new RegExp(`\\b${va} (?:of )?(?:[6-9]|1[0-9])(?:\\+| or (?:more|greater|higher|above))?${ka}`, "g"),
   /\b(?:expensive|costly|pricey|overcosted) (creatures?)\b/g
-], sh = /^(?:spell|instant|sorcer)/, ih = /\b(?:for (?:cheap|less|free|nothing)|at a discount|on the cheap|cheaper|cheaply|discount(?:s|ed|ing)?|costs? (?:me )?(?:much |way |a lot )?less|cost reduc\w*|reduc\w+ (?:(?:the|their|its|my|creature|spell|casting|mana) )*costs?|(?:lower|cut|cutting|lowering) (?:(?:the|their|its|my|casting|mana) )*costs?|under ?cost(?:ed)?|without paying)\b/, lh = /\bhigh mana value creature|\bbig creature|\bbig (?:stuff|things?)\b/, ch = /\b(?:play|cast|creatures?|spells?|artifacts?|enchantments?|permanents?|things?|stuff|cards?|everything)\b/, uh = [["counters", "+1/+1 counter"], ["minus-counters", "-1/-1 counter"], ["proliferate", "proliferate"], ["time-counters", "time counter"], ["experience", "experience counter"], ["energy", "energy"], ["poison", "poison counter"]], fh = new RegExp("(^|[^a-z0-9/+-])(?<!\\b(?:\\d|time|poison|energy|charge|loyalty|lore|oil|shield|stun|rad|quest|verse|age|experience|level|finality|void|infect|toxic|minus|kinds of) )(counters?)(?= *(?:$|[^a-z ])| +(?!(?:their|theirs|everything|anything|every|all|each|target|it|them|that|those|what|whatever|whoever|opponents?|spells?|magic|war|wars|abilit\\w+|enemy|anyone|everyone|people|of all|the) ?))", "g");
-function dh(e) {
-  const t = e.map((a) => B(a)).filter((a) => !!a), n = uh.find(([a]) => t.some((r) => tl(r).includes("theme:" + a)));
+], hh = /^(?:spell|instant|sorcer)/, ph = /\b(?:for (?:cheap|less|free|nothing)|at a discount|on the cheap|cheaper|cheaply|discount(?:s|ed|ing)?|costs? (?:me )?(?:much |way |a lot )?less|cost reduc\w*|reduc\w+ (?:(?:the|their|its|my|creature|spell|casting|mana) )*costs?|(?:lower|cut|cutting|lowering) (?:(?:the|their|its|my|casting|mana) )*costs?|under ?cost(?:ed)?|without paying)\b/, mh = /\bhigh mana value creature|\bbig creature|\bbig (?:stuff|things?)\b/, gh = /\b(?:play|cast|creatures?|spells?|artifacts?|enchantments?|permanents?|things?|stuff|cards?|everything)\b/, yh = [["counters", "+1/+1 counter"], ["minus-counters", "-1/-1 counter"], ["proliferate", "proliferate"], ["time-counters", "time counter"], ["experience", "experience counter"], ["energy", "energy"], ["poison", "poison counter"]], bh = new RegExp("(^|[^a-z0-9/+-])(?<!\\b(?:\\d|time|poison|energy|charge|loyalty|lore|oil|shield|stun|rad|quest|verse|age|experience|level|finality|void|infect|toxic|minus|kinds of) )(counters?)(?= *(?:$|[^a-z ])| +(?!(?:their|theirs|everything|anything|every|all|each|target|it|them|that|those|what|whatever|whoever|opponents?|spells?|magic|war|wars|abilit\\w+|enemy|anyone|everyone|people|of all|the) ?))", "g");
+function wh(e) {
+  const t = e.map((a) => B(a)).filter((a) => !!a), n = yh.find(([a]) => t.some((r) => ol(r).includes("theme:" + a)));
   return n ? { word: n[1], sure: !0 } : { word: "+1/+1 counter", sure: !t.some((a) => a.identity.includes("U")) };
 }
-function nl(e, t = []) {
-  let n = tt(e.toLowerCase()).replace(/[\u201c\u201d]/g, '"').replace(/&/g, " and ").replace(/\s+/g, " ");
-  n = eh(n, t), n = Qo(n, t), n = n.replace(/"[^"]*"|[a-z]+/g, (r) => r[0] === '"' ? r : Zd(r)), n = Qo(n, t);
-  for (const [r, o] of zd) n = n.replace(r, o);
-  n = n.replace(Ud, (r, o, s) => `"power ${o} or ${/^(?:less|lower|under|smaller)$/.test(s) ? "less" : "greater"}"`);
-  for (const r of oh) n = n.replace(r, (o, s) => /^[^a-z]*(?:[6-9]|1\d|six|seven|eight|nine|ten)\S* mana$/.test(o) ? o : sh.test(s || "") ? "big spell" : "high mana value creatures");
-  const a = wr();
-  return n = n.split(/("[^"]*")/).map((r) => r[0] === '"' ? r : r.replace(a.syn, (o, s, i) => s + (a.synMap.get(i) ?? i))).join(""), n = n.replace(/\b(?:big|huge|giant|massive|enormous|gigantic) (?:(?!x\b|and\b|or\b|spells?\b)[a-z]+ )?(creatures?)\b/g, "big $1"), /\bcounters?\b/.test(n) && (n = n.replace(fh, (r, o) => o + dh(t).word)), n.replace(/\s+/g, " ").trim();
+function sl(e, t = []) {
+  let n = ot(e.toLowerCase()).replace(/[\u201c\u201d]/g, '"').replace(/&/g, " and ").replace(/\s+/g, " ");
+  n = ih(n, t), n = Jo(n, t), n = n.replace(/"[^"]*"|[a-z]+/g, (r) => r[0] === '"' ? r : sh(r)), n = Jo(n, t);
+  for (const [r, o] of Qd) n = n.replace(r, o);
+  n = n.replace(Jd, (r, o, s) => `"power ${o} or ${/^(?:less|lower|under|smaller)$/.test(s) ? "less" : "greater"}"`);
+  for (const r of dh) n = n.replace(r, (o, s) => /^[^a-z]*(?:[6-9]|1\d|six|seven|eight|nine|ten)\S* mana$/.test(o) ? o : hh.test(s || "") ? "big spell" : "high mana value creatures");
+  const a = kr();
+  return n = n.split(/("[^"]*")/).map((r) => r[0] === '"' ? r : r.replace(a.syn, (o, s, i) => s + (a.synMap.get(i) ?? i))).join(""), n = n.replace(/\b(?:big|huge|giant|massive|enormous|gigantic) (?:(?!x\b|and\b|or\b|spells?\b)[a-z]+ )?(creatures?)\b/g, "big $1"), /\bcounters?\b/.test(n) && (n = n.replace(bh, (r, o) => o + wh(t).word)), n.replace(/\s+/g, " ").trim();
 }
-const ka = /\b(?:no|not|without|dont|do not|doesnt|does not|never|avoid|stop|hate|hating|anti|against|shut down|instead of)\b/, hh = /\b(?:stop|hate|hating|anti|against|shut down)\b/, ph = /* @__PURE__ */ new Set(["otag:graveyard-hate", "otag:counterspell", "role:counter", "otag:tax", "theme:stax", "otag:symmetrical", "role:removal", "otag:spot-removal", "role:wipe", "otag:board-wipe", "otag:pillowfort", "otag:hand-disruption", "otag:fog"]), mh = [[/^(?:otag:(?:self-mill|reanimate|recursion)|theme:graveyard)$/, "otag:graveyard-hate"], [/^(?:theme:spells|otag:cast-trigger)$/, "otag:counterspell"]], gh = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g, yh = /(?:[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b)(?=(?:[^"]*"[^"]*")*[^"]*$)/, bh = /\b(?:give|gift|donate|hand out)\b/, wh = /\b(?:opponents?|each player|every player|everyone|everybody|the table|other players|the other players)\b/, vh = /\b(?:cards?|draws?|mana|lands?|life|ramp)\b/, kh = /\b(?:kill|destroy|wipe|sweep|clear|ping|shoot|snipe|pick off|murder|take out|get rid of|deal with)\w*\b/, xh = /\b(?:tokens?|small|little|tiny|weenies?|x\/1s?|1\/1s?|chump blockers?)\b/, Sh = ["theme:gifts", "otag:donate"], Mh = ["theme:group-hug", "otag:group-hug"], Ch = ["theme:pingers", "otag:pinger"], Eh = /\b(?:and then|then|before|after|so that|so|until|while|and|by|into|for|so i can|to (?!(?:my |the |all |each |every |other )*(?:opponents?|players?|everyone|everybody|table)\b))\b/;
-function Rh(e) {
+const xa = /\b(?:no|not|without|dont|do not|doesnt|does not|never|avoid|stop|hate|hating|anti|against|shut down|instead of)\b/, vh = /\b(?:stop|hate|hating|anti|against|shut down)\b/, kh = /* @__PURE__ */ new Set(["otag:graveyard-hate", "otag:counterspell", "role:counter", "otag:tax", "theme:stax", "otag:symmetrical", "role:removal", "otag:spot-removal", "role:wipe", "otag:board-wipe", "otag:pillowfort", "otag:hand-disruption", "otag:fog"]), xh = [[/^(?:otag:(?:self-mill|reanimate|recursion)|theme:graveyard)$/, "otag:graveyard-hate"], [/^(?:theme:spells|otag:cast-trigger)$/, "otag:counterspell"]], Sh = /\b(i want to|id like to|i wanna|my deck should|the deck should|want to)\b/g, Mh = /(?:[,;.!]|\b(?:and then|then|before|after|so that|so|until|while|to|and|by|into)\b)(?=(?:[^"]*"[^"]*")*[^"]*$)/, Ch = /\b(?:give|gift|donate|hand out)\b/, Eh = /\b(?:opponents?|each player|every player|everyone|everybody|the table|other players|the other players)\b/, Rh = /\b(?:cards?|draws?|mana|lands?|life|ramp)\b/, $h = /\b(?:kill|destroy|wipe|sweep|clear|ping|shoot|snipe|pick off|murder|take out|get rid of|deal with)\w*\b/, Lh = /\b(?:tokens?|small|little|tiny|weenies?|x\/1s?|1\/1s?|chump blockers?)\b/, Th = ["theme:gifts", "otag:donate"], Ph = ["theme:group-hug", "otag:group-hug"], Fh = ["theme:pingers", "otag:pinger"], Oh = /\b(?:and then|then|before|after|so that|so|until|while|and|by|into|for|so i can|to (?!(?:my |the |all |each |every |other )*(?:opponents?|players?|everyone|everybody|table)\b))\b/;
+function Ah(e) {
   const t = (r) => {
-    const o = e.slice(r), s = Eh.exec(o.replace(/^\S+/, (i) => " ".repeat(i.length)));
+    const o = e.slice(r), s = Oh.exec(o.replace(/^\S+/, (i) => " ".repeat(i.length)));
     return s ? r + s.index : e.length;
-  }, n = bh.exec(e);
+  }, n = Ch.exec(e);
   if (n) {
     const r = t(n.index), o = e.slice(n.index, r);
-    if (wh.test(o)) return [{ text: o.trim(), features: vh.test(o) && !/\btokens?\b/.test(o) ? Mh : Sh, role: "engine" }, e.slice(0, n.index) + " , " + e.slice(r)];
+    if (Eh.test(o)) return [{ text: o.trim(), features: Rh.test(o) && !/\btokens?\b/.test(o) ? Ph : Th, role: "engine" }, e.slice(0, n.index) + " , " + e.slice(r)];
   }
-  const a = kh.exec(e);
+  const a = $h.exec(e);
   if (a) {
     const r = t(a.index), o = e.slice(a.index, r);
-    if (xh.test(o) && !/\b(?:my|our|own)\b/.test(o)) return [{ text: o.trim(), features: Ch, role: "engine" }, e.slice(0, a.index) + " , " + e.slice(r)];
+    if (Lh.test(o) && !/\b(?:my|our|own)\b/.test(o)) return [{ text: o.trim(), features: Fh, role: "engine" }, e.slice(0, a.index) + " , " + e.slice(r)];
   }
   return null;
 }
-function $h(e, t) {
-  const n = ih.exec(e);
-  if (!n || !ch.test(e.replace(n[0], " "))) return [];
-  const a = lh.test(e);
+function _h(e, t) {
+  const n = ph.exec(e);
+  if (!n || !gh.test(e.replace(n[0], " "))) return [];
+  const a = mh.test(e);
   if (!a && /^(?:cheaply|for (?:free|nothing)|without paying)$/.test(n[0])) return [];
   t.push([n.index, n.index + n[0].length]);
   const r = /reduc|cut|lower|discount|costs? .*less/.test(n[0]);
   return a ? ["body:discount", "body:big", ...r ? ["otag:cost-reducer"] : [], "theme:cheat"] : ["otag:cost-reducer"];
 }
-const al = new Set(mi);
-function Lh(e, t) {
+const il = new Set(yi);
+function qh(e, t) {
   const n = [];
   let a = [];
   const r = () => {
@@ -5612,44 +5661,44 @@ function Lh(e, t) {
   };
   let o = -1;
   for (const s of e.matchAll(/[a-z]+(?:-[a-z]+)*/g)) {
-    const i = s.index, l = i + s[0].length, u = t.some(([f, d]) => f < l && d > i) || s[0].length < 3 || s[0].startsWith(De) || /ly$/.test(s[0]) || s[0].split("-").every((f) => Zi.has(f)) || $n(s[0]).some((f) => al.has(f));
+    const i = s.index, l = i + s[0].length, u = t.some(([f, d]) => f < l && d > i) || s[0].length < 3 || s[0].startsWith(Ie) || /ly$/.test(s[0]) || s[0].split("-").every((f) => al.has(f)) || Ln(s[0]).some((f) => il.has(f));
     (u || a.length && i !== o + 1) && r(), u || (a.push(s[0]), o = l);
   }
   return r(), n;
 }
-const Xo = (e) => e.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b|\b(?:and|or)\b(?= (?:no|not|without|dont|never|avoid)\b)/);
-function Th(e, t = []) {
-  const n = /* @__PURE__ */ new Set(), a = [], r = nl(e, t);
+const Zo = (e) => e.split(/[,;.!:]|\bbut\b|\bjust\b|\binstead\b|\b(?:and|or)\b(?= (?:no|not|without|dont|never|avoid)\b)/);
+function Dh(e, t = []) {
+  const n = /* @__PURE__ */ new Set(), a = [], r = sl(e, t);
   let o = r;
-  const s = [], i = /* @__PURE__ */ new Set(), l = /* @__PURE__ */ new Set(), u = new Set(Xo(r).flatMap((h) => {
-    const y = ka.exec(h), w = $t(y ? h.slice(0, y.index) : h)[0];
-    return w ? [ge(w) ?? w] : [];
+  const s = [], i = /* @__PURE__ */ new Set(), l = /* @__PURE__ */ new Set(), u = new Set(Zo(r).flatMap((h) => {
+    const y = xa.exec(h), w = Ot(y ? h.slice(0, y.index) : h)[0];
+    return w ? [be(w) ?? w] : [];
   }));
-  for (let h of Xo(r)) {
-    const y = ka.test(h) ? null : Rh(h);
+  for (let h of Zo(r)) {
+    const y = xa.test(h) ? null : Ah(h);
     y && (a.push(y[0]), o = o.replace(h, y[1]), h = y[1]);
-    const w = ka.exec(h), x = w ? h.slice(w.index).search(/\band\b/) : -1, b = w ? x < 0 ? h.length : w.index + x : 0, C = (w ? h.slice(0, w.index) + " , " + h.slice(b) : h).replace(gh, " ");
+    const w = xa.exec(h), x = w ? h.slice(w.index).search(/\band\b/) : -1, b = w ? x < 0 ? h.length : w.index + x : 0, C = (w ? h.slice(0, w.index) + " , " + h.slice(b) : h).replace(Sh, " ");
     if (w) {
-      const $ = h.slice(w.index, b), S = hh.test(w[0]), R = $t($), F = S ? R.filter((O) => ph.has(O)) : [];
+      const $ = h.slice(w.index, b), S = vh.test(w[0]), R = Ot($), F = S ? R.filter((O) => kh.has(O)) : [];
       for (const O of R) {
-        const D = S && mh.find(([N]) => N.test(O));
-        D ? (F.includes(D[1]) || F.push(D[1]), n.add(O)) : !F.includes(O) && (S || !u.has(ge(O) ?? O) || ge(O) === ge(R[0])) && n.add(O), S && O === "otag:graveyard-hate" && ["otag:self-mill", "otag:reanimate", "otag:recursion", "theme:graveyard"].forEach((N) => n.add(N));
+        const D = S && xh.find(([N]) => N.test(O));
+        D ? (F.includes(D[1]) || F.push(D[1]), n.add(O)) : !F.includes(O) && (S || !u.has(be(O) ?? O) || be(O) === be(R[0])) && n.add(O), S && O === "otag:graveyard-hate" && ["otag:self-mill", "otag:reanimate", "otag:recursion", "theme:graveyard"].forEach((N) => n.add(N));
       }
       F.length && a.push({ text: $.trim(), features: F, role: "engine" });
     }
-    for (const $ of C.replace(Wd, " , $&").split(yh).map((S) => S == null ? void 0 : S.trim()).filter((S) => !!S && S.length > 1)) {
-      const S = [], R = $t($, S), F = th($, t), O = $h($, S), D = [.../* @__PURE__ */ new Set([...O, ...R.slice(0, 1), ...F, ...R.slice(1)])].filter((V) => !n.has(V)), N = Dd.test($) || Bd.test($);
-      D.forEach((V) => (N ? i : l).add(V)), s.push(...Lh($, S)), D.length && a.push({ text: $.replace(/qqcmdr[a-d]/g, "your commander"), features: D, role: "engine" });
+    for (const $ of C.replace(Ud, " , $&").split(Mh).map((S) => S == null ? void 0 : S.trim()).filter((S) => !!S && S.length > 1)) {
+      const S = [], R = Ot($, S), F = lh($, t), O = _h($, S), D = [.../* @__PURE__ */ new Set([...O, ...R.slice(0, 1), ...F, ...R.slice(1)])].filter((G) => !n.has(G)), N = Gd.test($) || Vd.test($);
+      D.forEach((G) => (N ? i : l).add(G)), s.push(...qh($, S)), D.length && a.push({ text: $.replace(/qqcmdr[a-d]/g, "your commander"), features: D, role: "engine" });
     }
   }
-  const f = [], d = a.find((h) => h.features.includes("body:table-draw") || h.features.includes("otag:wheel")), p = a.find((h) => h.features.includes("otag:punisher"));
-  if (d && p && (p.features = ["body:draw-punish", ...p.features], !/\b(?:help|hug|friend|gift)/.test(r))) {
+  const f = [], d = a.find((h) => h.features.includes("body:table-draw") || h.features.includes("otag:wheel")), m = a.find((h) => h.features.includes("otag:punisher"));
+  if (d && m && (m.features = ["body:draw-punish", ...m.features], !/\b(?:help|hug|friend|gift)/.test(r))) {
     f.push("otag:group-hug", "theme:group-hug");
     for (const h of a) h.features = h.features.filter((y) => !f.includes(y));
   }
-  for (const h of a) Vd.test(h.text) && (h.role = "finisher");
+  for (const h of a) Zd.test(h.text) && (h.role = "finisher");
   if (a.length > 1 && !a.some((h) => h.role === "finisher")) {
-    const h = (w) => !/^(?:role:|otag:land-ramp$)/.test(w.features[0]) && _d(ge(w.features.find((x) => x.startsWith("theme:")) ?? w.features[0])), y = a.filter(h).pop();
+    const h = (w) => !/^(?:role:|otag:land-ramp$)/.test(w.features[0]) && Nd(be(w.features.find((x) => x.startsWith("theme:")) ?? w.features[0])), y = a.filter(h).pop();
     y && (y.role = "finisher");
   }
   return {
@@ -5662,35 +5711,35 @@ function Th(e, t = []) {
     drop: f
   };
 }
-function rl(e, t = []) {
-  return Th(e, t);
+function ll(e, t = []) {
+  return Dh(e, t);
 }
-function Ph(e, t = [], n, a = []) {
+function Wh(e, t = [], n, a = []) {
   const r = e.toLowerCase();
   if (!r.trim()) return [];
   const o = [], s = (h) => {
     o.includes(h) || o.push(h);
-  }, i = n || rl(e, a), l = new Set(i.avoid), u = new Set(i.light), f = i.steps.map((h) => h.features), d = f.map((h) => h.filter((y, w) => !u.has(y) || w === 0));
+  }, i = n || ll(e, a), l = new Set(i.avoid), u = new Set(i.light), f = i.steps.map((h) => h.features), d = f.map((h) => h.filter((y, w) => !u.has(y) || w === 0));
   for (let h = 0; d.some((y) => y[h]); h++) for (const y of d) y[h] && s(y[h]);
-  $t(i.rest ?? nl(e, a)).filter((h) => {
+  Ot(i.rest ?? sl(e, a)).filter((h) => {
     var y;
     return !l.has(h) && !u.has(h) && !((y = i.drop) != null && y.includes(h));
   }).forEach(s), i.light.forEach(s);
-  const p = new Set(t.flatMap((h) => h.typeLine.split(" // ").flatMap((y) => (y.split(" — ")[1] || "").toLowerCase().split(/\s+/)).filter(Boolean)));
-  for (const h of i.tribes) (!t.length || p.has(h)) && s("sub:" + h);
+  const m = new Set(t.flatMap((h) => h.typeLine.split(" // ").flatMap((y) => (y.split(" — ")[1] || "").toLowerCase().split(/\s+/)).filter(Boolean)));
+  for (const h of i.tribes) (!t.length || m.has(h)) && s("sub:" + h);
   for (const h of r.split(/[^a-z-]+/))
-    for (const y of $n(h)) y.length > 2 && p.has(y) && !Gd.has(y) && s("sub:" + y);
+    for (const y of Ln(h)) y.length > 2 && m.has(y) && !Xd.has(y) && s("sub:" + y);
   return o;
 }
-function $n(e) {
+function Ln(e) {
   const t = [e];
   return e.endsWith("ves") && t.push(e.slice(0, -3) + "f"), e.endsWith("ies") && t.push(e.slice(0, -3) + "y"), e.endsWith("es") && t.push(e.slice(0, -2)), e.endsWith("s") && t.push(e.slice(0, -1)), e === "men" && t.push("man"), t;
 }
-function Jo(e, t = [], n = []) {
-  const a = rl(e, n), r = e.trim() ? a.avoid : [];
-  return { goal: e.trim() || void 0, goalFeatures: Ph(e, t, a), goalAvoid: r.length ? r : void 0, goalLight: a.light.length ? a.light : void 0 };
+function es(e, t = [], n = []) {
+  const a = ll(e, n), r = e.trim() ? a.avoid : [];
+  return { goal: e.trim() || void 0, goalFeatures: Wh(e, t, a), goalAvoid: r.length ? r : void 0, goalLight: a.light.length ? a.light : void 0 };
 }
-const Zo = {
+const ts = {
   elf: "Elves",
   dwarf: "Dwarves",
   wolf: "Wolves",
@@ -5719,17 +5768,17 @@ const Zo = {
   man: "Men",
   hero: "Heroes"
 };
-function ol(e) {
+function cl(e) {
   const t = e.toLowerCase().replace(/^sub:/, "");
-  if (Zo[t]) return Zo[t];
+  if (ts[t]) return ts[t];
   const n = t.charAt(0).toUpperCase() + t.slice(1);
   return /(?:s|x|z|ch|sh)$/.test(t) ? n + "es" : /[^aeiou]y$/.test(t) ? n.slice(0, -1) + "ies" : n + "s";
 }
-function at(e) {
-  return /\b(?:Creature|Kindred|Tribal)\b/.test(e.typeLine) ? [...new Set(we(e).filter((t) => t.startsWith("sub:")))] : [];
+function it(e) {
+  return /\b(?:Creature|Kindred|Tribal)\b/.test(e.typeLine) ? [...new Set(ke(e).filter((t) => t.startsWith("sub:")))] : [];
 }
-function vr(e) {
-  const t = new Set(zt(e)), n = e.typeLine.split(" // ");
+function xr(e) {
+  const t = new Set(Vt(e)), n = e.typeLine.split(" // ");
   for (const a of n) {
     const [r, o] = a.split(/\s+—\s+|\s+-\s+/);
     if (/\bCreature\b/.test(r || ""))
@@ -5737,51 +5786,51 @@ function vr(e) {
   }
   return /\{X\}/.test(e.manaCost || "") && t.add("cost:x"), [...t];
 }
-function Fh(e) {
-  const t = m.steering, n = t.contrast, a = [], r = [];
+function Bh(e) {
+  const t = p.steering, n = t.contrast, a = [], r = [];
   let o = 0;
   for (let s = e.history.length - 1; s >= 0 && o < n.window; s--) {
     const i = e.history[s];
-    if (Ge(i)) continue;
+    if (He(i)) continue;
     let l, u = 1;
     if (i.kind === "swipe")
       i.dir === "right" ? (l = "pick", i.strong && (u = 1.5)) : i.dir === "left" && (l = "skip", u = i.strong ? 2 : i.learnScale ?? 1);
     else if (i.kind === "add" && !i.quiet || i.kind === "superLike") l = "pick";
     else continue;
     const f = l ? B(i.name) : void 0;
-    f && l && (l === "pick" ? a : r).push({ traits: new Set(vr(f)), w: u * Math.pow(0.5, o / (l === "pick" ? n.pickHalfLife : t.halfLife)), id: s }), o++;
+    f && l && (l === "pick" ? a : r).push({ traits: new Set(xr(f)), w: u * Math.pow(0.5, o / (l === "pick" ? n.pickHalfLife : t.halfLife)), id: s }), o++;
   }
   return { picks: a, skips: r };
 }
-function Oh(e, t) {
+function jh(e, t) {
   const n = /* @__PURE__ */ new Set();
   for (const a of e.traits) (!a.startsWith("sub:") || t.some((r) => r !== e && r.traits.has(a))) && n.add(a);
   return n;
 }
-function Ah(e, t) {
+function Ih(e, t) {
   const n = [], a = [];
   for (const r of e) (t.has(r) ? n : a).push(r);
   return { shared: n, missing: a };
 }
 const cn = /* @__PURE__ */ new WeakMap();
-function sl(e) {
-  const t = m.steering.contrast;
+function ul(e) {
+  const t = p.steering.contrast;
   if (!t.on) return;
   const n = cn.get(e.history);
   if (n !== void 0) return n ?? void 0;
-  const { picks: a, skips: r } = Fh(e), o = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), l = a.map((p) => Oh(p, a));
-  for (const p of r) {
+  const { picks: a, skips: r } = Bh(e), o = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), l = a.map((m) => jh(m, a));
+  for (const m of r) {
     let h;
     if (a.forEach((w, x) => {
-      const { shared: b, missing: C } = Ah(l[x], p.traits);
+      const { shared: b, missing: C } = Ih(l[x], m.traits);
       !b.length || !C.length || (!h || b.length * w.w > h.shared.length * h.w) && (h = { shared: b, missing: C, w: w.w });
     }), !h) continue;
-    const y = p.w * Math.min(1, h.w);
+    const y = m.w * Math.min(1, h.w);
     for (const w of h.missing) o.set(w, (o.get(w) || 0) + y);
     for (const w of h.shared)
-      s.set(w, (s.get(w) || 0) + y), i.set(w, (i.get(w) || /* @__PURE__ */ new Set()).add(p.id));
+      s.set(w, (s.get(w) || 0) + y), i.set(w, (i.get(w) || /* @__PURE__ */ new Set()).add(m.id));
   }
-  if (!r.some((p) => p.w >= 1.5) && ![...i.values()].some((p) => p.size >= t.minSkips)) {
+  if (!r.some((m) => m.w >= 1.5) && ![...i.values()].some((m) => m.size >= t.minSkips)) {
     cn.set(e.history, null);
     return;
   }
@@ -5789,24 +5838,24 @@ function sl(e) {
     cn.set(e.history, null);
     return;
   }
-  for (const p of a) {
-    if ([...o.keys()].some((y) => p.traits.has(y))) continue;
-    const h = [...s.keys()].filter((y) => p.traits.has(y));
+  for (const m of a) {
+    if ([...o.keys()].some((y) => m.traits.has(y))) continue;
+    const h = [...s.keys()].filter((y) => m.traits.has(y));
     if (h.length) {
-      for (const y of h) s.set(y, (s.get(y) || 0) - t.counter * p.w);
-      for (const y of o.keys()) o.set(y, (o.get(y) || 0) - t.counter * p.w);
+      for (const y of h) s.set(y, (s.get(y) || 0) - t.counter * m.w);
+      for (const y of o.keys()) o.set(y, (o.get(y) || 0) - t.counter * m.w);
     }
   }
   const f = { want: /* @__PURE__ */ new Map(), decoy: /* @__PURE__ */ new Map() };
-  for (const p of /* @__PURE__ */ new Set([...o.keys(), ...s.keys()])) {
-    const h = ((o.get(p) || 0) - (s.get(p) || 0)) / t.fullAt;
-    h > 0 ? f.want.set(p, Math.min(1, h)) : h < 0 && f.decoy.set(p, Math.min(1, -h));
+  for (const m of /* @__PURE__ */ new Set([...o.keys(), ...s.keys()])) {
+    const h = ((o.get(m) || 0) - (s.get(m) || 0)) / t.fullAt;
+    h > 0 ? f.want.set(m, Math.min(1, h)) : h < 0 && f.decoy.set(m, Math.min(1, -h));
   }
   const d = f.want.size ? f : void 0;
   return cn.set(e.history, d ?? null), d;
 }
-function _h(e, t) {
-  const n = m.steering.contrast, a = vr(e);
+function Nh(e, t) {
+  const n = p.steering.contrast, a = xr(e);
   let r = 0, o, s = 0;
   for (const i of a) {
     const l = t.want.get(i);
@@ -5814,64 +5863,64 @@ function _h(e, t) {
   }
   return r ? { value: n.pull * r, trait: o } : s ? { value: -n.push * s * Math.max(...t.want.values()) } : { value: 0 };
 }
-function es(e, t) {
+function ns(e, t) {
   if (!t || !e.length) return 1;
-  const n = m.steering.contrast;
+  const n = p.steering.contrast;
   let a = 1;
   for (const r of e) a = Math.min(a, t.decoy.get(r) || 0);
   return a > 0 ? Math.max(n.relaxFloor, 1 - a) : 1;
 }
-function qh(e, t) {
-  const n = sl(e);
+function zh(e, t) {
+  const n = ul(e);
   if (!n) return !1;
-  const a = vr(t), r = m.steering.contrast.blameAt;
+  const a = xr(t), r = p.steering.contrast.blameAt;
   return a.some((o) => (n.decoy.get(o) || 0) >= r) && !a.some((o) => n.want.has(o)) && Math.max(...n.want.values()) >= r;
 }
-function Dh(e, t) {
+function Gh(e, t) {
   let n = 0;
   for (const a of e.cards) {
     if (a.board !== "main") continue;
     const r = B(a.name);
-    r && Be(r).includes(t) && (n += a.qty);
+    r && ze(r).includes(t) && (n += a.qty);
   }
   return n;
 }
-const ts = /* @__PURE__ */ new WeakMap();
-function Wh(e) {
+const as = /* @__PURE__ */ new WeakMap();
+function Uh(e) {
   var o, s;
-  const t = m.steering.contrast.probe;
-  if (!m.steering.contrast.on || !t.on) return;
-  const n = ts.get(e.history);
+  const t = p.steering.contrast.probe;
+  if (!p.steering.contrast.on || !t.on) return;
+  const n = as.get(e.history);
   if (n !== void 0) return n ?? void 0;
   let a;
   const r = e.history;
   for (let i = r.length - 1, l = 0; i >= 0 && l < t.length && !a; i--) {
     const u = r[i];
-    if (u.kind !== "swipe" && u.kind !== "add" && u.kind !== "superLike" || u.kind === "add" && u.quiet || Ge(u) || (l++, !(u.kind === "superLike" || u.kind === "add" || u.dir === "right"))) continue;
+    if (u.kind !== "swipe" && u.kind !== "add" && u.kind !== "superLike" || u.kind === "add" && u.quiet || He(u) || (l++, !(u.kind === "superLike" || u.kind === "add" || u.dir === "right"))) continue;
     const d = B(u.name);
     if (!d) continue;
-    const p = Be(d).filter((S) => fl("theme:" + S)).slice(0, t.maxThemes);
-    if (p.length < 2 || !(u.kind === "superLike" || u.kind === "swipe" && !!u.strong || !!((s = (o = e.vision) == null ? void 0 : o.perfect) != null && s.includes(u.name))) && !p.some((S) => Dh(e, S) <= t.newThemeUnder)) continue;
-    const y = p.map(() => 0), w = p.map(() => 0), x = p.map(() => 0);
+    const m = ze(d).filter((S) => ml("theme:" + S)).slice(0, t.maxThemes);
+    if (m.length < 2 || !(u.kind === "superLike" || u.kind === "swipe" && !!u.strong || !!((s = (o = e.vision) == null ? void 0 : o.perfect) != null && s.includes(u.name))) && !m.some((S) => Gh(e, S) <= t.newThemeUnder)) continue;
+    const y = m.map(() => 0), w = m.map(() => 0), x = m.map(() => 0);
     let b = 0;
     for (let S = i + 1; S < r.length; S++) {
       const R = r[S];
-      if (R.kind !== "swipe" || Ge(R)) continue;
+      if (R.kind !== "swipe" || He(R)) continue;
       b++;
       const F = B(R.name);
       if (!F) continue;
-      const O = Be(F);
-      p.forEach((D, N) => {
+      const O = ze(F);
+      m.forEach((D, N) => {
         O.includes(D) && (y[N]++, R.dir === "right" ? w[N] += R.strong ? 2 : 1 : R.dir === "left" && (x[N] += R.strong ? 2 : R.learnScale ?? 1));
       });
     }
-    const C = p.map((S, R) => (1 + w[R]) / (2 + w[R] + x[R])), $ = C.reduce((S, R) => S + R, 0);
-    a = { pick: d.name, themes: p, shown: y, share: C.map((S) => S / $), since: b };
+    const C = m.map((S, R) => (1 + w[R]) / (2 + w[R] + x[R])), $ = C.reduce((S, R) => S + R, 0);
+    a = { pick: d.name, themes: m, shown: y, share: C.map((S) => S / $), since: b };
   }
-  return ts.set(e.history, a ?? null), a;
+  return as.set(e.history, a ?? null), a;
 }
-function Bh(e, t = 0) {
-  const n = m.steering.contrast.probe;
+function Vh(e, t = 0) {
+  const n = p.steering.contrast.probe;
   if (Math.max(...e.share) >= n.settledAt || e.since + t >= n.length) return;
   const a = e.shown.slice();
   let r;
@@ -5885,59 +5934,59 @@ function Bh(e, t = 0) {
   }
   return r;
 }
-const jh = (e, t) => we(e).includes("theme:" + t);
-function zt(e) {
-  return bt(e).filter((t) => !t.startsWith("role:") && !t.startsWith("type:") && t !== "theme:transform" && ft(e, t));
+const Yh = (e, t) => ke(e).includes("theme:" + t);
+function Vt(e) {
+  return Mt(e).filter((t) => !t.startsWith("role:") && !t.startsWith("type:") && t !== "theme:transform" && gt(e, t));
 }
-const ns = /* @__PURE__ */ new WeakMap();
-let Ia = 0;
-function Ih() {
-  Ia++;
+const rs = /* @__PURE__ */ new WeakMap();
+let za = 0;
+function Hh() {
+  za++;
 }
-function il(e) {
-  const t = ns.get(e);
-  if (t && t.otagKey === Ia) return t;
+function fl(e) {
+  const t = rs.get(e);
+  if (t && t.otagKey === za) return t;
   const n = /* @__PURE__ */ new Map();
-  for (const r of e) for (const o of /* @__PURE__ */ new Set([...zt(r), ...at(r)])) n.set(o, (n.get(o) || 0) + 1);
-  const a = { n: e.length, df: n, otagKey: Ia };
-  return ns.set(e, a), a;
+  for (const r of e) for (const o of /* @__PURE__ */ new Set([...Vt(r), ...it(r)])) n.set(o, (n.get(o) || 0) + 1);
+  const a = { n: e.length, df: n, otagKey: za };
+  return rs.set(e, a), a;
 }
-function ll(e, t, n) {
-  const { n: a, df: r } = il(e);
+function dl(e, t, n) {
+  const { n: a, df: r } = fl(e);
   return (o) => {
     const s = Math.max(1, r.get(o) || 0) / Math.max(1, a);
     return Math.max(n, Math.min(1, Math.log(1 / s) / Math.log(1 / t)));
   };
 }
-function Nh(e, t) {
+function Kh(e, t) {
   var o, s;
-  const n = m.steering.tribe, a = new Set((((o = e.vision) == null ? void 0 : o.goalFeatures) || []).filter((i) => i.startsWith("sub:"))), r = /* @__PURE__ */ new Map();
-  for (const i of t) for (const l of at(i)) r.set(l, (r.get(l) || 0) + 1);
+  const n = p.steering.tribe, a = new Set((((o = e.vision) == null ? void 0 : o.goalFeatures) || []).filter((i) => i.startsWith("sub:"))), r = /* @__PURE__ */ new Map();
+  for (const i of t) for (const l of it(i)) r.set(l, (r.get(l) || 0) + 1);
   for (const [i, l] of r) {
-    const u = m.direction.tribe.common.includes(i.slice(4)) ? n.commonShare : n.minShare;
+    const u = p.direction.tribe.common.includes(i.slice(4)) ? n.commonShare : n.minShare;
     l >= n.minPicks && l / Math.max(1, t.length) >= u && a.add(i);
   }
   for (const i of ((s = e.vision) == null ? void 0 : s.offThemes) || []) a.delete(i);
   return a;
 }
-const cl = (e, t, n) => n != null && n.size ? [.../* @__PURE__ */ new Set([...t, ...at(e).filter((a) => n.has(a))])] : t;
-function ul(e, t) {
-  const n = m.steering, { n: a, df: r } = il(t), o = (p) => {
-    const h = Math.max(1, r.get(p) || 0) / Math.max(1, a);
+const hl = (e, t, n) => n != null && n.size ? [.../* @__PURE__ */ new Set([...t, ...it(e).filter((a) => n.has(a))])] : t;
+function pl(e, t) {
+  const n = p.steering, { n: a, df: r } = fl(t), o = (m) => {
+    const h = Math.max(1, r.get(m) || 0) / Math.max(1, a);
     return Math.max(n.commonFloor, Math.min(1, Math.log(1 / h) / Math.log(1 / n.rareShare)));
   }, s = /* @__PURE__ */ new Map(), i = [], l = [];
-  for (let p = e.history.length - 1, h = 0; p >= 0 && h < n.window; p--) {
-    const y = e.history[p];
-    if (Ge(y) || y.kind !== "swipe" && y.kind !== "add" && y.kind !== "superLike" || y.kind === "add" && y.quiet) continue;
+  for (let m = e.history.length - 1, h = 0; m >= 0 && h < n.window; m--) {
+    const y = e.history[m];
+    if (He(y) || y.kind !== "swipe" && y.kind !== "add" && y.kind !== "superLike" || y.kind === "add" && y.quiet) continue;
     h++;
     const w = y.kind !== "swipe" || y.dir === "right" ? B(y.name) : void 0;
     w && l.push(w);
   }
-  const u = Nh(e, l);
+  const u = Kh(e, l);
   let f = 0;
-  for (let p = e.history.length - 1; p >= 0 && f < n.window; p--) {
-    const h = e.history[p];
-    if (Ge(h)) continue;
+  for (let m = e.history.length - 1; m >= 0 && f < n.window; m--) {
+    const h = e.history[m];
+    if (He(h)) continue;
     let y = 0;
     if (h.kind === "swipe") y = (h.dir === "right" ? h.strong ? n.strongYes : n.accept : h.dir === "up" ? n.maybe : h.strong ? n.strongNo : n.skip) * (h.learnScale ?? 1);
     else if (h.kind === "add") {
@@ -5950,21 +5999,21 @@ function ul(e, t) {
       f++;
       continue;
     }
-    const b = y * Math.pow(0.5, f / n.halfLife), C = new Set(cl(x, zt(x), u));
+    const b = y * Math.pow(0.5, f / n.halfLife), C = new Set(hl(x, Vt(x), u));
     for (const S of C) s.set(S, (s.get(S) || 0) + b);
     const $ = h.kind === "swipe" && h.dir === "up";
     y > 0 && !$ && i.push({ name: x.name, w: b, feats: C }), f++;
   }
   if (!s.size) return;
-  const d = sl(e);
-  if (d) for (const [p, h] of d.decoy) {
-    const y = s.get(p);
-    y && y > 0 && s.set(p, y * (1 - n.contrast.damp * h));
+  const d = ul(e);
+  if (d) for (const [m, h] of d.decoy) {
+    const y = s.get(m);
+    y && y > 0 && s.set(m, y * (1 - n.contrast.damp * h));
   }
   return { pull: s, accepts: i, idf: o, ...d ? { contrast: d } : {}, ...u.size ? { tribes: u } : {} };
 }
-function zh(e, t) {
-  const n = m.steering, a = cl(e, zt(e), t.tribes), r = t.contrast ? _h(e, t.contrast) : { value: 0 };
+function Qh(e, t) {
+  const n = p.steering, a = hl(e, Vt(e), t.tribes), r = t.contrast ? Nh(e, t.contrast) : { value: 0 };
   if (!a.length && !r.value) return { value: 0 };
   let o = 0;
   for (const f of a) {
@@ -5975,95 +6024,95 @@ function zh(e, t) {
   if (r.trait && r.value > 0 && s > 0) return { value: s, wanted: r.trait };
   let i, l, u = 0;
   for (const f of t.accepts) {
-    let d = 0, p = 0, h = "";
+    let d = 0, m = 0, h = "";
     for (const y of a) if (f.feats.has(y)) {
       const w = f.w * t.idf(y);
-      d += w, (w > p || w === p && y.startsWith("otag:")) && (p = w, h = y);
+      d += w, (w > m || w === m && y.startsWith("otag:")) && (m = w, h = y);
     }
     d > u && (u = d, i = f.name, l = h);
   }
   return u >= n.reasonMin && s > 0 ? { value: s, because: i, via: l } : { value: s };
 }
-function fl(e, t) {
+function ml(e, t) {
   var n;
-  return e.startsWith("sub:") ? !!((n = t == null ? void 0 : t.tribes) != null && n.has(e)) : e.startsWith("theme:") && tr(e.slice(6)) && !jn(e.slice(6));
+  return e.startsWith("sub:") ? !!((n = t == null ? void 0 : t.tribes) != null && n.has(e)) : e.startsWith("theme:") && ar(e.slice(6)) && !In(e.slice(6));
 }
-function Gh(e, t, n, a = !1) {
+function Xh(e, t, n, a = !1) {
   var u, f;
   if (!t) return;
-  const r = m.steering, o = /* @__PURE__ */ new Set([...((u = e.vision) == null ? void 0 : u.goalFeatures) || [], ...((f = e.vision) == null ? void 0 : f.features) || [], ...a ? [] : e.dismissedThemes || []]), s = /* @__PURE__ */ new Map();
-  for (const d of t.accepts) for (const p of d.feats)
-    o.has(p) || !fl(p, t) || t.idf(p) < r.sideMinIdf || s.set(p, (s.get(p) || 0) + 1);
+  const r = p.steering, o = /* @__PURE__ */ new Set([...((u = e.vision) == null ? void 0 : u.goalFeatures) || [], ...((f = e.vision) == null ? void 0 : f.features) || [], ...a ? [] : e.dismissedThemes || []]), s = /* @__PURE__ */ new Map();
+  for (const d of t.accepts) for (const m of d.feats)
+    o.has(m) || !ml(m, t) || t.idf(m) < r.sideMinIdf || s.set(m, (s.get(m) || 0) + 1);
   let i, l = 0;
-  for (const [d, p] of s) {
-    if (p < n) continue;
+  for (const [d, m] of s) {
+    if (m < n) continue;
     const h = (t.pull.get(d) || 0) * t.idf(d);
-    h > l && (l = h, i = { feature: d, count: p });
+    h > l && (l = h, i = { feature: d, count: m });
   }
   return i;
 }
-const as = /* @__PURE__ */ new Map();
-function Uh(e) {
-  let t = as.get(e);
+const os = /* @__PURE__ */ new Map();
+function Jh(e) {
+  let t = os.get(e);
   if (t) return t;
-  const n = m.themeBalance.themes[e];
+  const n = p.themeBalance.themes[e];
   if (!n) return;
   const a = (r) => ({ re: r.text.map((o) => new RegExp(o, "im")), types: r.types ? new RegExp(r.types, "i") : void 0, otags: new Set(r.otags) });
-  return t = { payoff: a(n.payoff), enabler: a(n.enabler) }, as.set(e, t), t;
+  return t = { payoff: a(n.payoff), enabler: a(n.enabler) }, os.set(e, t), t;
 }
-const Ln = (e) => !!m.themeBalance.themes[e], rs = /* @__PURE__ */ new WeakMap();
-function pt(e, t) {
+const Tn = (e) => !!p.themeBalance.themes[e], ss = /* @__PURE__ */ new WeakMap();
+function wt(e, t) {
   var i;
-  if (e.isLand && !((i = m.themeBalance.themes[t]) != null && i.lands)) return [];
-  const n = He(e);
-  let a = rs.get(e);
-  (!a || a.v !== n) && rs.set(e, a = { v: n, m: /* @__PURE__ */ new Map() });
+  if (e.isLand && !((i = p.themeBalance.themes[t]) != null && i.lands)) return [];
+  const n = Je(e);
+  let a = ss.get(e);
+  (!a || a.v !== n) && ss.set(e, a = { v: n, m: /* @__PURE__ */ new Map() });
   const r = a.m.get(t);
   if (r) return r;
-  const o = Uh(t), s = [];
+  const o = Jh(t), s = [];
   if (o) {
-    const l = e.oracle.replace(/\([^)]*\)/g, ""), u = Me(e), f = e.isMdfcLand ? e.typeLine.split(" // ")[0] : e.typeLine;
+    const l = e.oracle.replace(/\([^)]*\)/g, ""), u = Ee(e), f = e.isMdfcLand ? e.typeLine.split(" // ")[0] : e.typeLine;
     for (const d of ["payoff", "enabler"]) {
-      const p = o[d];
-      e.isLand && d === "payoff" && !p.re.some((h) => h.test(l)) || (u.some((h) => p.otags.has(h) && ft(e, "otag:" + h)) || p.re.some((h) => h.test(l)) || p.types && p.types.test(f)) && s.push(d);
+      const m = o[d];
+      e.isLand && d === "payoff" && !m.re.some((h) => h.test(l)) || (u.some((h) => m.otags.has(h) && gt(e, "otag:" + h)) || m.re.some((h) => h.test(l)) || m.types && m.types.test(f)) && s.push(d);
     }
   }
   return a.m.set(t, s), s;
 }
-const os = /* @__PURE__ */ new WeakMap();
-function Vh(e, t = B) {
-  const n = os.get(e);
+const is = /* @__PURE__ */ new WeakMap();
+function Zh(e, t = B) {
+  const n = is.get(e);
   if (n) return n;
-  const a = m.themeBalance, r = [...kr(e).keys.keys()].filter(Ln);
-  for (const i of Object.keys(e.themeSteer || {})) Ln(i) && !r.includes(i) && r.push(i);
+  const a = p.themeBalance, r = [...Sr(e).keys.keys()].filter(Tn);
+  for (const i of Object.keys(e.themeSteer || {})) Tn(i) && !r.includes(i) && r.push(i);
   const o = e.cards.filter((i) => i.board === "main").map((i) => t(i.name)).filter((i) => !!i), s = r.map((i) => {
     var y;
     const l = [], u = [];
     for (const w of o) {
-      const x = pt(w, i);
+      const x = wt(w, i);
       x.includes("payoff") && l.push(w), x.includes("enabler") && u.push(w);
     }
     const f = a.themes[i].ratio, d = (y = e.themeSteer) == null ? void 0 : y[i];
-    let p, h = 0;
+    let m, h = 0;
     if (d)
-      p = d, h = a.manualNeed;
+      m = d, h = a.manualNeed;
     else if (l.length + u.length >= a.minCards) {
       const w = l.length, x = u.length, b = f * w, C = x / f;
-      x < b * (1 - a.slack) ? (p = "enabler", h = Math.min(1, (b - x) / Math.max(2, b))) : w < C * (1 - a.slack) && (p = "payoff", h = Math.min(1, (C - w) / Math.max(2, C)));
+      x < b * (1 - a.slack) ? (m = "enabler", h = Math.min(1, (b - x) / Math.max(2, b))) : w < C * (1 - a.slack) && (m = "payoff", h = Math.min(1, (C - w) / Math.max(2, C)));
     }
-    return { key: i, label: Ze(i), payoffs: l, enablers: u, ratio: f, short: p, need: h, asked: d };
+    return { key: i, label: nt(i), payoffs: l, enablers: u, ratio: f, short: m, need: h, asked: d };
   });
-  return os.set(e, s), s;
+  return is.set(e, s), s;
 }
-function Yh(e, t) {
+function ep(e, t) {
   let n;
-  for (const o of Vh(t))
-    !o.short || o.need <= 0 || pt(e, o.key).includes(o.short) && (!n || o.need > n.need) && (n = o);
+  for (const o of Zh(t))
+    !o.short || o.need <= 0 || wt(e, o.key).includes(o.short) && (!n || o.need > n.need) && (n = o);
   if (!n) return;
   const a = n.short === "enabler" ? "enablers" : "payoffs", r = n.asked ? `You asked for more ${n.label} ${a}` : `Your ${n.label} deck needs more ${a} (${n.payoffs.length} payoff${n.payoffs.length === 1 ? "" : "s"}, ${n.enablers.length} enabler${n.enablers.length === 1 ? "" : "s"})`;
   return { value: n.need, reason: r };
 }
-const ne = {
+const ee = {
   // Quality = this much play data (EDHREC and your favorites) and the rest what the card does. Matt 2026-12-23:
   // "I want there to be more behind best or worst cards than just what is on EDHREC".
   playShare: 0.4,
@@ -6283,29 +6332,29 @@ const ne = {
     { re: /\bmills?\b|\bscry\b|\bsurveil\b/i, v: 0.4, label: "card selection" },
     { re: /prevent [^.]*damage/i, v: 0.4, label: "damage prevention" }
   ]
-}, Hh = (e) => Math.max(0, Math.min(1, e)), Kh = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, vn = (e) => {
+}, tp = (e) => Math.max(0, Math.min(1, e)), np = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, vn = (e) => {
   if (!e) return 1;
-  const t = Kh[e.toLowerCase()] ?? (/^\d+$/.test(e) ? Number(e) : ne.scaling);
-  return Math.min(t, ne.scalingMax);
-}, dl = (e) => (e.match(/\{([^}]+)\}/g) || []).reduce((t, n) => {
+  const t = np[e.toLowerCase()] ?? (/^\d+$/.test(e) ? Number(e) : ee.scaling);
+  return Math.min(t, ee.scalingMax);
+}, gl = (e) => (e.match(/\{([^}]+)\}/g) || []).reduce((t, n) => {
   const a = n.slice(1, -1);
   return t + (/^\d+$/.test(a) ? Number(a) : a === "T" || a === "Q" ? 0 : a === "X" ? 2 : 1);
 }, 0);
-function Qh(e) {
-  let t = je(e).replace(/\([^)]*\)/g, "");
+function ap(e) {
+  let t = Ge(e).replace(/\([^)]*\)/g, "");
   const n = e.name.split(" // ")[0], a = [n, ...n.includes(",") ? [n.split(",")[0]] : []];
   for (const r of a) t = t.split(r).join("~");
   return t.replace(/\bthis (?:creature|artifact|enchantment|equipment|aura|permanent|vehicle|land|saga|class)\b/gi, "~");
 }
-function ss(e, t) {
-  const n = ne.often;
+function ls(e, t) {
+  const n = ee.often;
   let a = e, r = 1, o = !1;
   const s = /^([+\u2212-]?\d+|[\u2212-]X):/.exec(e), i = /^([^."\u2022]*?):\s*(.*)$/s.exec(e);
   if (s) {
     const l = Number(s[1].replace("−", "-"));
     r = l >= 0 ? n.plus : l <= -6 ? n.ultimate : n.minus, a = e.slice(s[0].length), o = l >= 0;
   } else if (i && /\{|sacrifice|discard|tap |pay |exile|remove/i.test(i[1])) {
-    const l = i[1], u = dl(l);
+    const l = i[1], u = gl(l);
     a = i[2], /sacrifice ~|exile ~/i.test(l) ? r = n.sacrificeSelf / (1 + 0.15 * u) : (r = n.activated / (1 + n.activatedMana * u), o = u <= 3, /sacrifice|discard|tap (?:an|two|\w+) untapped/i.test(l) && (r *= 0.7));
   } else if (/\bat the beginning of\b/i.test(e))
     r = /at the beginning of (?:each|every)/i.test(e) ? n.eachTurn : n.upkeep, o = !0;
@@ -6316,17 +6365,17 @@ function ss(e, t) {
     const l = /\bwhen ([^,]*),?/i.exec(e)[1];
     r = /dies|leaves/i.test(l) ? n.leaves : n.enters, a = e.slice(e.toLowerCase().indexOf("when") + 5 + l.length);
   } else /^\s*[IV]+(?:, [IV]+)*\s*\u2014/.test(e) && (r = n.chapter);
-  return !t && /only once each turn|only one of these|first time each turn/i.test(e) && (r *= ne.oncePerTurn), /you may pay \{/i.test(a) && (r *= ne.mayPay), /\bif (?:you (?:control|have)|an opponent|that player|there are|this is|~)|\bas long as\b|only if/i.test(e) && (r *= ne.condition), /\bif this is the (?:second|third)/i.test(e) && (r *= ne.rareCondition), /^if (?!an effect|one or more)[^.]*\binstead\b/i.test(e) && !/\bwould\b/i.test(e) && (r *= ne.upgrade), { n: r, effect: a, repeats: o };
+  return !t && /only once each turn|only one of these|first time each turn/i.test(e) && (r *= ee.oncePerTurn), /you may pay \{/i.test(a) && (r *= ee.mayPay), /\bif (?:you (?:control|have)|an opponent|that player|there are|this is|~)|\bas long as\b|only if/i.test(e) && (r *= ee.condition), /\bif this is the (?:second|third)/i.test(e) && (r *= ee.rareCondition), /^if (?!an effect|one or more)[^.]*\binstead\b/i.test(e) && !/\bwould\b/i.test(e) && (r *= ee.upgrade), { n: r, effect: a, repeats: o };
 }
-function Xh(e) {
-  const t = /creates? (?:up to )?(\w+)?/i.exec(e), n = /(\d+|x)\/(\d+|x)/i.exec(e), r = /for each|equal to|x tokens/i.test(e) || /creates? (?:x|that many)/i.test(e) ? /lands? you control/i.test(e) ? ne.landScaling : ne.scaling : vn(t == null ? void 0 : t[1]), o = n ? /x/i.test(n[0]) ? 6 : Number(n[1]) + Number(n[2]) : 0, s = /copy of/i.test(e) ? 2 : n ? 0.3 + 0.25 * o + (/flying/i.test(e) ? 0.3 : 0) : /treasure/i.test(e) ? 1 : /clue|map|lander/i.test(e) ? 0.8 : 0.5;
-  return Math.min(r, ne.scalingMax) * s;
+function rp(e) {
+  const t = /creates? (?:up to )?(\w+)?/i.exec(e), n = /(\d+|x)\/(\d+|x)/i.exec(e), r = /for each|equal to|x tokens/i.test(e) || /creates? (?:x|that many)/i.test(e) ? /lands? you control/i.test(e) ? ee.landScaling : ee.scaling : vn(t == null ? void 0 : t[1]), o = n ? /x/i.test(n[0]) ? 6 : Number(n[1]) + Number(n[2]) : 0, s = /copy of/i.test(e) ? 2 : n ? 0.3 + 0.25 * o + (/flying/i.test(e) ? 0.3 : 0) : /treasure/i.test(e) ? 1 : /clue|map|lander/i.test(e) ? 0.8 : 0.5;
+  return Math.min(r, ee.scalingMax) * s;
 }
-function Jh(e, t, n) {
-  if (e.label === "tokens" && /create/i.test(n)) return Xh(n.slice(t.index));
+function op(e, t, n) {
+  if (e.label === "tokens" && /create/i.test(n)) return rp(n.slice(t.index));
   if (e.label === "removal" && /damage/i.test(t[0])) {
     const a = /deals? (\w+)(?: damage)|damage equal/i.exec(n);
-    return Math.min(3, 0.55 * (a != null && a[1] ? vn(a[1]) : ne.scaling));
+    return Math.min(3, 0.55 * (a != null && a[1] ? vn(a[1]) : ee.scaling));
   }
   if (e.label === "a small pump") {
     const a = /\+(\d+|x)\/\+(\d+|x)/i.exec(n), r = e.v * (a ? Math.max(1, Math.min(4, vn(a[1]))) : 2);
@@ -6334,82 +6383,82 @@ function Jh(e, t, n) {
   }
   return e.v + (e.per ? e.per * vn(t[1]) : 0);
 }
-const Zh = new Set("Forest Island Swamp Mountain Plains Treasure Food Clue Map Blood Lander Then If When Whenever You Your Each Target Until The That It Its They Those This At As Equip Ward Landfall Constellation Create Search Return Exile Destroy Draw Add Put Other Another Choose Phyrexian Commander Role Ring Class Level".split(" ")), ep = /(?:whenever (?:you cast|~ or another|another|an?|one or more)|for each|number of|other|another|with an?|search your library for an?) (?:\w+ ){0,3}?(artifact|enchantment|instant|sorcery|equipment|aura|planeswalker|vehicle)s?\b[^.,]*/i, tp = (e) => e.replace(/lves$/, "lf").replace(/rves$/, "rf").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/([^s])s$/, "$1").toLowerCase(), np = /\bbecomes? (?:an? |\d|x\/)[^."]*|(?:\bis|\bare|'s|'re) [^.,"]*\bin addition to (?:its|their) other[^.,"]*|\bexcept (?:it's|it is|they're|its|the token)\b[^."]*|\bamass \w+/gi;
-function is(e, t) {
+const sp = new Set("Forest Island Swamp Mountain Plains Treasure Food Clue Map Blood Lander Then If When Whenever You Your Each Target Until The That It Its They Those This At As Equip Ward Landfall Constellation Create Search Return Exile Destroy Draw Add Put Other Another Choose Phyrexian Commander Role Ring Class Level".split(" ")), ip = /(?:whenever (?:you cast|~ or another|another|an?|one or more)|for each|number of|other|another|with an?|search your library for an?) (?:\w+ ){0,3}?(artifact|enchantment|instant|sorcery|equipment|aura|planeswalker|vehicle)s?\b[^.,]*/i, lp = (e) => e.replace(/lves$/, "lf").replace(/rves$/, "rf").replace(/ies$/, "y").replace(/(ch|sh|x|ss)es$/, "$1").replace(/([^s])s$/, "$1").toLowerCase(), cp = /\bbecomes? (?:an? |\d|x\/)[^."]*|(?:\bis|\bare|'s|'re) [^.,"]*\bin addition to (?:its|their) other[^.,"]*|\bexcept (?:it's|it is|they're|its|the token)\b[^."]*|\bamass \w+/gi;
+function cs(e, t) {
   var s;
-  const n = e.replace(np, "").replace(/creates? [^.]*?tokens?[^.]*/gi, "").replace(/[^.]*(?:destroy|exile|counter) (?:up to \w+ )?(?:other )?target[^.]*/gi, "").replace(/[^.]*opponent[^.]*/gi, ""), a = [...n.matchAll(new RegExp("(?<=[a-z,~}] )([A-Z][a-z]{2,})\\b", "g"))].map((i) => i[1]).filter((i) => !Zh.has(i));
+  const n = e.replace(cp, "").replace(/creates? [^.]*?tokens?[^.]*/gi, "").replace(/[^.]*(?:destroy|exile|counter) (?:up to \w+ )?(?:other )?target[^.]*/gi, "").replace(/[^.]*opponent[^.]*/gi, ""), a = [...n.matchAll(new RegExp("(?<=[a-z,~}] )([A-Z][a-z]{2,})\\b", "g"))].map((i) => i[1]).filter((i) => !sp.has(i));
   if (a.length) {
-    const i = [...new Set(a.map(tp))], l = i.filter((u) => t.includes(u) || hl.has(u));
+    const i = [...new Set(a.map(lp))], l = i.filter((u) => t.includes(u) || yl.has(u));
     if (l.length) return { keys: l, label: ((s = a[i.indexOf(l[0])]) == null ? void 0 : s.replace(/s$/, "")) ?? l[0] };
   }
-  const r = ep.exec(n);
+  const r = ip.exec(n);
   if (!r) return;
   const o = [...new Set([...r[0].matchAll(/\b(artifact|enchantment|instant|sorcery|equipment|aura|planeswalker|vehicle)/gi)].map((i) => i[1].toLowerCase()))];
   return { keys: o, label: o[0] };
 }
-const hl = /* @__PURE__ */ new Set(), ap = (e) => e.split(" // ").flatMap((t) => (t.split(" — ")[1] || "").split(" ")).filter(Boolean).map((t) => t.toLowerCase()), ls = /* @__PURE__ */ new WeakMap();
-function pl(e) {
-  const t = ls.get(e);
+const yl = /* @__PURE__ */ new Set(), up = (e) => e.split(" // ").flatMap((t) => (t.split(" — ")[1] || "").split(" ")).filter(Boolean).map((t) => t.toLowerCase()), us = /* @__PURE__ */ new WeakMap();
+function bl(e) {
+  const t = us.get(e);
   if (t) return t;
-  for (const w of ap(e.typeLine)) hl.add(w);
+  for (const w of up(e.typeLine)) yl.add(w);
   const n = e.typeLine.split(" // ")[0], a = /\b(?:Instant|Sorcery)\b/.test(n), r = e.typeLine.toLowerCase();
   let o = 0, s = 0, i = 0;
   if (/\bCreature\b/.test(n)) {
-    const w = Number(e.power), x = Number(e.toughness), b = e.power === void 0 ? e.mv * 1.8 : Number.isFinite(w) && Number.isFinite(x) ? w + x : ne.starBody;
-    o += ne.body * b;
+    const w = Number(e.power), x = Number(e.toughness), b = e.power === void 0 ? e.mv * 1.8 : Number.isFinite(w) && Number.isFinite(x) ? w + x : ee.starBody;
+    o += ee.body * b;
   }
   const l = [];
   let u = [], f;
   const d = () => {
-    f && (u.sort((w, x) => x - w), f.worth = u.reduce((w, x, b) => w + (b ? x * ne.modal : x), 0), l.push(f)), u = [], f = void 0;
+    f && (u.sort((w, x) => x - w), f.worth = u.reduce((w, x, b) => w + (b ? x * ee.modal : x), 0), l.push(f)), u = [], f = void 0;
   };
-  let p = 1, h = !1;
-  for (const w of Qh(e).split(`
+  let m = 1, h = !1;
+  for (const w of ap(e).split(`
 `)) {
     let x = w.trim().replace(/^(?!I|V)[A-Z][\w' ]{2,30} \u2014 (?=[A-Z{])/, "");
     if (!x || /^\/\/$/.test(x)) continue;
     const b = /^(?:\u2022|\+ (?:\{[^}]+\})+ \u2014)/.test(x);
     if (b || d(), !b && x.length < 60 && !/[.:]/.test(x.replace(/\{[^}]*\}/g, ""))) {
       if (/^equip\b(?! legendary)/i.test(x)) {
-        o -= ne.equipCost * Math.max(0, dl(x) - 1);
+        o -= ee.equipCost * Math.max(0, gl(x) - 1);
         continue;
       }
-      const H = Object.keys(ne.keywords).filter((_) => new RegExp(`\\b${_}\\b`, "i").test(x));
+      const H = Object.keys(ee.keywords).filter((q) => new RegExp(`\\b${q}\\b`, "i").test(x));
       if (H.length || /^(?:enchant|equip) /i.test(x)) {
-        for (const _ of H) o += ne.keywords[_];
+        for (const q of H) o += ee.keywords[q];
         continue;
       }
     }
     if (/choose (?:one|two|any|up to)[^.]*$|choose one or/i.test(x)) {
-      const I = ss(x, a);
-      p = I.n, h = I.repeats;
+      const I = ls(x, a);
+      m = I.n, h = I.repeats;
       continue;
     }
     x = x.replace(/^\u2022 /, "");
-    const { n: C, effect: $, repeats: S } = ss(x, a), R = b ? C * p : C;
-    for (const I of ne.drawbacks) I.re.test(x) && (o += I.v);
+    const { n: C, effect: $, repeats: S } = ls(x, a), R = b ? C * m : C;
+    for (const I of ee.drawbacks) I.re.test(x) && (o += I.v);
     if (/^as an additional cost/i.test(x)) continue;
     let F = 0, O = 0, D;
     const N = /* @__PURE__ */ new Set();
-    let V = $;
-    for (const I of ne.effects) {
+    let G = $;
+    for (const I of ee.effects) {
       if (N.has(I.label)) continue;
-      const H = I.re.exec(V);
+      const H = I.re.exec(G);
       if (!H) continue;
       N.add(I.label);
-      let _ = Jh(I, H, V);
-      I.label === "a small pump" && /until end of turn/i.test(V) && (_ *= Math.min(1, ne.often.pump / R)), F += _, _ > O && (O = _, D = I.label), V = V.slice(0, H.index) + " ; " + V.slice(H.index + H[0].length);
+      let q = op(I, H, G);
+      I.label === "a small pump" && /until end of turn/i.test(G) && (q *= Math.min(1, ee.often.pump / R)), F += q, q > O && (O = q, D = I.label), G = G.slice(0, H.index) + " ; " + G.slice(H.index + H[0].length);
     }
-    const q = Math.min(1, x.length / 40);
-    i += q, N.size ? s += q : F = ne.unread / Math.max(1, R / 1.5), F *= R, b ? (u.push(F), (!f || F >= Math.max(...u)) && (f = { worth: F, label: D, repeats: h || S, needs: is(x, r) })) : l.push({ worth: F, label: D, repeats: (S || !a && C === 1 && !/\bwhen\b/i.test(x)) && !/until end of turn/i.test(a ? x : ""), needs: is(x, r) });
+    const _ = Math.min(1, x.length / 40);
+    i += _, N.size ? s += _ : F = ee.unread / Math.max(1, R / 1.5), F *= R, b ? (u.push(F), (!f || F >= Math.max(...u)) && (f = { worth: F, label: D, repeats: h || S, needs: cs(x, r) })) : l.push({ worth: F, label: D, repeats: (S || !a && C === 1 && !/\bwhen\b/i.test(x)) && !/until end of turn/i.test(a ? x : ""), needs: cs(x, r) });
   }
   d();
   const y = { lines: l, flat: o, sure: i ? s / i : 1 };
-  return ls.set(e, y), y;
+  return us.set(e, y), y;
 }
-const cs = /* @__PURE__ */ new WeakMap();
-function rp(e) {
-  const t = cs.get(e);
+const fs = /* @__PURE__ */ new WeakMap();
+function fp(e) {
+  const t = fs.get(e);
   if (t) return t;
   const n = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Set();
   let r = 0, o = !1;
@@ -6422,37 +6471,37 @@ function rp(e) {
     }
     if (!f.isLand) {
       a.add(f.name), r += u;
-      for (const d of ml(f)) n.set(d, (n.get(d) || 0) + u);
+      for (const d of wl(f)) n.set(d, (n.get(d) || 0) + u);
     }
   }
   const i = { spells: r, n, names: a };
-  return o || cs.set(e, i), i;
+  return o || fs.set(e, i), i;
 }
-const us = /* @__PURE__ */ new WeakMap();
-function ml(e) {
-  let t = us.get(e);
+const ds = /* @__PURE__ */ new WeakMap();
+function wl(e) {
+  let t = ds.get(e);
   if (t) return t;
   t = new Set(e.typeLine.toLowerCase().split(/[^a-z'-]+/).filter(Boolean));
   for (const n of e.oracle.matchAll(/creates? [^.]*?([A-Z][a-z]+(?: [A-Z][a-z]+)*) (?:artifact |enchantment )*creature tokens?/g)) for (const a of n[1].split(" ")) t.add(a.toLowerCase());
-  return us.set(e, t), t;
+  return ds.set(e, t), t;
 }
-const gl = (e) => {
+const vl = (e) => {
   var t;
-  return e.mv + ne.xMana * (((t = e.manaCost.split(" // ")[0].match(/\{X\}/g)) == null ? void 0 : t.length) ?? 0);
-}, yl = (e, t) => {
-  const n = ne.baseCost + ne.perMana * t;
-  return 1 / (1 + Math.exp(-2.3 * (Math.log(Math.max(0.15, e) / n) - ne.center)));
-}, op = (e) => e.reduce((t, n) => n.label && (!t || n.worth > t.worth) ? n : t, void 0), fs = /* @__PURE__ */ new WeakMap();
-function bl(e) {
-  let t = fs.get(e);
+  return e.mv + ee.xMana * (((t = e.manaCost.split(" // ")[0].match(/\{X\}/g)) == null ? void 0 : t.length) ?? 0);
+}, kl = (e, t) => {
+  const n = ee.baseCost + ee.perMana * t;
+  return 1 / (1 + Math.exp(-2.3 * (Math.log(Math.max(0.15, e) / n) - ee.center)));
+}, dp = (e) => e.reduce((t, n) => n.label && (!t || n.worth > t.worth) ? n : t, void 0), hs = /* @__PURE__ */ new WeakMap();
+function xl(e) {
+  let t = hs.get(e);
   if (t) return t;
-  const n = pl(e), a = op(n.lines);
-  return t = { v: yl(n.flat + n.lines.reduce((r, o) => r + o.worth, 0), gl(e)), sure: n.sure, label: a == null ? void 0 : a.label, repeats: a == null ? void 0 : a.repeats }, fs.set(e, t), t;
+  const n = bl(e), a = dp(n.lines);
+  return t = { v: kl(n.flat + n.lines.reduce((r, o) => r + o.worth, 0), vl(e)), sure: n.sure, label: a == null ? void 0 : a.label, repeats: a == null ? void 0 : a.repeats }, hs.set(e, t), t;
 }
-function sp(e, t) {
-  const n = bl(e), a = pl(e), r = ne.support;
+function hp(e, t) {
+  const n = xl(e), a = bl(e), r = ee.support;
   if (!a.lines.some((f) => f.needs)) return n;
-  const o = rp(t);
+  const o = fp(t);
   if (o.spells < r.minSpells) return n;
   const s = Math.max(3, r.share * o.spells);
   let i = a.flat, l, u = 0;
@@ -6461,56 +6510,56 @@ function sp(e, t) {
       i += f.worth;
       continue;
     }
-    const d = f.needs.keys.reduce((y, w) => y + (o.n.get(w) || 0) - (o.names.has(e.name) && ml(e).has(w) ? 1 : 0), 0), p = Math.max(0, d) / s, h = f.worth * (p < 1 ? r.floor + (1 - r.floor) * p : 1 + r.bonus * Math.min(1, p - 1));
-    i += h, p < 0.6 && f.worth - h > u && (u = f.worth - h, l = { label: f.needs.label, have: Math.max(0, d) });
+    const d = f.needs.keys.reduce((y, w) => y + (o.n.get(w) || 0) - (o.names.has(e.name) && wl(e).has(w) ? 1 : 0), 0), m = Math.max(0, d) / s, h = f.worth * (m < 1 ? r.floor + (1 - r.floor) * m : 1 + r.bonus * Math.min(1, m - 1));
+    i += h, m < 0.6 && f.worth - h > u && (u = f.worth - h, l = { label: f.needs.label, have: Math.max(0, d) });
   }
-  return { ...n, v: yl(i, gl(e)), missing: l };
+  return { ...n, v: kl(i, vl(e)), missing: l };
 }
-function ip(e, t, n = Date.now()) {
-  if (!t) return ne.noPlayShare;
+function pp(e, t, n = Date.now()) {
+  if (!t) return ee.noPlayShare;
   const a = e.released ? Date.parse(e.released) : NaN;
-  return Number.isFinite(a) ? ne.playShare * (ne.newPlayFloor + (1 - ne.newPlayFloor) * Hh((n - a) / (ne.newDays * 864e5))) : ne.playShare;
+  return Number.isFinite(a) ? ee.playShare * (ee.newPlayFloor + (1 - ee.newPlayFloor) * tp((n - a) / (ee.newDays * 864e5))) : ee.playShare;
 }
-function wl(e, t, n, a) {
-  const r = ip(e, n), o = (1 - r) * Math.max(ne.sureFloor, a.sure);
+function Sl(e, t, n, a) {
+  const r = pp(e, n), o = (1 - r) * Math.max(ee.sureFloor, a.sure);
   return (r * t + o * a.v) / (r + o);
 }
-const lp = (e) => Math.max(0, Math.min(1, e)), xa = (e) => 1 / (1 + Math.exp(-e)), Ce = () => m.quality;
-function vl(e, t = {}) {
-  const n = Ce(), a = e.edhrecRank;
+const mp = (e) => Math.max(0, Math.min(1, e)), Sa = (e) => 1 / (1 + Math.exp(-e)), Re = () => p.quality;
+function Ml(e, t = {}) {
+  const n = Re(), a = e.edhrecRank;
   let r = a ? 1 / (1 + Math.exp(n.rankSlope * (Math.log10(a) - Math.log10(n.rankMid)))) : n.noRank, o = a ? "rank" : "none", s;
-  const i = t["edhrec.inclusion"], l = t["edhrec.theme"], u = t["userDecks.frequency"], f = (d, p, h) => {
+  const i = t["edhrec.inclusion"], l = t["edhrec.theme"], u = t["userDecks.frequency"], f = (d, m, h) => {
     if (!d || d <= 0) return;
-    const y = Math.sqrt(Math.min(1, d / p));
+    const y = Math.sqrt(Math.min(1, d / m));
     y > r + 1e-9 && (r = y, o = h, s = d);
   };
   return f(i, n.inclusionFull, "commander"), f(l, n.themeInclusionFull, "theme"), f(u, n.favoriteFull, "favorites"), { v: r, why: o, inclusion: s };
 }
-function kl(e, t = {}, n) {
-  const a = vl(e, t);
-  return wl(e, a.v, a.why !== "none", bl(e));
+function Cl(e, t = {}, n) {
+  const a = Ml(e, t);
+  return Sl(e, a.v, a.why !== "none", xl(e));
 }
-const ds = /* @__PURE__ */ new WeakMap();
-function Na(e) {
-  const t = He(e), n = ds.get(e);
+const ps = /* @__PURE__ */ new WeakMap();
+function Ga(e) {
+  const t = Je(e), n = ps.get(e);
   if (n && n.v === t) return n.jobs;
-  const a = et(e).map((r) => "theme:" + r);
-  for (const r of ke(e)) a.push("role:" + r);
-  for (const r of bt(e)) r.startsWith("sub:") && yt(e, r) && a.push(r);
-  return ds.set(e, { v: t, jobs: a }), a;
+  const a = at(e).map((r) => "theme:" + r);
+  for (const r of xe(e)) a.push("role:" + r);
+  for (const r of Mt(e)) r.startsWith("sub:") && St(e, r) && a.push(r);
+  return ps.set(e, { v: t, jobs: a }), a;
 }
-const xl = (e) => Math.min(8, Math.max(0, Math.round(e))), hs = /* @__PURE__ */ new WeakMap();
-let Ct;
-function Sl(e, t) {
-  const n = Ml(e, t);
+const El = (e) => Math.min(8, Math.max(0, Math.round(e))), ms = /* @__PURE__ */ new WeakMap();
+let Tt;
+function Rl(e, t) {
+  const n = $l(e, t);
   for (; ; ) {
     const a = n.next();
     if (a.done) return a.value;
   }
 }
-function* Ml(e, t, n = 1 / 0) {
+function* $l(e, t, n = 1 / 0) {
   var l;
-  const a = Ri(), r = hs.get(e);
+  const a = Li(), r = ms.get(e);
   if (r && r.pool === t && r.stamp === a) return r.idx;
   const o = /* @__PURE__ */ new Map();
   let s = n < 1 / 0 ? performance.now() : 0;
@@ -6518,20 +6567,20 @@ function* Ml(e, t, n = 1 / 0) {
     n < 1 / 0 && (u & 15) === 15 && performance.now() - s > n && (yield, s = performance.now());
     const f = e[u];
     if (f.isLand) continue;
-    const d = kl(f, (l = t == null ? void 0 : t.get(f.name)) == null ? void 0 : l.signals), p = xl(f.mv);
-    for (const h of /* @__PURE__ */ new Set([...Na(f), ...at(f)])) {
+    const d = Cl(f, (l = t == null ? void 0 : t.get(f.name)) == null ? void 0 : l.signals), m = El(f.mv);
+    for (const h of /* @__PURE__ */ new Set([...Ga(f), ...it(f)])) {
       let y = o.get(h);
-      y || o.set(h, y = Array.from({ length: 9 }, () => [])), y[p].push(d);
+      y || o.set(h, y = Array.from({ length: 9 }, () => [])), y[m].push(d);
     }
   }
-  for (const u of o.values()) for (const f of u) f.sort((d, p) => d - p);
+  for (const u of o.values()) for (const f of u) f.sort((d, m) => d - m);
   const i = { byJob: o };
-  return hs.set(e, { pool: t, stamp: a, idx: i }), Ct = { cards: e, idx: i }, i;
+  return ms.set(e, { pool: t, stamp: a, idx: i }), Tt = { cards: e, idx: i }, i;
 }
-function cp(e, t) {
-  return Ct && e.length && Ct.cards[0] === e[0] && Ct.cards.length <= e.length ? Ct.idx : Sl(e, t);
+function gp(e, t) {
+  return Tt && e.length && Tt.cards[0] === e[0] && Tt.cards.length <= e.length ? Tt.idx : Rl(e, t);
 }
-function up(e, t) {
+function yp(e, t) {
   let n = 0, a = e.length;
   for (; n < a; ) {
     const o = n + a >> 1;
@@ -6541,135 +6590,135 @@ function up(e, t) {
   for (; r < e.length && e[r] <= t + 1e-9; ) r++;
   return [n, r - n];
 }
-function fp(e, t, n, a) {
+function bp(e, t, n, a) {
   const r = e.byJob.get(t);
   if (!r) return;
-  const o = xl(n), s = Ce().mvWindow;
+  const o = El(n), s = Re().mvWindow;
   let i = 0, l = 0, u = 0;
   for (let f = Math.max(0, o - s); f <= Math.min(8, o + s); f++) {
-    const [d, p] = up(r[f], a);
-    i += d, l += p, u += r[f].length;
+    const [d, m] = yp(r[f], a);
+    i += d, l += m, u += r[f].length;
   }
-  if (!(u < Ce().minPeers))
+  if (!(u < Re().minPeers))
     return (i + 0.5 * Math.max(0, l - 1)) / Math.max(1, u - 1);
 }
-const za = (e) => ge(e) ?? e, dp = (e) => /^(theme|otag|kw|sub|body):/.test(e), ps = /* @__PURE__ */ new WeakMap(), un = /* @__PURE__ */ new Map();
-function kr(e) {
-  const t = ps.get(e);
+const Ua = (e) => be(e) ?? e, wp = (e) => /^(theme|otag|kw|sub|body):/.test(e), gs = /* @__PURE__ */ new WeakMap(), un = /* @__PURE__ */ new Map();
+function Sr(e) {
+  const t = gs.get(e);
   if (t) return t;
   const n = /* @__PURE__ */ new Map(), a = (u) => {
-    if (!dp(u)) return;
-    const f = za(u), d = n.get(f) || [];
+    if (!wp(u)) return;
+    const f = Ua(u), d = n.get(f) || [];
     d.includes(u) || d.push(u), n.set(f, d);
-  }, r = e.vision, o = new Set(((r == null ? void 0 : r.offThemes) || []).map(za));
+  }, r = e.vision, o = new Set(((r == null ? void 0 : r.offThemes) || []).map(Ua));
   for (const u of [...(r == null ? void 0 : r.goalFeatures) || [], ...(r == null ? void 0 : r.features) || [], ...(r == null ? void 0 : r.starred) || []]) a(u);
   for (const u of e.commanders) {
     const f = B(u);
     if (!f) continue;
-    for (const p of et(f)) a("theme:" + p);
+    for (const m of at(f)) a("theme:" + m);
     const d = { ...f, oracle: f.oracle.replace(/create[^.]*tokens?/gi, "") };
-    for (const p of bt(f)) p.startsWith("sub:") && yt(d, p) && a(p);
+    for (const m of Mt(f)) m.startsWith("sub:") && St(d, m) && a(m);
   }
-  const s = Ce().fit.affinityActiveAt;
-  for (const [u, f] of Object.entries(e.affinity || {})) f >= s && (u.startsWith("theme:") || u.startsWith("otag:") && !nr(u.slice(5))) && ge(u) && a(u);
-  for (const u of hp(e)) a("theme:" + u);
+  const s = Re().fit.affinityActiveAt;
+  for (const [u, f] of Object.entries(e.affinity || {})) f >= s && (u.startsWith("theme:") || u.startsWith("otag:") && !rr(u.slice(5))) && be(u) && a(u);
+  for (const u of vp(e)) a("theme:" + u);
   for (const u of o) n.delete(u);
   const i = [...n.entries()].map(([u, f]) => u + "=" + f.join(",")).sort().join("|");
   let l = un.get(i);
-  return l || (un.size > 20 && un.clear(), un.set(i, l = { keys: n })), ps.set(e, l), l;
+  return l || (un.size > 20 && un.clear(), un.set(i, l = { keys: n })), gs.set(e, l), l;
 }
-function hp(e, t = B) {
-  const n = m.themeBalance.fromDeck, a = /* @__PURE__ */ new Map();
+function vp(e, t = B) {
+  const n = p.themeBalance.fromDeck, a = /* @__PURE__ */ new Map();
   let r = 0;
   for (const o of e.cards) {
     if (o.board !== "main") continue;
     const s = t(o.name);
     if (!(!s || s.isLand)) {
       r += o.qty;
-      for (const i of et(s)) jn(i) || a.set(i, (a.get(i) || 0) + o.qty);
+      for (const i of at(s)) In(i) || a.set(i, (a.get(i) || 0) + o.qty);
     }
   }
   return [...a.entries()].filter(([, o]) => o >= n.min && o >= n.share * r).sort((o, s) => s[1] - o[1]).slice(0, n.max).map(([o]) => o);
 }
-function pp(e, t, n) {
-  const a = Ce().fit;
-  if (tr(t)) {
-    const o = Bt(e).find((s) => s.key === t);
-    return !o && n.some((s) => s.startsWith("body:")) && ji(e).some((s) => n.includes(s)) ? { v: a.leans, level: "leans" } : o ? o.why.length === 1 && o.why[0] === "once" ? { v: a.once, level: "once" } : et(e).includes(t) ? o.score >= 2.5 ? { v: a.payoff, level: "payoff" } : { v: a.leans, level: "leans" } : { v: a.touches, level: "touches" } : { v: 0, level: "none" };
+function kp(e, t, n) {
+  const a = Re().fit;
+  if (ar(t)) {
+    const o = zt(e).find((s) => s.key === t);
+    return !o && n.some((s) => s.startsWith("body:")) && Ni(e).some((s) => n.includes(s)) ? { v: a.leans, level: "leans" } : o ? o.why.length === 1 && o.why[0] === "once" ? { v: a.once, level: "once" } : at(e).includes(t) ? o.score >= 2.5 ? { v: a.payoff, level: "payoff" } : { v: a.leans, level: "leans" } : { v: a.touches, level: "touches" } : { v: 0, level: "none" };
   }
   if (t.startsWith("sub:"))
-    return yt(e, t) ? { v: a.tribeCares, level: "tribe" } : we(e).includes(t) ? { v: a.tribeBody, level: "body" } : { v: 0, level: "none" };
-  const r = We(e, n);
+    return St(e, t) ? { v: a.tribeCares, level: "tribe" } : ke(e).includes(t) ? { v: a.tribeBody, level: "body" } : { v: 0, level: "none" };
+  const r = Ne(e, n);
   return n.some((o) => r.includes(o)) ? { v: a.tag, level: "tag" } : { v: 0, level: "none" };
 }
-function mp(e, t) {
-  return Ln(t) && pt(e, t).includes("enabler") ? { v: Ce().fit.enabler, level: "enabler" } : { v: 0, level: "none" };
+function xp(e, t) {
+  return Tn(t) && wt(e, t).includes("enabler") ? { v: Re().fit.enabler, level: "enabler" } : { v: 0, level: "none" };
 }
-const ms = /* @__PURE__ */ new WeakMap();
-function gp(e, t) {
-  let n = ms.get(t);
-  n || ms.set(t, n = /* @__PURE__ */ new WeakMap());
-  const a = He(e), r = n.get(e);
+const ys = /* @__PURE__ */ new WeakMap();
+function Sp(e, t) {
+  let n = ys.get(t);
+  n || ys.set(t, n = /* @__PURE__ */ new WeakMap());
+  const a = Je(e), r = n.get(e);
   if (r && r.v === a) return r.hits;
   const o = [];
   for (const [s, i] of t.keys) {
-    let l = pp(e, s, i);
-    const u = l.v < Ce().fit.enabler ? mp(e, s) : void 0;
+    let l = kp(e, s, i);
+    const u = l.v < Re().fit.enabler ? xp(e, s) : void 0;
     u && u.v > l.v && (l = u), l.v > 0 && o.push({ k: s, ...l });
   }
   return o.sort((s, i) => i.v - s.v), n.set(e, { v: a, hits: o }), o;
 }
-function Cl(e, t, n = {}) {
-  var d, p, h, y;
-  const a = Ce().fit, r = kr(t), o = gp(e, r);
-  let s = o.length ? Math.min(1, o[0].v + a.secondHit * (o.length - 1)) : 0, i = ((d = o[0]) == null ? void 0 : d.level) ?? "none", l = (p = o[0]) == null ? void 0 : p.k;
+function Ll(e, t, n = {}) {
+  var d, m, h, y;
+  const a = Re().fit, r = Sr(t), o = Sp(e, r);
+  let s = o.length ? Math.min(1, o[0].v + a.secondHit * (o.length - 1)) : 0, i = ((d = o[0]) == null ? void 0 : d.level) ?? "none", l = (m = o[0]) == null ? void 0 : m.k;
   const u = [
-    [(n.lookingFor ?? 0) >= m.lookingFor.minToShow ? n.lookingFor : 0, "similar"],
+    [(n.lookingFor ?? 0) >= p.lookingFor.minToShow ? n.lookingFor : 0, "similar"],
     [n.concept ?? 0, "concept"],
     [(n["edhrec.theme"] ?? 0) > 0 ? a.themePage + (n["edhrec.theme"] ?? 0) : 0, "page"],
     [(n["edhrec.synergy"] ?? 0) >= a.synergyFrom ? a.synergyBase + (n["edhrec.synergy"] ?? 0) : 0, "synergy"]
   ];
-  for (const [w, x] of u) w > s + 1e-9 && (s = lp(w), i = x, l = void 0);
+  for (const [w, x] of u) w > s + 1e-9 && (s = mp(w), i = x, l = void 0);
   return { v: r.keys.size > 0 || u.some(([w]) => w > 0) ? s : void 0, key: l, level: i, matched: o.map((w) => w.k), themeKey: (h = o[0]) == null ? void 0 : h.k, themeLevel: (y = o[0]) == null ? void 0 : y.level };
 }
-const yp = (e) => Ce().barBySpice[Math.min(5, Math.max(1, e.spice ?? m.spice.unsetDefault))] ?? 4;
-function bp(e, t) {
+const Mp = (e) => Re().barBySpice[Math.min(5, Math.max(1, e.spice ?? p.spice.unsetDefault))] ?? 4;
+function Cp(e, t) {
   const n = e.qualityBars;
   if (!n) return 0;
   const a = t.map((r) => n[r]).filter((r) => typeof r == "number");
   return a.length ? Math.max(...a) : 0;
 }
-const gs = /* @__PURE__ */ new WeakMap();
-function wp(e) {
-  let t = gs.get(e);
-  return t === void 0 && gs.set(e, t = e.cards.reduce((n, a) => n + (a.board === "main" ? 1 : 0), 0)), t;
+const bs = /* @__PURE__ */ new WeakMap();
+function Ep(e) {
+  let t = bs.get(e);
+  return t === void 0 && bs.set(e, t = e.cards.reduce((n, a) => n + (a.board === "main" ? 1 : 0), 0)), t;
 }
-function xr(e, t, n, a = (t == null ? void 0 : t.signals) || {}, r) {
-  const o = Ce(), s = a === (t == null ? void 0 : t.signals) || !t ? a : { ...t.signals, ...a };
+function Mr(e, t, n, a = (t == null ? void 0 : t.signals) || {}, r) {
+  const o = Re(), s = a === (t == null ? void 0 : t.signals) || !t ? a : { ...t.signals, ...a };
   if (e.isLand) return { quality: 5, bar: 0, qGate: 1, fGate: 1, pop: 0.5, popWhy: "none", fitLevel: "none", themeKeys: [] };
-  const i = vl(e, s), l = sp(e, n), u = wl(e, i.v, i.why !== "none", l), f = Cl(e, n, s);
-  let d, p;
+  const i = Ml(e, s), l = hp(e, n), u = Sl(e, i.v, i.why !== "none", l), f = Ll(e, n, s);
+  let d, m;
   if (r) {
-    const O = [.../* @__PURE__ */ new Set([...Na(e), ...at(e).filter((N) => f.matched.includes(N))])], D = O.filter((N) => f.matched.includes(za(N)));
+    const O = [.../* @__PURE__ */ new Set([...Ga(e), ...it(e).filter((N) => f.matched.includes(N))])], D = O.filter((N) => f.matched.includes(Ua(N)));
     for (const N of D.length ? D : O) {
-      const V = fp(r, N, e.mv, u);
-      V !== void 0 && (d === void 0 || V > d) && (d = V, p = N);
+      const G = bp(r, N, e.mv, u);
+      G !== void 0 && (d === void 0 || G > d) && (d = G, m = N);
     }
   }
   let h = 10 * ((1 - o.relativeShare) * u + o.relativeShare * (d ?? u));
   e.gameChanger && (h = Math.max(h, o.gameChangerMin));
   const y = f.matched.slice();
-  for (const O of Na(e)) O.startsWith("theme:") && !y.includes(O.slice(6)) && y.push(O.slice(6));
-  const w = yp(n) + bp(n, y), x = o.gateFloor + (1 - o.gateFloor) * xa((h - w) / o.gateWidth), b = o.fit, C = f.v === void 0 ? void 0 : 10 * f.v, $ = C === void 0 ? 1 : b.gateFloor + (1 - b.gateFloor) * xa((C - b.bar) / b.gateWidth), S = b.taste, R = S.early + (S.late - S.early) * Math.min(1, wp(n) / S.by), F = C === void 0 ? 1 : R + (1 - R) * xa((C - b.bar) / b.gateWidth);
-  return { quality: h, fit: C, bar: w, qGate: x, fGate: $, tGate: F, pop: i.v, popWhy: i.why, strength: l, inclusion: i.inclusion, rel: d, peerJob: p, fitKey: f.key, fitLevel: f.level, themeFitKey: f.themeKey, themeFitLevel: f.themeLevel, themeKeys: y };
+  for (const O of Ga(e)) O.startsWith("theme:") && !y.includes(O.slice(6)) && y.push(O.slice(6));
+  const w = Mp(n) + Cp(n, y), x = o.gateFloor + (1 - o.gateFloor) * Sa((h - w) / o.gateWidth), b = o.fit, C = f.v === void 0 ? void 0 : 10 * f.v, $ = C === void 0 ? 1 : b.gateFloor + (1 - b.gateFloor) * Sa((C - b.bar) / b.gateWidth), S = b.taste, R = S.early + (S.late - S.early) * Math.min(1, Ep(n) / S.by), F = C === void 0 ? 1 : R + (1 - R) * Sa((C - b.bar) / b.gateWidth);
+  return { quality: h, fit: C, bar: w, qGate: x, fGate: $, tGate: F, pop: i.v, popWhy: i.why, strength: l, inclusion: i.inclusion, rel: d, peerJob: m, fitKey: f.key, fitLevel: f.level, themeFitKey: f.themeKey, themeFitLevel: f.themeLevel, themeKeys: y };
 }
-function vp(e) {
-  const t = Ce().learning, n = e.fit;
+function Rp(e) {
+  const t = Re().learning, n = e.fit;
   return e.quality >= t.goodQuality && (n === void 0 || n >= t.onTheme) ? "soft" : n === void 0 ? e.quality < t.goodQuality ? "quality" : "fit" : e.quality < n ? "quality" : "fit";
 }
-const kp = (e) => e === "quality" ? Ce().learning.qualityNoThemeShare : e === "soft" ? Ce().learning.softNoThemeShare : 1;
-function xp(e, t, n, a, r) {
-  const o = Ce().learning;
+const $p = (e) => e === "quality" ? Re().learning.qualityNoThemeShare : e === "soft" ? Re().learning.softNoThemeShare : 1;
+function Lp(e, t, n, a, r) {
+  const o = Re().learning;
   if (!t.themeKeys.length) return;
   let s = 0;
   if (n === "left" && r === "quality" ? s = a ? o.strongRaise : o.raise : n === "right" && t.quality < t.bar && (s = -o.lower), !s) return;
@@ -6677,67 +6726,67 @@ function xp(e, t, n, a, r) {
   for (const l of t.themeKeys) i[l] = Math.max(-o.maxLower, Math.min(o.maxRaise, (i[l] || 0) + s));
   return i;
 }
-function El(e) {
+function Tl(e) {
   var n;
   const t = [];
   for (let a = e.history.length - 1; a >= 0; a--) {
     const r = e.history[a];
-    if (!Ge(r)) {
+    if (!He(r)) {
       if (r.kind === "add" || r.kind === "swipe" && r.dir !== "left") break;
       r.kind === "swipe" && !((n = B(r.name)) != null && n.isLand) && t.push(r.name);
     }
   }
   return t;
 }
-const Sp = (e) => El(e).length;
-function Mp(e, t = 0) {
-  const n = m.dryRun, a = Sp(e);
+const Tp = (e) => Tl(e).length;
+function Pp(e, t = 0) {
+  const n = p.dryRun, a = Tp(e);
   return n.after > 0 && a >= n.after && (a + t - n.after) % n.every < n.cards;
 }
-function Cp(e, t, n = 0) {
-  if (!Mp(t, n)) return;
-  const a = m.dryRun;
+function Fp(e, t, n = 0) {
+  if (!Pp(t, n)) return;
+  const a = p.dryRun;
   let r = e.filter((d) => {
-    var p;
-    return !d.card.isLand && !d.signals.goalAvoid && ((p = d.grades) == null ? void 0 : p.fitKey) && d.grades.quality >= a.minQuality && (d.grades.fit ?? 0) >= a.minFit;
+    var m;
+    return !d.card.isLand && !d.signals.goalAvoid && ((m = d.grades) == null ? void 0 : m.fitKey) && d.grades.quality >= a.minQuality && (d.grades.fit ?? 0) >= a.minFit;
   });
   if (!r.length) return;
-  const o = t.vision, s = new Set([...(o == null ? void 0 : o.goalFeatures) || [], ...(o == null ? void 0 : o.features) || [], ...(o == null ? void 0 : o.starred) || []].map((d) => ge(d) ?? d)), i = r.filter((d) => s.has(d.grades.fitKey));
+  const o = t.vision, s = new Set([...(o == null ? void 0 : o.goalFeatures) || [], ...(o == null ? void 0 : o.features) || [], ...(o == null ? void 0 : o.starred) || []].map((d) => be(d) ?? d)), i = r.filter((d) => s.has(d.grades.fitKey));
   i.length && (r = i);
   const l = /* @__PURE__ */ new Map();
-  if (kr(t).keys.size > 1)
-    for (const d of El(t)) {
-      const p = B(d), h = p ? Cl(p, t).key : void 0;
+  if (Sr(t).keys.size > 1)
+    for (const d of Tl(t)) {
+      const m = B(d), h = m ? Ll(m, t).key : void 0;
       h && l.set(h, (l.get(h) || 0) + 1);
     }
-  const u = (d) => l.get(d.grades.fitKey) || 0, f = (d) => d.score + Math.max(0, -(d.signals.steer ?? 0)) * m.weights.steer;
-  return r.reduce((d, p) => (u(p) - u(d) || f(d) - f(p)) < 0 ? p : d);
+  const u = (d) => l.get(d.grades.fitKey) || 0, f = (d) => d.score + Math.max(0, -(d.signals.steer ?? 0)) * p.weights.steer;
+  return r.reduce((d, m) => (u(m) - u(d) || f(d) - f(m)) < 0 ? m : d);
 }
-function Sr(e) {
-  return e ? Math.max(0, e.decks.length - (e.picks || 0) * m.rejected.pickForgives) : 0;
+function Cr(e) {
+  return e ? Math.max(0, e.decks.length - (e.picks || 0) * p.rejected.pickForgives) : 0;
 }
-function Ep(e, t) {
+function Op(e, t) {
   var r;
-  const n = m.rejected;
+  const n = p.rejected;
   if (!n.on) return 0;
-  const a = Sr((r = e.rejected) == null ? void 0 : r[t]);
+  const a = Cr((r = e.rejected) == null ? void 0 : r[t]);
   return a < n.minDecks ? 0 : Math.min(n.maxSteps, a - n.minDecks + 1);
 }
-function Rp(e) {
+function Ap(e) {
   const t = Object.keys(e);
-  if (t.length <= m.rejected.maxCards) return e;
-  const n = t.sort((a, r) => e[r].at - e[a].at).slice(0, m.rejected.maxCards);
+  if (t.length <= p.rejected.maxCards) return e;
+  const n = t.sort((a, r) => e[r].at - e[a].at).slice(0, p.rejected.maxCards);
   return Object.fromEntries(n.map((a) => [a, e[a]]));
 }
-function $p(e, t, n, a = Date.now()) {
+function _p(e, t, n, a = Date.now()) {
   const r = e == null ? void 0 : e[t];
-  return r != null && r.decks.includes(n) ? { ...e, [t]: { ...r, at: a } } : Rp({ ...e, [t]: { decks: [...(r == null ? void 0 : r.decks) || [], n].slice(-20), ...r != null && r.picks ? { picks: r.picks } : {}, at: a } });
+  return r != null && r.decks.includes(n) ? { ...e, [t]: { ...r, at: a } } : Ap({ ...e, [t]: { decks: [...(r == null ? void 0 : r.decks) || [], n].slice(-20), ...r != null && r.picks ? { picks: r.picks } : {}, at: a } });
 }
-function Lp(e, t, n = Date.now()) {
+function qp(e, t, n = Date.now()) {
   const a = e == null ? void 0 : e[t];
-  return !a || Sr(a) === 0 ? e : { ...e, [t]: { ...a, picks: (a.picks || 0) + 1, at: n } };
+  return !a || Cr(a) === 0 ? e : { ...e, [t]: { ...a, picks: (a.picks || 0) + 1, at: n } };
 }
-const Tn = {
+const Pn = {
   white: "w",
   blue: "u",
   black: "b",
@@ -6764,42 +6813,42 @@ const Tn = {
   sultai: "bgu",
   mardu: "rwb",
   temur: "gur"
-}, Tp = new Set("a an the and or of for to in on with that which who i im my me want wanting looking look find show some any good best great cards card deck decks fit fits fitting into color colors colour identity mono only just like similar stuff things ones type types spells spell mana commander edh".split(" ")), Pp = /* @__PURE__ */ new Set(["big", "cheat", "attack", "copy", "chaos", "lands", "spells", "flash", "untap", "party"]);
+}, Dp = new Set("a an the and or of for to in on with that which who i im my me want wanting looking look find show some any good best great cards card deck decks fit fits fitting into color colors colour identity mono only just like similar stuff things ones type types spells spell mana commander edh".split(" ")), Wp = /* @__PURE__ */ new Set(["big", "cheat", "attack", "copy", "chaos", "lands", "spells", "flash", "untap", "party"]);
 (() => {
   var n;
   const e = /* @__PURE__ */ new Map(), t = (a, r) => {
     const o = a.toLowerCase().replace(/[^a-z0-9+/ -]+/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
-    o && !Pp.has(o) && !Tp.has(o) && !e.has(o) && e.set(o, r);
+    o && !Wp.has(o) && !Dp.has(o) && !e.has(o) && e.set(o, r);
   };
-  for (const a of ut) {
+  for (const a of mt) {
     t(a.key, a.query);
     for (const r of a.label.split("&")) t(r, a.query);
   }
-  return t("life gain", ((n = ut.find((a) => a.key === "lifegain")) == null ? void 0 : n.query) || ""), [...e.entries()].filter(([, a]) => a).sort((a, r) => r[0].length - a[0].length);
+  return t("life gain", ((n = mt.find((a) => a.key === "lifegain")) == null ? void 0 : n.query) || ""), [...e.entries()].filter(([, a]) => a).sort((a, r) => r[0].length - a[0].length);
 })();
-Object.keys(Tn).filter((e) => Tn[e].length === 1 && e !== "colorless").join("|");
-Object.keys(Tn).filter((e) => Tn[e].length > 1).join("|");
+Object.keys(Pn).filter((e) => Pn[e].length === 1 && e !== "colorless").join("|");
+Object.keys(Pn).filter((e) => Pn[e].length > 1).join("|");
 new Set("a an the my any all every each our of that thats which who is are has have having run runs running play plays playing color colors colour colours colored coloured deck decks commander commanders im in it its at with level theme themed based some other".split(" "));
-function Fp(e, t) {
+function Bp(e, t) {
   switch (t.k) {
     case "bracket": {
-      const o = qe(e);
+      const o = je(e);
       return o >= t.lo && o <= t.hi;
     }
     case "pauper":
-      return Bn(e);
+      return jn(e);
     case "budget":
       return !!(e.budgetCard || e.budgetDeck);
     case "deck":
       return t.v.includes(e.id);
     case "commander":
-      return e.commanders.some((o) => t.v.some((s) => Te(s) === Te(o)));
+      return e.commanders.some((o) => t.v.some((s) => qe(s) === qe(o)));
   }
   const n = e.commanders.map((o) => B(o));
   if (!n.length || n.some((o) => !o)) return;
   if (t.k === "theme") {
     const o = e.vision, s = new Set((o == null ? void 0 : o.offThemes) || []), i = [...(o == null ? void 0 : o.features) || [], ...(o == null ? void 0 : o.goalFeatures) || [], ...(o == null ? void 0 : o.starred) || []].filter((l) => !s.has(l));
-    return t.v.startsWith("sub:") ? i.some((l) => t.v === "sub:" ? l.startsWith("sub:") : l === t.v) || t.v !== "sub:" && n.some((l) => yt(l, t.v)) : i.some((l) => `theme:${ge(l)}` === t.v);
+    return t.v.startsWith("sub:") ? i.some((l) => t.v === "sub:" ? l.startsWith("sub:") : l === t.v) || t.v !== "sub:" && n.some((l) => St(l, t.v)) : i.some((l) => `theme:${be(l)}` === t.v);
   }
   const a = new Set(n.flatMap((o) => o.identity));
   if (t.k === "colors") return a.size >= t.lo && a.size <= t.hi;
@@ -6807,7 +6856,7 @@ function Fp(e, t) {
   return r.every((o) => a.has(o)) && (!t.exact || a.size === r.length);
 }
 const fn = /* @__PURE__ */ new WeakMap();
-function Mr(e, t) {
+function Er(e, t) {
   var o;
   if (!(t != null && t.length)) return !0;
   if (!e) return !1;
@@ -6816,7 +6865,7 @@ function Mr(e, t) {
   let a = !0;
   const r = t.every((s) => {
     const i = s.any.map((l) => l.map((u) => {
-      const f = Fp(e, u);
+      const f = Bp(e, u);
       return f === void 0 && (a = !1), f === void 0 ? void 0 : f !== !!u.not;
     }));
     return i.some((l) => l.every((u) => u === !0)) ? !s.not : !i.some((l) => !l.includes(!1)) && !!s.not;
@@ -6824,8 +6873,8 @@ function Mr(e, t) {
   return a && (fn.has(e) || fn.set(e, /* @__PURE__ */ new WeakMap()), fn.get(e).set(t, r)), r;
 }
 new Set("a an the and or of for to in on with that which who i im me my mine please any all every ever card cards spell spells one ones thing things stuff type types kind kinds effect effects based is are be it its they them their have has having give gives giving let lets make makes making do does get gets anything something from as cost costs costing worth priced at all by take takes taking".split(" "));
-const Op = ["legendary", "artifact", "creature", "enchantment", "instant", "planeswalker", "land", "equipment", "aura", "vehicle", "saga", "battle", "snow", "background", "shrine", "sorcery"], ys = (e) => /^[\w-]+$/.test(e) ? e : `"${e.replace(/"/g, "")}"`;
-function Rl(e) {
+const jp = ["legendary", "artifact", "creature", "enchantment", "instant", "planeswalker", "land", "equipment", "aura", "vehicle", "saga", "battle", "snow", "background", "shrine", "sorcery"], ws = (e) => /^[\w-]+$/.test(e) ? e : `"${e.replace(/"/g, "")}"`;
+function Pl(e) {
   switch (e.k) {
     case "name":
       return e.v.length > 1 ? `(${e.v.map((t) => `!"${t}"`).join(" or ")})` : `!"${e.v[0]}"`;
@@ -6834,9 +6883,9 @@ function Rl(e) {
     case "color":
       return e.v === "c" ? "(c=c -t:land)" : `c:${e.v}`;
     case "type":
-      return `${e.not ? "-" : ""}t:${ys(e.v)}`;
+      return `${e.not ? "-" : ""}t:${ws(e.v)}`;
     case "kw":
-      return `kw:${ys(e.v)}`;
+      return `kw:${ws(e.v)}`;
     case "rarity":
       return `r:${e.v}`;
     case "mv":
@@ -6853,34 +6902,34 @@ function Rl(e) {
       return "";
   }
 }
-function $l(e) {
-  let t = bs.get(e);
-  return t === void 0 && bs.set(e, t = Ap(e)), t;
+function Fl(e) {
+  let t = vs.get(e);
+  return t === void 0 && vs.set(e, t = Ip(e)), t;
 }
-const bs = /* @__PURE__ */ new WeakMap();
-function Ap(e) {
-  return e.conds.some((t) => t.k === "q") ? e.conds.filter((t) => t.k !== "price" && t.k !== "owned").map(Rl).join(" ") : null;
+const vs = /* @__PURE__ */ new WeakMap();
+function Ip(e) {
+  return e.conds.some((t) => t.k === "q") ? e.conds.filter((t) => t.k !== "price" && t.k !== "owned").map(Pl).join(" ") : null;
 }
-const ws = (e) => {
-  const t = e.map((n) => n.conds.map(Rl).filter(Boolean).join(" ")).filter(Boolean);
+const ks = (e) => {
+  const t = e.map((n) => n.conds.map(Pl).filter(Boolean).join(" ")).filter(Boolean);
   return t.length > 1 ? t.map((n) => `(${n})`).join(" or ") : t[0] || "";
 };
-function _p(e) {
-  const t = ws(e.any), n = ws(e.except || []), a = [...e.any, ...e.except || []].some((r) => r.conds.some((o) => o.k === "price" || o.k === "owned"));
+function Np(e) {
+  const t = ks(e.any), n = ks(e.except || []), a = [...e.any, ...e.except || []].some((r) => r.conds.some((o) => o.k === "price" || o.k === "owned"));
   return { q: t && `(${t})${n && !a ? ` -(${n})` : ""}`, exact: !a };
 }
-const Ll = /* @__PURE__ */ new Map();
-let Tl = [], qp = /* @__PURE__ */ new Set();
-const vs = (e, t, n) => t === ">" ? e > n + 1e-9 : t === ">=" ? e >= n - 1e-9 : t === "<" ? e < n - 1e-9 : t === "<=" ? e <= n + 1e-9 : e === n;
-function ks(e, t) {
+const Ol = /* @__PURE__ */ new Map();
+let Al = [], zp = /* @__PURE__ */ new Set();
+const xs = (e, t, n) => t === ">" ? e > n + 1e-9 : t === ">=" ? e >= n - 1e-9 : t === "<" ? e < n - 1e-9 : t === "<=" ? e <= n + 1e-9 : e === n;
+function Ss(e, t) {
   const n = e.typeLine.split(" // ")[0];
   switch (t.k) {
     case "name":
-      return t.v.some((a) => ae(a) === ae(e.name) || ae(a) === ae(e.name.split(" // ")[0]));
+      return t.v.some((a) => te(a) === te(e.name) || te(a) === te(e.name.split(" // ")[0]));
     case "color":
       return e.isLand ? !1 : t.v === "c" ? !e.colors.length : t.v === "m" ? e.colors.length > 1 : e.colors.includes(t.v.toUpperCase());
     case "type": {
-      const a = new RegExp(`(?:^|[\\s—])${t.v.replace(/[^\w' -]/g, "")}(?=$|\\s)`, "i").test(n) || /\bCreature\b/.test(n) && !Op.includes(t.v) && e.keywords.includes("Changeling");
+      const a = new RegExp(`(?:^|[\\s—])${t.v.replace(/[^\w' -]/g, "")}(?=$|\\s)`, "i").test(n) || /\bCreature\b/.test(n) && !jp.includes(t.v) && e.keywords.includes("Changeling");
       return t.not ? !a : a;
     }
     case "kw":
@@ -6888,86 +6937,86 @@ function ks(e, t) {
     case "rarity":
       return e.rarity ? e.rarity === t.v : void 0;
     case "mv":
-      return e.isLand ? void 0 : vs(e.mv, t.op, t.n);
+      return e.isLand ? void 0 : xs(e.mv, t.op, t.n);
     case "price": {
-      const a = gt(e, t.cur, null);
-      return a == null ? void 0 : vs(a, t.op, t.n);
+      const a = xt(e, t.cur, null);
+      return a == null ? void 0 : xs(a, t.op, t.n);
     }
     case "text":
       return e.oracle.toLowerCase().includes(t.v.toLowerCase());
     case "gc":
       return e.gameChanger;
     case "owned":
-      return qp.has(ae(e.name)) !== !!t.not;
+      return zp.has(te(e.name)) !== !!t.not;
     case "tapped":
-      return jt(e) === "tapped" && e.isLand;
+      return Gt(e) === "tapped" && e.isLand;
     case "q":
       return;
   }
 }
-function xs(e, t, n) {
-  const a = $l(t);
+function Ms(e, t, n) {
+  const a = Fl(t);
   if (a) {
-    const r = Ll.get(a);
-    return !r.has(ae(e.name)) && !r.has(ae(e.name.split(" // ")[0])) ? !1 : t.conds.every((o) => o.k === "price" || o.k === "owned" ? ks(e, o) ?? n : !0);
+    const r = Ol.get(a);
+    return !r.has(te(e.name)) && !r.has(te(e.name.split(" // ")[0])) ? !1 : t.conds.every((o) => o.k === "price" || o.k === "owned" ? Ss(e, o) ?? n : !0);
   }
-  return t.conds.every((r) => ks(e, r) ?? n);
+  return t.conds.every((r) => Ss(e, r) ?? n);
 }
-function Pl(e, t) {
+function _l(e, t) {
   var s;
-  if (Ve(e.name) || (t.except ? [...t.any, ...t.except] : t.any).some((i) => {
-    const l = $l(i);
-    return l !== null && !Ll.has(l);
+  if (Qe(e.name) || (t.except ? [...t.any, ...t.except] : t.any).some((i) => {
+    const l = Fl(i);
+    return l !== null && !Ol.has(l);
   })) return !1;
-  const a = t.mode === "only", r = t.any.some((i) => xs(e, i, a)), o = !!((s = t.except) != null && s.some((i) => xs(e, i, !1)));
+  const a = t.mode === "only", r = t.any.some((i) => Ms(e, i, a)), o = !!((s = t.except) != null && s.some((i) => Ms(e, i, !1)));
   return a ? !r && !o : r && !o;
 }
-const Fl = (e, t) => Tl.some((n) => (n.mode === "hide" || n.mode === "only") && Mr(t, n.decks) && Pl(e, n));
-function Ol(e, t) {
+const ql = (e, t) => Al.some((n) => (n.mode === "hide" || n.mode === "only") && Er(t, n.decks) && _l(e, n));
+function Dl(e, t) {
   let n = 0;
-  for (const a of Tl) (a.mode === "more" || a.mode === "less") && Mr(t, a.decks) && Pl(e, a) && (n += a.mode === "more" ? 1 : -1);
+  for (const a of Al) (a.mode === "more" || a.mode === "less") && Er(t, a.decks) && _l(e, a) && (n += a.mode === "more" ? 1 : -1);
   return Math.max(-1, Math.min(1, n));
 }
-function Dp(e, t = B) {
+function Gp(e, t = B) {
   const n = /* @__PURE__ */ new Map(), a = (o) => {
     n.has(o.key) || n.set(o.key, o);
   };
   for (const o of e.good) {
-    const s = t(o), [i] = s && !s.isLand ? et(s, 1) : [];
-    i && a({ key: "theme:" + i, up: !0, label: Ze(i), from: o });
+    const s = t(o), [i] = s && !s.isLand ? at(s, 1) : [];
+    i && a({ key: "theme:" + i, up: !0, label: nt(i), from: o });
   }
   for (const o of e.dead) {
-    const s = t(o.name), i = o.why === "help" && s ? et(s, 3).find((l) => Ln(l) && pt(s, l).includes("payoff") && !pt(s, l).includes("enabler")) : void 0;
-    i && a({ key: "side:" + i, up: !0, label: `${Ze(i)} enablers`, from: o.name });
+    const s = t(o.name), i = o.why === "help" && s ? at(s, 3).find((l) => Tn(l) && wt(s, l).includes("payoff") && !wt(s, l).includes("enabler")) : void 0;
+    i && a({ key: "side:" + i, up: !0, label: `${nt(i)} enablers`, from: o.name });
   }
-  const r = e.dead.map((o) => o.why === "slow" ? t(o.name) : void 0).filter((o) => !!o && !o.isLand && o.mv >= m.games.slowFrom);
+  const r = e.dead.map((o) => o.why === "slow" ? t(o.name) : void 0).filter((o) => !!o && !o.isLand && o.mv >= p.games.slowFrom);
   if (r.length) {
     const o = r.reduce((s, i) => i.mv < s.mv ? i : s);
     a({ key: "slow:" + o.mv, up: !1, label: `Cards at ${o.mv}+ mana`, from: o.name });
   }
   return [...n.values()];
 }
-const Ss = /* @__PURE__ */ new WeakMap();
-function Wp(e, t = B) {
+const Cs = /* @__PURE__ */ new WeakMap();
+function Up(e, t = B) {
   const n = e.games;
   if (!(n != null && n.length)) return [];
-  const a = Ss.get(n);
+  const a = Cs.get(n);
   if (a) return a;
-  const r = n.slice(-m.games.leanGames), o = r.flatMap((s) => Dp(s, t).filter((i) => {
+  const r = n.slice(-p.games.leanGames), o = r.flatMap((s) => Gp(s, t).filter((i) => {
     var l;
     return !((l = s.off) != null && l.includes(i.key));
   }));
-  return t === B && r.every((s) => [...s.good, ...s.dead.map((i) => i.name)].every((i) => t(i))) && Ss.set(n, o), o;
+  return t === B && r.every((s) => [...s.good, ...s.dead.map((i) => i.name)].every((i) => t(i))) && Cs.set(n, o), o;
 }
-function Bp(e, t) {
+function Vp(e, t) {
   const [n, a] = [t.slice(0, t.indexOf(":")), t.slice(t.indexOf(":") + 1)];
-  return n === "theme" ? Be(e).includes(a) : n === "side" ? pt(e, a).includes("enabler") : e.mv >= +a;
+  return n === "theme" ? ze(e).includes(a) : n === "side" ? wt(e, a).includes("enabler") : e.mv >= +a;
 }
-function jp(e, t, n = B) {
+function Yp(e, t, n = B) {
   if (e.isLand) return { value: 0 };
-  const a = m.games, r = /* @__PURE__ */ new Map();
-  for (const u of Wp(t, n)) {
-    if (!Bp(e, u.key)) continue;
+  const a = p.games, r = /* @__PURE__ */ new Map();
+  for (const u of Up(t, n)) {
+    if (!Vp(e, u.key)) continue;
     const f = r.get(u.key);
     f ? f.n++ : r.set(u.key, { n: 1, l: u });
   }
@@ -6977,7 +7026,7 @@ function jp(e, t, n = B) {
   const l = Math.min(1, o) - Math.min(1, s);
   return { value: l, from: l > 0 ? i : void 0 };
 }
-const Ip = (e, t) => (e.games || []).reduce((n, a) => n + (a.dead.some((r) => r.name === t) ? 1 : 0), 0), Np = (e) => `${e} game${e === 1 ? "" : "s"}`, zp = /* @__PURE__ */ new Set([
+const Hp = (e, t) => (e.games || []).reduce((n, a) => n + (a.dead.some((r) => r.name === t) ? 1 : 0), 0), Kp = (e) => `${e} game${e === 1 ? "" : "s"}`, Qp = /* @__PURE__ */ new Set([
   "vision",
   "visionPerfect",
   "goal",
@@ -7000,114 +7049,114 @@ const Ip = (e, t) => (e.games || []).reduce((n, a) => n + (a.dead.some((r) => r.
   "spice.deepcut",
   "gameLean",
   "lean"
-]), Al = /* @__PURE__ */ new Set(["edhrec.inclusion", "scryfall.popularity"]), Gp = /* @__PURE__ */ new Set(["steer", "affinity", "mechanicOverlap"]);
-function _l(e, t, n, a) {
-  return !n || t <= 0 ? t : e === "spice.deepcut" ? t * n.qGate * n.fGate : Gp.has(e) ? t * n.qGate * (n.tGate ?? 1) : zp.has(e) ? t * n.qGate : Al.has(e) ? t * a : t;
+]), Wl = /* @__PURE__ */ new Set(["edhrec.inclusion", "scryfall.popularity"]), Xp = /* @__PURE__ */ new Set(["steer", "affinity", "mechanicOverlap"]);
+function Bl(e, t, n, a) {
+  return !n || t <= 0 ? t : e === "spice.deepcut" ? t * n.qGate * n.fGate : Xp.has(e) ? t * n.qGate * (n.tGate ?? 1) : Qp.has(e) ? t * n.qGate : Wl.has(e) ? t * a : t;
 }
-function Up(e, t) {
+function Jp(e, t) {
   const n = new Set(e.filter((o) => !o.startsWith("role:"))), a = new Set(t.filter((o) => !o.startsWith("role:")));
   if (!n.size || !a.size) return 0;
   let r = 0;
   for (const o of n) a.has(o) && r++;
   return r / (n.size + a.size - r);
 }
-const ze = (e) => Math.min(5, Math.max(1, e.spice ?? m.spice.unsetDefault)), Gn = (e) => m.spice.levels[ze(e)];
-function Un(e, t) {
+const Ye = (e) => Math.min(5, Math.max(1, e.spice ?? p.spice.unsetDefault)), Un = (e) => p.spice.levels[Ye(e)];
+function Vn(e, t) {
   var r, o, s, i, l;
   const n = /* @__PURE__ */ new Map();
   for (const u of e.cards) {
     if (u.board !== "main") continue;
     const f = t(u.name);
     if (!(!f || f.isLand))
-      for (const d of we(f)) Ot(d) && ft(f, d) && n.set(d, (n.get(d) || 0) + u.qty);
+      for (const d of ke(f)) Wt(d) && gt(f, d) && n.set(d, (n.get(d) || 0) + u.qty);
   }
   for (const u of e.commanders) {
     const f = t(u);
     if (f)
-      for (const d of we(f)) Ot(d) && ft(f, d) && n.set(d, (n.get(d) || 0) + 3);
+      for (const d of ke(f)) Wt(d) && gt(f, d) && n.set(d, (n.get(d) || 0) + 3);
   }
   const a = new Set(((r = e.vision) == null ? void 0 : r.starred) || []);
   for (const u of [...((o = e.vision) == null ? void 0 : o.features) || [], ...((s = e.vision) == null ? void 0 : s.goalFeatures) || []]) {
-    const f = m.direction.seedCount * ((l = (i = e.vision) == null ? void 0 : i.goalLight) != null && l.includes(u) ? m.goal.feed.lightShare : 1) * (a.has(u) ? m.direction.perfectMultiplier : 1);
+    const f = p.direction.seedCount * ((l = (i = e.vision) == null ? void 0 : i.goalLight) != null && l.includes(u) ? p.goal.feed.lightShare : 1) * (a.has(u) ? p.direction.perfectMultiplier : 1);
     n.set(u, (n.get(u) || 0) + f);
   }
   return n;
 }
-const Ot = (e) => e.startsWith("sub:") || e.startsWith("kw:") || e.startsWith("theme:") || e.startsWith("otag:");
-function Vp(e) {
+const Wt = (e) => e.startsWith("sub:") || e.startsWith("kw:") || e.startsWith("theme:") || e.startsWith("otag:");
+function Zp(e) {
   let t = 2166136261;
   for (let n = 0; n < e.length; n++) t = Math.imul(t ^ e.charCodeAt(n), 16777619);
   return (t >>> 0) % 1e4 / 1e4;
 }
 const dn = /* @__PURE__ */ new Map();
-function Yp(e) {
+function em(e) {
   const t = dn.get(e);
   if (t) return t;
-  const n = Hp(e);
+  const n = tm(e);
   return dn.size > 50 && dn.clear(), dn.set(e, n), n;
 }
-function Hp(e) {
+function tm(e) {
   const t = /* @__PURE__ */ new Set(["the", "and", "with", "deck", "for", "that", "cards", "card", "lots", "more", "want", "like"]);
   return e.toLowerCase().split(/[^a-z0-9+/-]+/).filter((n) => n.length > 2 && !t.has(n));
 }
-function Kp(e, t, n) {
+function nm(e, t, n) {
   if (!e.length) return { value: 0, top: "" };
   let a = 0, r = 0, o = "";
   for (const s of e) {
-    const i = (t.affinity[s] || 0) + m.learning.globalShare * (n.globalAffinity[s] || 0);
+    const i = (t.affinity[s] || 0) + p.learning.globalShare * (n.globalAffinity[s] || 0);
     a += i, i > r && (r = i, o = s);
   }
-  return { value: Math.max(-1, Math.min(1, a / Math.sqrt(e.length) / m.learning.clamp)), top: o };
+  return { value: Math.max(-1, Math.min(1, a / Math.sqrt(e.length) / p.learning.clamp)), top: o };
 }
-const Qp = (e) => e.charAt(0).toUpperCase() + e.slice(1), Ms = /* @__PURE__ */ new WeakMap();
-function Xp(e) {
-  let t = Ms.get(e);
+const am = (e) => e.charAt(0).toUpperCase() + e.slice(1), Es = /* @__PURE__ */ new WeakMap();
+function rm(e) {
+  let t = Es.get(e);
   return t === void 0 && (t = e.cards.filter((n) => n.board === "main" && (() => {
     const a = B(n.name);
-    return !!a && Nt(a);
-  })()).length, Ms.set(e, t)), t;
+    return !!a && rt(a);
+  })()).length, Es.set(e, t)), t;
 }
-function Jp(e, t, n) {
+function om(e, t, n) {
   var o;
-  if (!Nt(e)) return !1;
-  if (zn(n) >= m.finish.staples.onThemeAt) return !0;
-  const a = Od(e);
+  if (!rt(e)) return !1;
+  if (Gn(n) >= p.finish.staples.onThemeAt) return !0;
+  const a = jd(e);
   if (!a) return !1;
   const r = a.replace(/s$/, "");
-  return (((o = t.deckFeatures) == null ? void 0 : o.get(`sub:${r}`)) ?? 0) >= 2 || yr(t.deck.concept).includes(r) || t.deck.commanders.some((s) => {
+  return (((o = t.deckFeatures) == null ? void 0 : o.get(`sub:${r}`)) ?? 0) >= 2 || wr(t.deck.concept).includes(r) || t.deck.commanders.some((s) => {
     var i;
     return (((i = B(s)) == null ? void 0 : i.typeLine) || "").toLowerCase().includes(r);
   });
 }
-const Cs = /* @__PURE__ */ new WeakMap();
-function Zp(e, t) {
-  const n = Cs.get(e);
+const Rs = /* @__PURE__ */ new WeakMap();
+function sm(e, t) {
+  const n = Rs.get(e);
   if (n !== void 0) return n;
   let a = 0;
   for (const r of e.cards) {
     if (r.board !== "main") continue;
     const o = B(r.name);
-    o && at(o).some((s) => t.includes(s)) && (a += r.qty);
+    o && it(o).some((s) => t.includes(s)) && (a += r.qty);
   }
-  return Cs.set(e, a), a;
+  return Rs.set(e, a), a;
 }
-const Es = /* @__PURE__ */ new WeakMap();
-function em(e, t) {
-  const n = Es.get(e);
+const $s = /* @__PURE__ */ new WeakMap();
+function im(e, t) {
+  const n = $s.get(e);
   if (n !== void 0) return n;
   let a = 0;
   for (const r of e.cards) {
     if (r.board !== "main") continue;
     const o = B(r.name);
-    o && !o.isLand && We(o, t).some((s) => t.includes(s)) && (a += r.qty);
+    o && !o.isLand && Ne(o, t).some((s) => t.includes(s)) && (a += r.qty);
   }
-  return Es.set(e, a), a;
+  return $s.set(e, a), a;
 }
-const tm = (e) => e.startsWith("sub:") ? ol(e) : Qp(ql(e)), nm = (e) => {
+const lm = (e) => e.startsWith("sub:") ? cl(e) : am(jl(e)), cm = (e) => {
   if (e.startsWith("text:")) return `Says "${e.slice(5)}"`;
-  const t = ge(e) ?? yi(Ga(e));
-  return t ? Ze(t) : Ga(e);
-}, Ga = (e) => ql(e).replace(/ cards$/, "").replace(/(^|[\s/(-])([a-z])/g, (t, n, a) => n + a.toUpperCase()).replace(/\b(Etb|Ltb|Mv)\b/g, (t) => t.toUpperCase()), am = {
+  const t = be(e) ?? wi(Va(e));
+  return t ? nt(t) : Va(e);
+}, Va = (e) => jl(e).replace(/ cards$/, "").replace(/(^|[\s/(-])([a-z])/g, (t, n, a) => n + a.toUpperCase()).replace(/\b(Etb|Ltb|Mv)\b/g, (t) => t.toUpperCase()), um = {
   "flicker creature": "blink",
   flicker: "blink",
   "flicker permanent": "blink",
@@ -7117,268 +7166,268 @@ const tm = (e) => e.startsWith("sub:") ? ol(e) : Qp(ql(e)), nm = (e) => {
   "lifegain matter": "lifegain",
   "lifegains matter": "lifegain",
   reanimation: "reanimate"
-}, Ua = (e) => {
-  const t = ge(e);
+}, Ya = (e) => {
+  const t = be(e);
   if (t) return t;
-  const n = er(Ga(e)), a = am[n] ?? n;
-  return yi(a) ?? a;
+  const n = nr(Va(e)), a = um[n] ?? n;
+  return wi(a) ?? a;
 };
-function Ie(e, t, n = 3, a = !1) {
+function Ue(e, t, n = 3, a = !1) {
   const r = /* @__PURE__ */ new Set(), o = [];
   for (const s of e) {
-    if (t && !a && !ft(t, s)) continue;
+    if (t && !a && !gt(t, s)) continue;
     const i = s.slice(0, s.indexOf(":"));
-    if (!(!!ge(s) || i === "otag" || i === "sub" && (a || !!t && yt(t, s)))) continue;
-    const u = Ua(s);
-    if (!r.has(u) && (r.add(u), o.push(nm(s)), o.length >= n))
+    if (!(!!be(s) || i === "otag" || i === "sub" && (a || !!t && St(t, s)))) continue;
+    const u = Ya(s);
+    if (!r.has(u) && (r.add(u), o.push(cm(s)), o.length >= n))
       break;
   }
   return o;
 }
-const Rs = [
+const Ls = [
   [/^(On your goal: )(.+)$/, (e, t) => t + e],
   [/^((?:Fits|Perfect fit for) your vision: )(.+)$/, (e, t) => t + e],
   [/^(Because you added .+?) \((.+)\)$/, (e, t) => e ? `${t} (${e})` : t],
   [/^(You've been picking )(.+)$/, (e, t) => t + e],
   [/^(Same themes as your picks: )(.+)$/, (e, t) => t + e]
 ];
-function rm(e) {
+function fm(e) {
   const t = /* @__PURE__ */ new Set(), n = [...e];
-  for (const [a, r] of Rs)
+  for (const [a, r] of Ls)
     n.forEach((o, s) => {
       const i = o && a.exec(o);
       if (!i) return;
-      const [, l, u] = i, f = u.split(", ").filter((p) => !t.has(p.replace(/^★ /, "")));
-      f.forEach((p) => t.add(p.replace(/^★ /, "")));
-      const d = a === Rs[2][0];
+      const [, l, u] = i, f = u.split(", ").filter((m) => !t.has(m.replace(/^★ /, "")));
+      f.forEach((m) => t.add(m.replace(/^★ /, "")));
+      const d = a === Ls[2][0];
       n[s] = f.length || d ? r(f.join(", "), l) : null;
     });
   return n.filter((a) => !!a);
 }
-const ql = (e) => {
+const jl = (e) => {
   var a;
   const [t, n] = e.split(":");
-  return t === "role" ? ((a = m.roles.find((r) => r.key === n)) == null ? void 0 : a.label.toLowerCase()) || n : t === "mv" ? `${n}-drops` : t === "otag" && ge(e) ? Ze(ge(e)) : t === "otag" ? n.startsWith("synergy-") ? `${n.slice(8)}s matter` : n.replace(/-/g, " ") : t === "text" ? `says "${n}"` : Ue[e] ? Ue[e].label : t === "body" ? n === "discount" ? "cheaper than MV" : Ze(ge(e)) : t === "theme" ? tr(n) ? Ze(n) : `${n} cards` : t === "sub" || t === "kw" ? `${n} cards` : n + (t === "type" ? "s" : "");
+  return t === "role" ? ((a = p.roles.find((r) => r.key === n)) == null ? void 0 : a.label.toLowerCase()) || n : t === "mv" ? `${n}-drops` : t === "otag" && be(e) ? nt(be(e)) : t === "otag" ? n.startsWith("synergy-") ? `${n.slice(8)}s matter` : n.replace(/-/g, " ") : t === "text" ? `says "${n}"` : Ke[e] ? Ke[e].label : t === "body" ? n === "discount" ? "cheaper than MV" : nt(be(e)) : t === "theme" ? ar(n) ? nt(n) : `${n} cards` : t === "sub" || t === "kw" ? `${n} cards` : n + (t === "type" ? "s" : "");
 };
-function om(e, t) {
+function dm(e, t) {
   var a;
   if (!e.skipped.includes(t)) return null;
   const n = ((a = e.skips) == null ? void 0 : a[t]) ?? { n: 1, at: 0 };
-  return n.n >= 2 ? "blacklisted" : (e.swipeCount ?? 0) - n.at < m.feed.resurfaceAfter ? "skipped" : null;
+  return n.n >= 2 ? "blacklisted" : (e.swipeCount ?? 0) - n.at < p.feed.resurfaceAfter ? "skipped" : null;
 }
-function sm(e, t) {
+function hm(e, t) {
   var a;
   const n = e.vision;
-  return (a = n == null ? void 0 : n.passed) != null && a.includes(t) ? (e.swipeCount ?? 0) - (n.passedAt ?? 0) < m.feed.resurfaceAfter : !1;
+  return (a = n == null ? void 0 : n.passed) != null && a.includes(t) ? (e.swipeCount ?? 0) - (n.passedAt ?? 0) < p.feed.resurfaceAfter : !1;
 }
-function Cr(e, t, n, a, r = 0) {
+function Rr(e, t, n, a, r = 0) {
   if (t.cards.some((s) => s.name === e.name) && !/^Basic/.test(e.typeLine)) return "in deck";
-  const o = om(t, e.name);
+  const o = dm(t, e.name);
   if (o) return o;
-  if (sm(t, e.name)) return "passed signpost";
+  if (hm(t, e.name)) return "passed signpost";
   if (t.commanders.includes(e.name) || t.companion === e.name) return "commander";
-  if (!Xa(e, t, a)) return "colors";
-  if (Bn(t) ? !Ru(e) : !xu(e)) return "not legal";
+  if (!Za(e, t, a)) return "colors";
+  if (jn(t) ? !Pu(e) : !Eu(e)) return "not legal";
   if (t.companion) {
     const s = t.companion.startsWith("Umori") ? t.cards.filter((l) => l.board === "main").map((l) => B(l.name)).filter((l) => !!l) : [];
-    if (Nu(e, t.companion, s)) return "companion";
+    if (Vu(e, t.companion, s)) return "companion";
   }
-  return Fl(e, t) ? "your rule" : Ki(e, t) ? "bracket" : Ji(e, t.concept) ? "concept rule" : ni(e, t, n, r, r > 0);
+  return ql(e, t) ? "your rule" : Zi(e, t) ? "bracket" : nl(e, t.concept) ? "concept rule" : ri(e, t, n, r, r > 0);
 }
-function At(e, t, n, a = !0) {
-  var L, K, Q, A, X, G, J, Y, he, Oe, Gt, Ke, Ut, Vt, wt, Qe, Yt, vt;
-  const r = { ...m.weights, ...Gn(n.deck).weights, ...n.weights || {} }, o = { ...(t == null ? void 0 : t.signals) || {} }, s = [], i = In(n.baseline, n.stats, n.identity), l = ke(e);
+function vt(e, t, n, a = !0) {
+  var L, Y, V, X, oe, re, ne, A, J, le, Ae, ce, $e, lt, _e, Ze, Yt, Ct;
+  const r = { ...p.weights, ...Un(n.deck).weights, ...n.weights || {} }, o = { ...(t == null ? void 0 : t.signals) || {} }, s = [], i = Nn(n.baseline, n.stats, n.identity), l = xe(e);
   if (e.isLand) {
-    for (const T of Al) r[T] = 0;
-    r["spice.deepcut"] = 0, r.jitter = m.weights.jitter, o.landQuality = mr(e, o), r.landQuality = m.lands.qualityWeight;
-    const E = _a(n.stats.tappedLands ?? 0);
-    E > 0 && (o.untapped = E * Ti(e), r.untapped = m.lands.untapped.weight, a && o.untapped > 0 && s.push(jt(e) === "untapped" ? "Enters untapped" : "Can enter untapped"));
+    for (const T of Wl) r[T] = 0;
+    r["spice.deepcut"] = 0, r.jitter = p.weights.jitter, o.landQuality = yr(e, o), r.landQuality = p.lands.qualityWeight;
+    const E = qa(n.stats.tappedLands ?? 0);
+    E > 0 && (o.untapped = E * Fi(e), r.untapped = p.lands.untapped.weight, a && o.untapped > 0 && s.push(Gt(e) === "untapped" ? "Enters untapped" : "Can enter untapped"));
   }
-  e.isMdfcLand && (o.mdfcLand = 1, r.mdfcLand = m.landFeed.mdfcBonus, a && s.push("Doubles as a land"));
+  e.isMdfcLand && (o.mdfcLand = 1, r.mdfcLand = p.landFeed.mdfcBonus, a && s.push("Doubles as a land"));
   let u = 0, f = "";
   for (const E of l) {
     const T = i.roles[E] || 0;
     if (!T) continue;
-    const Z = Math.max(0, T - (n.stats.roles[E] || 0)) / T * fr(e, E);
-    Z > u && (u = Z, f = E);
+    const K = Math.max(0, T - (n.stats.roles[E] || 0)) / T * hr(e, E);
+    K > u && (u = K, f = E);
   }
   if (u > 0) {
     o.roleGap = u;
-    const E = m.roles.find((T) => T.key === f).label;
+    const E = p.roles.find((T) => T.key === f).label;
     a && s.push(`Fills ${E.toLowerCase()} (${+n.stats.roles[f].toFixed(1)} of ${i.roles[f]})`);
   }
-  l.includes("wipe") && Ai(n.stats, i.roles.wipe || 0) && Si(e) && (o.cleanWipe = 1, a && s.push("Wipes every creature, and the deck has no wipe like that yet")), !l.length && !e.isLand && (o.noRole = 1);
-  const d = ur(e);
-  if (d.length && d.length === l.filter((E) => m.reliability.roles.includes(E)).length && (o.conditional = 1, a && s.push(`Conditional ${((L = m.roles.find((E) => E.key === d[0])) == null ? void 0 : L.label.toLowerCase()) || d[0]}, counts as half`)), l.includes("counter") && !l.includes("removal") && (n.stats.roles.counter || 0) >= (i.roles.counter || 0) && !It(n.deck) && (o.extraCounter = 1), !e.isLand) {
-    const E = Math.min(6, Math.round(e.mv)), T = i.curve.reduce((de, pe) => de + pe, 0) || 1, Z = n.stats.curve.reduce((de, pe) => de + pe, 0), re = Z / T, ue = i.curve[E] || 0, oe = ue ? n.stats.curve[E] / ue : 1;
-    n.stats.curve[E] >= ue && ue >= 0 && Z > 10 ? o.curveOver = Math.min(1, (n.stats.curve[E] - ue + 1) / 3) : oe < re && (o.curveFit = Math.min(1, re - oe));
+  l.includes("wipe") && qi(n.stats, i.roles.wipe || 0) && Ci(e) && (o.cleanWipe = 1, a && s.push("Wipes every creature, and the deck has no wipe like that yet")), !l.length && !e.isLand && (o.noRole = 1);
+  const d = dr(e);
+  if (d.length && d.length === l.filter((E) => p.reliability.roles.includes(E)).length && (o.conditional = 1, a && s.push(`Conditional ${((L = p.roles.find((E) => E.key === d[0])) == null ? void 0 : L.label.toLowerCase()) || d[0]}, counts as half`)), l.includes("counter") && !l.includes("removal") && (n.stats.roles.counter || 0) >= (i.roles.counter || 0) && !Ut(n.deck) && (o.extraCounter = 1), !e.isLand) {
+    const E = Math.min(6, Math.round(e.mv)), T = i.curve.reduce((me, ge) => me + ge, 0) || 1, K = n.stats.curve.reduce((me, ge) => me + ge, 0), ae = K / T, de = i.curve[E] || 0, se = de ? n.stats.curve[E] / de : 1;
+    n.stats.curve[E] >= de && de >= 0 && K > 10 ? o.curveOver = Math.min(1, (n.stats.curve[E] - de + 1) / 3) : se < ae && (o.curveFit = Math.min(1, ae - se));
   }
-  const p = Kp(we(e), n.deck, n.settings);
-  if (p.value && (o.affinity = p.value), a && p.value > 0.15 && p.top) {
-    const [E] = Ie([p.top], e);
+  const m = nm(ke(e), n.deck, n.settings);
+  if (m.value && (o.affinity = m.value), a && m.value > 0.15 && m.top) {
+    const [E] = Ue([m.top], e);
     E && s.push(`You've been picking ${E}`);
   }
   if (n.momentum && r.steer && !e.isLand) {
-    const E = zh(e, n.momentum);
+    const E = Qh(e, n.momentum);
     if (E.value && (o.steer = E.value), E.wanted && a) {
-      const [T] = Ie([E.wanted], e, 1, !0);
+      const [T] = Ue([E.wanted], e, 1, !0);
       T && s.unshift(`What your picks have in common: ${T}`);
     } else if (E.because && a) {
-      const [T] = E.via ? Ie([E.via], e) : [];
+      const [T] = E.via ? Ue([E.via], e) : [];
       s.unshift(`Because you added ${E.because}${T ? ` (${T})` : ""}`);
     }
   }
-  const h = Ef(n.deck, e.name);
+  const h = Tf(n.deck, e.name);
   if (h && (o.lean = h, a && s.unshift(`More from your ${n.deck.lean.from.split(",")[0]} branch: ${n.deck.lean.label}`)), n.deckFeatures && n.deckFeatures.size) {
-    const E = we(e).filter((re) => Ot(re) && ft(e, re));
+    const E = ke(e).filter((ae) => Wt(ae) && gt(e, ae));
     let T = 0;
-    const Z = [];
-    for (const re of E) {
-      const ue = n.deckFeatures.get(re) || 0;
-      if (ue >= 2) {
-        const oe = m.learning.saturateAt, de = ue <= oe ? Math.min(1, ue / 6) : Math.max(0.2, 1 - (ue - oe) / oe);
-        T += de, Z.push(re);
+    const K = [];
+    for (const ae of E) {
+      const de = n.deckFeatures.get(ae) || 0;
+      if (de >= 2) {
+        const se = p.learning.saturateAt, me = de <= se ? Math.min(1, de / 6) : Math.max(0.2, 1 - (de - se) / se);
+        T += me, K.push(ae);
       }
     }
     if (T > 0) {
       o.mechanicOverlap = Math.min(1, T / Math.sqrt(Math.max(1, E.length)));
-      const re = a ? Ie(Z, e) : [];
-      re.length && s.push(`Same themes as your picks: ${re.join(", ")}`);
+      const ae = a ? Ue(K, e) : [];
+      ae.length && s.push(`Same themes as your picks: ${ae.join(", ")}`);
     }
   }
-  const y = new Set(((K = n.deck.vision) == null ? void 0 : K.goalLight) || []), w = (((Q = n.deck.vision) == null ? void 0 : Q.goalFeatures) || []).filter((E) => !E.startsWith("role:"));
+  const y = new Set(((Y = n.deck.vision) == null ? void 0 : Y.goalLight) || []), w = (((V = n.deck.vision) == null ? void 0 : V.goalFeatures) || []).filter((E) => !E.startsWith("role:"));
   if (w.length && !e.isLand) {
-    const E = We(e, w).filter((T) => w.includes(T));
+    const E = Ne(e, w).filter((T) => w.includes(T));
     if (E.length) {
-      const T = m.goal.feed, Z = em(n.deck, w);
-      let re = Z <= T.fadeFrom ? 1 : Math.max(T.fadeFloor, 1 - (1 - T.fadeFloor) * (Z - T.fadeFrom) / Math.max(1, T.fadeTo - T.fadeFrom));
+      const T = p.goal.feed, K = im(n.deck, w);
+      let ae = K <= T.fadeFrom ? 1 : Math.max(T.fadeFloor, 1 - (1 - T.fadeFloor) * (K - T.fadeFrom) / Math.max(1, T.fadeTo - T.fadeFrom));
       if (n.momentum) {
-        const de = m.steering, pe = Math.min(0, ...E.map((Hn) => n.momentum.pull.get(Hn) || 0));
-        pe < 0 && (re *= Math.max(de.goalRelaxFloor, 1 / (1 - pe / de.goalRelaxAt))), re *= es(E, n.momentum.contrast);
+        const me = p.steering, ge = Math.min(0, ...E.map((Kn) => n.momentum.pull.get(Kn) || 0));
+        ge < 0 && (ae *= Math.max(me.goalRelaxFloor, 1 / (1 - ge / me.goalRelaxAt))), ae *= ns(E, n.momentum.contrast);
       }
-      const ue = Math.max(...E.map((de) => {
-        var pe;
-        return (((pe = n.goalRarity) == null ? void 0 : pe.call(n, de)) ?? 1) * (y.has(de) ? T.lightShare : 1);
+      const de = Math.max(...E.map((me) => {
+        var ge;
+        return (((ge = n.goalRarity) == null ? void 0 : ge.call(n, me)) ?? 1) * (y.has(me) ? T.lightShare : 1);
       }));
-      o.goal = re * ue;
-      const oe = a ? Ie(E, e, 2, !0) : [];
-      oe.length && s.unshift(`On your goal: ${oe.join(", ")}`);
+      o.goal = ae * de;
+      const se = a ? Ue(E, e, 2, !0) : [];
+      se.length && s.unshift(`On your goal: ${se.join(", ")}`);
     }
   }
-  const x = (((A = n.deck.vision) == null ? void 0 : A.goalFeatures) || []).filter((E) => {
+  const x = (((X = n.deck.vision) == null ? void 0 : X.goalFeatures) || []).filter((E) => {
     var T;
     return E.startsWith("sub:") && !(((T = n.deck.vision) == null ? void 0 : T.offThemes) || []).includes(E);
   });
   if (x.length && !e.isLand) {
-    const E = at(e).filter((T) => x.includes(T));
+    const E = it(e).filter((T) => x.includes(T));
     if (E.length) {
-      const T = m.goal.tribe, Z = Zp(n.deck, x);
-      o.tribe = Z <= T.fadeFrom ? 1 : Math.max(T.fadeFloor, 1 - (1 - T.fadeFloor) * (Z - T.fadeFrom) / Math.max(1, T.fadeTo - T.fadeFrom)), a && s.unshift(`Your tribe: ${E.map(ol).join(", ")}`);
+      const T = p.goal.tribe, K = sm(n.deck, x);
+      o.tribe = K <= T.fadeFrom ? 1 : Math.max(T.fadeFloor, 1 - (1 - T.fadeFloor) * (K - T.fadeFrom) / Math.max(1, T.fadeTo - T.fadeFrom)), a && s.unshift(`Your tribe: ${E.map(cl).join(", ")}`);
     }
   }
-  const b = ((X = n.deck.vision) == null ? void 0 : X.goalAvoid) || [];
+  const b = ((oe = n.deck.vision) == null ? void 0 : oe.goalAvoid) || [];
   if (b.length && !e.isLand) {
-    const E = We(e, b).filter((T) => b.includes(T));
-    E.length && (o.goalAvoid = 1, a && s.push(`Your goal says no to ${Ie(E, e, 1)[0] ?? tm(E[0])}`));
+    const E = Ne(e, b).filter((T) => b.includes(T));
+    E.length && (o.goalAvoid = 1, a && s.push(`Your goal says no to ${Ue(E, e, 1)[0] ?? lm(E[0])}`));
   }
-  const C = Ol(e, n.deck);
+  const C = Dl(e, n.deck);
   C && (o.rule = C, a && s.push(C > 0 ? "You asked for more of these" : "You asked for fewer of these"));
-  const $ = Ep(n.settings, e.name);
-  if ($ && (o.rejected = $, a && s.push(`You've passed on it in ${Sr((G = n.settings.rejected) == null ? void 0 : G[e.name])} decks`)), (J = n.deck.games) != null && J.length) {
-    const E = jp(e, n.deck);
+  const $ = Op(n.settings, e.name);
+  if ($ && (o.rejected = $, a && s.push(`You've passed on it in ${Cr((re = n.settings.rejected) == null ? void 0 : re[e.name])} decks`)), (ne = n.deck.games) != null && ne.length) {
+    const E = Yp(e, n.deck);
     E.value && (o.gameLean = E.value), a && E.from && s.push(`Like ${E.from}, which carried a game`);
-    const T = Ip(n.deck, e.name);
-    T && (o.playedDead = Math.min(m.games.maxMarks, T), a && s.push(`Felt dead in ${Np(T)}`));
+    const T = Hp(n.deck, e.name);
+    T && (o.playedDead = Math.min(p.games.maxMarks, T), a && s.push(`Felt dead in ${Kp(T)}`));
   }
-  const S = [...((Y = n.deck.vision) == null ? void 0 : Y.features) || [], ...((he = n.deck.vision) == null ? void 0 : he.goalFeatures) || []];
+  const S = [...((A = n.deck.vision) == null ? void 0 : A.features) || [], ...((J = n.deck.vision) == null ? void 0 : J.goalFeatures) || []];
   if (S.length) {
-    const E = We(e, S).filter((oe) => S.includes(oe)), T = new Set(((Oe = n.deck.vision) == null ? void 0 : Oe.starred) || []), Z = E.filter((oe) => T.has(oe)), re = E.filter((oe) => !T.has(oe)), ue = new Set(((Gt = n.deck.vision) == null ? void 0 : Gt.features) || []);
-    if (re.length && (o.vision = Math.min(1, re.reduce((oe, de) => oe + (y.has(de) && !ue.has(de) ? m.goal.feed.lightShare : 1), 0) / 2) * es(re, ((Ke = n.momentum) == null ? void 0 : Ke.contrast) ?? void 0)), Z.length && (o.visionPerfect = Math.min(1, Z.length / 2)), E.length && a) {
-      const oe = Ie(Z, e, 3, !0), de = [...oe.map((pe) => "★ " + pe), ...Ie(re, e, 3, !0).filter((pe) => !oe.includes(pe))].slice(0, 3).join(", ");
-      de && s.unshift(`${Z.length ? "Perfect fit for" : "Fits"} your vision: ${de}`);
+    const E = Ne(e, S).filter((se) => S.includes(se)), T = new Set(((le = n.deck.vision) == null ? void 0 : le.starred) || []), K = E.filter((se) => T.has(se)), ae = E.filter((se) => !T.has(se)), de = new Set(((Ae = n.deck.vision) == null ? void 0 : Ae.features) || []);
+    if (ae.length && (o.vision = Math.min(1, ae.reduce((se, me) => se + (y.has(me) && !de.has(me) ? p.goal.feed.lightShare : 1), 0) / 2) * ns(ae, ((ce = n.momentum) == null ? void 0 : ce.contrast) ?? void 0)), K.length && (o.visionPerfect = Math.min(1, K.length / 2)), E.length && a) {
+      const se = Ue(K, e, 3, !0), me = [...se.map((ge) => "★ " + ge), ...Ue(ae, e, 3, !0).filter((ge) => !se.includes(ge))].slice(0, 3).join(", ");
+      me && s.unshift(`${K.length ? "Perfect fit for" : "Fits"} your vision: ${me}`);
     }
   }
-  const R = Yh(e, n.deck);
+  const R = ep(e, n.deck);
   R && (o.themeBalance = R.value, a && s.unshift(R.reason));
   let F;
-  if (!e.isLand && ((Vt = (Ut = n.deck.vision) == null ? void 0 : Ut.perfect) != null && Vt.length)) {
-    const E = n.deck.vision.perfect.map((Z) => B(Z)).filter(Boolean), T = Af(e, E);
-    T.value > 0 && (o.lookingFor = T.value), T.target && T.value >= m.lookingFor.minToShow && (F = T.target.name), T.target && T.value >= m.lookingFor.minToShow && a && s.unshift(`Like your 🎯 ${T.target.name}`);
+  if (!e.isLand && ((lt = ($e = n.deck.vision) == null ? void 0 : $e.perfect) != null && lt.length)) {
+    const E = n.deck.vision.perfect.map((K) => B(K)).filter(Boolean), T = Wf(e, E);
+    T.value > 0 && (o.lookingFor = T.value), T.target && T.value >= p.lookingFor.minToShow && (F = T.target.name), T.target && T.value >= p.lookingFor.minToShow && a && s.unshift(`Like your 🎯 ${T.target.name}`);
   }
-  (!e.edhrecRank || e.edhrecRank > m.spice.deepCutRank) && (o["spice.deepcut"] = 1, ze(n.deck) >= 3 && !e.isLand && a && s.push("Deep cut: rarely played"));
-  const O = Yp(n.deck.theme);
+  (!e.edhrecRank || e.edhrecRank > p.spice.deepCutRank) && (o["spice.deepcut"] = 1, Ye(n.deck) >= 3 && !e.isLand && a && s.push("Deep cut: rarely played"));
+  const O = em(n.deck.theme);
   if (O.length) {
-    const E = (e.oracle + " " + e.typeLine + " " + e.name).toLowerCase(), T = O.filter((Z) => E.includes(Z.replace(/s$/, "")));
+    const E = (e.oracle + " " + e.typeLine + " " + e.name).toLowerCase(), T = O.filter((K) => E.includes(K.replace(/s$/, "")));
     T.length && (o.theme = Math.min(1, T.length / Math.min(2, O.length)), a && s.push(`Matches your theme: ${T.join(", ")}`));
   }
-  n.settings.collectionOn && n.settings.collection.some((E) => ae(E) === ae(e.name)) && (o.owned = 1, a && s.push("You own it"));
-  const D = gt(e);
+  n.settings.collectionOn && n.settings.collection.some((E) => te(E) === te(e.name)) && (o.owned = 1, a && s.push("You own it"));
+  const D = xt(e);
   if (n.deck.budgetDeck && D) {
-    const E = Math.max(0.01, ti(n.deck, n.stats, e));
-    D > E * m.budget.priceyEvenShares && (o.nearBudget = Math.min(1, D / (E * m.budget.paceFullShares)));
-    const T = cu(e, n.deck, n.stats);
+    const E = Math.max(0.01, ai(n.deck, n.stats, e));
+    D > E * p.budget.priceyEvenShares && (o.nearBudget = Math.min(1, D / (E * p.budget.paceFullShares)));
+    const T = hu(e, n.deck, n.stats);
     T && (o.budgetPace = T);
   }
-  if ((wt = n.deck.concept) != null && wt.text && !e.isLand) {
-    const E = Xi(e, n.deck.concept);
+  if ((_e = n.deck.concept) != null && _e.text && !e.isLand) {
+    const E = tl(e, n.deck.concept);
     E.value && (o.concept = E.value, a && s.unshift(`Fits your concept: ${E.hits.slice(0, 3).join(", ")}`));
   }
-  const N = m.brackets[qe(n.deck)], V = e.isLand ? { value: 0 } : Qi(e, n.deck, {
+  const N = p.brackets[je(n.deck)], G = e.isLand ? { value: 0 } : el(e, n.deck, {
     gameChangers: n.stats.gameChangers.length < N.gameChangers,
     tutors: n.stats.tutors.length < N.tutors,
-    fastManaGameChangers: (((Qe = n.stats.fastManaGameChangers) == null ? void 0 : Qe.length) ?? 0) < N.fastManaGameChangers
-  }, Jp(e, n, o));
-  if (V.value && (o.bracketPower = V.value, V.value > 0 && qe(n.deck) >= m.bracketPower.capExemptFrom && (o.powerStaple = 1), a && V.top && V.value >= 1 && s.push(`Strong pick for bracket ${qe(n.deck)}: ${xd[V.top]}`)), n.phase !== void 0 && Nn(e, t, !!o.theme || Ni(e, n.deck))) {
-    const E = m.phasing;
+    fastManaGameChangers: (((Ze = n.stats.fastManaGameChangers) == null ? void 0 : Ze.length) ?? 0) < N.fastManaGameChangers
+  }, om(e, n, o));
+  if (G.value && (o.bracketPower = G.value, G.value > 0 && je(n.deck) >= p.bracketPower.capExemptFrom && (o.powerStaple = 1), a && G.top && G.value >= 1 && s.push(`Strong pick for bracket ${je(n.deck)}: ${Ld[G.top]}`)), n.phase !== void 0 && zn(e, t, !!o.theme || Gi(e, n.deck))) {
+    const E = p.phasing;
     o.staplePhase = 1;
-    const T = Nt(e), Z = m.bracketPower, re = qe(n.deck), ue = Z.tutors[re] ?? { early: E.tutorPenalty, late: E.tutorLatePenalty, cap: E.tutorCap };
-    let oe = T ? ue.early : pr(e, t) ? E.ubiquitousPenalty : E.earlyPenalty;
-    const de = T ? Xp(n.deck) >= ue.cap ? E.tutorPenalty : ue.late : E.latePenalty;
-    !T && V.value > 0 && Z.phaseRelief[re] !== void 0 && (oe *= Z.phaseRelief[re]), r.staplePhase = oe * (1 - n.phase) + de * n.phase, o.cleanWipe && (o.cleanWipe *= n.phase, o.cleanWipe || s.splice(s.findIndex((pe) => pe.startsWith("Wipes every")), 1)), o.roleGap && (o.roleGap *= n.phase, o.roleGap || s.splice(s.findIndex((pe) => pe.startsWith("Fills")), 1));
+    const T = rt(e), K = p.bracketPower, ae = je(n.deck), de = K.tutors[ae] ?? { early: E.tutorPenalty, late: E.tutorLatePenalty, cap: E.tutorCap };
+    let se = T ? de.early : gr(e, t) ? E.ubiquitousPenalty : E.earlyPenalty;
+    const me = T ? rm(n.deck) >= de.cap ? E.tutorPenalty : de.late : E.latePenalty;
+    !T && G.value > 0 && K.phaseRelief[ae] !== void 0 && (se *= K.phaseRelief[ae]), r.staplePhase = se * (1 - n.phase) + me * n.phase, o.cleanWipe && (o.cleanWipe *= n.phase, o.cleanWipe || s.splice(s.findIndex((ge) => ge.startsWith("Wipes every")), 1)), o.roleGap && (o.roleGap *= n.phase, o.roleGap || s.splice(s.findIndex((ge) => ge.startsWith("Fills")), 1));
   }
-  const q = or(n.deck);
-  q !== "seek" && delete o["spellbook.combo"];
+  const _ = ir(n.deck);
+  _ !== "seek" && delete o["spellbook.combo"];
   const I = (Yt = n.comboMap) == null ? void 0 : Yt.get(e.name);
   if (I != null && I.length) {
     const E = I[0].cards.filter((T) => T !== e.name).join(" + ");
-    q === "off" && (o.comboOff = 1), q === "seek" && (o.comboSeek = 1), a && s.unshift(`Completes an infinite combo with ${E}${I[0].produces[0] ? ` (${I[0].produces[0]})` : ""}`);
+    _ === "off" && (o.comboOff = 1), _ === "seek" && (o.comboSeek = 1), a && s.unshift(`Completes an infinite combo with ${E}${I[0].produces[0] ? ` (${I[0].produces[0]})` : ""}`);
   }
-  if ((vt = n.recent) != null && vt.length) {
-    const E = we(e), T = Math.max(...n.recent.map((Z) => Up(E, Z)));
-    T > m.feed.recentSimilarity && (o.recentSimilar = T);
+  if ((Ct = n.recent) != null && Ct.length) {
+    const E = ke(e), T = Math.max(...n.recent.map((K) => Jp(E, K)));
+    T > p.feed.recentSimilarity && (o.recentSimilar = T);
   }
   if (!e.isLand && !w.length) {
-    const E = m.feed.noGoal;
+    const E = p.feed.noGoal;
     r["edhrec.synergy"] = (r["edhrec.synergy"] ?? 0) * E.synergyBoost;
-    const T = Object.entries((t == null ? void 0 : t.signals) || {}).some(([re, ue]) => ue > 0 && /^(edhrec|userDecks|history|spellbook)\./.test(re)), Z = o.vision || o.visionPerfect || o.lookingFor || (o.steer ?? 0) > 0 || o.theme || o.owned;
-    !T && !Z && ze(n.deck) <= E.unbackedUpToSpice && (o.unbacked = 1);
+    const T = Object.entries((t == null ? void 0 : t.signals) || {}).some(([ae, de]) => de > 0 && /^(edhrec|userDecks|history|spellbook)\./.test(ae)), K = o.vision || o.visionPerfect || o.lookingFor || (o.steer ?? 0) > 0 || o.theme || o.owned;
+    !T && !K && Ye(n.deck) <= E.unbackedUpToSpice && (o.unbacked = 1);
   }
-  if (n.stapleCapped && !gr(l) && Gi(e, o) && (o.stapleCap = 1), !e.isLand || /\/\//.test(e.oracle)) {
-    const E = kd(n.stats, n.settings, () => fm(n.deck));
+  if (n.stapleCapped && !br(l) && Hi(e, o) && (o.stapleCap = 1), !e.isLand || /\/\//.test(e.oracle)) {
+    const E = $d(n.stats, n.settings, () => bm(n.deck));
     if (E.size) {
-      const T = Hi(e).filter((Z) => E.has(Z));
-      T.length && (o.checkGap = 1, a && s.push(`Adds ${m.checks.list.find((Z) => Z.key === T[0]).label.toLowerCase()}`));
+      const T = Ji(e).filter((K) => E.has(K));
+      T.length && (o.checkGap = 1, a && s.push(`Adds ${p.checks.list.find((K) => K.key === T[0]).label.toLowerCase()}`));
     }
   }
   const H = n.stats.bigMana;
-  if (l.includes("ramp") && zn(o) < m.finish.staples.onThemeAt && !Yi(e, Vi(n.deck.commanders, B), (n.identity ?? []).length, n.stats.curve[6] || 0, H == null ? void 0 : H.need) && (o.rampMisfit = 1), H && l.includes("ramp")) {
-    const E = Nf(e, H);
-    E && (o.bigRamp = E, a && E > 0 && s.push(`Big ramp for your ${zf(H)}`));
+  if (l.includes("ramp") && Gn(o) < p.finish.staples.onThemeAt && !Xi(e, Qi(n.deck.commanders, B), (n.identity ?? []).length, n.stats.curve[6] || 0, H == null ? void 0 : H.need) && (o.rampMisfit = 1), H && l.includes("ramp")) {
+    const E = Vf(e, H);
+    E && (o.bigRamp = E, a && E > 0 && s.push(`Big ramp for your ${Yf(H)}`));
   }
-  o.jitter = Vp(e.name + n.deck.id + Math.floor(n.deck.history.length / m.feed.jitterReshuffleEvery));
-  const _ = e.isLand ? void 0 : xr(e, t, n.deck, o, n.peers);
-  _ && r.cardQuality && (o.cardQuality = _.quality / 10), _ && F && _.fitLevel === "similar" && (_.similarTo = F);
-  const ie = m.quality.on && !!_, ye = l.some((E) => m.phasing.stapleRoles.includes(E)), j = ie && !ye ? _.fGate : 1;
-  let Ee = 0;
-  for (const [E, T] of Object.entries(o)) Ee += _l(E, T * (r[E] ?? 0), ie ? _ : void 0, j);
-  if (!a) return { card: e, score: Ee, signals: o, reasons: s, roles: l, grades: _ };
-  const Fe = (t == null ? void 0 : t.reasons) || [], ve = [...Fe, ...rm(s).filter((E) => !(E.startsWith("Like your 🎯 ") && Fe.some((T) => T.includes(E.slice(5)))))], v = ze(n.deck) >= 3 ? [...ve.filter((E) => !/EDHREC decks|budget list/.test(E)), ...ve.filter((E) => /EDHREC decks|budget list/.test(E))] : ve;
-  return { card: e, score: Ee, signals: o, reasons: v, roles: l, grades: _ };
+  o.jitter = Zp(e.name + n.deck.id + Math.floor(n.deck.history.length / p.feed.jitterReshuffleEvery));
+  const q = e.isLand ? void 0 : Mr(e, t, n.deck, o, n.peers);
+  q && r.cardQuality && (o.cardQuality = q.quality / 10), q && F && q.fitLevel === "similar" && (q.similarTo = F);
+  const pe = p.quality.on && !!q, we = l.some((E) => p.phasing.stapleRoles.includes(E)), j = pe && !we ? q.fGate : 1;
+  let Me = 0;
+  for (const [E, T] of Object.entries(o)) Me += Bl(E, T * (r[E] ?? 0), pe ? q : void 0, j);
+  if (!a) return { card: e, score: Me, signals: o, reasons: s, roles: l, grades: q };
+  const Oe = (t == null ? void 0 : t.reasons) || [], Te = [...Oe, ...fm(s).filter((E) => !(E.startsWith("Like your 🎯 ") && Oe.some((T) => T.includes(E.slice(5)))))], v = Ye(n.deck) >= 3 ? [...Te.filter((E) => !/EDHREC decks|budget list/.test(E)), ...Te.filter((E) => /EDHREC decks|budget list/.test(E))] : Te;
+  return { card: e, score: Me, signals: o, reasons: v, roles: l, grades: q };
 }
 function kn(e, t, n, a) {
-  return Er(xn(e, t, n, a));
+  return $r(xn(e, t, n, a));
 }
-function Er(e) {
+function $r(e) {
   for (; ; ) {
     const t = e.next();
     if (t.done) return t.value;
@@ -7386,19 +7435,19 @@ function Er(e) {
 }
 function* xn(e, t, n, a, r = 1 / 0) {
   var l, u;
-  n.momentum === void 0 && (n = { ...n, momentum: ul(n.deck, e) ?? null }), n.peers || (n = { ...n, peers: yield* Ml(e, t, r) }), n.identity || (n = { ...n, identity: a }), !n.goalRarity && ((u = (l = n.deck.vision) == null ? void 0 : l.goalFeatures) != null && u.length) && (n = { ...n, goalRarity: ll(e, m.goal.feed.rareShare, m.goal.feed.commonFloor) });
+  n.momentum === void 0 && (n = { ...n, momentum: pl(n.deck, e) ?? null }), n.peers || (n = { ...n, peers: yield* $l(e, t, r) }), n.identity || (n = { ...n, identity: a }), !n.goalRarity && ((u = (l = n.deck.vision) == null ? void 0 : l.goalFeatures) != null && u.length) && (n = { ...n, goalRarity: dl(e, p.goal.feed.rareShare, p.goal.feed.commonFloor) });
   const o = [];
   let s = r < 1 / 0 ? performance.now() : 0;
   for (let f = 0; f < e.length; f++) {
     const d = e[f];
-    Cr(d, n.deck, n.stats, a) || o.push(At(d, t.get(d.name), n, !1)), r < 1 / 0 && (f & 31) === 31 && performance.now() - s > r && (yield, s = performance.now());
+    Rr(d, n.deck, n.stats, a) || o.push(vt(d, t.get(d.name), n, !1)), r < 1 / 0 && (f & 31) === 31 && performance.now() - s > r && (yield, s = performance.now());
   }
   o.sort((f, d) => d.score - f.score);
-  const i = Math.min(o.length, m.feed.reasonsTop);
-  for (let f = 0; f < i; f++) o[f] = At(o[f].card, t.get(o[f].card.name), n);
+  const i = Math.min(o.length, p.feed.reasonsTop);
+  for (let f = 0; f < i; f++) o[f] = vt(o[f].card, t.get(o[f].card.name), n);
   return o;
 }
-function Sa(e, t = Math.random, n = m.feed.explore, a = m.feed.exploreDepth, r = m.feed.sampleTopN, o = m.feed.temperature, s) {
+function Ma(e, t = Math.random, n = p.feed.explore, a = p.feed.exploreDepth, r = p.feed.sampleTopN, o = p.feed.temperature, s) {
   if (!e.length) return;
   if (t() < n)
     return e[Math.floor(t() * Math.min(a, e.length))];
@@ -7408,232 +7457,238 @@ function Sa(e, t = Math.random, n = m.feed.explore, a = m.feed.exploreDepth, r =
   for (let f = 0; f < i.length; f++) if ((u -= l[f]) <= 0) return i[f];
   return i[0];
 }
-function Dl(e) {
+function Il(e) {
   var s;
   const t = e.vision;
   if (!((s = t == null ? void 0 : t.goalFeatures) != null && s.length)) return [];
-  const n = new Set([...t.goalLight ?? [], ...t.offThemes ?? [], ...t.goalAvoid ?? []].map(Ua)), a = /* @__PURE__ */ new Map();
+  const n = new Set([...t.goalLight ?? [], ...t.offThemes ?? [], ...t.goalAvoid ?? []].map(Ya)), a = /* @__PURE__ */ new Map();
   for (const i of t.goalFeatures) {
-    const l = Ua(i), u = a.get(l);
+    const l = Ya(i), u = a.get(l);
     u ? u.features.push(i) : n.has(l) || a.set(l, { features: [i], ago: 1 / 0, net: 0 });
   }
   const r = [...a.values()];
   let o = 0;
   for (let i = e.history.length - 1; i >= 0; i--) {
     const l = e.history[i];
-    if (l.kind !== "swipe" || Ge(l)) continue;
+    if (l.kind !== "swipe" || He(l)) continue;
     const u = B(l.name);
     if (u)
       for (const f of r)
-        Pn(u, f) && (f.ago = Math.min(f.ago, o), f.net += l.dir === "left" ? 1 : l.dir === "right" ? -1 : 0);
+        Fn(u, f) && (f.ago = Math.min(f.ago, o), f.net += l.dir === "left" ? 1 : l.dir === "right" ? -1 : 0);
     o++;
   }
   for (const i of r) i.ago = Math.min(i.ago, o);
   return r;
 }
-const Pn = (e, t) => We(e, t.features).some((n) => t.features.includes(n));
-function im(e) {
-  const t = Dl(e), n = m.steering.goalTurn;
+const Fn = (e, t) => Ne(e, t.features).some((n) => t.features.includes(n));
+function pm(e) {
+  const t = Il(e), n = p.steering.goalTurn;
   return t.length < 2 ? [] : t.map((a, r) => ({ p: a, late: a.ago / ((r ? n.after : n.leadAfter) * (1 + Math.max(0, a.net))) })).filter((a) => a.late >= 1).sort((a, r) => r.late - a.late).map((a) => a.p);
 }
-function lm(e) {
+function mm(e) {
   var r;
-  const t = m.steering, n = ((r = e.vision) == null ? void 0 : r.goalFeatures) || [];
+  const t = p.steering, n = ((r = e.vision) == null ? void 0 : r.goalFeatures) || [];
   if (!(t.sideEvery > 0) || !n.length) return 0;
   let a = 0;
   for (let o = e.history.length - 1; o >= 0; o--) {
     const s = e.history[o];
-    if (s.kind !== "swipe" && s.kind !== "add" || Ge(s)) continue;
+    if (s.kind !== "swipe" && s.kind !== "add" || He(s)) continue;
     const i = B(s.name);
-    if (!(!i || i.isLand || We(i, n).some((l) => n.includes(l)))) {
+    if (!(!i || i.isLand || Ne(i, n).some((l) => n.includes(l)))) {
       if (s.kind === "add" || s.dir !== "left") break;
       a++;
     }
   }
   return t.sideEvery * Math.min(t.sideBackoff.max, 1 + Math.floor(a / t.sideBackoff.per));
 }
-function cm(e, t, n, a = Math.random, r, o, s, i = 0, l) {
-  const u = m.steering, f = t.swipeCount ?? 0, d = Cp(e, t, i);
+function gm(e, t, n, a = Math.random, r, o, s, i = 0, l) {
+  const u = p.steering, f = t.swipeCount ?? 0, d = Fp(e, t, i);
   if (d)
     return d;
-  const p = m.balance, h = lm(t), y = h > 0 && f % h === h - 1;
-  if (s && p.every > 0 && f % p.every === p.every - 1 && !y) {
+  const m = mm(t), h = m > 0 && f % m === m - 1;
+  if (!h && Sd(t)) {
+    const C = Md(e, t, a);
+    if (C)
+      return C;
+  }
+  const y = p.balance;
+  if (s && y.every > 0 && f % y.every === y.every - 1 && !h) {
     const C = e.find(($) => $.roles.includes(s));
     if (C)
       return C;
   }
-  if (y) {
-    const C = Gh(t, n, u.sideMinAccepts);
+  if (h) {
+    const C = Xh(t, n, u.sideMinAccepts);
     if (C) {
-      const $ = e.find((S) => we(S.card).includes(C.feature) && !S.signals.goal);
+      const $ = e.find((S) => ke(S.card).includes(C.feature) && !S.signals.goal);
       if ($)
         return $;
     } else {
-      const $ = e.filter((R) => !R.signals.goal), S = Sa($, a, 0, 1, m.feed.sampleTopN * 2);
+      const $ = e.filter((R) => !R.signals.goal), S = Ma($, a, 0, 1, p.feed.sampleTopN * 2);
       if (S)
         return S;
     }
   }
   const w = u.goalTurn;
   if (w.every > 0 && f % w.every === 0)
-    for (const C of im(t)) {
-      const $ = e.find((S) => !S.card.isLand && S.signals.goal && Pn(S.card, C));
+    for (const C of pm(t)) {
+      const $ = e.find((S) => !S.card.isLand && S.signals.goal && Fn(S.card, C));
       if ($)
         return $;
     }
-  const x = Wh(t), b = x && Bh(x, i);
+  const x = Uh(t), b = x && Vh(x, i);
   if (b) {
-    const C = e.slice(0, m.steering.contrast.probe.reach).filter((S) => !S.card.isLand && jh(S.card, b)), $ = Sa(C, a, 0, 1);
+    const C = e.slice(0, p.steering.contrast.probe.reach).filter((S) => !S.card.isLand && Yh(S.card, b)), $ = Ma(C, a, 0, 1);
     if ($)
       return $;
   }
-  return Sa(e, a, r, o, void 0, void 0);
+  return Ma(e, a, r, o, void 0, void 0);
 }
-function um(e, t, n, a) {
-  const r = m.learning, o = {}, s = { ...t };
+function ym(e, t, n, a) {
+  const r = p.learning, o = {}, s = { ...t };
   for (const [l, u] of Object.entries(e)) Math.abs(u * r.decay) > 0.01 && (o[l] = u * r.decay);
   const i = (l) => Math.max(-r.clamp, Math.min(r.clamp, l));
   for (const l of n)
     o[l] = i((o[l] || 0) + a * r.deckRate), s[l] = i((s[l] || 0) + a * r.globalRate);
   return { deck: o, global: s };
 }
-function fm(e) {
+function bm(e) {
   return e.cards.filter((t) => t.board === "main").map((t) => B(t.name)).filter((t) => !!t);
 }
-function Rr(e) {
+function Lr(e) {
   const [t, n] = e.split(":");
   if (t === "sub") return `t:${n}`;
   if (t === "kw") return `keyword:"${n}"`;
-  const a = ge(e);
-  return a ? zu(a).query : null;
+  const a = be(e);
+  return a ? Yu(a).query : null;
 }
-async function $s(e) {
-  const t = Gn(e.deck).deepPages;
+async function Ts(e) {
+  const t = Un(e.deck).deepPages;
   if (!t) return [];
-  const a = [...Un(e.deck, B).entries()].sort((o, s) => s[1] - o[1]).slice(0, m.spice.topMechanics), r = [];
+  const a = [...Vn(e.deck, B).entries()].sort((o, s) => s[1] - o[1]).slice(0, p.spice.topMechanics), r = [];
   for (const [o] of a) {
-    const s = Rr(o);
+    const s = Lr(o);
     if (!s) continue;
-    const i = await xe(`${s} ${Le(e.identity, e.deck)} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`, t, "random");
+    const i = await Se(`${s} ${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`, t, "random");
     for (const l of i) r.push({ name: l.name, signals: {}, reasons: [] });
   }
   return r;
 }
-const dm = { id: "spice", label: "Deep cuts", gather: $s, refresh: $s }, Ma = /* @__PURE__ */ new Map();
-function hm(e) {
+const wm = { id: "spice", label: "Deep cuts", gather: Ts, refresh: Ts }, Ca = /* @__PURE__ */ new Map();
+function vm(e) {
   const t = "otags:" + e.oracleId;
-  return Ma.has(t) || Ma.set(t, pm(e, t)), Ma.get(t);
+  return Ca.has(t) || Ca.set(t, km(e, t)), Ca.get(t);
 }
-async function pm(e, t) {
-  const n = await An("meta", t);
+async function km(e, t) {
+  const n = await _n("meta", t);
   if (n && Date.now() - n.at < 30 * 864e5)
-    return Ft(e.name, n.tags), n.tags;
-  const a = `oracleid:${e.oracleId}`, r = [.../* @__PURE__ */ new Set([...m.lookingFor.otags, ...bi()])], o = m.lookingFor.otagGroupSize, s = [];
+    return Dt(e.name, n.tags), n.tags;
+  const a = `oracleid:${e.oracleId}`, r = [.../* @__PURE__ */ new Set([...p.lookingFor.otags, ...vi()])], o = p.lookingFor.otagGroupSize, s = [];
   let i = !1;
   for (let l = 0; l < r.length; l += o) {
-    const u = r.slice(l, l + o), f = (await xe(`${a} (${u.map((d) => `otag:${d}`).join(" or ")})`, 1)).length > 0;
+    const u = r.slice(l, l + o), f = (await Se(`${a} (${u.map((d) => `otag:${d}`).join(" or ")})`, 1)).length > 0;
     if (i = !0, !!f) {
       if (u.length === 1) {
         s.push(u[0]);
         continue;
       }
-      for (const d of u) (await xe(`${a} otag:${d}`, 1)).length && s.push(d);
+      for (const d of u) (await Se(`${a} otag:${d}`, 1)).length && s.push(d);
     }
   }
-  return Ft(e.name, s), i && (s.length || typeof navigator < "u" && navigator.onLine) && await _n("meta", t, { at: Date.now(), tags: s }), s.length ? s : Me(e);
+  return Dt(e.name, s), i && (s.length || typeof navigator < "u" && navigator.onLine) && await qn("meta", t, { at: Date.now(), tags: s }), s.length ? s : Ee(e);
 }
-const Ca = /* @__PURE__ */ new Set(), Wl = /* @__PURE__ */ new Map(), mm = (e) => Wl.get(e) || [];
-async function gm(e, t = "f:commander") {
+const Ea = /* @__PURE__ */ new Set(), Nl = /* @__PURE__ */ new Map(), xm = (e) => Nl.get(e) || [];
+async function Sm(e, t = "f:commander") {
   const n = e + " " + t;
-  if (Ca.has(n)) return !1;
-  Ca.add(n);
-  const a = Tt, r = m.steering;
-  for (const o of /* @__PURE__ */ new Set([...r.otags, ...bi()]))
+  if (Ea.has(n)) return !1;
+  Ea.add(n);
+  const a = _t, r = p.steering;
+  for (const o of /* @__PURE__ */ new Set([...r.otags, ...vi()]))
     try {
-      const s = await xe(`otag:${o} ${e} ${t} -t:land`, r.tagPages, "edhrec", { background: !0 });
-      for (const i of s) Ft(i.name, [o]);
-      Wl.set(o, s.map((i) => i.name));
+      const s = await Se(`otag:${o} ${e} ${t} -t:land`, r.tagPages, "edhrec", { background: !0 });
+      for (const i of s) Dt(i.name, [o]);
+      Nl.set(o, s.map((i) => i.name));
     } catch {
     }
-  return Tt > a && Ca.delete(n), !0;
+  return _t > a && Ea.delete(n), !0;
 }
-const ym = /* @__PURE__ */ new Set(["flying", "haste", "vigilance", "trample", "reach", "defender", "deathtouch", "lifelink", "menace", "first strike", "hexproof", "indestructible", "flash", "transform"]), bm = /* @__PURE__ */ new Set(["theme:attack", "theme:graveyard", "theme:tokens", "theme:artifacts", "theme:enchantments", "theme:flying"]);
-function wm(e) {
-  const t = bt(e), n = t.filter((l) => l.startsWith("theme:") && !bm.has(l)), a = t.filter((l) => l.startsWith("kw:") && !ym.has(l.slice(3))), r = t.filter((l) => l.startsWith("sub:")), o = _f(e, 4).map(qf).filter(Boolean), s = [...n, ...a, ...r].map(Rr).filter(Boolean), i = [];
-  for (let l = 0; i.length < m.lookingFor.searchesPerCard && (l < o.length || l < s.length); l++)
-    o[l] && i.push(o[l]), s[l] && i.length < m.lookingFor.searchesPerCard && i.push(s[l]);
+const Mm = /* @__PURE__ */ new Set(["flying", "haste", "vigilance", "trample", "reach", "defender", "deathtouch", "lifelink", "menace", "first strike", "hexproof", "indestructible", "flash", "transform"]), Cm = /* @__PURE__ */ new Set(["theme:attack", "theme:graveyard", "theme:tokens", "theme:artifacts", "theme:enchantments", "theme:flying"]);
+function Em(e) {
+  const t = Mt(e), n = t.filter((l) => l.startsWith("theme:") && !Cm.has(l)), a = t.filter((l) => l.startsWith("kw:") && !Mm.has(l.slice(3))), r = t.filter((l) => l.startsWith("sub:")), o = Bf(e, 4).map(jf).filter(Boolean), s = [...n, ...a, ...r].map(Lr).filter(Boolean), i = [];
+  for (let l = 0; i.length < p.lookingFor.searchesPerCard && (l < o.length || l < s.length); l++)
+    o[l] && i.push(o[l]), s[l] && i.length < p.lookingFor.searchesPerCard && i.push(s[l]);
   return [...new Set(i)];
 }
-const Ls = /* @__PURE__ */ new Set(["removal", "draw", "card-advantage", "ramp", "tutor", "board-wipe", "counterspell", "protection", "cantrip", "lifegain", "evasion", "pump"]);
-async function Ts(e) {
+const Ps = /* @__PURE__ */ new Set(["removal", "draw", "card-advantage", "ramp", "tutor", "board-wipe", "counterspell", "protection", "cantrip", "lifegain", "evasion", "pump"]);
+async function Fs(e) {
   var r;
-  const t = (((r = e.deck.vision) == null ? void 0 : r.perfect) || []).map((o) => B(o)).filter(Boolean), n = [], a = `${Le(e.identity, e.deck)} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`;
+  const t = (((r = e.deck.vision) == null ? void 0 : r.perfect) || []).map((o) => B(o)).filter(Boolean), n = [], a = `${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`;
   for (const o of t) {
-    await hm(o);
-    const s = [...Me(o)].sort((i, l) => Number(Ls.has(i)) - Number(Ls.has(l))).slice(0, m.lookingFor.maxOtagSearches);
+    await vm(o);
+    const s = [...Ee(o)].sort((i, l) => Number(Ps.has(i)) - Number(Ps.has(l))).slice(0, p.lookingFor.maxOtagSearches);
     for (const i of s) {
-      const l = await xe(`otag:${i}${i === "tutor" ? " -otag:tutor-land" : ""} ${a}`, 1);
+      const l = await Se(`otag:${i}${i === "tutor" ? " -otag:tutor-land" : ""} ${a}`, 1);
       for (const u of l)
-        Ft(u.name, [i]), Me(u).includes(i) && u.name !== o.name && n.push({ name: u.name, signals: { "lookingFor.otag": 1 }, reasons: [`Tagged “${i.replace(/-/g, " ")}” on Scryfall, like your 🎯 ${o.name.split(" // ")[0]}`] });
+        Dt(u.name, [i]), Ee(u).includes(i) && u.name !== o.name && n.push({ name: u.name, signals: { "lookingFor.otag": 1 }, reasons: [`Tagged “${i.replace(/-/g, " ")}” on Scryfall, like your 🎯 ${o.name.split(" // ")[0]}`] });
     }
-    for (const i of wm(o)) {
-      const l = await xe(`${i} ${Le(e.identity, e.deck)} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`, 1);
+    for (const i of Em(o)) {
+      const l = await Se(`${i} ${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`, 1);
       for (const u of l) u.name !== o.name && n.push({ name: u.name, signals: { "lookingFor.found": 1 }, reasons: [] });
     }
   }
   return n;
 }
-const vm = { id: "lookingFor", label: "More like your 🎯 cards", gather: Ts, refresh: Ts };
-function km(e) {
-  return e.filter((t) => !t.startsWith("role:")).map((t) => t.startsWith("otag:") ? `otag:${t.slice(5)}` : t.startsWith("body:") ? Ii(t) : t.startsWith("text:") ? yd(t) : Rr(t)).filter((t) => !!t).slice(0, m.goal.feed.maxMechanics);
+const Rm = { id: "lookingFor", label: "More like your 🎯 cards", gather: Fs, refresh: Fs };
+function $m(e) {
+  return e.filter((t) => !t.startsWith("role:")).map((t) => t.startsWith("otag:") ? `otag:${t.slice(5)}` : t.startsWith("body:") ? zi(t) : t.startsWith("text:") ? kd(t) : Lr(t)).filter((t) => !!t).slice(0, p.goal.feed.maxMechanics);
 }
-async function Ps(e, t, n = {}) {
+async function Os(e, t, n = {}) {
   var s;
-  const a = km(((s = e.deck.vision) == null ? void 0 : s.goalFeatures) || []), r = /* @__PURE__ */ new Map(), o = await Promise.all(a.map(async (i) => await xe(`${i} ${Le(e.identity, e.deck)} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`, m.goal.feed.searchPages, "edhrec", n)));
+  const a = $m(((s = e.deck.vision) == null ? void 0 : s.goalFeatures) || []), r = /* @__PURE__ */ new Map(), o = await Promise.all(a.map(async (i) => await Se(`${i} ${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`, p.goal.feed.searchPages, "edhrec", n)));
   return a.forEach((i, l) => {
     var f;
-    const u = ((f = /^otag:([a-z0-9-]+)$/.exec(i)) == null ? void 0 : f[1]) ?? (i === Ii("body:discount") ? hr : void 0);
+    const u = ((f = /^otag:([a-z0-9-]+)$/.exec(i)) == null ? void 0 : f[1]) ?? (i === zi("body:discount") ? mr : void 0);
     for (const d of o[l])
-      u && Ft(d.name, [u]), r.has(d.name) || r.set(d.name, { name: d.name, signals: {}, reasons: [] });
+      u && Dt(d.name, [u]), r.has(d.name) || r.set(d.name, { name: d.name, signals: {}, reasons: [] });
   }), [...r.values()];
 }
-const xm = { id: "goal", label: "Your goal", gather: (e) => Ps(e), refresh: (e) => Ps(e) };
-async function Fs(e) {
+const Lm = { id: "goal", label: "Your goal", gather: (e) => Os(e), refresh: (e) => Os(e) };
+async function As(e) {
   const t = /* @__PURE__ */ new Map();
-  for (const n of m.bracketPower.searches) {
-    if (qe(e.deck) < n.from) continue;
-    const a = await xe(`${n.query} ${Le(e.identity, e.deck)} ${Re(e.deck)}${_e(e.deck.companion)}`, n.pages).catch(() => []);
+  for (const n of p.bracketPower.searches) {
+    if (je(e.deck) < n.from) continue;
+    const a = await Se(`${n.query} ${Fe(e.identity, e.deck)} ${Le(e.deck)}${Be(e.deck.companion)}`, n.pages).catch(() => []);
     for (const r of a) t.has(r.name) || t.set(r.name, { name: r.name, signals: {}, reasons: [] });
   }
   return [...t.values()];
 }
-const Sm = { id: "bracket", label: "Bracket staples", gather: Fs, refresh: Fs };
-async function Os(e) {
+const Tm = { id: "bracket", label: "Bracket staples", gather: As, refresh: As };
+async function _s(e) {
   const t = /* @__PURE__ */ new Map();
-  for (const n of Fd(e.deck.concept)) {
-    const a = await xe(`${n} ${Le(e.identity, e.deck)} ${Re(e.deck)} -t:basic${_e(e.deck.companion)}`, m.concept.searchPages).catch(() => []);
+  for (const n of Bd(e.deck.concept)) {
+    const a = await Se(`${n} ${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:basic${Be(e.deck.companion)}`, p.concept.searchPages).catch(() => []);
     for (const r of a) t.has(r.name) || t.set(r.name, { name: r.name, signals: {}, reasons: [] });
   }
   return [...t.values()];
 }
-const Mm = { id: "concept", label: "Your concept", gather: Os, refresh: Os };
-async function Cm(e) {
+const Pm = { id: "concept", label: "Your concept", gather: _s, refresh: _s };
+async function Fm(e) {
   const t = /* @__PURE__ */ new Map();
   for (const n of e.settings.rules || []) {
-    const a = n.mode === "more" && !n.off && Mr(e.deck, n.decks) ? _p(n).q : "";
+    const a = n.mode === "more" && !n.off && Er(e.deck, n.decks) ? Np(n).q : "";
     if (a)
-      for (const r of await xe(`${a} ${Le(e.identity, e.deck)} ${Re(e.deck)} -t:basic${_e(e.deck.companion)}`, 1).catch(() => []))
+      for (const r of await Se(`${a} ${Fe(e.identity, e.deck)} ${Le(e.deck)} -t:basic${Be(e.deck.companion)}`, 1).catch(() => []))
         t.has(r.name) || t.set(r.name, { name: r.name, signals: {}, reasons: [] });
   }
   return [...t.values()];
 }
-const Em = { id: "rules", label: "Your rules", gather: Cm };
-async function Rm(e) {
-  const t = di(e.deck);
-  return t ? (await xe(`${t} ${Re(e.deck)} -t:land${_e(e.deck.companion)}`, m.rulebreaker.searchPages)).map((a) => ({ name: a.name, signals: { "scryfall.popularity": a.edhrecRank ? Math.max(0, 1 - Math.log10(a.edhrecRank) / 4.5) : 0 }, reasons: [] })) : [];
+const Om = { id: "rules", label: "Your rules", gather: Fm };
+async function Am(e) {
+  const t = pi(e.deck);
+  return t ? (await Se(`${t} ${Le(e.deck)} -t:land${Be(e.deck.companion)}`, p.rulebreaker.searchPages)).map((a) => ({ name: a.name, signals: { "scryfall.popularity": a.edhrecRank ? Math.max(0, 1 - Math.log10(a.edhrecRank) / 4.5) : 0 }, reasons: [] })) : [];
 }
-const $m = { id: "rulebreaker", label: "Rulebreaker", gather: Rm }, Lm = [Au, xf, Mf, Cf, dm, vm, xm, Sm, Mm, Em, $m];
-var ee = {};
+const _m = { id: "rulebreaker", label: "Rulebreaker", gather: Am }, qm = [Wu, Ef, $f, Lf, wm, Rm, Lm, Tm, Pm, Om, _m];
+var Q = {};
 /**
  * @license React
  * react.production.min.js
@@ -7643,12 +7698,12 @@ var ee = {};
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  */
-var As;
-function Tm() {
-  if (As) return ee;
-  As = 1;
+var qs;
+function Dm() {
+  if (qs) return Q;
+  qs = 1;
   var e = Symbol.for("react.element"), t = Symbol.for("react.portal"), n = Symbol.for("react.fragment"), a = Symbol.for("react.strict_mode"), r = Symbol.for("react.profiler"), o = Symbol.for("react.provider"), s = Symbol.for("react.context"), i = Symbol.for("react.forward_ref"), l = Symbol.for("react.suspense"), u = Symbol.for("react.memo"), f = Symbol.for("react.lazy"), d = Symbol.iterator;
-  function p(v) {
+  function m(v) {
     return v === null || typeof v != "object" ? null : (v = d && v[d] || v["@@iterator"], typeof v == "function" ? v : null);
   }
   var h = { isMounted: function() {
@@ -7657,8 +7712,8 @@ function Tm() {
   }, enqueueReplaceState: function() {
   }, enqueueSetState: function() {
   } }, y = Object.assign, w = {};
-  function x(v, L, K) {
-    this.props = v, this.context = L, this.refs = w, this.updater = K || h;
+  function x(v, L, Y) {
+    this.props = v, this.context = L, this.refs = w, this.updater = Y || h;
   }
   x.prototype.isReactComponent = {}, x.prototype.setState = function(v, L) {
     if (typeof v != "object" && typeof v != "function" && v != null) throw Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
@@ -7669,176 +7724,176 @@ function Tm() {
   function b() {
   }
   b.prototype = x.prototype;
-  function C(v, L, K) {
-    this.props = v, this.context = L, this.refs = w, this.updater = K || h;
+  function C(v, L, Y) {
+    this.props = v, this.context = L, this.refs = w, this.updater = Y || h;
   }
   var $ = C.prototype = new b();
   $.constructor = C, y($, x.prototype), $.isPureReactComponent = !0;
   var S = Array.isArray, R = Object.prototype.hasOwnProperty, F = { current: null }, O = { key: !0, ref: !0, __self: !0, __source: !0 };
-  function D(v, L, K) {
-    var Q, A = {}, X = null, G = null;
-    if (L != null) for (Q in L.ref !== void 0 && (G = L.ref), L.key !== void 0 && (X = "" + L.key), L) R.call(L, Q) && !O.hasOwnProperty(Q) && (A[Q] = L[Q]);
-    var J = arguments.length - 2;
-    if (J === 1) A.children = K;
-    else if (1 < J) {
-      for (var Y = Array(J), he = 0; he < J; he++) Y[he] = arguments[he + 2];
-      A.children = Y;
+  function D(v, L, Y) {
+    var V, X = {}, oe = null, re = null;
+    if (L != null) for (V in L.ref !== void 0 && (re = L.ref), L.key !== void 0 && (oe = "" + L.key), L) R.call(L, V) && !O.hasOwnProperty(V) && (X[V] = L[V]);
+    var ne = arguments.length - 2;
+    if (ne === 1) X.children = Y;
+    else if (1 < ne) {
+      for (var A = Array(ne), J = 0; J < ne; J++) A[J] = arguments[J + 2];
+      X.children = A;
     }
-    if (v && v.defaultProps) for (Q in J = v.defaultProps, J) A[Q] === void 0 && (A[Q] = J[Q]);
-    return { $$typeof: e, type: v, key: X, ref: G, props: A, _owner: F.current };
+    if (v && v.defaultProps) for (V in ne = v.defaultProps, ne) X[V] === void 0 && (X[V] = ne[V]);
+    return { $$typeof: e, type: v, key: oe, ref: re, props: X, _owner: F.current };
   }
   function N(v, L) {
     return { $$typeof: e, type: v.type, key: L, ref: v.ref, props: v.props, _owner: v._owner };
   }
-  function V(v) {
+  function G(v) {
     return typeof v == "object" && v !== null && v.$$typeof === e;
   }
-  function q(v) {
+  function _(v) {
     var L = { "=": "=0", ":": "=2" };
-    return "$" + v.replace(/[=:]/g, function(K) {
-      return L[K];
+    return "$" + v.replace(/[=:]/g, function(Y) {
+      return L[Y];
     });
   }
   var I = /\/+/g;
   function H(v, L) {
-    return typeof v == "object" && v !== null && v.key != null ? q("" + v.key) : L.toString(36);
+    return typeof v == "object" && v !== null && v.key != null ? _("" + v.key) : L.toString(36);
   }
-  function _(v, L, K, Q, A) {
-    var X = typeof v;
-    (X === "undefined" || X === "boolean") && (v = null);
-    var G = !1;
-    if (v === null) G = !0;
-    else switch (X) {
+  function q(v, L, Y, V, X) {
+    var oe = typeof v;
+    (oe === "undefined" || oe === "boolean") && (v = null);
+    var re = !1;
+    if (v === null) re = !0;
+    else switch (oe) {
       case "string":
       case "number":
-        G = !0;
+        re = !0;
         break;
       case "object":
         switch (v.$$typeof) {
           case e:
           case t:
-            G = !0;
+            re = !0;
         }
     }
-    if (G) return G = v, A = A(G), v = Q === "" ? "." + H(G, 0) : Q, S(A) ? (K = "", v != null && (K = v.replace(I, "$&/") + "/"), _(A, L, K, "", function(he) {
-      return he;
-    })) : A != null && (V(A) && (A = N(A, K + (!A.key || G && G.key === A.key ? "" : ("" + A.key).replace(I, "$&/") + "/") + v)), L.push(A)), 1;
-    if (G = 0, Q = Q === "" ? "." : Q + ":", S(v)) for (var J = 0; J < v.length; J++) {
-      X = v[J];
-      var Y = Q + H(X, J);
-      G += _(X, L, K, Y, A);
+    if (re) return re = v, X = X(re), v = V === "" ? "." + H(re, 0) : V, S(X) ? (Y = "", v != null && (Y = v.replace(I, "$&/") + "/"), q(X, L, Y, "", function(J) {
+      return J;
+    })) : X != null && (G(X) && (X = N(X, Y + (!X.key || re && re.key === X.key ? "" : ("" + X.key).replace(I, "$&/") + "/") + v)), L.push(X)), 1;
+    if (re = 0, V = V === "" ? "." : V + ":", S(v)) for (var ne = 0; ne < v.length; ne++) {
+      oe = v[ne];
+      var A = V + H(oe, ne);
+      re += q(oe, L, Y, A, X);
     }
-    else if (Y = p(v), typeof Y == "function") for (v = Y.call(v), J = 0; !(X = v.next()).done; ) X = X.value, Y = Q + H(X, J++), G += _(X, L, K, Y, A);
-    else if (X === "object") throw L = String(v), Error("Objects are not valid as a React child (found: " + (L === "[object Object]" ? "object with keys {" + Object.keys(v).join(", ") + "}" : L) + "). If you meant to render a collection of children, use an array instead.");
-    return G;
+    else if (A = m(v), typeof A == "function") for (v = A.call(v), ne = 0; !(oe = v.next()).done; ) oe = oe.value, A = V + H(oe, ne++), re += q(oe, L, Y, A, X);
+    else if (oe === "object") throw L = String(v), Error("Objects are not valid as a React child (found: " + (L === "[object Object]" ? "object with keys {" + Object.keys(v).join(", ") + "}" : L) + "). If you meant to render a collection of children, use an array instead.");
+    return re;
   }
-  function ie(v, L, K) {
+  function pe(v, L, Y) {
     if (v == null) return v;
-    var Q = [], A = 0;
-    return _(v, Q, "", "", function(X) {
-      return L.call(K, X, A++);
-    }), Q;
+    var V = [], X = 0;
+    return q(v, V, "", "", function(oe) {
+      return L.call(Y, oe, X++);
+    }), V;
   }
-  function ye(v) {
+  function we(v) {
     if (v._status === -1) {
       var L = v._result;
-      L = L(), L.then(function(K) {
-        (v._status === 0 || v._status === -1) && (v._status = 1, v._result = K);
-      }, function(K) {
-        (v._status === 0 || v._status === -1) && (v._status = 2, v._result = K);
+      L = L(), L.then(function(Y) {
+        (v._status === 0 || v._status === -1) && (v._status = 1, v._result = Y);
+      }, function(Y) {
+        (v._status === 0 || v._status === -1) && (v._status = 2, v._result = Y);
       }), v._status === -1 && (v._status = 0, v._result = L);
     }
     if (v._status === 1) return v._result.default;
     throw v._result;
   }
-  var j = { current: null }, Ee = { transition: null }, Fe = { ReactCurrentDispatcher: j, ReactCurrentBatchConfig: Ee, ReactCurrentOwner: F };
-  function ve() {
+  var j = { current: null }, Me = { transition: null }, Oe = { ReactCurrentDispatcher: j, ReactCurrentBatchConfig: Me, ReactCurrentOwner: F };
+  function Te() {
     throw Error("act(...) is not supported in production builds of React.");
   }
-  return ee.Children = { map: ie, forEach: function(v, L, K) {
-    ie(v, function() {
+  return Q.Children = { map: pe, forEach: function(v, L, Y) {
+    pe(v, function() {
       L.apply(this, arguments);
-    }, K);
+    }, Y);
   }, count: function(v) {
     var L = 0;
-    return ie(v, function() {
+    return pe(v, function() {
       L++;
     }), L;
   }, toArray: function(v) {
-    return ie(v, function(L) {
+    return pe(v, function(L) {
       return L;
     }) || [];
   }, only: function(v) {
-    if (!V(v)) throw Error("React.Children.only expected to receive a single React element child.");
+    if (!G(v)) throw Error("React.Children.only expected to receive a single React element child.");
     return v;
-  } }, ee.Component = x, ee.Fragment = n, ee.Profiler = r, ee.PureComponent = C, ee.StrictMode = a, ee.Suspense = l, ee.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = Fe, ee.act = ve, ee.cloneElement = function(v, L, K) {
+  } }, Q.Component = x, Q.Fragment = n, Q.Profiler = r, Q.PureComponent = C, Q.StrictMode = a, Q.Suspense = l, Q.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = Oe, Q.act = Te, Q.cloneElement = function(v, L, Y) {
     if (v == null) throw Error("React.cloneElement(...): The argument must be a React element, but you passed " + v + ".");
-    var Q = y({}, v.props), A = v.key, X = v.ref, G = v._owner;
+    var V = y({}, v.props), X = v.key, oe = v.ref, re = v._owner;
     if (L != null) {
-      if (L.ref !== void 0 && (X = L.ref, G = F.current), L.key !== void 0 && (A = "" + L.key), v.type && v.type.defaultProps) var J = v.type.defaultProps;
-      for (Y in L) R.call(L, Y) && !O.hasOwnProperty(Y) && (Q[Y] = L[Y] === void 0 && J !== void 0 ? J[Y] : L[Y]);
+      if (L.ref !== void 0 && (oe = L.ref, re = F.current), L.key !== void 0 && (X = "" + L.key), v.type && v.type.defaultProps) var ne = v.type.defaultProps;
+      for (A in L) R.call(L, A) && !O.hasOwnProperty(A) && (V[A] = L[A] === void 0 && ne !== void 0 ? ne[A] : L[A]);
     }
-    var Y = arguments.length - 2;
-    if (Y === 1) Q.children = K;
-    else if (1 < Y) {
-      J = Array(Y);
-      for (var he = 0; he < Y; he++) J[he] = arguments[he + 2];
-      Q.children = J;
+    var A = arguments.length - 2;
+    if (A === 1) V.children = Y;
+    else if (1 < A) {
+      ne = Array(A);
+      for (var J = 0; J < A; J++) ne[J] = arguments[J + 2];
+      V.children = ne;
     }
-    return { $$typeof: e, type: v.type, key: A, ref: X, props: Q, _owner: G };
-  }, ee.createContext = function(v) {
+    return { $$typeof: e, type: v.type, key: X, ref: oe, props: V, _owner: re };
+  }, Q.createContext = function(v) {
     return v = { $$typeof: s, _currentValue: v, _currentValue2: v, _threadCount: 0, Provider: null, Consumer: null, _defaultValue: null, _globalName: null }, v.Provider = { $$typeof: o, _context: v }, v.Consumer = v;
-  }, ee.createElement = D, ee.createFactory = function(v) {
+  }, Q.createElement = D, Q.createFactory = function(v) {
     var L = D.bind(null, v);
     return L.type = v, L;
-  }, ee.createRef = function() {
+  }, Q.createRef = function() {
     return { current: null };
-  }, ee.forwardRef = function(v) {
+  }, Q.forwardRef = function(v) {
     return { $$typeof: i, render: v };
-  }, ee.isValidElement = V, ee.lazy = function(v) {
-    return { $$typeof: f, _payload: { _status: -1, _result: v }, _init: ye };
-  }, ee.memo = function(v, L) {
+  }, Q.isValidElement = G, Q.lazy = function(v) {
+    return { $$typeof: f, _payload: { _status: -1, _result: v }, _init: we };
+  }, Q.memo = function(v, L) {
     return { $$typeof: u, type: v, compare: L === void 0 ? null : L };
-  }, ee.startTransition = function(v) {
-    var L = Ee.transition;
-    Ee.transition = {};
+  }, Q.startTransition = function(v) {
+    var L = Me.transition;
+    Me.transition = {};
     try {
       v();
     } finally {
-      Ee.transition = L;
+      Me.transition = L;
     }
-  }, ee.unstable_act = ve, ee.useCallback = function(v, L) {
+  }, Q.unstable_act = Te, Q.useCallback = function(v, L) {
     return j.current.useCallback(v, L);
-  }, ee.useContext = function(v) {
+  }, Q.useContext = function(v) {
     return j.current.useContext(v);
-  }, ee.useDebugValue = function() {
-  }, ee.useDeferredValue = function(v) {
+  }, Q.useDebugValue = function() {
+  }, Q.useDeferredValue = function(v) {
     return j.current.useDeferredValue(v);
-  }, ee.useEffect = function(v, L) {
+  }, Q.useEffect = function(v, L) {
     return j.current.useEffect(v, L);
-  }, ee.useId = function() {
+  }, Q.useId = function() {
     return j.current.useId();
-  }, ee.useImperativeHandle = function(v, L, K) {
-    return j.current.useImperativeHandle(v, L, K);
-  }, ee.useInsertionEffect = function(v, L) {
+  }, Q.useImperativeHandle = function(v, L, Y) {
+    return j.current.useImperativeHandle(v, L, Y);
+  }, Q.useInsertionEffect = function(v, L) {
     return j.current.useInsertionEffect(v, L);
-  }, ee.useLayoutEffect = function(v, L) {
+  }, Q.useLayoutEffect = function(v, L) {
     return j.current.useLayoutEffect(v, L);
-  }, ee.useMemo = function(v, L) {
+  }, Q.useMemo = function(v, L) {
     return j.current.useMemo(v, L);
-  }, ee.useReducer = function(v, L, K) {
-    return j.current.useReducer(v, L, K);
-  }, ee.useRef = function(v) {
+  }, Q.useReducer = function(v, L, Y) {
+    return j.current.useReducer(v, L, Y);
+  }, Q.useRef = function(v) {
     return j.current.useRef(v);
-  }, ee.useState = function(v) {
+  }, Q.useState = function(v) {
     return j.current.useState(v);
-  }, ee.useSyncExternalStore = function(v, L, K) {
-    return j.current.useSyncExternalStore(v, L, K);
-  }, ee.useTransition = function() {
+  }, Q.useSyncExternalStore = function(v, L, Y) {
+    return j.current.useSyncExternalStore(v, L, Y);
+  }, Q.useTransition = function() {
     return j.current.useTransition();
-  }, ee.version = "18.3.1", ee;
+  }, Q.version = "18.3.1", Q;
 }
-var Et = { exports: {} };
+var Pt = { exports: {} };
 /**
  * @license React
  * react.development.js
@@ -7848,13 +7903,13 @@ var Et = { exports: {} };
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  */
-Et.exports;
-var _s;
-function Pm() {
-  return _s || (_s = 1, function(e, t) {
+Pt.exports;
+var Ds;
+function Wm() {
+  return Ds || (Ds = 1, function(e, t) {
     process.env.NODE_ENV !== "production" && function() {
       typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStart(new Error());
-      var n = "18.3.1", a = Symbol.for("react.element"), r = Symbol.for("react.portal"), o = Symbol.for("react.fragment"), s = Symbol.for("react.strict_mode"), i = Symbol.for("react.profiler"), l = Symbol.for("react.provider"), u = Symbol.for("react.context"), f = Symbol.for("react.forward_ref"), d = Symbol.for("react.suspense"), p = Symbol.for("react.suspense_list"), h = Symbol.for("react.memo"), y = Symbol.for("react.lazy"), w = Symbol.for("react.offscreen"), x = Symbol.iterator, b = "@@iterator";
+      var n = "18.3.1", a = Symbol.for("react.element"), r = Symbol.for("react.portal"), o = Symbol.for("react.fragment"), s = Symbol.for("react.strict_mode"), i = Symbol.for("react.profiler"), l = Symbol.for("react.provider"), u = Symbol.for("react.context"), f = Symbol.for("react.forward_ref"), d = Symbol.for("react.suspense"), m = Symbol.for("react.suspense_list"), h = Symbol.for("react.memo"), y = Symbol.for("react.lazy"), w = Symbol.for("react.offscreen"), x = Symbol.iterator, b = "@@iterator";
       function C(c) {
         if (c === null || typeof c != "object")
           return null;
@@ -7892,29 +7947,29 @@ function Pm() {
         var g = O.getCurrentStack;
         return g && (c += g() || ""), c;
       };
-      var V = !1, q = !1, I = !1, H = !1, _ = !1, ie = {
+      var G = !1, _ = !1, I = !1, H = !1, q = !1, pe = {
         ReactCurrentDispatcher: $,
         ReactCurrentBatchConfig: S,
         ReactCurrentOwner: F
       };
-      ie.ReactDebugCurrentFrame = O, ie.ReactCurrentActQueue = R;
-      function ye(c) {
+      pe.ReactDebugCurrentFrame = O, pe.ReactCurrentActQueue = R;
+      function we(c) {
         {
           for (var g = arguments.length, k = new Array(g > 1 ? g - 1 : 0), M = 1; M < g; M++)
             k[M - 1] = arguments[M];
-          Ee("warn", c, k);
+          Me("warn", c, k);
         }
       }
       function j(c) {
         {
           for (var g = arguments.length, k = new Array(g > 1 ? g - 1 : 0), M = 1; M < g; M++)
             k[M - 1] = arguments[M];
-          Ee("error", c, k);
+          Me("error", c, k);
         }
       }
-      function Ee(c, g, k) {
+      function Me(c, g, k) {
         {
-          var M = ie.ReactDebugCurrentFrame, P = M.getStackAddendum();
+          var M = pe.ReactDebugCurrentFrame, P = M.getStackAddendum();
           P !== "" && (g += "%s", k = k.concat([P]));
           var z = k.map(function(W) {
             return String(W);
@@ -7922,13 +7977,13 @@ function Pm() {
           z.unshift("Warning: " + g), Function.prototype.apply.call(console[c], console, z);
         }
       }
-      var Fe = {};
-      function ve(c, g) {
+      var Oe = {};
+      function Te(c, g) {
         {
           var k = c.constructor, M = k && (k.displayName || k.name) || "ReactClass", P = M + "." + g;
-          if (Fe[P])
+          if (Oe[P])
             return;
-          j("Can't call %s on a component that is not yet mounted. This is a no-op, but it might indicate a bug in your application. Instead, assign to `this.state` directly or define a `state = {};` class property with the desired state in the %s component.", g, M), Fe[P] = !0;
+          j("Can't call %s on a component that is not yet mounted. This is a no-op, but it might indicate a bug in your application. Instead, assign to `this.state` directly or define a `state = {};` class property with the desired state in the %s component.", g, M), Oe[P] = !0;
         }
       }
       var v = {
@@ -7958,7 +8013,7 @@ function Pm() {
          * @internal
          */
         enqueueForceUpdate: function(c, g, k) {
-          ve(c, "forceUpdate");
+          Te(c, "forceUpdate");
         },
         /**
          * Replaces all of the state. Always use this or `setState` to mutate state.
@@ -7974,7 +8029,7 @@ function Pm() {
          * @internal
          */
         enqueueReplaceState: function(c, g, k, M) {
-          ve(c, "replaceState");
+          Te(c, "replaceState");
         },
         /**
          * Sets a subset of the state. This only exists because _pendingState is
@@ -7989,71 +8044,71 @@ function Pm() {
          * @internal
          */
         enqueueSetState: function(c, g, k, M) {
-          ve(c, "setState");
+          Te(c, "setState");
         }
-      }, L = Object.assign, K = {};
-      Object.freeze(K);
-      function Q(c, g, k) {
-        this.props = c, this.context = g, this.refs = K, this.updater = k || v;
+      }, L = Object.assign, Y = {};
+      Object.freeze(Y);
+      function V(c, g, k) {
+        this.props = c, this.context = g, this.refs = Y, this.updater = k || v;
       }
-      Q.prototype.isReactComponent = {}, Q.prototype.setState = function(c, g) {
+      V.prototype.isReactComponent = {}, V.prototype.setState = function(c, g) {
         if (typeof c != "object" && typeof c != "function" && c != null)
           throw new Error("setState(...): takes an object of state variables to update or a function which returns an object of state variables.");
         this.updater.enqueueSetState(this, c, g, "setState");
-      }, Q.prototype.forceUpdate = function(c) {
+      }, V.prototype.forceUpdate = function(c) {
         this.updater.enqueueForceUpdate(this, c, "forceUpdate");
       };
       {
-        var A = {
+        var X = {
           isMounted: ["isMounted", "Instead, make sure to clean up subscriptions and pending requests in componentWillUnmount to prevent memory leaks."],
           replaceState: ["replaceState", "Refactor your code to use setState instead (see https://github.com/facebook/react/issues/3236)."]
-        }, X = function(c, g) {
-          Object.defineProperty(Q.prototype, c, {
+        }, oe = function(c, g) {
+          Object.defineProperty(V.prototype, c, {
             get: function() {
-              ye("%s(...) is deprecated in plain JavaScript React classes. %s", g[0], g[1]);
+              we("%s(...) is deprecated in plain JavaScript React classes. %s", g[0], g[1]);
             }
           });
         };
-        for (var G in A)
-          A.hasOwnProperty(G) && X(G, A[G]);
+        for (var re in X)
+          X.hasOwnProperty(re) && oe(re, X[re]);
       }
-      function J() {
+      function ne() {
       }
-      J.prototype = Q.prototype;
-      function Y(c, g, k) {
-        this.props = c, this.context = g, this.refs = K, this.updater = k || v;
+      ne.prototype = V.prototype;
+      function A(c, g, k) {
+        this.props = c, this.context = g, this.refs = Y, this.updater = k || v;
       }
-      var he = Y.prototype = new J();
-      he.constructor = Y, L(he, Q.prototype), he.isPureReactComponent = !0;
-      function Oe() {
+      var J = A.prototype = new ne();
+      J.constructor = A, L(J, V.prototype), J.isPureReactComponent = !0;
+      function le() {
         var c = {
           current: null
         };
         return Object.seal(c), c;
       }
-      var Gt = Array.isArray;
-      function Ke(c) {
-        return Gt(c);
+      var Ae = Array.isArray;
+      function ce(c) {
+        return Ae(c);
       }
-      function Ut(c) {
+      function $e(c) {
         {
           var g = typeof Symbol == "function" && Symbol.toStringTag, k = g && c[Symbol.toStringTag] || c.constructor.name || "Object";
           return k;
         }
       }
-      function Vt(c) {
+      function lt(c) {
         try {
-          return wt(c), !1;
+          return _e(c), !1;
         } catch {
           return !0;
         }
       }
-      function wt(c) {
+      function _e(c) {
         return "" + c;
       }
-      function Qe(c) {
-        if (Vt(c))
-          return j("The provided key is an unsupported type %s. This value must be coerced to a string before before using it here.", Ut(c)), wt(c);
+      function Ze(c) {
+        if (lt(c))
+          return j("The provided key is an unsupported type %s. This value must be coerced to a string before before using it here.", $e(c)), _e(c);
       }
       function Yt(c, g, k) {
         var M = c.displayName;
@@ -8062,7 +8117,7 @@ function Pm() {
         var P = g.displayName || g.name || "";
         return P !== "" ? k + "(" + P + ")" : k;
       }
-      function vt(c) {
+      function Ct(c) {
         return c.displayName || "Context";
       }
       function E(c) {
@@ -8083,17 +8138,17 @@ function Pm() {
             return "StrictMode";
           case d:
             return "Suspense";
-          case p:
+          case m:
             return "SuspenseList";
         }
         if (typeof c == "object")
           switch (c.$$typeof) {
             case u:
               var g = c;
-              return vt(g) + ".Consumer";
+              return Ct(g) + ".Consumer";
             case l:
               var k = c;
-              return vt(k._context) + ".Provider";
+              return Ct(k._context) + ".Provider";
             case f:
               return Yt(c, c.render, "ForwardRef");
             case h:
@@ -8110,14 +8165,14 @@ function Pm() {
           }
         return null;
       }
-      var T = Object.prototype.hasOwnProperty, Z = {
+      var T = Object.prototype.hasOwnProperty, K = {
         key: !0,
         ref: !0,
         __self: !0,
         __source: !0
-      }, re, ue, oe;
-      oe = {};
-      function de(c) {
+      }, ae, de, se;
+      se = {};
+      function me(c) {
         if (T.call(c, "ref")) {
           var g = Object.getOwnPropertyDescriptor(c, "ref").get;
           if (g && g.isReactWarning)
@@ -8125,7 +8180,7 @@ function Pm() {
         }
         return c.ref !== void 0;
       }
-      function pe(c) {
+      function ge(c) {
         if (T.call(c, "key")) {
           var g = Object.getOwnPropertyDescriptor(c, "key").get;
           if (g && g.isReactWarning)
@@ -8133,31 +8188,31 @@ function Pm() {
         }
         return c.key !== void 0;
       }
-      function Hn(c, g) {
+      function Kn(c, g) {
         var k = function() {
-          re || (re = !0, j("%s: `key` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", g));
+          ae || (ae = !0, j("%s: `key` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", g));
         };
         k.isReactWarning = !0, Object.defineProperty(c, "key", {
           get: k,
           configurable: !0
         });
       }
-      function zl(c, g) {
+      function Yl(c, g) {
         var k = function() {
-          ue || (ue = !0, j("%s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", g));
+          de || (de = !0, j("%s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)", g));
         };
         k.isReactWarning = !0, Object.defineProperty(c, "ref", {
           get: k,
           configurable: !0
         });
       }
-      function Gl(c) {
+      function Hl(c) {
         if (typeof c.ref == "string" && F.current && c.__self && F.current.stateNode !== c.__self) {
           var g = E(F.current.type);
-          oe[g] || (j('Component "%s" contains the string ref "%s". Support for string refs will be removed in a future major release. This case cannot be automatically converted to an arrow function. We ask you to manually fix this case by using useRef() or createRef() instead. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-string-ref', g, c.ref), oe[g] = !0);
+          se[g] || (j('Component "%s" contains the string ref "%s". Support for string refs will be removed in a future major release. This case cannot be automatically converted to an arrow function. We ask you to manually fix this case by using useRef() or createRef() instead. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-string-ref', g, c.ref), se[g] = !0);
         }
       }
-      var Kn = function(c, g, k, M, P, z, W) {
+      var Qn = function(c, g, k, M, P, z, W) {
         var U = {
           // This tag allows us to uniquely identify this as a React Element
           $$typeof: a,
@@ -8186,62 +8241,62 @@ function Pm() {
           value: P
         }), Object.freeze && (Object.freeze(U.props), Object.freeze(U)), U;
       };
-      function Ul(c, g, k) {
-        var M, P = {}, z = null, W = null, U = null, te = null;
+      function Kl(c, g, k) {
+        var M, P = {}, z = null, W = null, U = null, Z = null;
         if (g != null) {
-          de(g) && (W = g.ref, Gl(g)), pe(g) && (Qe(g.key), z = "" + g.key), U = g.__self === void 0 ? null : g.__self, te = g.__source === void 0 ? null : g.__source;
+          me(g) && (W = g.ref, Hl(g)), ge(g) && (Ze(g.key), z = "" + g.key), U = g.__self === void 0 ? null : g.__self, Z = g.__source === void 0 ? null : g.__source;
           for (M in g)
-            T.call(g, M) && !Z.hasOwnProperty(M) && (P[M] = g[M]);
+            T.call(g, M) && !K.hasOwnProperty(M) && (P[M] = g[M]);
         }
-        var se = arguments.length - 2;
-        if (se === 1)
+        var ie = arguments.length - 2;
+        if (ie === 1)
           P.children = k;
-        else if (se > 1) {
-          for (var le = Array(se), ce = 0; ce < se; ce++)
-            le[ce] = arguments[ce + 2];
-          Object.freeze && Object.freeze(le), P.children = le;
+        else if (ie > 1) {
+          for (var ue = Array(ie), fe = 0; fe < ie; fe++)
+            ue[fe] = arguments[fe + 2];
+          Object.freeze && Object.freeze(ue), P.children = ue;
         }
         if (c && c.defaultProps) {
-          var fe = c.defaultProps;
-          for (M in fe)
-            P[M] === void 0 && (P[M] = fe[M]);
+          var he = c.defaultProps;
+          for (M in he)
+            P[M] === void 0 && (P[M] = he[M]);
         }
         if (z || W) {
-          var me = typeof c == "function" ? c.displayName || c.name || "Unknown" : c;
-          z && Hn(P, me), W && zl(P, me);
+          var ye = typeof c == "function" ? c.displayName || c.name || "Unknown" : c;
+          z && Kn(P, ye), W && Yl(P, ye);
         }
-        return Kn(c, z, W, U, te, F.current, P);
+        return Qn(c, z, W, U, Z, F.current, P);
       }
-      function Vl(c, g) {
-        var k = Kn(c.type, g, c.ref, c._self, c._source, c._owner, c.props);
+      function Ql(c, g) {
+        var k = Qn(c.type, g, c.ref, c._self, c._source, c._owner, c.props);
         return k;
       }
-      function Yl(c, g, k) {
+      function Xl(c, g, k) {
         if (c == null)
           throw new Error("React.cloneElement(...): The argument must be a React element, but you passed " + c + ".");
-        var M, P = L({}, c.props), z = c.key, W = c.ref, U = c._self, te = c._source, se = c._owner;
+        var M, P = L({}, c.props), z = c.key, W = c.ref, U = c._self, Z = c._source, ie = c._owner;
         if (g != null) {
-          de(g) && (W = g.ref, se = F.current), pe(g) && (Qe(g.key), z = "" + g.key);
-          var le;
-          c.type && c.type.defaultProps && (le = c.type.defaultProps);
+          me(g) && (W = g.ref, ie = F.current), ge(g) && (Ze(g.key), z = "" + g.key);
+          var ue;
+          c.type && c.type.defaultProps && (ue = c.type.defaultProps);
           for (M in g)
-            T.call(g, M) && !Z.hasOwnProperty(M) && (g[M] === void 0 && le !== void 0 ? P[M] = le[M] : P[M] = g[M]);
+            T.call(g, M) && !K.hasOwnProperty(M) && (g[M] === void 0 && ue !== void 0 ? P[M] = ue[M] : P[M] = g[M]);
         }
-        var ce = arguments.length - 2;
-        if (ce === 1)
+        var fe = arguments.length - 2;
+        if (fe === 1)
           P.children = k;
-        else if (ce > 1) {
-          for (var fe = Array(ce), me = 0; me < ce; me++)
-            fe[me] = arguments[me + 2];
-          P.children = fe;
+        else if (fe > 1) {
+          for (var he = Array(fe), ye = 0; ye < fe; ye++)
+            he[ye] = arguments[ye + 2];
+          P.children = he;
         }
-        return Kn(c.type, z, W, U, te, se, P);
+        return Qn(c.type, z, W, U, Z, ie, P);
       }
-      function rt(c) {
+      function ct(c) {
         return typeof c == "object" && c !== null && c.$$typeof === a;
       }
-      var $r = ".", Hl = ":";
-      function Kl(c) {
+      var Tr = ".", Jl = ":";
+      function Zl(c) {
         var g = /[=:]/g, k = {
           "=": "=0",
           ":": "=2"
@@ -8250,12 +8305,12 @@ function Pm() {
         });
         return "$" + M;
       }
-      var Lr = !1, Ql = /\/+/g;
-      function Tr(c) {
-        return c.replace(Ql, "$&/");
+      var Pr = !1, ec = /\/+/g;
+      function Fr(c) {
+        return c.replace(ec, "$&/");
       }
-      function Qn(c, g) {
-        return typeof c == "object" && c !== null && c.key != null ? (Qe(c.key), Kl("" + c.key)) : g.toString(36);
+      function Xn(c, g) {
+        return typeof c == "object" && c !== null && c.key != null ? (Ze(c.key), Zl("" + c.key)) : g.toString(36);
       }
       function Ht(c, g, k, M, P) {
         var z = typeof c;
@@ -8277,42 +8332,42 @@ function Pm() {
               }
           }
         if (W) {
-          var U = c, te = P(U), se = M === "" ? $r + Qn(U, 0) : M;
-          if (Ke(te)) {
-            var le = "";
-            se != null && (le = Tr(se) + "/"), Ht(te, g, le, "", function(Nc) {
-              return Nc;
+          var U = c, Z = P(U), ie = M === "" ? Tr + Xn(U, 0) : M;
+          if (ce(Z)) {
+            var ue = "";
+            ie != null && (ue = Fr(ie) + "/"), Ht(Z, g, ue, "", function(Vc) {
+              return Vc;
             });
-          } else te != null && (rt(te) && (te.key && (!U || U.key !== te.key) && Qe(te.key), te = Vl(
-            te,
+          } else Z != null && (ct(Z) && (Z.key && (!U || U.key !== Z.key) && Ze(Z.key), Z = Ql(
+            Z,
             // Keep both the (mapped) and old keys if they differ, just as
             // traverseAllChildren used to do for objects as children
             k + // $FlowFixMe Flow incorrectly thinks React.Portal doesn't have a key
-            (te.key && (!U || U.key !== te.key) ? (
+            (Z.key && (!U || U.key !== Z.key) ? (
               // $FlowFixMe Flow incorrectly thinks existing element's key can be a number
               // eslint-disable-next-line react-internal/safe-string-coercion
-              Tr("" + te.key) + "/"
-            ) : "") + se
-          )), g.push(te));
+              Fr("" + Z.key) + "/"
+            ) : "") + ie
+          )), g.push(Z));
           return 1;
         }
-        var ce, fe, me = 0, be = M === "" ? $r : M + Hl;
-        if (Ke(c))
+        var fe, he, ye = 0, ve = M === "" ? Tr : M + Jl;
+        if (ce(c))
           for (var nn = 0; nn < c.length; nn++)
-            ce = c[nn], fe = be + Qn(ce, nn), me += Ht(ce, g, k, fe, P);
+            fe = c[nn], he = ve + Xn(fe, nn), ye += Ht(fe, g, k, he, P);
         else {
-          var oa = C(c);
-          if (typeof oa == "function") {
-            var to = c;
-            oa === to.entries && (Lr || ye("Using Maps as children is not supported. Use an array of keyed ReactElements instead."), Lr = !0);
-            for (var jc = oa.call(to), no, Ic = 0; !(no = jc.next()).done; )
-              ce = no.value, fe = be + Qn(ce, Ic++), me += Ht(ce, g, k, fe, P);
+          var sa = C(c);
+          if (typeof sa == "function") {
+            var ao = c;
+            sa === ao.entries && (Pr || we("Using Maps as children is not supported. Use an array of keyed ReactElements instead."), Pr = !0);
+            for (var Gc = sa.call(ao), ro, Uc = 0; !(ro = Gc.next()).done; )
+              fe = ro.value, he = ve + Xn(fe, Uc++), ye += Ht(fe, g, k, he, P);
           } else if (z === "object") {
-            var ao = String(c);
-            throw new Error("Objects are not valid as a React child (found: " + (ao === "[object Object]" ? "object with keys {" + Object.keys(c).join(", ") + "}" : ao) + "). If you meant to render a collection of children, use an array instead.");
+            var oo = String(c);
+            throw new Error("Objects are not valid as a React child (found: " + (oo === "[object Object]" ? "object with keys {" + Object.keys(c).join(", ") + "}" : oo) + "). If you meant to render a collection of children, use an array instead.");
           }
         }
-        return me;
+        return ye;
       }
       function Kt(c, g, k) {
         if (c == null)
@@ -8322,28 +8377,28 @@ function Pm() {
           return g.call(k, z, P++);
         }), M;
       }
-      function Xl(c) {
+      function tc(c) {
         var g = 0;
         return Kt(c, function() {
           g++;
         }), g;
       }
-      function Jl(c, g, k) {
+      function nc(c, g, k) {
         Kt(c, function() {
           g.apply(this, arguments);
         }, k);
       }
-      function Zl(c) {
+      function ac(c) {
         return Kt(c, function(g) {
           return g;
         }) || [];
       }
-      function ec(c) {
-        if (!rt(c))
+      function rc(c) {
+        if (!ct(c))
           throw new Error("React.Children.only expected to receive a single React element child.");
         return c;
       }
-      function tc(c) {
+      function oc(c) {
         var g = {
           $$typeof: u,
           // As a workaround to support multiple concurrent renderers, we categorize
@@ -8416,33 +8471,33 @@ function Pm() {
                 return g.displayName;
               },
               set: function(W) {
-                P || (ye("Setting `displayName` on Context.Consumer has no effect. You should set it directly on the context with Context.displayName = '%s'.", W), P = !0);
+                P || (we("Setting `displayName` on Context.Consumer has no effect. You should set it directly on the context with Context.displayName = '%s'.", W), P = !0);
               }
             }
           }), g.Consumer = z;
         }
         return g._currentRenderer = null, g._currentRenderer2 = null, g;
       }
-      var kt = -1, Xn = 0, Pr = 1, nc = 2;
-      function ac(c) {
-        if (c._status === kt) {
+      var Et = -1, Jn = 0, Or = 1, sc = 2;
+      function ic(c) {
+        if (c._status === Et) {
           var g = c._result, k = g();
           if (k.then(function(z) {
-            if (c._status === Xn || c._status === kt) {
+            if (c._status === Jn || c._status === Et) {
               var W = c;
-              W._status = Pr, W._result = z;
+              W._status = Or, W._result = z;
             }
           }, function(z) {
-            if (c._status === Xn || c._status === kt) {
+            if (c._status === Jn || c._status === Et) {
               var W = c;
-              W._status = nc, W._result = z;
+              W._status = sc, W._result = z;
             }
-          }), c._status === kt) {
+          }), c._status === Et) {
             var M = c;
-            M._status = Xn, M._result = k;
+            M._status = Jn, M._result = k;
           }
         }
-        if (c._status === Pr) {
+        if (c._status === Or) {
           var P = c._result;
           return P === void 0 && j(`lazy: Expected the result of a dynamic import() call. Instead received: %s
 
@@ -8456,15 +8511,15 @@ Your code should look like:
         } else
           throw c._result;
       }
-      function rc(c) {
+      function lc(c) {
         var g = {
           // We use these fields to store the result.
-          _status: kt,
+          _status: Et,
           _result: c
         }, k = {
           $$typeof: y,
           _payload: g,
-          _init: ac
+          _init: ic
         };
         {
           var M, P;
@@ -8495,7 +8550,7 @@ Your code should look like:
         }
         return k;
       }
-      function oc(c) {
+      function cc(c) {
         c != null && c.$$typeof === h ? j("forwardRef requires a render function but received a `memo` component. Instead of forwardRef(memo(...)), use memo(forwardRef(...)).") : typeof c != "function" ? j("forwardRef requires a render function but was given %s.", c === null ? "null" : typeof c) : c.length !== 0 && c.length !== 2 && j("forwardRef render functions accept exactly two parameters: props and ref. %s", c.length === 1 ? "Did you forget to use the ref parameter?" : "Any additional parameter will be undefined."), c != null && (c.defaultProps != null || c.propTypes != null) && j("forwardRef render functions do not support propTypes or defaultProps. Did you accidentally pass a React component?");
         var g = {
           $$typeof: f,
@@ -8516,17 +8571,17 @@ Your code should look like:
         }
         return g;
       }
-      var Fr;
-      Fr = Symbol.for("react.module.reference");
-      function Or(c) {
-        return !!(typeof c == "string" || typeof c == "function" || c === o || c === i || _ || c === s || c === d || c === p || H || c === w || V || q || I || typeof c == "object" && c !== null && (c.$$typeof === y || c.$$typeof === h || c.$$typeof === l || c.$$typeof === u || c.$$typeof === f || // This needs to include all possible module reference object
+      var Ar;
+      Ar = Symbol.for("react.module.reference");
+      function _r(c) {
+        return !!(typeof c == "string" || typeof c == "function" || c === o || c === i || q || c === s || c === d || c === m || H || c === w || G || _ || I || typeof c == "object" && c !== null && (c.$$typeof === y || c.$$typeof === h || c.$$typeof === l || c.$$typeof === u || c.$$typeof === f || // This needs to include all possible module reference object
         // types supported by any Flight configuration anywhere since
         // we don't know which Flight build this will end up being used
         // with.
-        c.$$typeof === Fr || c.getModuleId !== void 0));
+        c.$$typeof === Ar || c.getModuleId !== void 0));
       }
-      function sc(c, g) {
-        Or(c) || j("memo: The first argument must be a component. Instead received: %s", c === null ? "null" : typeof c);
+      function uc(c, g) {
+        _r(c) || j("memo: The first argument must be a component. Instead received: %s", c === null ? "null" : typeof c);
         var k = {
           $$typeof: h,
           type: c,
@@ -8547,7 +8602,7 @@ Your code should look like:
         }
         return k;
       }
-      function Se() {
+      function Ce() {
         var c = $.current;
         return c === null && j(`Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
 1. You might have mismatching versions of React and the renderer (such as React DOM)
@@ -8555,84 +8610,84 @@ Your code should look like:
 3. You might have more than one copy of React in the same app
 See https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem.`), c;
       }
-      function ic(c) {
-        var g = Se();
+      function fc(c) {
+        var g = Ce();
         if (c._context !== void 0) {
           var k = c._context;
           k.Consumer === c ? j("Calling useContext(Context.Consumer) is not supported, may cause bugs, and will be removed in a future major release. Did you mean to call useContext(Context) instead?") : k.Provider === c && j("Calling useContext(Context.Provider) is not supported. Did you mean to call useContext(Context) instead?");
         }
         return g.useContext(c);
       }
-      function lc(c) {
-        var g = Se();
+      function dc(c) {
+        var g = Ce();
         return g.useState(c);
       }
-      function cc(c, g, k) {
-        var M = Se();
+      function hc(c, g, k) {
+        var M = Ce();
         return M.useReducer(c, g, k);
       }
-      function uc(c) {
-        var g = Se();
+      function pc(c) {
+        var g = Ce();
         return g.useRef(c);
       }
-      function fc(c, g) {
-        var k = Se();
+      function mc(c, g) {
+        var k = Ce();
         return k.useEffect(c, g);
       }
-      function dc(c, g) {
-        var k = Se();
+      function gc(c, g) {
+        var k = Ce();
         return k.useInsertionEffect(c, g);
       }
-      function hc(c, g) {
-        var k = Se();
+      function yc(c, g) {
+        var k = Ce();
         return k.useLayoutEffect(c, g);
       }
-      function pc(c, g) {
-        var k = Se();
+      function bc(c, g) {
+        var k = Ce();
         return k.useCallback(c, g);
       }
-      function mc(c, g) {
-        var k = Se();
+      function wc(c, g) {
+        var k = Ce();
         return k.useMemo(c, g);
       }
-      function gc(c, g, k) {
-        var M = Se();
+      function vc(c, g, k) {
+        var M = Ce();
         return M.useImperativeHandle(c, g, k);
       }
-      function yc(c, g) {
+      function kc(c, g) {
         {
-          var k = Se();
+          var k = Ce();
           return k.useDebugValue(c, g);
         }
       }
-      function bc() {
-        var c = Se();
+      function xc() {
+        var c = Ce();
         return c.useTransition();
       }
-      function wc(c) {
-        var g = Se();
+      function Sc(c) {
+        var g = Ce();
         return g.useDeferredValue(c);
       }
-      function vc() {
-        var c = Se();
+      function Mc() {
+        var c = Ce();
         return c.useId();
       }
-      function kc(c, g, k) {
-        var M = Se();
+      function Cc(c, g, k) {
+        var M = Ce();
         return M.useSyncExternalStore(c, g, k);
       }
-      var xt = 0, Ar, _r, qr, Dr, Wr, Br, jr;
-      function Ir() {
+      var Rt = 0, qr, Dr, Wr, Br, jr, Ir, Nr;
+      function zr() {
       }
-      Ir.__reactDisabledLog = !0;
-      function xc() {
+      zr.__reactDisabledLog = !0;
+      function Ec() {
         {
-          if (xt === 0) {
-            Ar = console.log, _r = console.info, qr = console.warn, Dr = console.error, Wr = console.group, Br = console.groupCollapsed, jr = console.groupEnd;
+          if (Rt === 0) {
+            qr = console.log, Dr = console.info, Wr = console.warn, Br = console.error, jr = console.group, Ir = console.groupCollapsed, Nr = console.groupEnd;
             var c = {
               configurable: !0,
               enumerable: !0,
-              value: Ir,
+              value: zr,
               writable: !0
             };
             Object.defineProperties(console, {
@@ -8645,12 +8700,12 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
               groupEnd: c
             });
           }
-          xt++;
+          Rt++;
         }
       }
-      function Sc() {
+      function Rc() {
         {
-          if (xt--, xt === 0) {
+          if (Rt--, Rt === 0) {
             var c = {
               configurable: !0,
               enumerable: !0,
@@ -8658,52 +8713,52 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
             };
             Object.defineProperties(console, {
               log: L({}, c, {
-                value: Ar
-              }),
-              info: L({}, c, {
-                value: _r
-              }),
-              warn: L({}, c, {
                 value: qr
               }),
-              error: L({}, c, {
+              info: L({}, c, {
                 value: Dr
               }),
-              group: L({}, c, {
+              warn: L({}, c, {
                 value: Wr
               }),
-              groupCollapsed: L({}, c, {
+              error: L({}, c, {
                 value: Br
               }),
-              groupEnd: L({}, c, {
+              group: L({}, c, {
                 value: jr
+              }),
+              groupCollapsed: L({}, c, {
+                value: Ir
+              }),
+              groupEnd: L({}, c, {
+                value: Nr
               })
             });
           }
-          xt < 0 && j("disabledDepth fell below zero. This is a bug in React. Please file an issue.");
+          Rt < 0 && j("disabledDepth fell below zero. This is a bug in React. Please file an issue.");
         }
       }
-      var Jn = ie.ReactCurrentDispatcher, Zn;
+      var Zn = pe.ReactCurrentDispatcher, ea;
       function Qt(c, g, k) {
         {
-          if (Zn === void 0)
+          if (ea === void 0)
             try {
               throw Error();
             } catch (P) {
               var M = P.stack.trim().match(/\n( *(at )?)/);
-              Zn = M && M[1] || "";
+              ea = M && M[1] || "";
             }
           return `
-` + Zn + c;
+` + ea + c;
         }
       }
-      var ea = !1, Xt;
+      var ta = !1, Xt;
       {
-        var Mc = typeof WeakMap == "function" ? WeakMap : Map;
-        Xt = new Mc();
+        var $c = typeof WeakMap == "function" ? WeakMap : Map;
+        Xt = new $c();
       }
-      function Nr(c, g) {
-        if (!c || ea)
+      function Gr(c, g) {
+        if (!c || ta)
           return "";
         {
           var k = Xt.get(c);
@@ -8711,11 +8766,11 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
             return k;
         }
         var M;
-        ea = !0;
+        ta = !0;
         var P = Error.prepareStackTrace;
         Error.prepareStackTrace = void 0;
         var z;
-        z = Jn.current, Jn.current = null, xc();
+        z = Zn.current, Zn.current = null, Ec();
         try {
           if (g) {
             var W = function() {
@@ -8728,55 +8783,55 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
             }), typeof Reflect == "object" && Reflect.construct) {
               try {
                 Reflect.construct(W, []);
-              } catch (be) {
-                M = be;
+              } catch (ve) {
+                M = ve;
               }
               Reflect.construct(c, [], W);
             } else {
               try {
                 W.call();
-              } catch (be) {
-                M = be;
+              } catch (ve) {
+                M = ve;
               }
               c.call(W.prototype);
             }
           } else {
             try {
               throw Error();
-            } catch (be) {
-              M = be;
+            } catch (ve) {
+              M = ve;
             }
             c();
           }
-        } catch (be) {
-          if (be && M && typeof be.stack == "string") {
-            for (var U = be.stack.split(`
-`), te = M.stack.split(`
-`), se = U.length - 1, le = te.length - 1; se >= 1 && le >= 0 && U[se] !== te[le]; )
-              le--;
-            for (; se >= 1 && le >= 0; se--, le--)
-              if (U[se] !== te[le]) {
-                if (se !== 1 || le !== 1)
+        } catch (ve) {
+          if (ve && M && typeof ve.stack == "string") {
+            for (var U = ve.stack.split(`
+`), Z = M.stack.split(`
+`), ie = U.length - 1, ue = Z.length - 1; ie >= 1 && ue >= 0 && U[ie] !== Z[ue]; )
+              ue--;
+            for (; ie >= 1 && ue >= 0; ie--, ue--)
+              if (U[ie] !== Z[ue]) {
+                if (ie !== 1 || ue !== 1)
                   do
-                    if (se--, le--, le < 0 || U[se] !== te[le]) {
-                      var ce = `
-` + U[se].replace(" at new ", " at ");
-                      return c.displayName && ce.includes("<anonymous>") && (ce = ce.replace("<anonymous>", c.displayName)), typeof c == "function" && Xt.set(c, ce), ce;
+                    if (ie--, ue--, ue < 0 || U[ie] !== Z[ue]) {
+                      var fe = `
+` + U[ie].replace(" at new ", " at ");
+                      return c.displayName && fe.includes("<anonymous>") && (fe = fe.replace("<anonymous>", c.displayName)), typeof c == "function" && Xt.set(c, fe), fe;
                     }
-                  while (se >= 1 && le >= 0);
+                  while (ie >= 1 && ue >= 0);
                 break;
               }
           }
         } finally {
-          ea = !1, Jn.current = z, Sc(), Error.prepareStackTrace = P;
+          ta = !1, Zn.current = z, Rc(), Error.prepareStackTrace = P;
         }
-        var fe = c ? c.displayName || c.name : "", me = fe ? Qt(fe) : "";
-        return typeof c == "function" && Xt.set(c, me), me;
+        var he = c ? c.displayName || c.name : "", ye = he ? Qt(he) : "";
+        return typeof c == "function" && Xt.set(c, ye), ye;
       }
-      function Cc(c, g, k) {
-        return Nr(c, !1);
+      function Lc(c, g, k) {
+        return Gr(c, !1);
       }
-      function Ec(c) {
+      function Tc(c) {
         var g = c.prototype;
         return !!(g && g.isReactComponent);
       }
@@ -8784,19 +8839,19 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
         if (c == null)
           return "";
         if (typeof c == "function")
-          return Nr(c, Ec(c));
+          return Gr(c, Tc(c));
         if (typeof c == "string")
           return Qt(c);
         switch (c) {
           case d:
             return Qt("Suspense");
-          case p:
+          case m:
             return Qt("SuspenseList");
         }
         if (typeof c == "object")
           switch (c.$$typeof) {
             case f:
-              return Cc(c.render);
+              return Lc(c.render);
             case h:
               return Jt(c.type, g, k);
             case y: {
@@ -8809,15 +8864,15 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
           }
         return "";
       }
-      var zr = {}, Gr = ie.ReactDebugCurrentFrame;
+      var Ur = {}, Vr = pe.ReactDebugCurrentFrame;
       function Zt(c) {
         if (c) {
           var g = c._owner, k = Jt(c.type, c._source, g ? g.type : null);
-          Gr.setExtraStackFrame(k);
+          Vr.setExtraStackFrame(k);
         } else
-          Gr.setExtraStackFrame(null);
+          Vr.setExtraStackFrame(null);
       }
-      function Rc(c, g, k, M, P) {
+      function Pc(c, g, k, M, P) {
         {
           var z = Function.call.bind(T);
           for (var W in c)
@@ -8825,27 +8880,27 @@ See https://reactjs.org/link/invalid-hook-call for tips about how to debug and f
               var U = void 0;
               try {
                 if (typeof c[W] != "function") {
-                  var te = Error((M || "React class") + ": " + k + " type `" + W + "` is invalid; it must be a function, usually from the `prop-types` package, but received `" + typeof c[W] + "`.This often happens because of typos such as `PropTypes.function` instead of `PropTypes.func`.");
-                  throw te.name = "Invariant Violation", te;
+                  var Z = Error((M || "React class") + ": " + k + " type `" + W + "` is invalid; it must be a function, usually from the `prop-types` package, but received `" + typeof c[W] + "`.This often happens because of typos such as `PropTypes.function` instead of `PropTypes.func`.");
+                  throw Z.name = "Invariant Violation", Z;
                 }
                 U = c[W](g, W, M, k, null, "SECRET_DO_NOT_PASS_THIS_OR_YOU_WILL_BE_FIRED");
-              } catch (se) {
-                U = se;
+              } catch (ie) {
+                U = ie;
               }
-              U && !(U instanceof Error) && (Zt(P), j("%s: type specification of %s `%s` is invalid; the type checker function must return `null` or an `Error` but returned a %s. You may have forgotten to pass an argument to the type checker creator (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an argument).", M || "React class", k, W, typeof U), Zt(null)), U instanceof Error && !(U.message in zr) && (zr[U.message] = !0, Zt(P), j("Failed %s type: %s", k, U.message), Zt(null));
+              U && !(U instanceof Error) && (Zt(P), j("%s: type specification of %s `%s` is invalid; the type checker function must return `null` or an `Error` but returned a %s. You may have forgotten to pass an argument to the type checker creator (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an argument).", M || "React class", k, W, typeof U), Zt(null)), U instanceof Error && !(U.message in Ur) && (Ur[U.message] = !0, Zt(P), j("Failed %s type: %s", k, U.message), Zt(null));
             }
         }
       }
-      function ot(c) {
+      function ut(c) {
         if (c) {
           var g = c._owner, k = Jt(c.type, c._source, g ? g.type : null);
           N(k);
         } else
           N(null);
       }
-      var ta;
-      ta = !1;
-      function Ur() {
+      var na;
+      na = !1;
+      function Yr() {
         if (F.current) {
           var c = E(F.current.type);
           if (c)
@@ -8855,7 +8910,7 @@ Check the render method of \`` + c + "`.";
         }
         return "";
       }
-      function $c(c) {
+      function Fc(c) {
         if (c !== void 0) {
           var g = c.fileName.replace(/^.*[\\\/]/, ""), k = c.lineNumber;
           return `
@@ -8864,12 +8919,12 @@ Check your code at ` + g + ":" + k + ".";
         }
         return "";
       }
-      function Lc(c) {
-        return c != null ? $c(c.__source) : "";
+      function Oc(c) {
+        return c != null ? Fc(c.__source) : "";
       }
-      var Vr = {};
-      function Tc(c) {
-        var g = Ur();
+      var Hr = {};
+      function Ac(c) {
+        var g = Yr();
         if (!g) {
           var k = typeof c == "string" ? c : c.displayName || c.name;
           k && (g = `
@@ -8878,35 +8933,35 @@ Check the top-level render call using <` + k + ">.");
         }
         return g;
       }
-      function Yr(c, g) {
+      function Kr(c, g) {
         if (!(!c._store || c._store.validated || c.key != null)) {
           c._store.validated = !0;
-          var k = Tc(g);
-          if (!Vr[k]) {
-            Vr[k] = !0;
+          var k = Ac(g);
+          if (!Hr[k]) {
+            Hr[k] = !0;
             var M = "";
-            c && c._owner && c._owner !== F.current && (M = " It was passed a child from " + E(c._owner.type) + "."), ot(c), j('Each child in a list should have a unique "key" prop.%s%s See https://reactjs.org/link/warning-keys for more information.', k, M), ot(null);
+            c && c._owner && c._owner !== F.current && (M = " It was passed a child from " + E(c._owner.type) + "."), ut(c), j('Each child in a list should have a unique "key" prop.%s%s See https://reactjs.org/link/warning-keys for more information.', k, M), ut(null);
           }
         }
       }
-      function Hr(c, g) {
+      function Qr(c, g) {
         if (typeof c == "object") {
-          if (Ke(c))
+          if (ce(c))
             for (var k = 0; k < c.length; k++) {
               var M = c[k];
-              rt(M) && Yr(M, g);
+              ct(M) && Kr(M, g);
             }
-          else if (rt(c))
+          else if (ct(c))
             c._store && (c._store.validated = !0);
           else if (c) {
             var P = C(c);
             if (typeof P == "function" && P !== c.entries)
               for (var z = P.call(c), W; !(W = z.next()).done; )
-                rt(W.value) && Yr(W.value, g);
+                ct(W.value) && Kr(W.value, g);
           }
         }
       }
-      function Kr(c) {
+      function Xr(c) {
         {
           var g = c.type;
           if (g == null || typeof g == "string")
@@ -8922,63 +8977,63 @@ Check the top-level render call using <` + k + ">.");
             return;
           if (k) {
             var M = E(g);
-            Rc(k, c.props, "prop", M, c);
-          } else if (g.PropTypes !== void 0 && !ta) {
-            ta = !0;
+            Pc(k, c.props, "prop", M, c);
+          } else if (g.PropTypes !== void 0 && !na) {
+            na = !0;
             var P = E(g);
             j("Component %s declared `PropTypes` instead of `propTypes`. Did you misspell the property assignment?", P || "Unknown");
           }
           typeof g.getDefaultProps == "function" && !g.getDefaultProps.isReactClassApproved && j("getDefaultProps is only used on classic React.createClass definitions. Use a static property named `defaultProps` instead.");
         }
       }
-      function Pc(c) {
+      function _c(c) {
         {
           for (var g = Object.keys(c.props), k = 0; k < g.length; k++) {
             var M = g[k];
             if (M !== "children" && M !== "key") {
-              ot(c), j("Invalid prop `%s` supplied to `React.Fragment`. React.Fragment can only have `key` and `children` props.", M), ot(null);
+              ut(c), j("Invalid prop `%s` supplied to `React.Fragment`. React.Fragment can only have `key` and `children` props.", M), ut(null);
               break;
             }
           }
-          c.ref !== null && (ot(c), j("Invalid attribute `ref` supplied to `React.Fragment`."), ot(null));
+          c.ref !== null && (ut(c), j("Invalid attribute `ref` supplied to `React.Fragment`."), ut(null));
         }
       }
-      function Qr(c, g, k) {
-        var M = Or(c);
+      function Jr(c, g, k) {
+        var M = _r(c);
         if (!M) {
           var P = "";
           (c === void 0 || typeof c == "object" && c !== null && Object.keys(c).length === 0) && (P += " You likely forgot to export your component from the file it's defined in, or you might have mixed up default and named imports.");
-          var z = Lc(g);
-          z ? P += z : P += Ur();
+          var z = Oc(g);
+          z ? P += z : P += Yr();
           var W;
-          c === null ? W = "null" : Ke(c) ? W = "array" : c !== void 0 && c.$$typeof === a ? (W = "<" + (E(c.type) || "Unknown") + " />", P = " Did you accidentally export a JSX literal instead of a component?") : W = typeof c, j("React.createElement: type is invalid -- expected a string (for built-in components) or a class/function (for composite components) but got: %s.%s", W, P);
+          c === null ? W = "null" : ce(c) ? W = "array" : c !== void 0 && c.$$typeof === a ? (W = "<" + (E(c.type) || "Unknown") + " />", P = " Did you accidentally export a JSX literal instead of a component?") : W = typeof c, j("React.createElement: type is invalid -- expected a string (for built-in components) or a class/function (for composite components) but got: %s.%s", W, P);
         }
-        var U = Ul.apply(this, arguments);
+        var U = Kl.apply(this, arguments);
         if (U == null)
           return U;
         if (M)
-          for (var te = 2; te < arguments.length; te++)
-            Hr(arguments[te], c);
-        return c === o ? Pc(U) : Kr(U), U;
+          for (var Z = 2; Z < arguments.length; Z++)
+            Qr(arguments[Z], c);
+        return c === o ? _c(U) : Xr(U), U;
       }
-      var Xr = !1;
-      function Fc(c) {
-        var g = Qr.bind(null, c);
-        return g.type = c, Xr || (Xr = !0, ye("React.createFactory() is deprecated and will be removed in a future major release. Consider using JSX or use React.createElement() directly instead.")), Object.defineProperty(g, "type", {
+      var Zr = !1;
+      function qc(c) {
+        var g = Jr.bind(null, c);
+        return g.type = c, Zr || (Zr = !0, we("React.createFactory() is deprecated and will be removed in a future major release. Consider using JSX or use React.createElement() directly instead.")), Object.defineProperty(g, "type", {
           enumerable: !1,
           get: function() {
-            return ye("Factory.type is deprecated. Access the class directly before passing it to createFactory."), Object.defineProperty(this, "type", {
+            return we("Factory.type is deprecated. Access the class directly before passing it to createFactory."), Object.defineProperty(this, "type", {
               value: c
             }), c;
           }
         }), g;
       }
-      function Oc(c, g, k) {
-        for (var M = Yl.apply(this, arguments), P = 2; P < arguments.length; P++)
-          Hr(arguments[P], M.type);
-        return Kr(M), M;
+      function Dc(c, g, k) {
+        for (var M = Xl.apply(this, arguments), P = 2; P < arguments.length; P++)
+          Qr(arguments[P], M.type);
+        return Xr(M), M;
       }
-      function Ac(c, g) {
+      function Wc(c, g) {
         var k = S.transition;
         S.transition = {};
         var M = S.transition;
@@ -8988,87 +9043,87 @@ Check the top-level render call using <` + k + ">.");
         } finally {
           if (S.transition = k, k === null && M._updatedFibers) {
             var P = M._updatedFibers.size;
-            P > 10 && ye("Detected a large number of updates inside startTransition. If this is due to a subscription please re-write it to use React provided hooks. Otherwise concurrent mode guarantees are off the table."), M._updatedFibers.clear();
+            P > 10 && we("Detected a large number of updates inside startTransition. If this is due to a subscription please re-write it to use React provided hooks. Otherwise concurrent mode guarantees are off the table."), M._updatedFibers.clear();
           }
         }
       }
-      var Jr = !1, en = null;
-      function _c(c) {
+      var eo = !1, en = null;
+      function Bc(c) {
         if (en === null)
           try {
             var g = ("require" + Math.random()).slice(0, 7), k = e && e[g];
             en = k.call(e, "timers").setImmediate;
           } catch {
             en = function(P) {
-              Jr === !1 && (Jr = !0, typeof MessageChannel > "u" && j("This browser does not have a MessageChannel implementation, so enqueuing tasks via await act(async () => ...) will fail. Please file an issue at https://github.com/facebook/react/issues if you encounter this warning."));
+              eo === !1 && (eo = !0, typeof MessageChannel > "u" && j("This browser does not have a MessageChannel implementation, so enqueuing tasks via await act(async () => ...) will fail. Please file an issue at https://github.com/facebook/react/issues if you encounter this warning."));
               var z = new MessageChannel();
               z.port1.onmessage = P, z.port2.postMessage(void 0);
             };
           }
         return en(c);
       }
-      var st = 0, Zr = !1;
-      function eo(c) {
+      var ft = 0, to = !1;
+      function no(c) {
         {
-          var g = st;
-          st++, R.current === null && (R.current = []);
+          var g = ft;
+          ft++, R.current === null && (R.current = []);
           var k = R.isBatchingLegacy, M;
           try {
             if (R.isBatchingLegacy = !0, M = c(), !k && R.didScheduleLegacyUpdate) {
               var P = R.current;
-              P !== null && (R.didScheduleLegacyUpdate = !1, ra(P));
+              P !== null && (R.didScheduleLegacyUpdate = !1, oa(P));
             }
-          } catch (fe) {
-            throw tn(g), fe;
+          } catch (he) {
+            throw tn(g), he;
           } finally {
             R.isBatchingLegacy = k;
           }
           if (M !== null && typeof M == "object" && typeof M.then == "function") {
             var z = M, W = !1, U = {
-              then: function(fe, me) {
-                W = !0, z.then(function(be) {
-                  tn(g), st === 0 ? na(be, fe, me) : fe(be);
-                }, function(be) {
-                  tn(g), me(be);
+              then: function(he, ye) {
+                W = !0, z.then(function(ve) {
+                  tn(g), ft === 0 ? aa(ve, he, ye) : he(ve);
+                }, function(ve) {
+                  tn(g), ye(ve);
                 });
               }
             };
-            return !Zr && typeof Promise < "u" && Promise.resolve().then(function() {
+            return !to && typeof Promise < "u" && Promise.resolve().then(function() {
             }).then(function() {
-              W || (Zr = !0, j("You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);"));
+              W || (to = !0, j("You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);"));
             }), U;
           } else {
-            var te = M;
-            if (tn(g), st === 0) {
-              var se = R.current;
-              se !== null && (ra(se), R.current = null);
-              var le = {
-                then: function(fe, me) {
-                  R.current === null ? (R.current = [], na(te, fe, me)) : fe(te);
+            var Z = M;
+            if (tn(g), ft === 0) {
+              var ie = R.current;
+              ie !== null && (oa(ie), R.current = null);
+              var ue = {
+                then: function(he, ye) {
+                  R.current === null ? (R.current = [], aa(Z, he, ye)) : he(Z);
                 }
               };
-              return le;
+              return ue;
             } else {
-              var ce = {
-                then: function(fe, me) {
-                  fe(te);
+              var fe = {
+                then: function(he, ye) {
+                  he(Z);
                 }
               };
-              return ce;
+              return fe;
             }
           }
         }
       }
       function tn(c) {
-        c !== st - 1 && j("You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. "), st = c;
+        c !== ft - 1 && j("You seem to have overlapping act() calls, this is not supported. Be sure to await previous act() calls before making a new one. "), ft = c;
       }
-      function na(c, g, k) {
+      function aa(c, g, k) {
         {
           var M = R.current;
           if (M !== null)
             try {
-              ra(M), _c(function() {
-                M.length === 0 ? (R.current = null, g(c)) : na(c, g, k);
+              oa(M), Bc(function() {
+                M.length === 0 ? (R.current = null, g(c)) : aa(c, g, k);
               });
             } catch (P) {
               k(P);
@@ -9077,10 +9132,10 @@ Check the top-level render call using <` + k + ">.");
             g(c);
         }
       }
-      var aa = !1;
-      function ra(c) {
-        if (!aa) {
-          aa = !0;
+      var ra = !1;
+      function oa(c) {
+        if (!ra) {
+          ra = !0;
           var g = 0;
           try {
             for (; g < c.length; g++) {
@@ -9093,116 +9148,116 @@ Check the top-level render call using <` + k + ">.");
           } catch (M) {
             throw c = c.slice(g + 1), M;
           } finally {
-            aa = !1;
+            ra = !1;
           }
         }
       }
-      var qc = Qr, Dc = Oc, Wc = Fc, Bc = {
+      var jc = Jr, Ic = Dc, Nc = qc, zc = {
         map: Kt,
-        forEach: Jl,
-        count: Xl,
-        toArray: Zl,
-        only: ec
+        forEach: nc,
+        count: tc,
+        toArray: ac,
+        only: rc
       };
-      t.Children = Bc, t.Component = Q, t.Fragment = o, t.Profiler = i, t.PureComponent = Y, t.StrictMode = s, t.Suspense = d, t.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = ie, t.act = eo, t.cloneElement = Dc, t.createContext = tc, t.createElement = qc, t.createFactory = Wc, t.createRef = Oe, t.forwardRef = oc, t.isValidElement = rt, t.lazy = rc, t.memo = sc, t.startTransition = Ac, t.unstable_act = eo, t.useCallback = pc, t.useContext = ic, t.useDebugValue = yc, t.useDeferredValue = wc, t.useEffect = fc, t.useId = vc, t.useImperativeHandle = gc, t.useInsertionEffect = dc, t.useLayoutEffect = hc, t.useMemo = mc, t.useReducer = cc, t.useRef = uc, t.useState = lc, t.useSyncExternalStore = kc, t.useTransition = bc, t.version = n, typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(new Error());
+      t.Children = zc, t.Component = V, t.Fragment = o, t.Profiler = i, t.PureComponent = A, t.StrictMode = s, t.Suspense = d, t.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED = pe, t.act = no, t.cloneElement = Ic, t.createContext = oc, t.createElement = jc, t.createFactory = Nc, t.createRef = le, t.forwardRef = cc, t.isValidElement = ct, t.lazy = lc, t.memo = uc, t.startTransition = Wc, t.unstable_act = no, t.useCallback = bc, t.useContext = fc, t.useDebugValue = kc, t.useDeferredValue = Sc, t.useEffect = mc, t.useId = Mc, t.useImperativeHandle = vc, t.useInsertionEffect = gc, t.useLayoutEffect = yc, t.useMemo = wc, t.useReducer = hc, t.useRef = pc, t.useState = dc, t.useSyncExternalStore = Cc, t.useTransition = xc, t.version = n, typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u" && typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop == "function" && __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop(new Error());
     }();
-  }(Et, Et.exports)), Et.exports;
+  }(Pt, Pt.exports)), Pt.exports;
 }
-process.env.NODE_ENV === "production" ? Tm() : Pm();
-const Xe = (e) => new Set(we(e).filter(Ot));
-function qs(e, t) {
+process.env.NODE_ENV === "production" ? Dm() : Wm();
+const et = (e) => new Set(ke(e).filter(Wt));
+function Ws(e, t) {
   if (!e.size || !t.size) return 0;
   let n = 0;
   for (const a of e) t.has(a) && n++;
   return n / (e.size + t.size - n);
 }
-function Fm(e, t, n = !1) {
+function Bm(e, t, n = !1) {
   const a = (t == null ? void 0 : t.signals) || {};
   let r = (a["edhrec.synergy"] ?? 0) * 3 + (a["edhrec.inclusion"] ?? 0) + (a["spellbook.combo"] ?? 0) + (a["edhrec.theme"] ?? 0);
-  return r += Math.min(1, Xe(e).size / 4) * 0.5, Nn(e, t, n) && (r -= 3), m.quality.on && (r += (kl(e, a) - 0.5) * m.quality.signpostWeight), r;
+  return r += Math.min(1, et(e).size / 4) * 0.5, zn(e, t, n) && (r -= 3), p.quality.on && (r += (Cl(e, a) - 0.5) * p.quality.signpostWeight), r;
 }
-const Om = (e, t) => !t.startsWith("sub:") || new RegExp("\\b" + t.slice(4).replace(/[^a-z]/g, ".").replace(/f$/, "") + "(f|fs|ves|s|es)?\\b", "i").test(e.oracle.replace(/\bnon-\w+/gi, "").replace(new RegExp(e.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), ""));
-function Am(e, t, n = 3) {
-  const a = (t ? _m(e, t, n) : et(e, n)).map((o) => "theme:" + o);
-  for (const o of Dm(e)) a.length < n && a.length < 2 && a.push(o);
+const jm = (e, t) => !t.startsWith("sub:") || new RegExp("\\b" + t.slice(4).replace(/[^a-z]/g, ".").replace(/f$/, "") + "(f|fs|ves|s|es)?\\b", "i").test(e.oracle.replace(/\bnon-\w+/gi, "").replace(new RegExp(e.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), ""));
+function Im(e, t, n = 3) {
+  const a = (t ? Nm(e, t, n) : at(e, n)).map((o) => "theme:" + o);
+  for (const o of Gm(e)) a.length < n && a.length < 2 && a.push(o);
   if (a.length) return a;
-  const r = Ku(e)[0];
+  const r = Zu(e)[0];
   return r && a.length < 2 && a.push("theme:" + r.key), a;
 }
-function _m(e, t, n) {
+function Nm(e, t, n) {
   var i;
-  const a = qm(t), r = m.direction.labelPoolBonus, o = Bt(e).map((l) => ({ key: l.key, v: l.score + r * Math.min(1, (a.get(l.key) || 0) / m.direction.labelPoolShare) }));
+  const a = zm(t), r = p.direction.labelPoolBonus, o = zt(e).map((l) => ({ key: l.key, v: l.score + r * Math.min(1, (a.get(l.key) || 0) / p.direction.labelPoolShare) }));
   o.sort((l, u) => u.v - l.v);
   const s = ((i = o[0]) == null ? void 0 : i.v) || 0;
-  return o.filter((l, u) => u < 2 || l.v >= s * $e.thirdAt).slice(0, n).map((l) => l.key);
+  return o.filter((l, u) => u < 2 || l.v >= s * Pe.thirdAt).slice(0, n).map((l) => l.key);
 }
-const Ds = /* @__PURE__ */ new WeakMap();
-function qm(e) {
-  let t = Ds.get(e);
+const Bs = /* @__PURE__ */ new WeakMap();
+function zm(e) {
+  let t = Bs.get(e);
   if (!t) {
     t = /* @__PURE__ */ new Map();
     const n = e.filter((a) => !a.isLand);
-    for (const a of n) for (const r of Be(a)) t.set(r, (t.get(r) || 0) + 1);
+    for (const a of n) for (const r of ze(a)) t.set(r, (t.get(r) || 0) + 1);
     for (const [a, r] of t) t.set(a, r / Math.max(1, n.length));
-    Ds.set(e, t);
+    Bs.set(e, t);
   }
   return t;
 }
-const Dm = (e) => {
-  const t = we(e).filter((n) => n.startsWith("sub:") && Om(e, n));
-  return [.../* @__PURE__ */ new Set([...t, ...jm(e)])];
-}, Wm = new RegExp("\\b(" + mi.join("|") + ")(?:s|es)?\\b", "gi"), Bm = { elves: "elf", dwarves: "dwarf", wolves: "wolf", fungi: "fungus" }, Ws = /* @__PURE__ */ new WeakMap();
-function jm(e) {
-  let t = Ws.get(e);
+const Gm = (e) => {
+  const t = ke(e).filter((n) => n.startsWith("sub:") && jm(e, n));
+  return [.../* @__PURE__ */ new Set([...t, ...Ym(e)])];
+}, Um = new RegExp("\\b(" + yi.join("|") + ")(?:s|es)?\\b", "gi"), Vm = { elves: "elf", dwarves: "dwarf", wolves: "wolf", fungi: "fungus" }, js = /* @__PURE__ */ new WeakMap();
+function Ym(e) {
+  let t = js.get(e);
   if (t) return t;
   const n = e.name.split(" // ")[0], a = e.oracle.split(n).join("").replace(/\([^)]*\)/g, "").replace(/\bcreate[^.]*?tokens?\b/gi, "").replace(/\bnon-?\w+/gi, ""), r = /* @__PURE__ */ new Set();
-  for (const o of a.matchAll(Wm)) r.add("sub:" + o[1].toLowerCase());
-  for (const o of a.matchAll(/\b(elves|dwarves|wolves|fungi)\b/gi)) r.add("sub:" + Bm[o[1].toLowerCase()]);
-  return t = [...r], Ws.set(e, t), t;
+  for (const o of a.matchAll(Um)) r.add("sub:" + o[1].toLowerCase());
+  for (const o of a.matchAll(/\b(elves|dwarves|wolves|fungi)\b/gi)) r.add("sub:" + Vm[o[1].toLowerCase()]);
+  return t = [...r], js.set(e, t), t;
 }
-const Bs = (e) => Im(e) && !e.startsWith("role:") && !Um(e), Im = (e) => e.startsWith("sub:") || e.startsWith("text:") || e.startsWith("body:") || !!ge(e), Nm = /* @__PURE__ */ new Set(["kw:flying", "kw:haste", "kw:vigilance", "kw:trample", "kw:reach", "kw:defender", "kw:deathtouch", "kw:lifelink", "kw:menace", "kw:first strike", "kw:double strike", "kw:hexproof", "kw:indestructible", "kw:flash", "kw:ward", "kw:enchant", "kw:equip", "theme:etb", "theme:draw", "theme:transform"]), zm = new Set(m.direction.keywordThemes.map((e) => "kw:" + e)), Gm = (e) => !e.startsWith("kw:") || zm.has(e), js = (e) => zt(e).filter((t) => !Nm.has(t) && Gm(t)), Um = (e) => e.startsWith("theme:") && jn(e.slice(6));
-function Vm(e) {
+const Is = (e) => Hm(e) && !e.startsWith("role:") && !Jm(e), Hm = (e) => e.startsWith("sub:") || e.startsWith("text:") || e.startsWith("body:") || !!be(e), Km = /* @__PURE__ */ new Set(["kw:flying", "kw:haste", "kw:vigilance", "kw:trample", "kw:reach", "kw:defender", "kw:deathtouch", "kw:lifelink", "kw:menace", "kw:first strike", "kw:double strike", "kw:hexproof", "kw:indestructible", "kw:flash", "kw:ward", "kw:enchant", "kw:equip", "theme:etb", "theme:draw", "theme:transform"]), Qm = new Set(p.direction.keywordThemes.map((e) => "kw:" + e)), Xm = (e) => !e.startsWith("kw:") || Qm.has(e), Ns = (e) => Vt(e).filter((t) => !Km.has(t) && Xm(t)), Jm = (e) => e.startsWith("theme:") && In(e.slice(6));
+function Zm(e) {
   const t = /* @__PURE__ */ new Map();
-  for (const a of e) for (const r of new Set(js(a))) t.set(r, (t.get(r) || 0) + 1);
-  const n = m.direction.minClusterSize;
+  for (const a of e) for (const r of new Set(Ns(a))) t.set(r, (t.get(r) || 0) + 1);
+  const n = p.direction.minClusterSize;
   return (a) => {
     let r, o = 1 / 0;
-    for (const s of js(a)) {
+    for (const s of Ns(a)) {
       const i = t.get(s) || 0;
       i >= n && (i < o || i === o && s.startsWith("otag:")) && (o = i, r = s);
     }
     return r;
   };
 }
-function Ym(e) {
-  const t = m.direction, n = /* @__PURE__ */ new Map(), a = new Set(e.flatMap((r) => r.picks.flatMap((o) => [...Xe(o)])));
+function eg(e) {
+  const t = p.direction, n = /* @__PURE__ */ new Map(), a = new Set(e.flatMap((r) => r.picks.flatMap((o) => [...et(o)])));
   for (const r of e) {
     const o = r.picks.length ? t.passedWeight : t.skipWeight;
     for (const s of r.shown)
       if (!r.picks.some((i) => i.name === s.name))
-        for (const i of Xe(s)) a.has(i) || n.set(i, (n.get(i) || 0) + o);
+        for (const i of et(s)) a.has(i) || n.set(i, (n.get(i) || 0) + o);
   }
   return n;
 }
-function Hm(e, t, n, a, r, o = /* @__PURE__ */ new Set(), s = Math.random, i = [], l = /* @__PURE__ */ new Map()) {
-  const u = m.direction, f = e.filter((b) => !b.isLand && !a.has(b.name) && !r.commanders.includes(b.name) && !Ji(b, r.concept) && !Ki(b, r) && !Fl(b, r)).map((b) => {
-    const C = /* @__PURE__ */ new Set([...Xe(b), ...We(b, i).filter((D) => D.startsWith("body:") || D.startsWith("text:"))]), $ = i.filter((D) => C.has(D)).length;
+function tg(e, t, n, a, r, o = /* @__PURE__ */ new Set(), s = Math.random, i = [], l = /* @__PURE__ */ new Map()) {
+  const u = p.direction, f = e.filter((b) => !b.isLand && !a.has(b.name) && !r.commanders.includes(b.name) && !nl(b, r.concept) && !Zi(b, r) && !ql(b, r)).map((b) => {
+    const C = /* @__PURE__ */ new Set([...et(b), ...Ne(b, i).filter((D) => D.startsWith("body:") || D.startsWith("text:"))]), $ = i.filter((D) => C.has(D)).length;
     let S = 0;
     for (const D of C) S += l.get(D) || 0;
-    const R = C.size ? u.rejectPenalty * S / C.size : 0, F = Xi(b, r.concept).value * m.concept.roundBoost, O = r.bracket <= 2 ? Math.min(0, Qi(b, r).value) * 0.5 : 0;
-    return { c: b, base: Fm(b, t.get(b.name), $ > 0) + s() * u.roundNoise + $ * m.goal.roundBoost - R + F + O + Ol(b, r) * m.rules.roundLean, f: C };
+    const R = C.size ? u.rejectPenalty * S / C.size : 0, F = tl(b, r.concept).value * p.concept.roundBoost, O = r.bracket <= 2 ? Math.min(0, el(b, r).value) * 0.5 : 0;
+    return { c: b, base: Bm(b, t.get(b.name), $ > 0) + s() * u.roundNoise + $ * p.goal.roundBoost - R + F + O + Dl(b, r) * p.rules.roundLean, f: C };
   }).filter((b) => b.f.size > 0).sort((b, C) => C.base - b.base).slice(0, u.poolSize);
   if (!f.length) return [];
-  const d = [], p = (b, C, $ = u.diversity) => {
+  const d = [], m = (b, C, $ = u.diversity) => {
     for (let S = 0; S < C && b.length; S++) {
       let R = -1 / 0, F = 0;
       b.forEach((O, D) => {
         if (d.includes(O)) return;
-        const N = Math.max(0, ...d.map((q) => qs(q.f, O.f))), V = O.base - $ * N;
-        V > R && (R = V, F = D);
+        const N = Math.max(0, ...d.map((_) => Ws(_.f, O.f))), G = O.base - $ * N;
+        G > R && (R = G, F = D);
       }), R > -1 / 0 && d.push(b[F]);
     }
-  }, h = Vm(f.map((b) => b.c)), y = new Set([...a].map((b) => e.find((C) => C.name === b)).filter((b) => !!b).map(h).filter(Boolean)), w = (b) => {
+  }, h = Zm(f.map((b) => b.c)), y = new Set([...a].map((b) => e.find((C) => C.name === b)).filter((b) => !!b).map(h).filter(Boolean)), w = (b) => {
     const C = /* @__PURE__ */ new Map();
     for (const S of f) {
       if (d.includes(S)) continue;
@@ -9210,10 +9265,10 @@ function Hm(e, t, n, a, r, o = /* @__PURE__ */ new Set(), s = Math.random, i = [
       !R || y.has(R) || d.some((F) => h(F.c) === R) || C.has(R) || C.set(R, S);
     }
     const $ = [...C.values()];
-    p($, b, u.diversity);
+    m($, b, u.diversity);
   }, x = Math.floor(a.size / u.cardsPerRound);
   if (i.length) {
-    const b = [...a].map((S) => e.find((R) => R.name === S)).filter((S) => !!S), C = new Set(b.flatMap((S) => [...Xe(S)])), $ = x === 0 ? u.cardsPerRound - 1 : 1;
+    const b = [...a].map((S) => e.find((R) => R.name === S)).filter((S) => !!S), C = new Set(b.flatMap((S) => [...et(S)])), $ = x === 0 ? u.cardsPerRound - 1 : 1;
     for (const S of i) {
       if (d.length >= $) break;
       if (C.has(S)) continue;
@@ -9226,194 +9281,194 @@ function Hm(e, t, n, a, r, o = /* @__PURE__ */ new Set(), s = Math.random, i = [
     });
   }
   if (!n.length || x < u.openRounds)
-    w(u.cardsPerRound - d.length), d.length < u.cardsPerRound && p(f, u.cardsPerRound - d.length);
+    w(u.cardsPerRound - d.length), d.length < u.cardsPerRound && m(f, u.cardsPerRound - d.length);
   else {
-    const b = new Set(n.flatMap((O) => [...Xe(O)])), C = new Set(n.filter((O) => o.has(O.name)).flatMap((O) => [...Xe(O)])), $ = f.map((O) => ({
+    const b = new Set(n.flatMap((O) => [...et(O)])), C = new Set(n.filter((O) => o.has(O.name)).flatMap((O) => [...et(O)])), $ = f.map((O) => ({
       ...O,
-      fit: qs(O.f, b) + [...O.f].filter((D) => b.has(D)).length * 0.15 + [...O.f].filter((D) => C.has(D)).length * 0.15 * (u.perfectMultiplier - 1)
+      fit: Ws(O.f, b) + [...O.f].filter((D) => b.has(D)).length * 0.15 + [...O.f].filter((D) => C.has(D)).length * 0.15 * (u.perfectMultiplier - 1)
     })), S = [...$].sort((O, D) => D.fit * 2 + D.base - (O.fit * 2 + O.base)), R = Math.max(0, u.cardsPerRound - u.contrastPerRound - d.length);
-    p(S.slice(0, 40).map((O) => ({ ...O, base: O.base + O.fit * 2 })), R, u.buildDiversity);
+    m(S.slice(0, 40).map((O) => ({ ...O, base: O.base + O.fit * 2 })), R, u.buildDiversity);
     const F = d.length;
     if (w(u.cardsPerRound - d.length), d.length === F) {
       const O = $.filter((D) => D.fit < 0.1 && !d.some((N) => N.c === D.c)).sort((D, N) => N.base - D.base);
       d.push(...O.slice(0, u.cardsPerRound - d.length));
     }
-    d.length < u.cardsPerRound && p(f, u.cardsPerRound - d.length);
+    d.length < u.cardsPerRound && m(f, u.cardsPerRound - d.length);
   }
   return d.map((b) => b.c);
 }
-const Km = (e, t) => e.typeLine.split(" // ")[0].includes(t), Is = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest" };
-function Qm(e) {
+const ng = (e, t) => e.typeLine.split(" // ")[0].includes(t), zs = { W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest" }, ag = (e) => e.reasons.find((t) => /% of .+ decks/.test(t));
+function rg(e) {
   const t = e.reasons.find((a) => a.startsWith("Fills "));
   if (t) {
-    const a = m.roles.find((r) => t.toLowerCase().startsWith("fills " + r.label.toLowerCase()));
+    const a = p.roles.find((r) => t.toLowerCase().startsWith("fills " + r.label.toLowerCase()));
     if (a) return a.label;
   }
-  const n = m.roles.find((a) => e.roles.includes(a.key));
+  const n = p.roles.find((a) => e.roles.includes(a.key));
   return n && !e.signals.vision && !e.signals.mechanicOverlap ? n.label : "Synergy";
 }
-function Va(e, t, n) {
-  const a = _i(e, n, t.combos.included), r = or(e) === "off" ? sr(t.combos.almost, e) : /* @__PURE__ */ new Map();
-  return (o) => qi(o, e, n, a, t.combos.almost).length > 0 || r.has(o.name);
+function Ha(e, t, n) {
+  const a = Di(e, n, t.combos.included), r = ir(e) === "off" ? lr(t.combos.almost, e) : /* @__PURE__ */ new Map();
+  return (o) => Wi(o, e, n, a, t.combos.almost).length > 0 || r.has(o.name);
 }
 const hn = (e, t) => ({ ...e, cards: t });
-function Xm(e) {
-  var Q;
+function og(e) {
+  var ne;
   const { baseline: t, settings: n, pool: a, identity: r } = e;
-  let o = e.deck, s = Pe(o);
-  const i = In(t, s, r), l = Math.max(0, Math.ceil(i.lands - s.lands)), u = Math.max(0, 100 - s.size), f = Math.max(0, u - Math.min(u, l)), d = [];
+  let o = e.deck, s = De(o);
+  const i = Nn(t, s, r), l = Math.max(0, Math.ceil(i.lands - s.lands)), u = Math.max(0, 100 - s.size), f = Math.max(0, u - Math.min(u, l)), d = [];
   for (const A of e.picked || []) {
-    if (d.length >= f || o.cards.some((G) => G.name === A.name)) continue;
-    const X = ((Q = m.roles.find((G) => G.key === A.role)) == null ? void 0 : Q.label) || "Synergy";
-    d.push({ name: A.name, qty: 1, group: X, reason: "Your pick", kind: "spell", picked: !0 }), o = hn(o, [...o.cards, { name: A.name, qty: 1, board: "main", addedBy: "finish" }]);
+    if (d.length >= f || o.cards.some((le) => le.name === A.name)) continue;
+    const J = ((ne = p.roles.find((le) => le.key === A.role)) == null ? void 0 : ne.label) || "Synergy";
+    d.push({ name: A.name, qty: 1, group: J, reason: "Your pick", kind: "spell", picked: !0 }), o = hn(o, [...o.cards, { name: A.name, qty: 1, board: "main", addedBy: "finish" }]);
   }
-  s = Pe(o);
-  const p = new Set(e.passed || []), h = (A) => ({ deck: A, stats: Pe(A), baseline: t, settings: n, deckFeatures: Un(A, B) }), y = eg(o), w = Math.round(Math.max(0, f - d.length) * Bl(o));
+  s = De(o);
+  const m = new Set(e.passed || []), h = (A) => ({ deck: A, stats: De(A), baseline: t, settings: n, deckFeatures: Vn(A, B) }), y = lg(o), w = Math.round(Math.max(0, f - d.length) * zl(o));
   let x = 0, b = 0;
-  const C = Ui(), $ = Vi(o.commanders, B), S = (A) => gr(A.roles) ? "draw" : A.roles.find((X) => {
-    var G;
-    return (C[X] ?? 0) > 0 && (X !== "ramp" || Yi(A.card, $, r.length, s.curve[6] || 0, (G = s.bigMana) == null ? void 0 : G.need));
-  });
-  let R = kn(e.poolCards.filter((A) => !A.isLand && !p.has(A.name)), a, h(o), r).slice(0, m.finish.poolDepth).map((A) => A.card), F = [];
-  const O = m.finish.goalParts, D = Dl(o), N = D.length > 1 ? Math.min(O.minShare, O.maxTotal / D.length) : 0, V = D.filter((A) => A.net < O.skippedAt), q = (A) => {
-    if (!N) return;
-    const X = o.cards.filter((G) => G.board === "main").map((G) => B(G.name)).filter((G) => !!G && !G.isLand);
-    for (const G of V) {
-      if (X.filter((Y) => Pn(Y, G)).length >= Math.floor(N * (X.length + 1))) continue;
-      const J = A.filter((Y) => Pn(Y.card, G) && Y.score > 0);
-      if (J.length) return J;
+  const C = Ki(), $ = Qi(o.commanders, B), S = (A) => br(A.roles) ? "draw" : A.roles.find((J) => {
+    var le;
+    return (C[J] ?? 0) > 0 && (J !== "ramp" || Xi(A.card, $, r.length, s.curve[6] || 0, (le = s.bigMana) == null ? void 0 : le.need));
+  }), R = kn(e.poolCards.filter((A) => !A.isLand && !m.has(A.name)), a, h(o), r), F = Vi(o), O = new Set(F ? Ba(R, o).slice(0, Math.ceil(f / F) * 2) : []);
+  let D = R.filter((A, J) => J < p.finish.poolDepth || O.has(A)).map((A) => A.card), N = 0, G = [];
+  const _ = p.finish.goalParts, I = Il(o), H = I.length > 1 ? Math.min(_.minShare, _.maxTotal / I.length) : 0, q = I.filter((A) => A.net < _.skippedAt), pe = (A) => {
+    if (!H) return;
+    const J = o.cards.filter((le) => le.board === "main").map((le) => B(le.name)).filter((le) => !!le && !le.isLand);
+    for (const le of q) {
+      if (J.filter((ce) => Fn(ce, le)).length >= Math.floor(H * (J.length + 1))) continue;
+      const Ae = A.filter((ce) => Fn(ce.card, le) && ce.score > 0);
+      if (Ae.length) return Ae;
     }
   };
   for (let A = d.length; A < f; A++) {
-    const X = Va(o, e, s), G = kn(R, a, h(o), r).filter((Oe) => !X(Oe.card)), J = ag(q(G) ?? G, { spice: y, capped: x >= w, short: tg(e, o, s), free: S });
-    if (!J) break;
-    const Y = J.s;
-    J.free ? (b++, J.free in C && C[J.free]--) : J.staple && x++;
-    const he = J.instead ? `More on theme than ${J.instead}` : Y.reasons[0] || "";
-    d.push({ name: Y.card.name, qty: 1, group: Qm(Y), reason: he, kind: "spell" }), o = hn(o, [...o.cards, { name: Y.card.name, qty: 1, board: "main", addedBy: "finish" }]), s = Pe(o), R = R.filter((Oe) => Oe !== Y.card), F = G.filter((Oe) => Oe !== Y);
+    const J = Ha(o, e, s), le = kn(D, a, h(o), r).filter((_e) => !J(_e.card)), Ae = F && N < Math.round((A + 1) / F) ? Ba(le, o)[0] : void 0, ce = Ae ? { s: Ae, staple: !1, free: void 0, instead: void 0 } : fg(pe(le) ?? le, { spice: y, capped: x >= w, short: cg(e, o, s), free: S });
+    if (!ce) break;
+    const $e = ce.s.reasons.length ? ce.s : vt(ce.s.card, a.get(ce.s.card.name), { ...h(o), identity: r });
+    Yi($e) && N++, ce.free ? (b++, ce.free in C && C[ce.free]--) : ce.staple && x++;
+    const lt = ce.instead ? `More on theme than ${ce.instead}` : Ae && !$e.signals.goal && ag($e) || $e.reasons[0] || "";
+    d.push({ name: $e.card.name, qty: 1, group: rg($e), reason: lt, kind: "spell" }), o = hn(o, [...o.cards, { name: $e.card.name, qty: 1, board: "main", addedBy: "finish" }]), s = De(o), D = D.filter((_e) => _e !== $e.card), G = le.filter((_e) => _e !== ce.s);
   }
-  const I = d.length < f, H = () => Math.max(0, I ? Math.min(100 - s.size, Math.ceil(i.lands - s.lands)) : 100 - s.size);
-  let _ = H();
-  const ie = hi(o, r), ye = ie.length <= 1 ? m.finish.nonbasicShareMono : m.finish.nonbasicShareMulti, j = Math.round(_ * ye), Ee = Va(o, e, s), Fe = kn(e.landCards.filter((A) => !Ve(A.name)), a, h(o), r).filter((A) => !Ee(A.card));
-  let ve = o;
-  const v = sg(Fe, j, ie, s, o).filter(({ s: A }) => {
+  const we = d.length < f, j = () => Math.max(0, we ? Math.min(100 - s.size, Math.ceil(i.lands - s.lands)) : 100 - s.size);
+  let Me = j();
+  const Oe = mi(o, r), Te = Oe.length <= 1 ? p.finish.nonbasicShareMono : p.finish.nonbasicShareMulti, v = Math.round(Me * Te), L = Ha(o, e, s), Y = kn(e.landCards.filter((A) => !Qe(A.name)), a, h(o), r).filter((A) => !L(A.card));
+  let V = o;
+  const X = pg(Y, v, Oe, s, o).filter(({ s: A }) => {
     if (!o.budgetDeck) return !0;
-    const X = Pe(ve);
-    return ni(A.card, ve, X) ? !1 : (ve = hn(ve, [...ve.cards, { name: A.card.name, qty: 1, board: "main", addedBy: "finish" }]), !0);
+    const J = De(V);
+    return ri(A.card, V, J) ? !1 : (V = hn(V, [...V.cards, { name: A.card.name, qty: 1, board: "main", addedBy: "finish" }]), !0);
   });
-  for (const { s: A, why: X } of v)
-    d.push({ name: A.card.name, qty: 1, group: "Lands", reason: X || A.reasons[0] || "", kind: "land" }), o = hn(o, [...o.cards, { name: A.card.name, qty: 1, board: "main", addedBy: "finish" }]);
-  const L = new Set(v.map((A) => A.s.card.name));
-  s = Pe(o), _ = H();
-  for (const A of lg(_, ie, s, o.commanders)) d.push({ ...A, group: "Basic lands", kind: "basic" });
-  const K = ug(o, e, d, i.roles);
-  return { adds: d, swaps: K, spellsWanted: f, landsWanted: l, alternates: F, landAlternates: Fe.filter((A) => !L.has(A.card.name)), staples: { added: x, cap: w, free: b } };
+  for (const { s: A, why: J } of X)
+    d.push({ name: A.card.name, qty: 1, group: "Lands", reason: J || A.reasons[0] || "", kind: "land" }), o = hn(o, [...o.cards, { name: A.card.name, qty: 1, board: "main", addedBy: "finish" }]);
+  const oe = new Set(X.map((A) => A.s.card.name));
+  s = De(o), Me = j();
+  for (const A of gg(Me, Oe, s, o.commanders)) d.push({ ...A, group: "Basic lands", kind: "basic" });
+  const re = bg(o, e, d, i.roles);
+  return { adds: d, swaps: re, spellsWanted: f, landsWanted: l, alternates: G, landAlternates: Y.filter((A) => !oe.has(A.card.name)), staples: { added: x, cap: w, free: b } };
 }
-const Jm = (e) => mr(e.card, e.signals), Ns = (e) => zn(e.signals), Lt = (e) => Gi(e.card, e.signals);
-function Zm(e, t) {
+const sg = (e) => yr(e.card, e.signals), Gs = (e) => Gn(e.signals), At = (e) => Hi(e.card, e.signals);
+function ig(e, t) {
   let n = 0, a = 0;
-  const r = Ui(ze(e.deck));
+  const r = Ki(Ye(e.deck));
   for (const o of e.deck.cards) {
     if (o.board !== "main") continue;
     const s = B(o.name);
     if (!s || s.isLand) continue;
     n += o.qty;
-    const i = At(s, t.get(s.name), { ...e, stapleCapped: !1 }, !1);
-    if (!Lt(i) || gr(i.roles)) continue;
+    const i = vt(s, t.get(s.name), { ...e, stapleCapped: !1 }, !1);
+    if (!At(i) || br(i.roles)) continue;
     const l = i.roles.find((u) => (r[u] ?? 0) > 0);
     l ? r[l]-- : a += o.qty;
   }
-  return a >= Math.max(1, Math.round(n * Bl(e.deck)));
+  return a >= Math.max(1, Math.round(n * zl(e.deck)));
 }
-function Bl(e) {
-  const t = m.finish.staples.capBySpice[ze(e)] ?? 0.45;
-  return e.bracket === 1 ? Math.min(t, m.concept.finish.stapleCap) : t;
+function zl(e) {
+  const t = p.finish.staples.capBySpice[Ye(e)] ?? 0.45;
+  return e.bracket === 1 ? Math.min(t, p.concept.finish.stapleCap) : t;
 }
-const eg = (e) => e.bracket === 1 ? Math.max(ze(e), m.concept.finish.swapSpice) : ze(e);
-function jl(e, t, n) {
-  const a = m.finish.rounds.staple, r = a.mvFrom[t ?? "default"] ?? a.mvFrom.default;
-  return Jm(e) >= (a.minPopularityBySpice[n] ?? 0.35) && e.card.mv <= r + a.mvOverMax;
+const lg = (e) => e.bracket === 1 ? Math.max(Ye(e), p.concept.finish.swapSpice) : Ye(e);
+function Gl(e, t, n) {
+  const a = p.finish.rounds.staple, r = a.mvFrom[t ?? "default"] ?? a.mvFrom.default;
+  return sg(e) >= (a.minPopularityBySpice[n] ?? 0.35) && e.card.mv <= r + a.mvOverMax;
 }
-function tg(e, t, n) {
-  const a = In(e.baseline, n, e.identity);
-  return m.balance.roles.filter((r) => (r !== "counter" || e.identity.includes("U") && It(e.deck)) && ((a.roles[r] || 0) > (n.roles[r] || 0) || r === "wipe" && Ai(n, a.roles.wipe || 0)));
+function cg(e, t, n) {
+  const a = Nn(e.baseline, n, e.identity);
+  return p.balance.roles.filter((r) => (r !== "counter" || e.identity.includes("U") && Ut(e.deck)) && ((a.roles[r] || 0) > (n.roles[r] || 0) || r === "wipe" && qi(n, a.roles.wipe || 0)));
 }
-function ng(e, t, n) {
-  const a = m.finish.staples, r = a.themeWeightBySpice[n] ?? 0, o = Ns(e);
+function ug(e, t, n) {
+  const a = p.finish.staples, r = a.themeWeightBySpice[n] ?? 0, o = Gs(e);
   let s, i = -1 / 0;
   for (const l of t) {
-    if (l === e || Lt(l)) continue;
+    if (l === e || At(l)) continue;
     const u = e.roles.length ? l.roles.find((h) => e.roles.includes(h)) : l.roles[0];
-    if (e.roles.length && !u || l.card.mv > e.card.mv + a.mvOverStaple || !jl(l, u, n)) continue;
-    const f = Ns(l) - o, d = f >= a.themeGainMin, p = l.score + (d ? r * f : 0);
-    (d || l.score >= e.score) && p >= e.score && p > i && (s = l, i = p);
+    if (e.roles.length && !u || l.card.mv > e.card.mv + a.mvOverStaple || !Gl(l, u, n)) continue;
+    const f = Gs(l) - o, d = f >= a.themeGainMin, m = l.score + (d ? r * f : 0);
+    (d || l.score >= e.score) && m >= e.score && m > i && (s = l, i = m);
   }
   return s;
 }
-function ag(e, t) {
+function fg(e, t) {
   var r;
-  const n = e.slice(0, m.finish.staples.considerTop);
+  const n = e.slice(0, p.finish.staples.considerTop);
   for (const o of n) {
-    if (!Lt(o)) return { s: o, staple: !1 };
-    const s = ng(o, n, t.spice);
+    if (!At(o)) return { s: o, staple: !1 };
+    const s = ug(o, n, t.spice);
     if (s) return { s, staple: !1, instead: o.card.name };
     const i = (r = t.free) == null ? void 0 : r.call(t, o);
     if (i) return { s: o, staple: !0, free: i };
     if (!t.capped) return { s: o, staple: !0 };
     const l = o.roles.find((f) => t.short.includes(f));
     if (!l) continue;
-    const u = n.find((f) => f !== o && !Lt(f) && f.roles.includes(l) && jl(f, l, t.spice));
+    const u = n.find((f) => f !== o && !At(f) && f.roles.includes(l) && Gl(f, l, t.spice));
     return u ? { s: u, staple: !1 } : { s: o, staple: !0 };
   }
-  const a = e.find((o) => !Lt(o));
+  const a = e.find((o) => !At(o));
   return a ? { s: a, staple: !1 } : e[0] && { s: e[0], staple: !0 };
 }
-const rg = { Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" };
-function zs(e, t, n) {
+const dg = { Plains: "W", Island: "U", Swamp: "B", Mountain: "R", Forest: "G" };
+function Us(e, t, n) {
   const a = bn(e, n).filter((s) => t.includes(s));
   if (a.length) return [...new Set(a)];
   const r = e.oracle;
   if (!/search your library for/i.test(r)) return [];
-  const o = Object.entries(rg).filter(([s]) => new RegExp(`\\b${s}\\b`).test(r)).map(([, s]) => s).filter((s) => t.includes(s));
+  const o = Object.entries(dg).filter(([s]) => new RegExp(`\\b${s}\\b`).test(r)).map(([, s]) => s).filter((s) => t.includes(s));
   return o.length ? o : /basic land card/i.test(r) ? [...t] : [];
 }
-function og(e, t, n) {
+function hg(e, t, n) {
   const a = e.reduce((o, s) => o + (t[s] || 0), 0), r = e.reduce((o, s) => o + (n[s] || 0), 0);
   return Object.fromEntries(e.map((o) => [o, Math.max(0, (a ? (t[o] || 0) / a : 1 / e.length) - (r ? (n[o] || 0) / r : 0))]));
 }
-function sg(e, t, n, a, r) {
+function pg(e, t, n, a, r) {
   if (t <= 0) return [];
-  const o = m.finish.fixing, s = m.lands.untapped, i = n.length <= 1;
+  const o = p.finish.fixing, s = p.lands.untapped, i = n.length <= 1;
   let l = a.tappedLands ?? 0;
-  if (i && _a(l + t) <= 0) return e.slice(0, t).map((h) => ({ s: h }));
-  const u = e.slice(0, Math.max(o.considerTop, i ? t : 0)), f = { ...a.sources }, d = [], p = /* @__PURE__ */ new Set();
-  for (let h = 0; h < t && p.size < u.length; h++) {
-    const y = og(n, a.pips, f), w = _a(l);
+  if (i && qa(l + t) <= 0) return e.slice(0, t).map((h) => ({ s: h }));
+  const u = e.slice(0, Math.max(o.considerTop, i ? t : 0)), f = { ...a.sources }, d = [], m = /* @__PURE__ */ new Set();
+  for (let h = 0; h < t && m.size < u.length; h++) {
+    const y = hg(n, a.pips, f), w = qa(l);
     let x = -1, b = -1 / 0;
     u.forEach((R, F) => {
-      if (p.has(F)) return;
-      const O = zs(R.card, n, r), D = i ? 0 : Math.min(1, O.reduce((V, q) => V + y[q], 0) * o.needScale) * o.needWeight + Math.min(1, Math.max(0, O.length - 1) / 2) * o.multiWeight - (O.length === 0 ? o.colorlessPenalty : 0), N = 1 - F / u.length + D + w * Ti(R.card) * s.pickWeight;
+      if (m.has(F)) return;
+      const O = Us(R.card, n, r), D = i ? 0 : Math.min(1, O.reduce((G, _) => G + y[_], 0) * o.needScale) * o.needWeight + Math.min(1, Math.max(0, O.length - 1) / 2) * o.multiWeight - (O.length === 0 ? o.colorlessPenalty : 0), N = 1 - F / u.length + D + w * Fi(R.card) * s.pickWeight;
       N > b && (b = N, x = F);
-    }), p.add(x);
-    const C = u[x], $ = jt(C.card);
+    }), m.add(x);
+    const C = u[x], $ = Gt(C.card);
     if ($ === "tapped" ? l += 1 : $ === "maybe" && (l += s.maybeCounts), i) {
       d.push({ s: C });
       continue;
     }
-    const S = zs(C.card, n, r);
+    const S = Us(C.card, n, r);
     for (const R of S) f[R] = (f[R] || 0) + 1;
     d.push({ s: C, why: S.length >= 2 ? `Fixes ${S.join("")}` : void 0 });
   }
   return d;
 }
-function ig(e, t) {
+function mg(e, t) {
   var r;
-  const n = { ...e.pips }, a = m.finish.basics.commanderPipWeight;
+  const n = { ...e.pips }, a = p.finish.basics.commanderPipWeight;
   for (const o of t)
     for (const s of ((r = B(o)) == null ? void 0 : r.manaCost.match(/\{[^}]+\}/g)) || []) for (const i of "WUBRG") s.includes(i) && (n[i] = (n[i] || 0) + a);
   return n;
 }
-function Gs(e, t) {
+function Vs(e, t) {
   const n = t.reduce((s, i) => s + i, 0);
   if (e <= 0 || n <= 0) return t.map(() => 0);
   const a = t.map((s) => s / n * e), r = a.map(Math.floor);
@@ -9422,16 +9477,16 @@ function Gs(e, t) {
     o > 0 && (r[s]++, o--);
   }), r;
 }
-function lg(e, t, n, a = [], r = []) {
+function gg(e, t, n, a = [], r = []) {
   if (e <= 0) return [];
   if (!t.length) return r.includes("Wastes") ? [] : [{ name: "Wastes", qty: e, reason: "" }];
-  const o = t.filter((x) => !r.includes(Is[x]));
+  const o = t.filter((x) => !r.includes(zs[x]));
   if (!o.length) return [];
-  const s = m.finish.basics, i = ig(n, a), l = t.reduce((x, b) => x + (i[b] || 0), 0), u = (x) => l ? (i[x] || 0) / l : 1 / t.length, f = n.lands + e, d = (x) => (i[x] || 0) > 0 || !l ? Math.max(s.minSources, u(x) * f) : s.minSourcesNoPips, p = o.map((x) => Math.max(0, d(x) - (n.sources[x] || 0))), h = p.reduce((x, b) => x + b, 0);
+  const s = p.finish.basics, i = mg(n, a), l = t.reduce((x, b) => x + (i[b] || 0), 0), u = (x) => l ? (i[x] || 0) / l : 1 / t.length, f = n.lands + e, d = (x) => (i[x] || 0) > 0 || !l ? Math.max(s.minSources, u(x) * f) : s.minSourcesNoPips, m = o.map((x) => Math.max(0, d(x) - (n.sources[x] || 0))), h = m.reduce((x, b) => x + b, 0);
   let y;
-  if (h >= e) y = Gs(e, p);
+  if (h >= e) y = Vs(e, m);
   else {
-    const x = p.map(Math.floor), b = Gs(e - x.reduce((C, $) => C + $, 0), o.map((C) => u(C)));
+    const x = m.map(Math.floor), b = Vs(e - x.reduce((C, $) => C + $, 0), o.map((C) => u(C)));
     y = x.map((C, $) => C + b[$]);
   }
   const w = Math.min(s.minEach, Math.floor(e / o.length));
@@ -9442,106 +9497,106 @@ function lg(e, t, n, a = [], r = []) {
         if (C === b || y[C] <= w) break;
         y[C]--, y[b]++;
       }
-  }), o.map((x, b) => ({ name: Is[x], qty: y[b], reason: `For your ${cg(x)} spells` })).filter((x) => x.qty > 0);
+  }), o.map((x, b) => ({ name: zs[x], qty: y[b], reason: `For your ${yg(x)} spells` })).filter((x) => x.qty > 0);
 }
-const cg = (e) => ({ W: "white", U: "blue", B: "black", R: "red", G: "green" })[e];
-function ug(e, t, n, a) {
+const yg = (e) => ({ W: "white", U: "blue", B: "black", R: "red", G: "green" })[e];
+function bg(e, t, n, a) {
   var w, x;
-  const r = m.finish, o = Pe(e), s = m.balance.roles.filter((b) => (b !== "counter" || t.identity.includes("U") && It(t.deck)) && (a[b] || 0) > 0 && (o.roles[b] || 0) < a[b] * r.balanceBelow);
+  const r = p.finish, o = De(e), s = p.balance.roles.filter((b) => (b !== "counter" || t.identity.includes("U") && Ut(t.deck)) && (a[b] || 0) > 0 && (o.roles[b] || 0) < a[b] * r.balanceBelow);
   if (!s.length) return [];
-  const i = { deck: e, stats: o, baseline: t.baseline, settings: t.settings, deckFeatures: Un(e, B) }, l = Va(e, t, o), u = /* @__PURE__ */ new Set([...e.commanders, ...((w = e.vision) == null ? void 0 : w.picks) || [], ...((x = e.vision) == null ? void 0 : x.perfect) || []]), f = new Set(n.map((b) => b.name)), d = e.cards.filter((b) => b.board === "main" && !u.has(b.name)).map((b) => B(b.name)).filter((b) => !!b && !b.isLand && !Ve(b.name)).map((b) => At(b, t.pool.get(b.name), i)).filter((b) => !b.roles.some((C) => s.includes(C))).sort((b, C) => Number(f.has(C.card.name)) - Number(f.has(b.card.name)) || b.score - C.score), p = kn(t.poolCards.filter((b) => !b.isLand), t.pool, i, t.identity).filter((b) => !l(b.card)), h = [], y = /* @__PURE__ */ new Set();
+  const i = { deck: e, stats: o, baseline: t.baseline, settings: t.settings, deckFeatures: Vn(e, B) }, l = Ha(e, t, o), u = /* @__PURE__ */ new Set([...e.commanders, ...((w = e.vision) == null ? void 0 : w.picks) || [], ...((x = e.vision) == null ? void 0 : x.perfect) || []]), f = new Set(n.map((b) => b.name)), d = e.cards.filter((b) => b.board === "main" && !u.has(b.name)).map((b) => B(b.name)).filter((b) => !!b && !b.isLand && !Qe(b.name)).map((b) => vt(b, t.pool.get(b.name), i)).filter((b) => !b.roles.some((C) => s.includes(C))).sort((b, C) => Number(f.has(C.card.name)) - Number(f.has(b.card.name)) || b.score - C.score), m = kn(t.poolCards.filter((b) => !b.isLand), t.pool, i, t.identity).filter((b) => !l(b.card)), h = [], y = /* @__PURE__ */ new Set();
   for (const b of s) {
-    const C = m.roles.find((S) => S.key === b).label.toLowerCase();
+    const C = p.roles.find((S) => S.key === b).label.toLowerCase();
     let $ = Math.ceil(a[b] * r.balanceBelow) - (o.roles[b] || 0);
-    for (const S of p) {
+    for (const S of m) {
       if ($ <= 0 || h.length >= r.maxSwaps) break;
-      if (!S.roles.includes(b) || y.has(S.card.name) || Oi(S.card, b)) continue;
+      if (!S.roles.includes(b) || y.has(S.card.name) || _i(S.card, b)) continue;
       const R = d.find((F) => !y.has(F.card.name));
       if (!R) break;
-      y.add(S.card.name), y.add(R.card.name), h.push({ cut: R.card.name, add: S.card.name, role: m.roles.find((F) => F.key === b).label, reason: `${+(o.roles[b] || 0).toFixed(1)} ${C} of ${a[b]}` }), $ -= fr(S.card, b);
+      y.add(S.card.name), y.add(R.card.name), h.push({ cut: R.card.name, add: S.card.name, role: p.roles.find((F) => F.key === b).label, reason: `${+(o.roles[b] || 0).toFixed(1)} ${C} of ${a[b]}` }), $ -= hr(S.card, b);
     }
   }
   return h;
 }
-function fg(e, t, n, a) {
-  const r = m.balance, o = In(t, e, n), s = Math.min(1, e.nonland.length / r.fullAt);
+function wg(e, t, n, a) {
+  const r = p.balance, o = Nn(t, e, n), s = Math.min(1, e.nonland.length / r.fullAt);
   let i, l = 0;
   for (const u of r.roles) {
-    if (u === "counter" && (!n.includes("U") || !It(a))) continue;
+    if (u === "counter" && (!n.includes("U") || !Ut(a))) continue;
     const f = o.roles[u] || 0, d = f * s;
     if (d < 1) continue;
-    const p = e.roles[u] || 0, h = (d - p) / f;
-    h > l && (l = h, i = { role: u, have: p, want: f });
+    const m = e.roles[u] || 0, h = (d - m) / f;
+    h > l && (l = h, i = { role: u, have: m, want: f });
   }
   return l >= r.minGap ? i : void 0;
 }
-function dg(e) {
+function vg(e) {
   var n;
   let t = 0;
   for (const a of e.cards)
-    a.board !== "main" || Ve(a.name) || (n = B(a.name)) != null && n.isLand && (t += a.qty);
+    a.board !== "main" || Qe(a.name) || (n = B(a.name)) != null && n.isLand && (t += a.qty);
   return t;
 }
-function hg(e) {
-  const t = m.landFeed.themedFeatures, n = e.vision;
+function kg(e) {
+  const t = p.landFeed.themedFeatures, n = e.vision;
   return [...(n == null ? void 0 : n.goalFeatures) || [], ...(n == null ? void 0 : n.features) || [], ...(n == null ? void 0 : n.starred) || []].some((r) => t.includes(r)) ? !0 : e.commanders.some((r) => {
     const o = B(r);
-    return !!o && we(o).some((s) => t.includes(s));
+    return !!o && ke(o).some((s) => t.includes(s));
   });
 }
-function pg(e, t, n) {
-  const a = m.landFeed, r = !mg(t);
+function xg(e, t, n) {
+  const a = p.landFeed, r = !Sg(t);
   if (t.size < a.startAt) return { share: 0, nonbasicRoom: !1, onThemeOnly: r };
-  const o = dr(t), s = o - t.lands, i = 100 - t.size;
+  const o = pr(t), s = o - t.lands, i = 100 - t.size;
   if (s <= 0 || i <= 0) return { share: 0, nonbasicRoom: !1, onThemeOnly: r };
   const l = Math.min(1, (t.size - a.startAt) / Math.max(1, a.fullAt - a.startAt));
   let u = Math.min(a.startShare + (a.endShare - a.startShare) * l, s / i);
   r && (u = Math.min(u, a.onThemeShare));
-  const f = hg(e) ? a.themedMaxNonbasic : hi(e, n).length <= 1 ? a.maxNonbasic.mono : a.maxNonbasic.multi;
-  return { share: u, nonbasicRoom: dg(e) < Math.round(o * f), onThemeOnly: r };
+  const f = kg(e) ? a.themedMaxNonbasic : mi(e, n).length <= 1 ? a.maxNonbasic.mono : a.maxNonbasic.multi;
+  return { share: u, nonbasicRoom: vg(e) < Math.round(o * f), onThemeOnly: r };
 }
-function mg(e) {
-  const t = Math.ceil(dr(e) - e.lands - 1e-9);
+function Sg(e) {
+  const t = Math.ceil(pr(e) - e.lands - 1e-9);
   return t > 0 && 100 - e.size <= t;
 }
-function gg(e) {
+function Mg(e) {
   const t = [];
-  for (let n = e.history.length - 1; n >= 0 && t.length < m.feed.recentWindow; n--) {
+  for (let n = e.history.length - 1; n >= 0 && t.length < p.feed.recentWindow; n--) {
     const a = e.history[n];
     (a.kind === "swipe" || a.kind === "add" && !a.quiet) && t.push(a.features);
   }
   return t;
 }
-function* Il({ filter: e, deck: t, stats: n, pool: a, poolCards: r, landCards: o, baseline: s, settings: i, identity: l, combos: u }, f = 1 / 0) {
-  var V, q, I, H;
+function* Ul({ filter: e, deck: t, stats: n, pool: a, poolCards: r, landCards: o, baseline: s, settings: i, identity: l, combos: u }, f = 1 / 0) {
+  var G, _, I, H;
   if (f < 1 / 0) {
-    let _ = performance.now();
-    const ie = e.kind === "lands" ? o : r;
-    for (let ye = 0; ye < ie.length; ye++)
-      we(ie[ye]), (ye & 15) === 15 && performance.now() - _ > f && (yield, _ = performance.now());
+    let q = performance.now();
+    const pe = e.kind === "lands" ? o : r;
+    for (let we = 0; we < pe.length; we++)
+      ke(pe[we]), (we & 15) === 15 && performance.now() - q > f && (yield, q = performance.now());
   }
-  const d = e.kind === "main" || e.kind === "type", p = d || e.kind === "role" && m.phasing.applyInRoleFeeds, h = { deck: t, stats: n, baseline: s, settings: i, phase: p ? zi(t, a) : void 0, deckFeatures: Un(t, B), recent: gg(t), comboMap: sr(u.almost, t) };
+  const d = e.kind === "main" || e.kind === "type", m = d || e.kind === "role" && p.phasing.applyInRoleFeeds, h = { deck: t, stats: n, baseline: s, settings: i, phase: m ? Ui(t, a) : void 0, deckFeatures: Vn(t, B), recent: Mg(t), comboMap: lr(u.almost, t) };
   let y = e.kind === "lands" ? o : r;
-  e.kind === "role" && (y = y.filter((_) => ke(_).includes(e.role))), e.kind === "type" && (y = y.filter((_) => Km(_, e.type)));
-  const w = d && Zm(h, a), x = e.kind === "type" ? {
-    peers: Sl(r, a),
-    goalRarity: (q = (V = t.vision) == null ? void 0 : V.goalFeatures) != null && q.length ? ll(r, m.goal.feed.rareShare, m.goal.feed.commonFloor) : void 0
-  } : {}, b = { ...h, ...x, stapleCapped: w, momentum: ul(t, e.kind === "type" ? r : y) ?? null };
+  e.kind === "role" && (y = y.filter((q) => xe(q).includes(e.role))), e.kind === "type" && (y = y.filter((q) => ng(q, e.type)));
+  const w = d && ig(h, a), x = e.kind === "type" ? {
+    peers: Rl(r, a),
+    goalRarity: (_ = (G = t.vision) == null ? void 0 : G.goalFeatures) != null && _.length ? dl(r, p.goal.feed.rareShare, p.goal.feed.commonFloor) : void 0
+  } : {}, b = { ...h, ...x, stapleCapped: w, momentum: pl(t, e.kind === "type" ? r : y) ?? null };
   let C = yield* xn(y, a, b, l, f);
-  const $ = (I = t.pinned) == null ? void 0 : I[yg(e)], S = $ ? B($) : void 0;
-  S && !C.some((_) => _.card.name === $) && !Cr(S, t, n, l) && (C = [At(S, a.get($), b), ...C]);
-  const R = d && (h.phase ?? 0) > 0 ? (H = fg(n, s, l, t)) == null ? void 0 : H.role : void 0, F = e.kind === "main" ? pg(t, n, l) : { share: 0, nonbasicRoom: !1, onThemeOnly: !0 }, O = F.share > 0 && F.nonbasicRoom ? yield* xn(o.filter((_) => !Ve(_.name)), a, { ...b, momentum: null }, l, f) : [], D = e.kind === "lands" && m.lands.mdfcTabShare > 0 ? yield* xn(r.filter((_) => _.isMdfcLand), a, b, l, f) : [], N = new Map(C.map((_) => [_.card.name, _]));
-  for (const _ of [...O, ...D]) N.has(_.card.name) || N.set(_.card.name, _);
+  const $ = (I = t.pinned) == null ? void 0 : I[Cg(e)], S = $ ? B($) : void 0;
+  S && !C.some((q) => q.card.name === $) && !Rr(S, t, n, l) && (C = [vt(S, a.get($), b), ...C]);
+  const R = d && (h.phase ?? 0) > 0 ? (H = wg(n, s, l, t)) == null ? void 0 : H.role : void 0, F = e.kind === "main" ? xg(t, n, l) : { share: 0, nonbasicRoom: !1, onThemeOnly: !0 }, O = F.share > 0 && F.nonbasicRoom ? yield* xn(o.filter((q) => !Qe(q.name)), a, { ...b, momentum: null }, l, f) : [], D = e.kind === "lands" && p.lands.mdfcTabShare > 0 ? yield* xn(r.filter((q) => q.isMdfcLand), a, b, l, f) : [], N = new Map(C.map((q) => [q.card.name, q]));
+  for (const q of [...O, ...D]) N.has(q.card.name) || N.set(q.card.name, q);
   return { ranked: C, ctxM: b, gapRole: R, land: F, lands: O, mdfcs: D, byName: N };
 }
-const yg = (e) => e.kind + ":" + (e.kind === "role" ? e.role : e.kind === "type" ? e.type : ""), Us = ["otag", "theme", "sub", "kw"];
-function bg(e) {
-  const t = Am(e).filter(Bs), n = bt(e).filter((a) => Ot(a) && Bs(a)).sort((a, r) => Us.indexOf(a.split(":")[0]) - Us.indexOf(r.split(":")[0]));
-  return [.../* @__PURE__ */ new Set([...t, ...n])].slice(0, m.direction.superLikeFeatures);
+const Cg = (e) => e.kind + ":" + (e.kind === "role" ? e.role : e.kind === "type" ? e.type : ""), Ys = ["otag", "theme", "sub", "kw"];
+function Eg(e) {
+  const t = Im(e).filter(Is), n = Mt(e).filter((a) => Wt(a) && Is(a)).sort((a, r) => Ys.indexOf(a.split(":")[0]) - Ys.indexOf(r.split(":")[0]));
+  return [.../* @__PURE__ */ new Set([...t, ...n])].slice(0, p.direction.superLikeFeatures);
 }
-function wg(e, t) {
+function Rg(e, t) {
   var r;
-  const n = e || { picks: [], features: [] }, a = bg(t);
+  const n = e || { picks: [], features: [] }, a = Eg(t);
   return {
     ...n,
     picks: n.picks.includes(t.name) ? n.picks : [...n.picks, t.name],
@@ -9551,15 +9606,15 @@ function wg(e, t) {
     offThemes: (r = n.offThemes) == null ? void 0 : r.filter((o) => !a.includes(o))
   };
 }
-function vg(e, t = !1) {
-  const n = m.learning;
+function $g(e, t = !1) {
+  const n = p.learning;
   return t && e === "right" ? n.strongYes : t && e === "left" ? n.strongNo : { right: n.right, left: n.left, up: n.maybe }[e];
 }
-function kg(e, t, n, a, r = !1, o, s = !1) {
-  var q, I;
+function Lg(e, t, n, a, r = !1, o, s = !1) {
+  var _, I;
   const i = B(n);
   r = r && a !== "up";
-  const l = i ? we(i) : [], u = s && a === "left", f = !u && i && !i.isLand && m.quality.on ? o ?? xr(i, void 0, e) : void 0, d = f && a === "left" ? i && qh(e, i) ? "fit" : vp(f) : void 0, p = u ? 0 : d ? kp(d) : 1, h = u ? { deck: e.affinity, global: t.globalAffinity } : um(e.affinity, t.globalAffinity, l, vg(a, r) * p), y = f ? xp(e, f, a, r, d) : void 0, w = ((q = e.skips) == null ? void 0 : q[n]) ?? (e.skipped.includes(n) ? { n: 1, at: 0 } : void 0), x = {
+  const l = i ? ke(i) : [], u = s && a === "left", f = !u && i && !i.isLand && p.quality.on ? o ?? Mr(i, void 0, e) : void 0, d = f && a === "left" ? i && zh(e, i) ? "fit" : Rp(f) : void 0, m = u ? 0 : d ? $p(d) : 1, h = u ? { deck: e.affinity, global: t.globalAffinity } : ym(e.affinity, t.globalAffinity, l, $g(a, r) * m), y = f ? Lp(e, f, a, r, d) : void 0, w = ((_ = e.skips) == null ? void 0 : _[n]) ?? (e.skipped.includes(n) ? { n: 1, at: 0 } : void 0), x = {
     kind: "swipe",
     name: n,
     dir: a,
@@ -9568,30 +9623,30 @@ function kg(e, t, n, a, r = !1, o, s = !1) {
     ...r ? { strong: r } : {},
     ...s ? { branch: s } : {},
     ...d ? { blame: d } : {},
-    ...p !== 1 ? { learnScale: p } : {},
+    ...m !== 1 ? { learnScale: m } : {},
     ...y ? { prevBars: e.qualityBars || {} } : {}
   }, b = { ...t, globalAffinity: h.global };
   a === "right" && (b.pickCounts = { ...t.pickCounts, [n]: (t.pickCounts[n] || 0) + 1 });
-  const C = u ? t.rejected : a === "left" ? $p(t.rejected, n, e.id) : a === "right" ? Lp(t.rejected, n) : t.rejected;
+  const C = u ? t.rejected : a === "left" ? _p(t.rejected, n, e.id) : a === "right" ? qp(t.rejected, n) : t.rejected;
   C !== t.rejected && (x.prevReject = ((I = t.rejected) == null ? void 0 : I[n]) ?? null, b.rejected = C);
   const $ = [...e.cards], R = $.some((H) => H.name === n && H.board === "main") ? -1 : $.findIndex((H) => H.name === n && H.board === "maybe");
   R >= 0 && x.kind === "swipe" && (x.fromMaybe = !0, x.maybeBefore = $[R], a === "left" && ($[R] = { ...$[R], passed: !0 }));
   const F = (e.swipeCount ?? 0) + 1, O = r ? Math.max(2, ((w == null ? void 0 : w.n) ?? 0) + 1) : ((w == null ? void 0 : w.n) ?? 0) + 1, D = a === "left" ? { ...e.skips || {}, [n]: { n: O, at: F } } : e.skips;
   if (a !== "left") {
-    const H = $.findIndex((_) => _.name === n);
+    const H = $.findIndex((q) => q.name === n);
     H >= 0 && $.splice(H, 1), $.push({ name: n, qty: 1, board: a === "right" ? "main" : "maybe", addedBy: "swipe" });
   }
   let N = e.vision;
-  r && a === "right" && i && (x.kind === "swipe" && (x.prevVision = e.vision), N = wg(e.vision, i));
-  const V = a === "left" && !e.skipped.includes(n) ? [...e.skipped, n] : e.skipped;
-  return { deck: { ...e, cards: $, vision: N, affinity: h.deck, skipped: V, skips: D, swipeCount: F, ...y ? { qualityBars: y } : {}, history: [...e.history, x].slice(-200) }, settings: b };
+  r && a === "right" && i && (x.kind === "swipe" && (x.prevVision = e.vision), N = Rg(e.vision, i));
+  const G = a === "left" && !e.skipped.includes(n) ? [...e.skipped, n] : e.skipped;
+  return { deck: { ...e, cards: $, vision: N, affinity: h.deck, skipped: G, skips: D, swipeCount: F, ...y ? { qualityBars: y } : {}, history: [...e.history, x].slice(-200) }, settings: b };
 }
-const Vn = { deckCount: 0, roles: {}, curve: [...m.defaults.curve], lands: m.defaults.lands, cardFrequency: {} }, Yn = { collectionOn: !1, collection: [], globalAffinity: {}, pickCounts: {} }, Nl = (e) => {
+const Yn = { deckCount: 0, roles: {}, curve: [...p.defaults.curve], lands: p.defaults.lands, cardFrequency: {} }, Hn = { collectionOn: !1, collection: [], globalAffinity: {}, pickCounts: {} }, Vl = (e) => {
   let t = e || 1;
   return () => ((t = Math.imul(t ^ t >>> 15, 2246822507) + 2654435769) >>> 0) / 4294967296;
 };
-async function Mg(e, t, n = 2, a = 1) {
-  const r = Tt, o = await Sn(e), s = e.map((y) => o.get(ae(y))).filter(Boolean), i = [...new Set(s.flatMap((y) => y.identity))], l = {
+async function Fg(e, t, n = 2, a = 1) {
+  const r = _t, o = await Sn(e), s = e.map((y) => o.get(te(y))).filter(Boolean), i = [...new Set(s.flatMap((y) => y.identity))], l = {
     id: "trace-" + e.join("+"),
     name: "trace",
     commanders: s.map((y) => y.name),
@@ -9605,7 +9660,7 @@ async function Mg(e, t, n = 2, a = 1) {
     mode: "build",
     createdAt: 0,
     updatedAt: 0,
-    vision: { picks: [], features: [], ...Jo(t, [], e) }
+    vision: { picks: [], features: [], ...es(t, [], e) }
   }, u = { deck: l, pool: /* @__PURE__ */ new Map(), poolCards: [], landCards: [], identity: i, bySource: {}, errors: [], failures: 0 }, f = async (y) => {
     const w = await Sn(y.map((b) => b.name));
     for (const b of y) {
@@ -9617,8 +9672,8 @@ async function Mg(e, t, n = 2, a = 1) {
       for (const [$, S] of Object.entries(b.signals)) C.signals[$] = Math.max(C.signals[$] ?? -1 / 0, S);
     }
     const x = new Set([...u.poolCards, ...u.landCards].map((b) => b.name));
-    for (const b of w.values()) !x.has(b.name) && Xa(b, l, i) && (x.add(b.name), (b.isLand ? u.landCards : u.poolCards).push(b));
-  }, d = { deck: l, commanders: s, identity: i, baseline: Vn, settings: Yn, favorites: [] }, p = await Promise.all(Lm.map(async (y) => {
+    for (const b of w.values()) !x.has(b.name) && Za(b, l, i) && (x.add(b.name), (b.isLand ? u.landCards : u.poolCards).push(b));
+  }, d = { deck: l, commanders: s, identity: i, baseline: Yn, settings: Hn, favorites: [] }, m = await Promise.all(qm.map(async (y) => {
     try {
       const w = await y.gather(d);
       return u.bySource[y.id] = w.map((x) => x.name), w;
@@ -9626,29 +9681,29 @@ async function Mg(e, t, n = 2, a = 1) {
       return u.errors.push(y.id + ": " + w), [];
     }
   }));
-  await f(p.flat());
-  const h = await xe(`t:land -t:basic ${Le(i, l)} ${Re(l)}`, 2).catch(() => []);
-  return await f(h.map((y) => ({ name: y.name, signals: {}, reasons: [] }))), u.deck = { ...l, vision: { picks: [], features: [], ...Jo(t, u.poolCards, e) } }, await gm(Le(i, l), Re(l)), Ih(), u.failures = Tt - r, u;
+  await f(m.flat());
+  const h = await Se(`t:land -t:basic ${Fe(i, l)} ${Le(l)}`, 2).catch(() => []);
+  return await f(h.map((y) => ({ name: y.name, signals: {}, reasons: [] }))), u.deck = { ...l, vision: { picks: [], features: [], ...es(t, u.poolCards, e) } }, await Sm(Fe(i, l), Le(l)), Hh(), u.failures = _t - r, u;
 }
-const xg = (e, t) => Er(Il({ filter: { kind: "main" }, deck: t, stats: Pe(t), pool: e.pool, poolCards: e.poolCards, landCards: e.landCards, baseline: Vn, settings: Yn, identity: e.identity, combos: { almost: [] } })), Cg = (e, t, n = {}) => ({ ...e.deck, spice: t, ...n });
-function Sg(e, t, n, a) {
+const Tg = (e, t) => $r(Ul({ filter: { kind: "main" }, deck: t, stats: De(t), pool: e.pool, poolCards: e.poolCards, landCards: e.landCards, baseline: Yn, settings: Hn, identity: e.identity, combos: { almost: [] } })), Og = (e, t, n = {}) => ({ ...e.deck, spice: t, ...n });
+function Pg(e, t, n, a) {
   var f;
-  const r = { ...m.weights, ...Gn(t).weights, ...a || {} }, o = e.grades, s = e.roles.some((d) => m.phasing.stapleRoles.includes(d)) ? 1 : o.fGate, i = {};
+  const r = { ...p.weights, ...Un(t).weights, ...a || {} }, o = e.grades, s = e.roles.some((d) => p.phasing.stapleRoles.includes(d)) ? 1 : o.fGate, i = {};
   let l = 0;
-  for (const [d, p] of Object.entries(e.signals)) {
+  for (const [d, m] of Object.entries(e.signals)) {
     if (d === "staplePhase") continue;
     let h = r[d] ?? 0;
-    d === "edhrec.synergy" && !(((f = t.vision) == null ? void 0 : f.goalFeatures) || []).some((w) => !w.startsWith("role:")) && (h *= m.feed.noGoal.synergyBoost), d === "mdfcLand" && (h = m.landFeed.mdfcBonus);
-    const y = _l(d, p * h, o, s);
+    d === "edhrec.synergy" && !(((f = t.vision) == null ? void 0 : f.goalFeatures) || []).some((w) => !w.startsWith("role:")) && (h *= p.feed.noGoal.synergyBoost), d === "mdfcLand" && (h = p.landFeed.mdfcBonus);
+    const y = Bl(d, m * h, o, s);
     Math.abs(y) >= 5e-3 && (i[d] = +y.toFixed(2)), l += y;
   }
   const u = e.score - l;
   return Math.abs(u) >= 0.01 && (i[e.signals.staplePhase ? "staplePhase" : "UNEXPLAINED"] = +u.toFixed(2)), i;
 }
-function Eg(e, t, n, a = xg(e, n)) {
+function Ag(e, t, n, a = Tg(e, n)) {
   const r = B(t), o = e.pool.get((r == null ? void 0 : r.name) ?? t), s = { name: t, sources: Object.entries(e.bySource).filter(([, f]) => f.includes((r == null ? void 0 : r.name) ?? t)).map(([f]) => f), inPool: !!o, isPoolCard: e.poolCards.some((f) => f.name === (r == null ? void 0 : r.name)) };
   if (!r) return { ...s, card: !1 };
-  const i = a.ranked.findIndex((f) => f.card.name === r.name), l = Cr(r, n, Pe(n), e.identity), u = a.ranked[i];
+  const i = a.ranked.findIndex((f) => f.card.name === r.name), l = Rr(r, n, De(n), e.identity), u = a.ranked[i];
   return {
     ...s,
     card: { mv: r.mv, rank: r.edhrecRank, type: r.typeLine, legal: r.legalCommander, kw: r.keywords, oracle: r.oracle, gc: r.gameChanger },
@@ -9656,44 +9711,44 @@ function Eg(e, t, n, a = xg(e, n)) {
     excluded: l,
     place: i + 1,
     of: a.ranked.length,
-    roles: ke(r),
-    otags: Me(r),
-    themes: Bt(r).map((f) => `${f.key} ${f.raw} (${f.why.join(",")})`),
-    staple: Nn(r, o),
-    ubiquitous: pr(r, o),
+    roles: xe(r),
+    otags: Ee(r),
+    themes: zt(r).map((f) => `${f.key} ${f.raw} (${f.why.join(",")})`),
+    staple: zn(r, o),
+    ubiquitous: gr(r, o),
     score: u && +u.score.toFixed(2),
     grades: (u == null ? void 0 : u.grades) && { quality: +u.grades.quality.toFixed(1), fit: u.grades.fit === void 0 ? void 0 : +u.grades.fit.toFixed(1), fitLevel: u.grades.fitLevel, bar: u.grades.bar, qGate: +u.grades.qGate.toFixed(2), fGate: +u.grades.fGate.toFixed(2), pop: +u.grades.pop.toFixed(2), popWhy: u.grades.popWhy, strength: u.grades.strength && { v: +u.grades.strength.v.toFixed(2), sure: +u.grades.strength.sure.toFixed(2), label: u.grades.strength.label }, rel: u.grades.rel === void 0 ? void 0 : +u.grades.rel.toFixed(2), peerJob: u.grades.peerJob },
     signals: u && Object.fromEntries(Object.entries(u.signals).map(([f, d]) => [f, +d.toFixed(3)])),
-    parts: u && Sg(u, n, zi(n, e.pool))
+    parts: u && Pg(u, n, Ui(n, e.pool))
   };
 }
-function Rg(e, t, n, a, r) {
-  let o = t, s = Yn;
-  const i = Nl(a), l = [];
+function _g(e, t, n, a, r) {
+  let o = t, s = Hn;
+  const i = Vl(a), l = [];
   let u = e.poolCards, f = e.pool;
   const d = /* @__PURE__ */ new Set();
-  for (let p = 0; p < n; p++) {
-    const h = Er(Il({ filter: { kind: "main" }, deck: o, stats: Pe(o), pool: f, poolCards: u, landCards: e.landCards, baseline: Vn, settings: s, identity: e.identity, combos: { almost: [] } })), y = Gn(o), w = cm(h.ranked, o, h.ctxM.momentum, i, y.explore, y.exploreDepth, h.gapRole);
+  for (let m = 0; m < n; m++) {
+    const h = $r(Ul({ filter: { kind: "main" }, deck: o, stats: De(o), pool: f, poolCards: u, landCards: e.landCards, baseline: Yn, settings: s, identity: e.identity, combos: { almost: [] } })), y = Un(o), w = gm(h.ranked, o, h.ctxM.momentum, i, y.explore, y.exploreDepth, h.gapRole);
     if (!w) break;
     const x = r(w, i);
     l.push({ name: w.card.name, yes: x, score: +w.score.toFixed(2), place: h.ranked.indexOf(w) + 1 });
-    const b = w.card.isLand ? void 0 : xr(w.card, f.get(w.card.name), o, void 0, cp(u, f)), C = kg(o, s, w.card.name, x ? "right" : "left", !1, b);
+    const b = w.card.isLand ? void 0 : Mr(w.card, f.get(w.card.name), o, void 0, gp(u, f)), C = Lg(o, s, w.card.name, x ? "right" : "left", !1, b);
     if (o = C.deck, s = C.settings, x) {
-      const $ = Me(w.card).filter((S) => !d.has(S) && (d.add(S), !0)).flatMap(mm).filter((S) => !f.has(S));
+      const $ = Ee(w.card).filter((S) => !d.has(S) && (d.add(S), !0)).flatMap(xm).filter((S) => !f.has(S));
       if ($.length) {
         f = new Map(f), u = [...u];
         const S = new Set(u.map((R) => R.name));
         for (const R of $) {
           f.set(R, { name: R, signals: {}, reasons: [] });
           const F = B(R);
-          F && !F.isLand && !S.has(F.name) && Xa(F, o, e.identity) && (S.add(F.name), u.push(F));
+          F && !F.isLand && !S.has(F.name) && Za(F, o, e.identity) && (S.add(F.name), u.push(F));
         }
       }
     }
   }
   return { shown: l, deck: o };
 }
-function $g(e, t = 20) {
+function qg(e, t = 20) {
   return (e.bySource.edhrec || []).map((n) => {
     var a, r;
     return { name: n, inc: ((a = e.pool.get(n)) == null ? void 0 : a.signals["edhrec.inclusion"]) ?? 0, syn: ((r = e.pool.get(n)) == null ? void 0 : r.signals["edhrec.synergy"]) ?? 0 };
@@ -9702,53 +9757,53 @@ function $g(e, t = 20) {
     return !a || !/\bLand\b/.test(a.typeLine.split(" // ")[0]);
   }).sort((n, a) => a.inc - n.inc).slice(0, t);
 }
-function Lg(e, t) {
-  return Xm({ deck: t, baseline: Vn, settings: Yn, pool: e.pool, poolCards: e.poolCards, landCards: e.landCards, identity: e.identity, combos: { included: [], almost: [] } });
+function Dg(e, t) {
+  return og({ deck: t, baseline: Yn, settings: Hn, pool: e.pool, poolCards: e.poolCards, landCards: e.landCards, identity: e.identity, combos: { included: [], almost: [] } });
 }
-function Tg(e, t, n) {
-  const a = B(n), r = Pe(t);
-  return a ? qi(a, t, r, _i(t, r, []), []) : [];
+function Wg(e, t, n) {
+  const a = B(n), r = De(t);
+  return a ? Wi(a, t, r, Di(t, r, []), []) : [];
 }
-function Pg(e, t, n, a = m.direction.rounds) {
+function Bg(e, t, n, a = p.direction.rounds) {
   var l;
-  const r = Nl(t), o = /* @__PURE__ */ new Set(), s = [], i = [];
+  const r = Vl(t), o = /* @__PURE__ */ new Set(), s = [], i = [];
   for (let u = 0; u < a; u++) {
-    const f = Hm(e.poolCards, e.pool, s, o, e.deck, /* @__PURE__ */ new Set(), r, ((l = e.deck.vision) == null ? void 0 : l.goalFeatures) || [], Ym(i));
-    f.forEach((p) => o.add(p.name));
+    const f = tg(e.poolCards, e.pool, s, o, e.deck, /* @__PURE__ */ new Set(), r, ((l = e.deck.vision) == null ? void 0 : l.goalFeatures) || [], eg(i));
+    f.forEach((m) => o.add(m.name));
     const d = f.filter(n);
     s.push(...d), i.push({ shown: f, picks: d });
   }
   return { shown: [...o], passed: [...o].filter((u) => !s.some((f) => f.name === u)) };
 }
 export {
-  Al as POPULAR_SIGNALS,
-  zp as WANT_SIGNALS,
-  Cg as at,
-  Vn as baseline,
+  Wl as POPULAR_SIGNALS,
+  Qp as WANT_SIGNALS,
+  Og as at,
+  Yn as baseline,
   B as cached,
-  Pe as deckStats,
-  $g as edhrecTop,
-  Cr as excluded,
-  we as featuresOf,
-  Rg as feed,
-  Lg as finishDeck,
+  De as deckStats,
+  qg as edhrecTop,
+  Rr as excluded,
+  ke as featuresOf,
+  _g as feed,
+  Dg as finishDeck,
   Sn as getCards,
-  xr as gradeCard,
-  Nn as isGenericStaple,
-  pr as isUbiquitous,
-  Eg as lookAt,
-  mm as membersOf,
-  Me as otagsOf,
-  Sg as parts,
-  xg as ranking,
-  ke as rolesOf,
-  At as scoreCard,
-  xe as search,
-  Yn as settings,
-  Pg as signpostsShown,
-  zi as staplePhase,
-  Bt as themeScores,
-  m as tuning,
-  Mg as world,
-  Tg as wouldFlag
+  Mr as gradeCard,
+  zn as isGenericStaple,
+  gr as isUbiquitous,
+  Ag as lookAt,
+  xm as membersOf,
+  Ee as otagsOf,
+  Pg as parts,
+  Tg as ranking,
+  xe as rolesOf,
+  vt as scoreCard,
+  Se as search,
+  Hn as settings,
+  Bg as signpostsShown,
+  Ui as staplePhase,
+  zt as themeScores,
+  p as tuning,
+  Fg as world,
+  Wg as wouldFlag
 };

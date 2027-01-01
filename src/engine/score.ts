@@ -13,6 +13,7 @@ import { rolesOf, featuresOf, caresAboutType, unconditionalWipe } from './roles'
 import { themeOfFeature, themeLabel, isThemeKey, backsFeature, chipWord, themeOfWord } from './themes';
 export { backsFeature };
 import { targets, isControlDeck, needsCleanWipe, type DeckStats } from './stats';
+import { pickSignature, signatureTurn } from './signature';
 import { answersGoal, isGenericStaple, isUbiquitous, isTutor } from './phase';
 import { offThemeStaple, uncappedRole, rampFits, commanderMvOf, popularityOf } from './staples';
 import { failedChecks, checksOf } from './checks';
@@ -729,7 +730,7 @@ export function* rankSteps(cards: Card[], pool: Map<string, Candidate>, ctx: Sco
 }
 
 /** Which rule picked a feed card (for the admin steering log). */
-export interface PickWhy { reason?: 'top' | 'wildcard' | 'roleGap' | 'goalTurn' | 'dryRun' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
+export interface PickWhy { reason?: 'top' | 'wildcard' | 'signature' | 'roleGap' | 'goalTurn' | 'dryRun' | 'sideTheme' | 'offGoal' | 'probe' | 'maybe' | 'list' | 'landSlot' | 'mdfcSlot' | 'fallback'; detail?: string }
 
 /**
  * Picks the next card. Usually a weighted draw among the top few (so the
@@ -819,10 +820,15 @@ export function pickFeed(ranked: Scored[], deck: Deck, m: Momentum | null | unde
   // A long run of no's: back to the deck's strongest theme cards for a few (engine/dryRun.ts).
   const back = dryRunPick(ranked, deck, ahead);
   if (back) { if (why) Object.assign(why, { reason: 'dryRun', detail: back.grades?.fitKey }); return back; }
-  // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
-  const B = tuning.balance;
+  // Signature turn: a card this commander's decks play far more than others do (engine/signature.ts).
   const every = sideGap(deck);
   const sideSlot = every > 0 && n % every === every - 1;
+  if (!sideSlot && signatureTurn(deck)) {
+    const pick = pickSignature(ranked, deck, rng);
+    if (pick) { if (why) why.reason = 'signature'; return pick; }
+  }
+  // Balance slot: every Nth card is the best one for the role you're furthest behind on (see engine/balance).
+  const B = tuning.balance;
   if (gapRole && B.every > 0 && n % B.every === B.every - 1 && !sideSlot) {
     const pick = ranked.find((r) => r.roles.includes(gapRole));
     if (pick) { if (why) Object.assign(why, { reason: 'roleGap', detail: gapRole }); return pick; }
