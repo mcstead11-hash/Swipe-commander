@@ -31,6 +31,13 @@ describe('Cut mode', () => {
     expect(order).toEqual(['Plain Bear', 'Starred One']);
   });
 
+  it('says a spare ramp spell is spare, not off theme', () => {
+    const names = Array.from({ length: 14 }, (_, i) => 'Spare Ramp ' + i);
+    seedCards([card('Ramp Cmdr', { identity: ['G'] }), ...names.map((n) => card(n, { typeLine: 'Sorcery', mv: 2, oracle: 'Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.' }))]);
+    const d = deck({ commanders: ['Ramp Cmdr'], cards: names.map((x) => main(x)), vision: { picks: [], features: ['otag:lifegain'] } });
+    expect(cutOrder(d, deckStats(d), baseline, new Map())[0].why).toMatch(/^Ramp: you run 14, and \d+ is typical$/);
+  });
+
   it('never calls a theme the deck runs plenty of off theme', () => {
     const landfall = (i: number) => card('Side Landfall ' + i, { typeLine: 'Creature — Beast', mv: 3, oracle: 'Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature.', keywords: ['Landfall'] });
     const run = (n: number) => {

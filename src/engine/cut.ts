@@ -102,6 +102,13 @@ function sideThemes(spells: Card[]): Map<string, Side> {
 }
 
 const GENERIC = 'Good, but the weakest of the lot';
+/** Ramp, removal and the like aren't here for the theme, so "off theme" is no reason to cut one. Having more than enough of them is. */
+function plenty(card: Card, g: Grades, stats: DeckStats, want: Record<string, number>): string | undefined {
+  if (g.fitLevel !== 'none' || g.strength?.missing) return undefined;
+  const r = rolesOf(card).find((x) => tuning.phasing.stapleRoles.includes(x) && want[x] > 0 && (stats.roles[x] ?? 0) > want[x]);
+  return r && `${roleLabel(r)}: you run ${fmt(stats.roles[r])}, and ${fmt(want[r])} is typical`;
+}
+
 /** The short reason a spell is up for a cut: what it's missing, that it's off theme, or that it does little for its mana. Undefined when it's just the weakest of good cards. */
 function weakness(card: Card, g: Grades, side?: Side): string | undefined {
   if (g.strength?.missing) return strengthWords(card, g.strength);
@@ -181,7 +188,7 @@ export function cutOrder(deck: Deck, stats: DeckStats, baseline: Baseline, pool:
       keep += short.length * C.roleKeep;
       why = short.length
         ? `${roleLabel(short[0])}: you're at ${fmt(stats.roles[short[0]] ?? 0)} of ${fmt(want[short[0]])}, so cutting it opens a gap`
-        : weakness(card, grades, side) ?? (!refine ? 'Good and on theme. A close call' : blameFor(grades) !== 'soft' ? 'No clear reason to cut this one' : grades.fit === undefined ? 'A good card' : 'Good and on theme');
+        : plenty(card, grades, stats, want) ?? weakness(card, grades, side) ?? (!refine ? 'Good and on theme. A close call' : blameFor(grades) !== 'soft' ? 'No clear reason to cut this one' : grades.fit === undefined ? 'A good card' : 'Good and on theme');
       const left = alone?.get(card.name);
       if (left) {
         const theme = keyLabel(left.key);
