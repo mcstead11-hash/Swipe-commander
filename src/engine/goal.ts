@@ -535,6 +535,12 @@ export function chipInGoal(goal: string, chip: string, aliases: string[] = []): 
   return goalParts(goal).some((p) => names.has(chipNorm(p)));
 }
 
+/** Whether the goal is nothing but these chips ("Reanimator", "Tokens, Stax"). Then the chips themselves show what's on, with no Looking For. */
+export function goalIsChips(goal: string, chips: string[]): boolean {
+  const names = new Set(chips.map(chipNorm)), parts = goalParts(goal);
+  return parts.length > 0 && parts.every((p) => names.has(chipNorm(p)));
+}
+
 /** Tapping a chip: removes every part that names it, or adds it once. Never duplicates a theme already there. */
 export function toggleGoalChip(goal: string, chip: string, aliases: string[] = []): string {
   const names = new Set([chip, ...aliases].map(chipNorm));

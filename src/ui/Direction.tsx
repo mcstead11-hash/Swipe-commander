@@ -10,7 +10,7 @@ import { logStep } from '../engine/events';
 import { ruleHides } from '../engine/rules';
 import { loadAllOtags, loadLearnedOtags } from '../engine/goalGuess';
 import { GoalGuesses, GoalRead } from './GoalHints';
-import { goalFeatures, goalVision, rankChips, challengeChip, chipInGoal, toggleGoalChip } from '../engine/goal';
+import { goalFeatures, goalVision, rankChips, challengeChip, chipInGoal, goalIsChips, toggleGoalChip } from '../engine/goal';
 import { steeringFeatures, rolesOf } from '../engine/roles';
 import { featureLabels, chipLabel, chipKey } from '../engine/score';
 import { deckThemes } from '../engine/analytics';
@@ -23,9 +23,10 @@ import { longPress } from './hooks';
 import { PageBar } from './PageBar';
 import { CONCEPT_RULES, conceptWords } from '../engine/concept';
 import type { DeckConcept } from '../data/types';
-import { wantsTribe, tribeOptions, tribeInGoal, toggleTribe } from '../engine/tribes';
+import { wantsTribe, tribeOptions, tribeInGoal, tribePlural, toggleTribe } from '../engine/tribes';
 
 const NONE: string[] = [];
+const NO_KEYS = new Set<string>();
 
 /**
  * Deck direction: a few rounds of "pick 1 of 3" right after choosing the
@@ -48,10 +49,18 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
   const [goalDone, setGoalDone] = useState(fromWheel);
   const [wheelCards, setWheelCards] = useState<'wait' | 'busy' | 'in'>(fromWheel ? 'wait' : 'in'); // its theme's cards, for round 1
   const cmdNames = deck?.commanders || [];
-  const [goalOff, setGoalOff] = useState<Set<string>>(new Set(deck?.directionDraft?.goalOff));
+  const [offKeys, setGoalOff] = useState<Set<string>>(new Set(deck?.directionDraft?.goalOff));
   const [learned, setLearned] = useState(0); // Scryfall tags the goal box learned (Did you mean?) finished loading
   useEffect(() => { for (const load of [loadLearnedOtags, loadAllOtags]) void load().then((more) => { if (more) setLearned((n) => n + 1); }, () => undefined); }, []);
   const goalSeen = useMemo(() => goalVision(goal, poolCards, cmdNames), [goal, poolCards, cmdNames.join('|'), learned]);
+  const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
+  // A Challenge deck's theme leads the chips (its own chip when no archetype matches), so it shows as picked.
+  const challengeTheme = deck?.challenge && deck.theme ? deck.theme : '';
+  const pinnedChip = challengeTheme ? challengeChip(challengeTheme) : '';
+  // A goal that's only idea chips shows as those chips lit in place; anything more gets Looking For (Matt 2027-01-01).
+  const justIdeas = useMemo(() => goalIsChips(goal, [...tuning.goal.chips, pinnedChip, challengeTheme,
+    ...(wantsTribe(goal) ? tribeOptions(commanders, poolCards).flatMap((t) => [tribePlural(t.sub), t.sub.slice(4)]) : [])].filter(Boolean)), [goal, pinnedChip, challengeTheme, commanders, poolCards]);
+  const goalOff = justIdeas ? NO_KEYS : offKeys; // with no Looking For to show it, nothing stays quietly switched off
   const goalFeats = useMemo(() => goalSeen.goalFeatures.filter((f) => !goalOff.has(chipKey(f))), [goalSeen, goalOff]);
   const [hits, setHits] = useState<string[]>([]);
   const [peek, setPeek] = useState<Card | null>(null);
@@ -131,14 +140,10 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     return () => clearTimeout(t);
   }, [q]);
 
-  const commanders = useMemo(() => (deck?.commanders.map((n) => cached(n)).filter(Boolean) as Card[]) || [], [deck]);
   const themeOpts = useMemo(() => themeOptions(goalFeats, picks, commanders, perfect), [goalFeats, picks, commanders, perfect]);
   const chipCounts = useMemo(() => chipPickCounts(themeOpts, picks), [themeOpts, picks]);
   const themesOn = useMemo(() => defaultThemesOn(themeOpts), [themeOpts]);
   const isOn = (o: ThemeOption) => themeToggle.get(o.key) ?? themesOn.has(o.key);
-  // A Challenge deck's theme leads the chips (its own chip when no archetype matches), so it shows as picked.
-  const challengeTheme = deck?.challenge && deck.theme ? deck.theme : '';
-  const pinnedChip = challengeTheme ? challengeChip(challengeTheme) : '';
   // The ideas are ranked from the commander's cards, which land a few seconds after this screen opens. Placeholders hold
   // their spot until then, and the order never changes after it's shown (Matt 2026-12-28).
   const [ideasLate, setIdeasLate] = useState(false);
@@ -261,7 +266,7 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
     const inGoal = (c: string) => chipInGoal(goal, c, chipAliases(c));
     const keysOf = (c: string) => [...new Set(goalFeatures(c).map(chipKey))];
     const seen = new Set(goalSeen.goalFeatures.map(chipKey));
-    // An idea goes into the goal and moves up to Looking For.
+    // An idea goes into the goal: it lights up in place, or moves up to Looking For when the goal says more than ideas.
     const addIdea = (c: string) => {
       const ks = keysOf(c);
       setGoalOff((s) => new Set([...s].filter((k) => !ks.includes(k))));
@@ -273,8 +278,8 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
       if (idea) return setGoal(toggleGoalChip(goal, idea, chipAliases(idea)));
       setGoalOff((s) => { const n = new Set(s); if (!n.delete(k)) n.add(k); return n; });
     };
-    const ideas = rankedChips.filter((c) => !inGoal(c) && !seen.has(keysOf(c)[0]));
-    const shownIdeas = moreChips ? ideas : ideas.slice(0, tuning.goal.chipsShown);
+    const ideas = justIdeas ? rankedChips : rankedChips.filter((c) => !inGoal(c) && !seen.has(keysOf(c)[0]));
+    const shownIdeas = moreChips ? ideas : ideas.filter((c, i) => i < tuning.goal.chipsShown || (justIdeas && inGoal(c)));
     return (
       <div className="pad direction goal-step">
         <PageBar title="Deck Direction" onBack={onHome} right={skip} />
@@ -286,13 +291,16 @@ export function DirectionScreen({ onDone, onHome }: { onDone: () => void; onHome
         )}
         <h2 className="goal-q">What do you want this deck to do?</h2>
         <textarea className="input" rows={3} placeholder="e.g. Make a huge elf army and swing with everything" value={goal} onChange={(e) => setGoal(e.target.value)} />
-        <GoalRead features={goalSeen.goalFeatures} light={goalSeen.goalLight ?? NONE} off={goalOff} onToggle={toggleRead} />
+        {!justIdeas && <GoalRead features={goalSeen.goalFeatures} light={goalSeen.goalLight ?? NONE} off={goalOff} onToggle={toggleRead} />}
         {goalSeen.goalAvoid && <div className="muted small">Not: {featureLabels(goalSeen.goalAvoid, 4).join(', ')}</div>}
         <GoalGuesses goal={goal} commanders={deck.commanders} onTake={setGoal} />
-        {(shownIdeas.length > 0 || !ideasReady) && <div className="field-label goal-ideas">{goalSeen.goalFeatures.length ? 'Add More' : 'Ideas'}</div>}
+        {(shownIdeas.length > 0 || !ideasReady) && <div className="field-label goal-ideas">{goalSeen.goalFeatures.length && !justIdeas ? 'Add More' : 'Ideas'}</div>}
         <div className="chips goal-chips" aria-busy={!ideasReady}>
           {!ideasReady && <GhostChips n={tuning.goal.chipsShown + 1} />}
-          {shownIdeas.map((c) => <button key={c} className="chip" onClick={() => addIdea(c)}><span className="plus" aria-hidden>+</span>{c}</button>)}
+          {shownIdeas.map((c) => {
+            const on = justIdeas && inGoal(c);
+            return <button key={c} className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => addIdea(c)}><span className="plus" aria-hidden>{on ? '✓' : '+'}</span>{c}</button>;
+          })}
           {ideas.length > shownIdeas.length && <button className="chip more" onClick={() => setMoreChips(true)}>More…</button>}
         </div>
         <TribePicker goal={goal} onChange={setGoal} commanders={commanders} ready={ideasReady} />
