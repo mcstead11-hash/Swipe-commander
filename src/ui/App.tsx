@@ -34,7 +34,7 @@ import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
 import { tuning } from '../config/tuning';
 import { useStuck } from './Loader';
-import { cutMode, overBy } from '../engine/cut';
+import { cutMode, listOver } from '../engine/cut';
 import { revealDue } from '../engine/reveal';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
@@ -350,7 +350,8 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   useEffect(() => { if (tab !== 'lands') setLandsNote(false); }, [tab]);
   // Over 100: the Swipe tab becomes cut mode. Once back to 100, forget what was kept so a later cut starts fresh.
   // Coming from the new cards or an import, a deck over 100 (an Upgrade one too) goes through the same cut flow, then on to its list.
-  const over = stats ? overBy(stats) : 0;
+  // Counted off the list, not the cards: on a fresh open those are still being looked up, and the deck would seem under 100.
+  const over = deck ? listOver(deck) : 0;
   const afterNew = !!deck && cutFor === deck.id;
   const cutting = !!deck && !!stats && (cutMode(deck, stats) || (afterNew && over > 0));
   const goCut = (id: string) => {

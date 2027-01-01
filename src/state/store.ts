@@ -64,6 +64,7 @@ interface Session {
   loadProgress: number; // 0..1, how far the current load has really got (drives the loader's progress bar)
   /** The commander page's cards are in the pool: signpost round 1 can start while the rest still loads (Matt 2026-12-14). */
   signpostsReady: boolean;
+  deckReady: boolean; // play data for the deck's own cards is in, so Cut mode can judge them (the pool may still be loading)
   signpostProgress: number; // 0..1, real progress toward signpostsReady (drives the Deck Direction loader)
   loadWarning: boolean; // some card sources failed while opening this deck (offer a retry)
   failedSources: string[]; // ids of the sources (or 'scryfall') that failed, for naming the site in the note (engine/outage.ts)
@@ -288,7 +289,7 @@ export const useStore = create<Store>((set, get) => {
   return {
     deletedNow: [],
     decks: [], favorites: [], packages: [], baseline: emptyBaseline, settings: defaultSettings,
-    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
+    pool: new Map(), poolCards: [], landCards: [], poolVersion: 0, page: 0, loading: '', loadProgress: 0, signpostsReady: false, deckReady: false, signpostProgress: 0, loadWarning: false, failedSources: [],
     combos: { included: [], almost: [] }, identity: [], upgradeDismissed: new Set(),
 
     async hydrate() {
@@ -394,7 +395,7 @@ export const useStore = create<Store>((set, get) => {
       const failedBefore = scryfallFailures;
       let sourceFailed = false;
       const failed = new Set<string>();
-      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, signpostsReady: false, signpostProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
+      set({ loadWarning: false, failedSources: [], pool: new Map(), poolCards: [], landCards: [], page: 0, loading: 'Loading your commander…', loadProgress: 0.04, signpostsReady: false, deckReady: false, signpostProgress: 0.04, combos: { included: [], almost: [] }, upgradeDismissed: new Set() });
       persist();
       // Safety net: if the card sites are crawling, stop showing the loader and offer Retry.
       // Whatever arrives later still lands in the feed.
@@ -456,6 +457,11 @@ export const useStore = create<Store>((set, get) => {
           0.15, 0.65,
         );
         if (!current()) return abandon();
+        // The deck's own cards first: their details are here already, so Cut mode can start judging them while the rest of the pool loads.
+        const own = new Set(d.cards.map((c) => c.name));
+        await mergeCandidates(results.flat().filter((c) => own.has(c.name)), gen);
+        if (!current()) return abandon();
+        set({ deckReady: true });
         await mergeCandidates(results.flat(), gen);
         progress(gen, 0.78);
         step(gen, 'Loading lands…');
@@ -477,7 +483,7 @@ export const useStore = create<Store>((set, get) => {
       // Nothing at all came back: something failed even if no site said so. Offer Retry, never a silent empty feed.
       const empty = !get().poolCards.length && !get().landCards.length;
       if (empty) reportError('stuck', 'Deck opened with no cards to suggest', { place: 'openDeck', data: { failed: [...failed].join(','), commander: d.commanders.join(' + ').slice(0, 200) } });
-      set({ loading: '', loadProgress: 1, signpostsReady: true, signpostProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
+      set({ loading: '', loadProgress: 1, signpostsReady: true, deckReady: true, signpostProgress: 1, loadWarning: sourceFailed || scryfallFailures > failedBefore || empty, failedSources: [...failed] });
       get().refreshCombos();
       // Pauper Commander: show the common printing of each card (uncommon for commanders), cheapest paper one first.
       // Those printings carry their own prices, so the general cheapest-printing pass is skipped (it would only

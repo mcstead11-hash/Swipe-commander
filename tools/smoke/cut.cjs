@@ -15,6 +15,8 @@ const PROXY = process.env.LINK_PROXY || 'https://jolly-wave-86e5.mcstead11.worke
 const WAIT_MS = 90_000;
 const [LOW, HIGH] = [104, 125]; // a deck someone is really trying to cut down
 
+const PAD = ['Mind Stone', 'Solemn Simulacrum', 'Burnished Hart', 'Wayfarer\'s Bauble', 'Palladium Myr', 'Hedron Archive', 'Duplicant', 'Meteor Golem', 'Pilgrim\'s Eye', 'Steel Hellkite', 'Thran Dynamo', 'Filigree Familiar'];
+
 const json = async (url) => {
   const r = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`${r.status} from ${url.slice(0, 120)}`);
@@ -25,15 +27,20 @@ const viaProxy = (url) => json(PROXY + encodeURIComponent(url));
 /** An oversized public deck: { url, commanders, cards: [[name, qty]] }, main deck only. */
 const find = {
   async moxfield() {
-    for (let page = 1; page <= 12; page++) {
-      const res = await viaProxy(`https://api2.moxfield.com/v2/decks/search?pageNumber=${page}&pageSize=100&sortType=updated&sortDirection=Descending&fmt=commander`);
-      for (const d of res.data || []) {
-        if (d.mainboardCount < LOW - 2 || d.mainboardCount > HIGH) continue;
-        const deck = await viaProxy(`https://api2.moxfield.com/v3/decks/all/${d.publicId}`).catch(() => undefined);
-        const names = (b) => Object.values(deck?.boards?.[b]?.cards || {}).map((e) => [e.card.name, e.quantity]);
-        const out = { url: `https://moxfield.com/decks/${d.publicId}`, commanders: names('commanders').map(([n]) => n), cards: names('mainboard') };
-        if (usable(out)) return out;
+    // Moxfield's search refuses robots, so this is a known public deck, read through the app's own proxy. If it's at
+    // 100, colorless cards are added to Moxfield's answer on its way to the app (`pad`) until it's over.
+    for (const id of ['VsAJfGHgSUOPEgVfRFrjAw', '02CgATA9UHC_OMf7mjykMA']) {
+      const deck = await viaProxy(`https://api2.moxfield.com/v3/decks/all/${id}`).catch((e) => console.log(`--  moxfield ${id}: ${e.message}`));
+      if (!deck) continue;
+      const main = deck.boards.mainboard.cards;
+      const names = (b) => Object.values(deck.boards[b]?.cards || {}).map((e) => [e.card.name, e.quantity]);
+      const out = () => ({ url: `https://moxfield.com/decks/${id}`, commanders: names('commanders').map(([n]) => n), cards: names('mainboard'), pad: deck });
+      for (const name of PAD) {
+        if (size(out()) >= 108) break;
+        if (!names('mainboard').some(([n]) => n === name)) main[`pad-${name}`] = { quantity: 1, card: { name } };
       }
+      if (usable(out())) return out();
+      console.log(`--  moxfield ${id}: ${size(out())} cards, can't be used`);
     }
   },
   async archidekt() {
@@ -71,6 +78,7 @@ async function walk(browser, from, deck) {
   // As in smoke.cjs: no guest account or activity log for the robot, and no person check it can't pass.
   await ctx.route(/supabase\.co\/(auth|rest)\/v1\//, (r) => r.abort());
   await ctx.route(/challenges\.cloudflare\.com/, (r) => r.abort());
+  if (deck.pad) await ctx.route((u) => /v3\/decks\/all\//.test(decodeURIComponent(u.href)), (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(deck.pad) }));
   await ctx.addInitScript(() => {
     window.__copied = [];
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied.push(t); } } });
@@ -97,6 +105,7 @@ async function walk(browser, from, deck) {
     const skip = page.getByText('Skip', { exact: true }).first();
     if (await skip.isVisible().catch(() => false)) await skip.click();
     await page.getByText('Bring a Deck').first().click();
+    say('on Bring a Deck');
     if (from === 'text') {
       await page.getByText('Paste a List').click();
       await page.getByLabel('Deck list').fill(['Commander', ...deck.commanders.map((n) => `1 ${n}`), '', 'Deck', ...deck.cards.map(([n, q]) => `${q} ${n}`)].join('\n'));
@@ -107,6 +116,7 @@ async function walk(browser, from, deck) {
     }
     const over = size(deck) - 100;
     await until(`the Cut screen saying ${over} to cut`, async () => new RegExp(`\\b${over} to cut\\b`).test(await body()));
+    say('reading done, on the Cut screen');
     const gotIt = page.getByRole('button', { name: 'Got It' });
     await until('the how-to', async () => gotIt.isVisible(), 15_000);
     await page.waitForTimeout(700);

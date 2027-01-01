@@ -10,6 +10,7 @@ import { targets, landTarget, fmt, type DeckStats } from './stats';
 import { popularityOf } from './staples';
 import { isStarPick, unstarVision } from './swipe';
 import { canHaveMany } from './copies';
+import { overSize } from './rulebreaker';
 import { deadCount, goodCount, inGames } from './games';
 
 /**
@@ -39,6 +40,8 @@ export interface CutPick {
   why: string; // one plain line: why it's up for a cut
 }
 
+/** How far over the list itself is. On a fresh open its cards are still being looked up, and `stats` would say it's under 100. */
+export const listOver = (deck: Deck) => overSize(deck, deck.commanders.length + deck.cards.reduce((n, c) => n + (c.board === 'main' ? c.qty : 0), 0));
 export const overBy = (stats: Pick<DeckStats, 'size' | 'noMaxSize'>) => (stats.noMaxSize ? 0 : Math.max(0, stats.size - 100));
 
 /** An Upgrade deck being swapped card by card: it may run over 100 on purpose ("add, cut later") and has its own Choose Cuts. */
@@ -70,13 +73,22 @@ function fairGrades(g: Grades, typical: number): Grades {
   return { ...g, quality: g.quality + (1 - g.strength.sure) * (typical - g.quality) };
 }
 
+/** Off theme: name what the card is about instead, and what it does for its mana, so several in a row don't all read the same. */
+function offTheme(card: Card, g: Grades): string {
+  const fit = gradeWords(card, g).fit;
+  if (g.fitLevel !== 'none') return fit;
+  const own = definingThemes(card)[0];
+  const does = g.strength && !unread(g) ? `. ${strengthWords(card, g.strength)}` : '';
+  return (own ? `${keyLabel(own)}, not one of your main themes` : fit) + does;
+}
+
 const GENERIC = 'Good, but the weakest of the lot';
 /** The short reason a spell is up for a cut: what it's missing, that it's off theme, or that it does little for its mana. Undefined when it's just the weakest of good cards. */
 function weakness(card: Card, g: Grades): string | undefined {
   if (g.strength?.missing) return strengthWords(card, g.strength);
   const blame = g.fit === undefined ? 'quality' : blameFor(g);
   if (blame === 'soft') return undefined;
-  if (blame === 'fit') return gradeWords(card, g).fit;
+  if (blame === 'fit') return offTheme(card, g);
   const rare = !!card.edhrecRank && card.edhrecRank > tuning.quality.rankMid;
   if (unread(g)) return rare ? 'Rarely played in Commander' : 'No clear reason to cut this one';
   if (g.strength && g.strength.v < 0.62) return strengthWords(card, g.strength);
