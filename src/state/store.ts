@@ -21,7 +21,7 @@ import type { Candidate, Narrow, SourceContext } from '../sources/types';
 import { findCombos, type ComboResult } from '../sources/spellbook';
 import { comboPieces } from '../engine/combos';
 import { computeBaseline, BASELINE_VERSION } from '../engine/baseline';
-import { featuresOf, otagsOf, rolesOf } from '../engine/roles';
+import { featuresOf, otagsOf, rolesOf , quickRoles } from '../engine/roles';
 import { excluded, learn } from '../engine/score';
 import { deckStats } from '../engine/stats';
 import { hasType } from '../engine/analytics';
@@ -418,16 +418,14 @@ export const useStore = create<Store>((set, get) => {
         const identity = [...new Set(d.commanders.flatMap((n) => db.get(norm(n))?.identity || []))] as Color[];
         set({ identity });
         const cutting = listOver(d) > 0;
-        const ctx = { ...sourceCtx()!, cutting };
+        const ctx = sourceCtx()!;
         // Over 100, the first thing on screen is the deck's own cards (Cut mode). Judging them takes the commander page and
-        // the role searches, so those go first, and cutting starts as soon as both are in.
-        const own = new Set(d.cards.map((c) => c.name));
-        const judged = new Map<string, Candidate[]>();
-        const judge = async (id: string, found: Candidate[]) => {
-          if (!cutting || (id !== 'edhrec' && id !== 'scryfall')) return;
-          judged.set(id, found.filter((c) => own.has(c.name)));
-          if (judged.size < 2) return;
-          await mergeCandidates([...judged.values()].flat(), gen, { urgent: true });
+        // a first page of each role search, so those go first, and cutting starts as soon as both are in.
+        const rolesAhead = cutting ? quickRoles(colorQuery(identity, d), formatQuery(d)) : undefined;
+        const judge = async (found: Candidate[]) => {
+          const own = new Set(d.cards.map((c) => c.name));
+          await rolesAhead;
+          await mergeCandidates(found.filter((c) => own.has(c.name)), gen, { urgent: true });
           if (current()) set({ deckReady: true });
         };
         // Lands don't depend on the card sources, so their searches start now and overlap the EDHREC wait.
@@ -442,7 +440,7 @@ export const useStore = create<Store>((set, get) => {
           sources.map(async (s) => {
             try {
               const found = await s.gather(ctx);
-              void judge(s.id, found).catch(() => undefined);
+              if (cutting && s.id === 'edhrec') void judge(found).catch(() => undefined);
               // Fast start: the commander page's best cards go in the pool right away (ahead of the other
               // searches), so the feed can show its first card while the rest of the pool keeps loading.
               // Then the rest of that page, also ahead of the role searches: once it's in, Deck Direction's first

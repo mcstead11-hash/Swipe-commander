@@ -22,7 +22,7 @@ export const scryfallSource: CardSource = {
   id: 'scryfall',
   label: 'Scryfall',
   async gather(ctx: SourceContext) {
-    const cards = await loadRoleIndex(ctx.identity, formatQuery(ctx.deck), colorQuery(ctx.identity, ctx.deck), { urgent: ctx.cutting });
+    const cards = await loadRoleIndex(ctx.identity, formatQuery(ctx.deck), colorQuery(ctx.identity, ctx.deck));
     return cards.filter((c) => !c.isLand).map(toCandidate);
   },
   async more(ctx: SourceContext, page: number) {

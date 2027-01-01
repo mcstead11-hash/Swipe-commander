@@ -7,8 +7,6 @@ import type { Baseline, Card, Color, Deck, Settings } from '../data/types';
  * a CardSource and list it in src/sources/index.ts.
  */
 export interface SourceContext {
-  /** The deck is over 100 and waiting to be cut: its role searches go ahead of the searches for new cards. */
-  cutting?: boolean;
   deck: Deck;
   commanders: Card[];
   identity: Color[];

@@ -1,4 +1,3 @@
-import type { FetchOpts } from '../data/http';
 import { tuning } from '../config/tuning';
 import type { Card, Color } from '../data/types';
 import { search, identityQuery, norm } from '../data/cards';
@@ -293,12 +292,12 @@ export function addRoleCards(cards: Card[], role: string) {
  * the candidate pool. Every open needs the full list, since opening a deck empties the pool: search() keeps
  * answers for a day, so asking again costs no requests.
  */
-export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander', scope?: string, opts: FetchOpts = {}): Promise<Card[]> {
+export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander', scope?: string): Promise<Card[]> {
   // Pauper Commander decks index commons (f:paupercommander), so roles are known for the cards they can run.
   const idq = ci === 'all' ? '' : ` ${scope ?? `id<=${identityQuery(ci)}`}`;
   const found: Card[] = [];
   // All at once: Scryfall's queue still sends them one by one, but saved answers come back together.
-  const roleCards = await Promise.all(tuning.roles.map((role) => search(`${roleQuery(role.key)}${idq} ${format} -t:land`, tuning.roleIndexPages, 'edhrec', opts)));
+  const roleCards = await Promise.all(tuning.roles.map((role) => search(`${roleQuery(role.key)}${idq} ${format} -t:land`, tuning.roleIndexPages)));
   const flagCards = await Promise.all(Object.values(tuning.bracketOtags).map((tags) => search(`(${tags.map((t) => `otag:${t}`).join(' or ')})${idq} ${format}`, 1)));
   tuning.roles.forEach((role, i) => {
     for (const c of roleCards[i]) tag(otagIndex, c.name, role.key);
@@ -306,6 +305,12 @@ export async function loadRoleIndex(ci: Color[] | 'all', format = 'f:commander',
   });
   Object.keys(tuning.bracketOtags).forEach((flag, i) => { for (const c of flagCards[i]) tag(flagIndex, c.name, flag); });
   return found;
+}
+
+/** Just the most-played cards for each role, ahead of everything else queued: enough to start judging a deck's own cards (Cut mode). */
+export async function quickRoles(scope: string, format: string): Promise<void> {
+  const found = await Promise.all(tuning.roles.map((role) => search(`${roleQuery(role.key)} ${scope} ${format} -t:land`, 1, 'edhrec', { urgent: true })));
+  tuning.roles.forEach((role, i) => { for (const c of found[i]) tag(otagIndex, c.name, role.key); });
 }
 
 /** For tests: register otag roles directly. */
