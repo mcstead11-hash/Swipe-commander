@@ -184,6 +184,8 @@ export interface Deck {
   importRead?: string[];
   /** Short id of this deck's public share link (?d=<id>), once shared (engine/share.ts). */
   shareId?: string;
+  /** Stop Sharing was tapped: opening the deck doesn't make a new link (Share does). */
+  linkOff?: boolean;
   /** Published in Browse and on the owner's @username (the server is the truth; this mirrors it for Home's Public pill). */
   published?: boolean;
   /** Set to Private by its owner: finishing it doesn't put it in Browse (engine/autoPublish.ts). Share links still work. */

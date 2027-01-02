@@ -57,7 +57,7 @@ function PrivateField({ deck, size, onShare }: { deck: Deck; size: number; onSha
   const as = builder ? ` as @${builder.username}` : '';
   const hint = failed ? 'Couldn’t reach the server. Try again.'
     : deck.published ? `In Browse${as}.`
-    : deck.private ? 'Kept out of Browse. Share links still work.'
+    : deck.private ? 'Kept out of Browse and out of the address bar. Share still makes a link.'
     : !headed ? 'Not in Browse yet.'
     : builder ? (size < 100 ? `Goes in Browse${as} at 100 cards.` : `Going in Browse${as}.`)
     : signedIn ? `Goes in Browse ${size < 100 ? 'at 100 cards ' : ''}once you pick a username.`

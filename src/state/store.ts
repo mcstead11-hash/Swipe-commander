@@ -541,7 +541,7 @@ export const useStore = create<Store>((set, get) => {
 
     updateDeck(patch, deckId) {
       // Remembering which card is on screen isn't an edit, so opening a deck doesn't bump it to the top of Home.
-      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published');
+      const bookkeeping = Object.keys(patch).every((k) => k === 'pinned' || k === 'cutKept' || k === 'cardBracket' || k === 'bracketRules' || k === 'priceLog' || k === 'published' || k === 'shareId');
       mutateDeck((d) => ({ ...d, ...patch }), !bookkeeping, deckId);
     },
 
