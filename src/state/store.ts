@@ -235,10 +235,13 @@ export const useStore = create<Store>((set, get) => {
 
   /** Price every card at its cheapest paper printing (in the background, deck first), then re-rank if any changed. */
   const lowPrices = (d: Deck, only?: string[]) => {
-    const names = only ?? [...d.commanders, ...d.cards.map((c) => c.name), ...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)];
-    refreshLowPrices(names, currency()).then((changed) => {
+    const price = (names: string[], opts?: FetchOpts) => refreshLowPrices(names, currency(), Date.now(), opts).then((changed) => {
       if (changed && get().currentDeckId === d.id) set({ poolVersion: get().poolVersion + 1 });
     }).catch(() => undefined);
+    if (only) { void price(only); return; }
+    // The deck's own cards first, shown as soon as they're in: waiting for the whole pool left the deck's total too high for minutes.
+    void price([...d.commanders, ...d.cards.map((c) => c.name)], {})
+      .then(() => price([...get().poolCards.map((c) => c.name), ...get().landCards.map((c) => c.name)]));
   };
 
   /** Show a loading step, unless the open that asked has been replaced (or the watchdog already gave up on the loader). */
