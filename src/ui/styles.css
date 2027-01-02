@@ -2517,6 +2517,14 @@ b.with-icon .icon { color: var(--accent); }
   .table-head { top: 58px; }
 }
 
+/* A budget deck's cost against its budget, under the header's numbers */
+.hero-budget { display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,.78); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hero-budget b { color: #fff; font-weight: 700; }
+.hero-budget .budget-bar { flex: 0 1 120px; height: 6px; margin: 0; background: rgba(255,255,255,.2); }
+.hero-budget .budget-fill { display: block; }
+.hero-budget.pace-over :is(b, .hb-left) { color: var(--no); }
+@media (min-width: 900px) { .hero-budget { font-size: 14px; } .hero-budget .budget-bar { flex-basis: 160px; } }
+
 /* The deck page on a computer: a taller header that shows more of the art, and games and notes on the buttons' row. */
 .deck-hero-back { display: none; }
 @media (min-width: 900px) {

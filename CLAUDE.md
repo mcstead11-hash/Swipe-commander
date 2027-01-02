@@ -106,6 +106,7 @@
 ## Deck tab (2026-12-30)
 - Grouping, sorting, filters and card facts are pure code in `src/engine/deckPage.ts`; the controls are `src/ui/DeckTools.tsx`. A new thing to sort, group or filter by goes there, so list, table, grid and filters agree. Price bands: `tuning.deckPage.priceBands`.
 - Playtest, How Did It Play? and Share are the row under the header at every deck size; the ••• menu holds only what isn't on the page (Matt 2026-12-31). Export is one sheet, `src/ui/ExportSheet.tsx`, shared with Overview.
+- A deck with a budget shows cost against budget on its own line in the header (`BudgetLine`), in place of the plain price (Matt 2027-01-01).
 - Show has no Mana Value (Matt 2027-01-01: the cost says it); Group and Sort keep it.
 - View, Group, Sort and Show always say what they're set to. Whatever the deck is sorted by shows beside each card, even when it isn't ticked under Show.
 
