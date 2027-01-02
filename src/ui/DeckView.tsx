@@ -34,6 +34,7 @@ import { tuning } from '../config/tuning';
 import { ManaCost } from './Mana';
 import { Icon } from './Icons';
 import { BracketPill } from './BracketWhy';
+import { BudgetLine } from './Budget';
 import { BoardPicker, TagEditor } from './Tags';
 import { BulkBar } from './BulkBar';
 import { ExportSheet } from './ExportSheet';
@@ -302,9 +303,10 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
             <span><b>{stats.size}</b>{stats.noMaxSize && stats.size > 100 ? ' cards' : '/100'}</span>
             <span><b>{fmt(stats.lands)}</b> {stats.lands === 1 ? 'Land' : 'Lands'}</span>
             <span><b>{stats.avgMv.toFixed(2)}</b> Avg MV</span>
-            {stats.price > 0 && <span><b>{money(stats.price, undefined, 0)}</b></span>}
+            {stats.price > 0 && !deck.budgetDeck && <span><b>{money(stats.price, undefined, 0)}</b></span>}
             {isPauper(deck) ? <span><b>Pauper</b> Commander</span> : <BracketPill deck={deck} stats={stats} />}
           </div>
+          <BudgetLine deck={deck} stats={stats} />
         </div>
         <HeroCurve cards={inDeck} on={picksOf.mvs} onToggle={(mv) => setPicksOf({ ...picksOf, mvs: toggled(picksOf.mvs, mv) })} />
       </header>

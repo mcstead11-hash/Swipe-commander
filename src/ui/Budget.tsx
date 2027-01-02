@@ -43,3 +43,18 @@ export function BudgetFigure({ deck, stats }: { deck: Deck; stats: BudgetView })
   if (!t) return null;
   return <> · <span className={'budget-figure pace-' + t.pace}>{money(t.spent, undefined, 0)}/{money(t.target, undefined, 0)}</span></>;
 }
+
+/** The Deck header's line for a deck with a budget: cost, budget, and what's left. Cents show when whole dollars would read the same. */
+export function BudgetLine({ deck, stats }: { deck: Deck; stats: BudgetView }) {
+  const t = budgetTrack(deck, stats);
+  if (!t) return null;
+  const close = Math.abs(t.left) >= 0.005 && money(t.spent, undefined, 0) === money(t.target, undefined, 0);
+  const left = Math.abs(t.left);
+  return (
+    <div className={'hero-budget pace-' + t.pace}>
+      <span><b>{money(t.spent, undefined, close ? 2 : 0)}</b> of {money(t.target, undefined, 0)} budget</span>
+      <span className="budget-bar" aria-hidden><span className="budget-fill" style={{ width: Math.min(100, t.spentShare * 100) + '%' }} /></span>
+      {left >= 0.005 && <span className="hb-left">{money(left, undefined, left < 10 ? 2 : 0)} {t.left > 0 ? 'left' : 'over'}</span>}
+    </div>
+  );
+}
