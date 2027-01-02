@@ -57,7 +57,7 @@ function PrivateField({ deck, size, onShare }: { deck: Deck; size: number; onSha
   const as = builder ? ` as @${builder.username}` : '';
   const hint = failed ? 'Couldn’t reach the server. Try again.'
     : deck.published ? `In Browse${as}.`
-    : deck.private ? 'Kept out of Browse and out of the address bar. Share still makes a link.'
+    : deck.private ? 'Kept out of Browse and out of the address bar. Share & Export can still make a link.'
     : !headed ? 'Not in Browse yet.'
     : builder ? (size < 100 ? `Goes in Browse${as} at 100 cards.` : `Going in Browse${as}.`)
     : signedIn ? `Goes in Browse ${size < 100 ? 'at 100 cards ' : ''}once you pick a username.`
@@ -134,7 +134,7 @@ export function DeckSettings({ onBack }: { onBack: () => void }) {
         </div>
         {deck.budgetDeck && <label className="toggle small"><input type="checkbox" checked={!!deck.budgetSkipCommander} onChange={(e) => updateDeck({ budgetSkipCommander: e.target.checked || undefined })} />Commander Doesn't Count Toward the Budget</label>}
       </div>
-      {sharing && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSharing(false)} /></Lazy>}
+      {sharing && <Lazy quiet><ShareSheet start="publish" deck={deck} stats={stats} onClose={() => setSharing(false)} /></Lazy>}
     </div>
   );
 }
