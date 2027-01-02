@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sources } from '../src/config/sources';
 import { sourceLabel } from '../src/engine/appStats';
 import { readFileSync } from 'node:fs';
+import { outlivesPage } from '../src/data/http';
 import { noteVisit, sourceOf } from '../src/engine/visits';
-import { clearEvents, logEvent, pendingEvents, setEventSource } from '../src/engine/events';
+import { clearEvents, logEvent, pendingEvents, setEventSender, setEventSource } from '../src/engine/events';
 
 const at = (search = '') => ({ search, host: 'getswipeforge.com' });
 
@@ -65,4 +66,24 @@ it('the privacy page says so', () => {
 
 it('App Stats has a name for every tag we can post', () => {
   for (const t of sources.tags) expect(sourceLabel(t), t).not.toBe('');
+});
+
+describe('short visits', () => {
+  afterEach(() => { setEventSender(undefined); clearEvents(); vi.useRealTimers(); });
+  it('are sent as soon as there is an account, not a second or more later', async () => {
+    vi.useFakeTimers();
+    clearEvents();
+    const sent: string[] = [];
+    logEvent('visit');
+    logEvent('share_opened');
+    setEventSender(async (b) => { sent.push(...b.map((e) => e.kind)); });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent).toEqual(['visit', 'share_opened']);
+  });
+  it('finish sending after the page closes, except batches browsers would refuse', () => {
+    const url = 'https://x.supabase.co/rest/v1/events?columns=kind';
+    expect(outlivesPage(url, { body: '[]' })?.keepalive).toBe(true);
+    expect(outlivesPage(url, { body: 'x'.repeat(30_000) })?.keepalive).toBeUndefined();
+    expect(outlivesPage('https://x.supabase.co/rest/v1/decks', { body: '[]' })?.keepalive).toBeUndefined();
+  });
 });
