@@ -8,8 +8,9 @@ import { mergeSnapshot, type Snap } from './sync';
 import { flushEvents, setEventSender, type AppEvent } from '../engine/events';
 import { flushErrors, setErrorSender, type ErrorReport } from '../engine/errorLog';
 import { cleanUsername, usernameProblem } from '../engine/username';
-import { fetchWithTimeout } from '../data/http';
+import { fetchWithTimeout, outlivesPage } from '../data/http';
 import { captchaToken } from '../engine/captcha';
+import { shareRefOf } from '../engine/share';
 
 /**
  * Sign-in accounts. The app works fully signed out; signing in keeps decks and settings
@@ -47,7 +48,7 @@ let clientP: Promise<SupabaseClient> | undefined;
 function client(): Promise<SupabaseClient> {
   clientP ??= import('@supabase/supabase-js').then(({ createClient }) => {
     // Every request gives up after accounts.requestTimeoutMs, so Browse, profiles and sync can't hang on a stalled connection.
-    const timed: typeof fetch = (input, init) => (typeof input === 'string' || input instanceof URL ? fetchWithTimeout(String(input), init, accounts.requestTimeoutMs) : fetch(input, init));
+    const timed: typeof fetch = (input, init) => (typeof input === 'string' || input instanceof URL ? fetchWithTimeout(String(input), outlivesPage(String(input), init), accounts.requestTimeoutMs) : fetch(input, init));
     const sb = createClient(accounts.url, accounts.key, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: timed } });
     sb.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session) { if (synced()) onSignedOut(); return; }
@@ -84,9 +85,10 @@ export async function initAccount() {
   let hasSession = false;
   try { hasSession = !!localStorage.getItem(AUTH_KEY); } catch { /* private mode */ }
   if (!returning && !hasSession) {
-    // Don't slow the first screen: start the guest account a moment later.
+    // Don't slow the first screen: start the guest account a moment later. A shared deck's page starts it
+    // at once, because many people only glance at the deck and their visit can't be saved without an account.
     set({ status: 'signedOut' });
-    setTimeout(() => void startGuest(), 2500);
+    setTimeout(() => void startGuest(), shareRefOf(location) ? 0 : 2500);
     return;
   }
   try {
@@ -115,6 +117,7 @@ async function onSignedIn(u: User) {
   if (!u.is_anonymous) { void loadProfile(u.id); void sendMyBrowsers(u.id); }
   setEventSender(sendEvents);
   setErrorSender(sendErrors);
+  flushOnLeave();
   await syncAccount();
   watchChanges();
 }
@@ -464,13 +467,20 @@ async function syncOnce() {
 /** Activity log rows (insert-only for users; only Matt reads them, via the insights schema). */
 async function sendEvents(batch: AppEvent[]) {
   const sb = await client();
-  const insert = (list: AppEvent[]) => sb.from('events').insert(list.map((e) => ({ kind: e.kind, at: e.at, deck_id: e.deck_id, commander: e.commander, card: e.card, data: e.data })), { defaultToNull: false });
-  const visits = batch.filter((e) => e.kind === 'visit' || e.kind === 'step');
-  const rest = batch.filter((e) => e.kind !== 'visit' && e.kind !== 'step');
-  if (rest.length) { const { error } = await insert(rest); if (error) throw error; }
-  // Visits and setup steps go alone and are never retried: the server refuses them until 20261225_visits.sql is applied,
-  // and one refused row would hold up everything sent with it.
-  if (visits.length) await insert(visits).then(undefined, () => undefined);
+  const { error } = await sb.from('events').insert(batch.map((e) => ({ kind: e.kind, at: e.at, deck_id: e.deck_id, commander: e.commander, card: e.card, data: e.data })), { defaultToNull: false });
+  if (error) throw error;
+}
+
+let leaving = false;
+/** Send what's waiting when the app is left. Set up before the first sync, which a short visit doesn't wait for. */
+function flushOnLeave() {
+  if (leaving) return;
+  leaving = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    void flushEvents();
+    void flushErrors();
+  });
 }
 
 async function sendErrors(batch: ErrorReport[]) {
@@ -507,8 +517,6 @@ function watchChanges() {
   // Leaving the app: send pending edits now rather than in 4 seconds.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
-    void flushEvents();
-    void flushErrors();
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = undefined; void syncAccount(); }
   });
 }

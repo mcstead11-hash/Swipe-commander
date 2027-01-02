@@ -78,7 +78,11 @@ export async function flushEvents() {
 /** account.ts plugs in the network send once there's a server account (guest or real). */
 export function setEventSender(fn: ((batch: AppEvent[]) => Promise<void>) | undefined) {
   sender = fn;
-  if (fn && queue.length) schedule(1000);
+  if (!fn || !queue.length) return;
+  // Right away: someone who only glances at a shared deck is gone a second later.
+  clearTimeout(timer);
+  timer = undefined;
+  schedule(0);
 }
 
 /** For tests. */

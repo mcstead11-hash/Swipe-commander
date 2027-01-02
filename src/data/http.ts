@@ -19,6 +19,11 @@ export async function fetchWithTimeout(url: string, init?: RequestInit, ms = tun
   }
 }
 
+/** The activity log is often sent as someone leaves: let the browser finish it after the page is gone.
+ * Browsers refuse that for bodies over 64 KB, so a big batch goes the normal way. */
+export const outlivesPage = (url: string, init?: RequestInit): RequestInit | undefined =>
+  /\/rest\/v1\/events\b/.test(url) && typeof init?.body === 'string' && init.body.length < 20_000 ? { ...init, keepalive: true } : init;
+
 export type FetchOpts = {
   /** Background work (tagging the pool, budget prices) waits behind anything the screen is waiting on. */
   background?: boolean;
