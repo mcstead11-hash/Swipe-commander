@@ -36,6 +36,12 @@ export function loadPrefs(): ViewPrefs {
 }
 export const savePrefs = (p: ViewPrefs) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* private mode */ } };
 
+/** The Maybe Deck stays hidden once you hide it, in every deck, until you show it again (Matt 2027-01-01). */
+export const MAYBE = 'Maybe Deck';
+const MAYBE_KEY = 'sf.maybeHidden';
+export const maybeHidden = () => { try { return localStorage.getItem(MAYBE_KEY) === '1'; } catch { return false; } };
+export const saveMaybeHidden = (on: boolean) => { try { if (on) localStorage.setItem(MAYBE_KEY, '1'); else localStorage.removeItem(MAYBE_KEY); } catch { /* private mode */ } };
+
 /* ---------- menus ---------- */
 
 /** A toolbar button that drops down a small menu; tapping outside closes it. */

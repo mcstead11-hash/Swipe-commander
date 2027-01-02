@@ -28,7 +28,7 @@ import { maxCopies } from '../engine/copies';
 import { fmt } from '../engine/stats';
 import { deckTypeCounts } from '../engine/analytics';
 import { cardPrice, deckGroups, facetsOf, filterCount, groupCards, matchesText, noFilter, passes, totalPrice, type DeckFilter } from '../engine/deckPage';
-import { cardFacts, FilterSheet, HeroCurve, isCards, loadPrefs, Menu, MenuItem, phoneCol, savePrefs, TableCells, TableHead, toggled, ViewStrip, type ToolMenu, type ViewPrefs } from './DeckTools';
+import { cardFacts, FilterSheet, HeroCurve, isCards, loadPrefs, MAYBE, maybeHidden, saveMaybeHidden, Menu, MenuItem, phoneCol, savePrefs, TableCells, TableHead, toggled, ViewStrip, type ToolMenu, type ViewPrefs } from './DeckTools';
 import { money } from '../engine/budget';
 import { tuning } from '../config/tuning';
 import { ManaCost } from './Mana';
@@ -194,8 +194,8 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   const [offOnly, setOffOnly] = useState(false);
   const collection = useStore((s) => s.settings.collection);
   const owned = useMemo(() => ownedSet(collection), [collection]);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const flip = (k: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(maybeHidden() ? [MAYBE] : []));
+  const flip = (k: string) => { if (k === MAYBE) saveMaybeHidden(!collapsed.has(k)); setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; }); };
   const [hover, setHover] = useState<{ name: string; x: number; y: number } | null>(null);
   const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   const onHover = (name: string | null, e?: React.MouseEvent) => { if (canHover) setHover(name && e ? { name, x: e.clientX, y: e.clientY } : null); };
@@ -223,7 +223,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   // Commanders live in the art header (tap it to open them), not in the card groups.
   const groups = deckGroups(main, deck.commanders, prefs.group, prefs.sort, how);
   const sideGroup = { key: 'Sideboard', cards: groupCards(side, 'none', prefs.sort, how).flatMap((g) => g.cards), count: side.reduce((s, c) => s + c.qty, 0) };
-  const maybeGroup = { key: 'Maybe Deck', cards: groupCards(maybe, 'none', prefs.sort, how).flatMap((g) => g.cards), count: maybe.reduce((s, c) => s + c.qty, 0) };
+  const maybeGroup = { key: MAYBE, cards: groupCards(maybe, 'none', prefs.sort, how).flatMap((g) => g.cards), count: maybe.reduce((s, c) => s + c.qty, 0) };
   const star = (name: string) => isStarPick(deck, name);
   const openCard = open ? cached(open) : undefined;
   const openDc = deck.cards.find((c) => c.name === open && (!openBoard || c.board === openBoard));
@@ -232,7 +232,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   const last = deck.history[deck.history.length - 1];
   const found = groups.flatMap((g) => g.cards);
   const foundCount = found.reduce((n, c) => n + c.qty, 0);
-  const visible = [...groups.flatMap((g) => g.cards), ...sideGroup.cards, ...maybeGroup.cards];
+  const visible = [...groups, sideGroup, maybeGroup].filter((g) => narrowed || !collapsed.has(g.key)).flatMap((g) => g.cards); // Select All leaves out what's folded away
   const picked = picks ? deck.cards.filter((c) => picks.has(refKey(c)) && !(c.board === 'main' && deck.commanders.includes(c.name))) : [];
   const allPicked = (cards: DeckCard[]) => !!picks && cards.length > 0 && cards.every((c) => picks.has(refKey(c)));
   const handlers = (dc: DeckCard): CardHandlers => picks
@@ -275,6 +275,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
             <LandsTitle count={g.count} split={landSplit} lands={stats.lands} />
           ) : <><span>{g.key}</span><span className="group-count">{g.count}</span></>}
           {sum > 0 && <span className="group-sum">{money(sum, undefined, sum < 10 ? 2 : 0)}</span>}
+          {g.key === MAYBE && !picks && !narrowed && <span className="group-hide">{shut ? 'Show' : 'Hide'}</span>}
           <Icon name="down" size={16} className="group-chev" />
         </button>
         {picks && g.cards.length > 0 && <button className="link small group-pick" aria-label={`${allPicked(g.cards) ? 'Clear' : 'Select'} ${g.key}`} onClick={() => pick(g.cards, !allPicked(g.cards))}>{allPicked(g.cards) ? 'Clear' : 'Select'}</button>}

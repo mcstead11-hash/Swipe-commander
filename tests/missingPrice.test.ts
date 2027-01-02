@@ -56,3 +56,26 @@ it('a budget deck finds the price of a new card before offering it', async () =>
   expect(priceOf(c)).toBe(25);
   expect(overBudget(c, d, deckStats(d))).toBe('over deck budget');
 });
+
+it("opening a deck prices its own cards before the pool, so its total settles first, and leaves Maybe out", async () => {
+  seedCards([{ ...trimCard(raw('Own Cmdr', '1.00')), typeLine: 'Legendary Creature' }, trimCard(raw('Own Card', '6.00')), trimCard(raw('Own Maybe', '9.00')), trimCard(raw('Pool Card', '8.00'))]);
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const u = decodeURIComponent(url);
+    if (!u.includes('usd-low')) return new Response('{"data":[],"has_more":false}');
+    asked.push(u);
+    if (u.includes('Pool Card')) return new Promise<Response>(() => undefined); // the pool is still being priced
+    return new Response(JSON.stringify({ data: [raw('Own Cmdr', '1.00'), raw('Own Card', '2.00'), raw('Own Maybe', '9.00')], has_more: false }));
+  }));
+  const s = useStore.getState();
+  const d = s.createDeck({ commanders: ['Own Cmdr'] });
+  useStore.setState({ currentDeckId: d.id });
+  s.updateDeck({ cards: [{ name: 'Own Card', qty: 1, board: 'main', addedBy: 'swipe' }, { name: 'Own Maybe', qty: 1, board: 'maybe', addedBy: 'swipe' }] });
+  useStore.setState({ poolCards: [cached('Pool Card')!] });
+  const before = useStore.getState().poolVersion;
+  s.updateSettings({ currency: 'eur' }); s.updateSettings({ currency: 'usd' }); // re-prices the open deck
+  await vi.waitFor(() => expect(asked.some((u) => u.includes('Pool Card'))).toBe(true));
+  expect(useStore.getState().poolVersion).toBeGreaterThan(before);
+  expect(asked[0]).not.toContain('Pool Card');
+  expect(deckStats(useStore.getState().decks.find((x) => x.id === d.id)!).price).toBe(3);
+});

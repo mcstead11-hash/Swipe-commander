@@ -2476,6 +2476,8 @@ b.with-icon .icon { color: var(--accent); }
 .group-sum { margin-left: auto; color: var(--muted); font: 500 13px/1.2 var(--font); font-variant-numeric: tabular-nums; }
 .group-sum + .group-chev { margin-left: 0; }
 .selecting .group-sum { display: none; }
+.group-hide { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: var(--panel-2); color: var(--text); font: 600 12px/1.2 var(--font); }
+.group-sum + .group-hide, .group-hide + .group-chev { margin-left: 0; }
 .grid-card { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .grid-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 5px 4px 2px; }
 .grid-facts .fact.price { min-width: 0; margin-left: auto; }
