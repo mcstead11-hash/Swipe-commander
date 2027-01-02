@@ -80,7 +80,7 @@
 - Finish My Deck is offered when picks dry up, up to 3 times a deck and 60 swipes apart (`src/engine/finishOffer.ts`): a sheet after a swipe. The swipe screen's top bar also has a small Finish button from `tuning.finish.swipeFrom` cards (Matt 2026-12-30); keep it out of the card and the main buttons.
 
 ## Page widths, Deck Settings and Home's cards (2026-12-28)
-- Every reading screen is a centered column: `.pad` (`--col`), or `--col-wide` for screens of many cards (Deck, shared deck). Only swiping and the Challenge wheels use the whole window. A new screen uses `.pad`; check it at 1440px.
+- Every reading screen is a centered column: `.pad` (`--col`), or `--col-wide` for screens of many cards (shared deck, Overview). The Deck tab grows to 1440px on wide windows, with Games and Notes on the same row as its buttons (2027-01-01). Only swiping and the Challenge wheels use the whole window. A new screen uses `.pad`; check it at 1440px.
 - Anything you can set on a deck goes in `src/ui/DeckSettings.tsx` (Overview > Deck Settings), not on Overview.
 - "Light on..." notes and Stats flags both wait for `tuning.analytics.flagsFrom` cards.
 - The intro is the only place that explains swiping; Home shows real cards instead (`src/ui/CommanderFan.tsx`).
@@ -106,6 +106,7 @@
 ## Deck tab (2026-12-30)
 - Grouping, sorting, filters and card facts are pure code in `src/engine/deckPage.ts`; the controls are `src/ui/DeckTools.tsx`. A new thing to sort, group or filter by goes there, so list, table, grid and filters agree. Price bands: `tuning.deckPage.priceBands`.
 - Playtest, How Did It Play? and Share are the row under the header at every deck size; the ••• menu holds only what isn't on the page (Matt 2026-12-31). Export is one sheet, `src/ui/ExportSheet.tsx`, shared with Overview.
+- Show has no Mana Value (Matt 2027-01-01: the cost says it); Group and Sort keep it.
 - View, Group, Sort and Show always say what they're set to. Whatever the deck is sorted by shows beside each card, even when it isn't ticked under Show.
 
 ## Overview and Stats (2026-12-30)
