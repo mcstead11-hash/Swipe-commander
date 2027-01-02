@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sources } from '../src/config/sources';
+import { sourceLabel } from '../src/engine/appStats';
 import { readFileSync } from 'node:fs';
 import { noteVisit, sourceOf } from '../src/engine/visits';
 import { clearEvents, logEvent, pendingEvents, setEventSource } from '../src/engine/events';
@@ -9,6 +11,7 @@ describe('where a visit came from', () => {
   it('uses a known tag, and never keeps an unknown one', () => {
     expect(sourceOf(at('?from=r-edh'), 'https://www.reddit.com/')).toBe('r-edh');
     expect(sourceOf(at('?from=R-EDH'), '')).toBe('r-edh');
+    expect(sourceOf(at('?from=r-edhbrews'), 'https://www.reddit.com/')).toBe('r-edhbrews');
     expect(sourceOf(at('?from=jane.doe@example.com'), '')).toBe('other');
   });
   it('falls back to the kind of site, never its address', () => {
@@ -58,4 +61,8 @@ describe('logging a visit', () => {
 
 it('the privacy page says so', () => {
   expect(readFileSync('public/privacy.html', 'utf8')).toContain('kind of place your link came from');
+});
+
+it('App Stats has a name for every tag we can post', () => {
+  for (const t of sources.tags) expect(sourceLabel(t), t).not.toBe('');
 });

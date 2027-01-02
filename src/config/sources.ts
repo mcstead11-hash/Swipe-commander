@@ -4,7 +4,7 @@
  * A tag that isn't listed here is saved as "other", so add new places to `tags` before posting them.
  */
 export const sources = {
-  tags: ['r-edh', 'r-magictcg', 'reddit', 'discord', 'tester', 'store', 'creator', 'youtube', 'precon'],
+  tags: ['r-edh', 'r-edhbrews', 'r-magictcg', 'reddit', 'discord', 'tester', 'store', 'creator', 'youtube', 'precon'],
   /** No tag: the site a link was tapped on, matched on its host name only. */
   sites: [
     [/reddit/, 'reddit'],

@@ -136,7 +136,7 @@ export function visitorLine(v: Visitor): string {
 
 const SOURCES = new Map(Object.entries({
   direct: 'a direct link', 'shared-deck': 'a shared deck', search: 'search', social: 'social media', 'mtg-site': 'a Magic site', discord: 'Discord',
-  reddit: 'Reddit', 'r-edh': 'r/EDH', 'r-magictcg': 'r/magicTCG', youtube: 'YouTube', store: 'a store', creator: 'a creator', tester: 'the test group', precon: 'a precon post',
+  reddit: 'Reddit', 'r-edh': 'r/EDH', 'r-edhbrews': 'r/EDHBrews', 'r-magictcg': 'r/magicTCG', youtube: 'YouTube', store: 'a store', creator: 'a creator', tester: 'the test group', precon: 'a precon post',
 }));
 /** "From Discord", or nothing when it isn't known. */
 export const sourceLabel = (src: string): string => (SOURCES.has(src) ? `From ${SOURCES.get(src)}` : '');
