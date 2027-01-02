@@ -7,6 +7,13 @@ export type Release = { id: string; date: string; title: string; items: string[]
 
 export const CHANGES: Release[] = [
   {
+    id: '2027-01-02', date: 'January 2, 2027', title: 'Copy the Address to Share',
+    items: [
+      'With a deck open, the address in your browser is now its link. Copy it and anyone can see the deck. Private decks only get a link from Share.',
+      'Reloading the page brings you back to the deck you had open.',
+    ],
+  },
+  {
     id: '2027-01-01', date: 'January 1, 2027', title: 'Key Cards for Your Commander',
     items: [
       'Keep track of your games. Tap How Did It Play? on a finished deck, then Won or Lost. The Deck tab shows your record, when you last played, and how the deck has done since you changed its cards.',

@@ -21,11 +21,11 @@ export function sourceOf(loc: { search: string; host: string }, referrer: string
 }
 
 /** Call once at startup, before the app reads or changes the address. */
-export function noteVisit(loc: Location = location, referrer = document.referrer, now = new Date()) {
+export function noteVisit(loc: Location = location, referrer = document.referrer, now = new Date(), /** A reload of your own open deck, whose address is its share link. */ own = false) {
   const q = new URLSearchParams(loc.search);
   // Coming back from a Google or Discord sign-in isn't a visit from them.
   const signIn = /[?&#](code|error_description)=/.test(loc.search + loc.hash);
-  const src = sourceOf(loc, referrer);
+  const src = own ? 'direct' : sourceOf(loc, referrer);
   if (q.has('from')) { // so a copied or bookmarked address doesn't carry the tag on
     const u = new URL(loc.href);
     u.searchParams.delete('from');

@@ -34,7 +34,7 @@ export async function publishNow(id: string): Promise<void> {
   if (gone()) return;
   const cur = find(id)!;
   const shareId = await publishShare(id, shareSnapshot(cur, shareThemes(cur)));
-  if (find(id)) patch(id, { shareId });
+  if (find(id)) patch(id, cur.linkOff ? { shareId, linkOff: undefined } : { shareId });
   if (gone()) return;
   const got = readMyShare(await publishDeck(id, true));
   if (gone()) { await unlist(id); return; }

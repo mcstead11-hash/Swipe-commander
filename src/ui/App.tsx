@@ -24,11 +24,11 @@ import { SearchSheet, useAddKey } from './AddCard';
 import { fmt } from '../engine/stats';
 import { DirectionScreen } from './Direction';
 import { FeedbackButton, FeedbackScreen } from './Feedback';
-import { logStep } from '../engine/events';
+import { deckCount, logStep } from '../engine/events';
 import { notePlace } from '../engine/feedback';
 import { setErrorPlace } from '../engine/errorLog';
 import { Icon } from './Icons';
-import { LEVEL, listen, setAddress, useBack } from './back';
+import { LEVEL, listen, ownAddress, putAddress, setAddress, useBack } from './back';
 import { ErrorBoundary } from './ErrorBoundary';
 import { onSave } from '../data/cache';
 import { spellsFull } from '../engine/landFeed';
@@ -38,9 +38,9 @@ import { cutMode, listOver } from '../engine/cut';
 import { revealDue } from '../engine/reveal';
 import { shouldShowIntro } from '../engine/intro';
 import { lazyNamed, Lazy, warmScreens } from './lazy';
-import { shareRefOf, withoutShare, siteRoot, shortLink, type ShareRef } from '../engine/share';
+import { addressShare, shareRefOf, withoutShare, siteRoot, shortLink, type ShareRef } from '../engine/share';
 import { publicRefOf, withoutPublic, profileLink, type BrowseTab, type PublicRef } from '../engine/publicDecks';
-import { useReshareOnLeave } from './reshare';
+import { useDeckLink } from './reshare';
 import { useAutoPublish, useMember } from './autoPublish';
 import { publishesOnFinish, setWaiting } from '../engine/autoPublish';
 import { accounts } from '../config/accounts';
@@ -153,14 +153,17 @@ export function App() {
   // A shared deck link (?d=<id> or #deck=...) opens on the shared deck page.
   // A profile (?u=<username>) or Browse (?browse=<commander>) link opens there.
   const [share, setShare] = useState<ShareRef | undefined>(() => shareRefOf(location));
+  // Your own deck's address, reloaded: the deck reopens once your decks are read, not the page others see.
+  const [reopen] = useState(() => (share && 'id' in share && ownAddress() === share.id ? share.id : undefined));
   const [pub, setPub] = useState<PublicRef | undefined>(() => (share || !accounts.publicDecks ? undefined : publicRefOf(location)));
-  const [screen, setScreenRaw] = useState<Screen>(share ? 'shared' : pub ? ('user' in pub ? 'user' : 'browse') : 'home');
+  const [screen, setScreenRaw] = useState<Screen>(reopen ? 'home' : share ? 'shared' : pub ? ('user' in pub ? 'user' : 'browse') : 'home');
   const setScreen = (s: Screen) => {
-    if (s !== 'shared' && shareRefOf(location)) history.replaceState(history.state, '', withoutShare(location));
-    if (s !== 'user' && s !== 'browse' && publicRefOf(location)) history.replaceState(history.state, '', withoutPublic(location));
+    // A deck's address is its own link, written by Screens below.
+    if (s !== 'shared' && s !== 'deck' && shareRefOf(location)) putAddress({ to: withoutShare(location) });
+    if (s !== 'user' && s !== 'browse' && publicRefOf(location)) putAddress({ to: withoutPublic(location) });
     setScreenRaw(s);
   };
-  const nav = { share, setShare, pub, setPub };
+  const nav = { reopen, share, setShare, pub, setPub };
   const updateDeck = useStore((s) => s.updateDeck);
   const goHome = () => setScreen('home');
   // A crash on one screen shows a way back instead of a blank page. On the signpost
@@ -187,7 +190,7 @@ export function App() {
   );
 }
 
-interface Nav { share?: ShareRef; setShare: (s?: ShareRef) => void; pub?: PublicRef; setPub: (p?: PublicRef) => void }
+interface Nav { /** Share id of your own deck to reopen after a reload. */ reopen?: string; share?: ShareRef; setShare: (s?: ShareRef) => void; pub?: PublicRef; setPub: (p?: PublicRef) => void }
 
 /** Pages with an address of their own, open to anyone with the link. */
 type PublicScreen = 'shared' | 'browse' | 'user';
@@ -209,7 +212,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   // Opened from a link: Back on that first page leaves for wherever the link was, until you've been Home.
   const [fromLink, setFromLink] = useState(isPublic(screen));
-  const url = (path: string) => history.replaceState(history.state, '', path);
+  const url = (path: string) => putAddress({ to: path });
   const here = (): Crumb[] => (isPublic(screen) ? [...crumbs, { screen, share, pub: nav.pub }] : []);
   const [toComments, setToComments] = useState(false);
   const openShared = (id: string, comments = false) => {
@@ -260,8 +263,18 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     if (!isPublic(screen) && screen !== 'new' && screen !== 'upgrade') setFromLink(false);
   }, [screen]);
   // The browser's Back does what this screen's own way out does (ui/back.ts holds the rules).
-  setAddress(() => (isPublic(screen) ? publicAddress(screen, share, nav.pub)
-    : shareRefOf(location) ? withoutShare(location) : publicRefOf(location) ? withoutPublic(location) : undefined));
+  const linkId = screen === 'deck' ? addressShare(deck) : undefined; // an open deck's address is its link, ready to copy
+  setAddress(() => {
+    const to = isPublic(screen) ? publicAddress(screen, share, nav.pub)
+      : linkId ? shortLink(siteRoot(location), linkId)
+      : shareRefOf(location) ? withoutShare(location) : publicRefOf(location) ? withoutPublic(location) : undefined;
+    return to === undefined ? undefined : { to, own: linkId };
+  });
+  useEffect(() => {
+    if (!ready || isPublic(screen)) return;
+    if (linkId) putAddress({ to: shortLink(siteRoot(location), linkId), own: linkId });
+    else if (shareRefOf(location)) putAddress({ to: withoutShare(location) });
+  }, [ready, screen, linkId]);
   const newFrom = !preset || ('home' in preset && preset.home) ? undefined : 'imported' in preset ? 'shared' : preset.list ? 'lists' : 'shared';
   const publicSteps = crumbs.length + (fromLink ? 0 : 1);
   const listSteps = listId ? 2 : 1;
@@ -320,7 +333,7 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck?.id, stats?.price, screen]);
-  useReshareOnLeave(screen === 'deck' ? deck : undefined);
+  useDeckLink(screen === 'deck' ? deck : undefined);
   // A short trail of where people were, sent with bug reports (engine/feedback.ts).
   useEffect(() => { const place = screen === 'deck' ? (inSettings ? 'deck/settings' : refining ? 'deck/refine' : `deck/${tab}`) : screen; setErrorPlace(place); if (screen !== 'feedback') notePlace(place); }, [screen, tab, inSettings, refining]);
   // Branching off a card (ui/Branch.tsx) takes over the Swipe tab until you go back to where you started it.
@@ -394,7 +407,10 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   useEffect(() => {
     hydrate().then(() => {
       const s = useStore.getState();
-      setIntro(screen !== 'shared' && screen !== 'browse' && screen !== 'user' && shouldShowIntro(s.settings, s.decks.length));
+      const mine = nav.reopen && s.decks.find((d) => d.shareId === nav.reopen);
+      if (mine) openFromHome(mine.id, deckCount(mine) >= 100);
+      else if (nav.reopen) setScreen('shared'); // deleted since: what the link shows
+      setIntro(!nav.reopen && screen !== 'shared' && screen !== 'browse' && screen !== 'user' && shouldShowIntro(s.settings, s.decks.length));
       setReady(true);
       void import('../state/account').then((m) => m.initAccount());
     });
@@ -413,8 +429,9 @@ function Screens({ screen, setScreen, nav }: { screen: Screen; setScreen: (s: Sc
   if (!ready) return <BootLoading />;
   const fab = intro ? <Lazy quiet><Intro onDone={closeIntro} replay={screen === 'profile'} /></Lazy> : <FeedbackButton variant="float" onClick={openFeedback} />;
 
+  const mineShared = screen === 'shared' && share && 'id' in share ? useStore.getState().decks.find((d) => d.shareId === share.id) : undefined;
   if (screen === 'shared' && share)
-    return <Lazy><SharedDeckScreen key={'id' in share ? share.id : 'packed'} share={share} toComments={toComments} backLabel={!crumbs.length ? 'Home' : crumbs[crumbs.length - 1].screen === 'browse' ? 'Browse' : 'Back'}
+    return <Lazy><SharedDeckScreen onMine={mineShared && (() => openFromHome(mineShared.id, deckCount(mineShared) >= 100))} key={'id' in share ? share.id : 'packed'} share={share} toComments={toComments} backLabel={!crumbs.length ? 'Home' : crumbs[crumbs.length - 1].screen === 'browse' ? 'Browse' : 'Back'}
       onHome={backPublic}
       onProfile={openUser}
       onBuild={(commanders) => { setPreset({ commanders }); setScreen('new'); }}

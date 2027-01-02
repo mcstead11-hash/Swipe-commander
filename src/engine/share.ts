@@ -106,6 +106,15 @@ export function shareRefOf(loc: { search: string; hash: string }): ShareRef | un
   return m ? { packed: m[1] } : undefined;
 }
 
+/**
+ * While a deck is open the address bar is its link, since that's how many people share (Matt 2027-01-02).
+ * Not for a Private deck, which only gets a link from Share.
+ */
+export const addressShare = (d?: Pick<Deck, 'shareId' | 'private'>): string | undefined => (d && !d.private ? d.shareId : undefined);
+
+/** Gets a link just by being open: has cards, isn't Private, and its owner hasn't tapped Stop Sharing. */
+export const linksItself = (d: Pick<Deck, 'private' | 'linkOff' | 'cards'>): boolean => !d.private && !d.linkOff && d.cards.some((c) => c.board === 'main');
+
 /** Site root for links: the page's own origin and folder, so it works on any host. */
 export const siteRoot = (loc: { origin: string; pathname: string }) => loc.origin + loc.pathname.replace(/[^/]*$/, '');
 

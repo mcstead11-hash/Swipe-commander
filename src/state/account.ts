@@ -254,6 +254,14 @@ export async function removeAvatar() {
 
 /* ---------- shared deck links (engine/share.ts) ---------- */
 
+/** One call at a time per deck. Two first shares of the same deck at once would trip over each other on the server. */
+const turns = new Map<string, Promise<unknown>>();
+function inTurn<T>(deckId: string, work: () => Promise<T>): Promise<T> {
+  const next = (turns.get(deckId) ?? Promise.resolve()).then(work, work);
+  turns.set(deckId, next.catch(() => undefined));
+  return next;
+}
+
 /** Some server account to act as: a visitor without one gets a guest account first. */
 async function needSession() {
   const sb = await client();
@@ -265,13 +273,13 @@ async function needSession() {
 }
 
 /** Publish (or refresh) a deck's share; returns its short id. Needs a server account, so a visitor without one gets a guest account first. */
-export async function publishShare(deckId: string, data: object): Promise<string> {
+export const publishShare = (deckId: string, data: object): Promise<string> => inTurn(deckId, async () => {
   await needSession();
   const sb = await client();
   const { data: id, error } = await sb.rpc('share_deck', { p_deck_id: deckId, p_data: data });
   if (error || typeof id !== 'string') throw new Error(error?.message || 'no id');
   return id;
-}
+});
 
 /** Read a share by id; anyone can, signed in or not. undefined = no such share; throws when the server can't be reached. */
 export async function fetchShare(id: string): Promise<unknown> {
@@ -282,11 +290,11 @@ export async function fetchShare(id: string): Promise<unknown> {
 }
 
 /** Stop sharing a deck: its link stops working. */
-export async function unpublishShare(deckId: string) {
+export const unpublishShare = (deckId: string): Promise<void> => inTurn(deckId, async () => {
   const sb = await client();
   const { error } = await sb.rpc('unshare_deck', { p_deck_id: deckId });
   if (error) throw new Error(error.message);
-}
+});
 
 /* ---------- public decks, Browse and profiles (engine/publicDecks.ts) ---------- */
 

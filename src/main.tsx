@@ -9,8 +9,9 @@ import { startRules } from './state/rules';
 import { noteError } from './engine/feedback';
 import { reportError } from './engine/errorLog';
 import { noteVisit } from './engine/visits';
+import { ownAddress } from './ui/back';
 
-noteVisit(); // which kind of link brought them (engine/visits.ts), before anything changes the address
+noteVisit(undefined, undefined, undefined, !!ownAddress()); // which kind of link brought them (engine/visits.ts), before anything changes the address
 startUpdateChecks();
 startRules(); // your own rules for every deck (state/rules.ts)
 // Remember the last few errors so a bug report can include them (engine/feedback.ts).

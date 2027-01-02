@@ -54,7 +54,7 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
         const id = await publishShare(deck.id, snap);
         if (!live) return;
         setLink(shortLink(root, id));
-        if (deck.shareId !== id) updateDeck({ shareId: id });
+        if (deck.shareId !== id || deck.linkOff) updateDeck({ shareId: id, linkOff: undefined });
         noteShared(deck.id);
         logEvent('deck_shared', deck, { data: { short: true } });
       } catch {
@@ -108,10 +108,11 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
   const stop = async () => {
     try {
       const { unpublishShare } = await import('../state/account');
+      updateDeck({ linkOff: true }); // first, so the open deck doesn't make itself a new link meanwhile
       await unpublishShare(deck.id);
       updateDeck({ shareId: undefined });
       setStopped(true);
-    } catch { flash('Couldn’t reach the server. Try again.'); }
+    } catch { updateDeck({ linkOff: undefined }); flash('Couldn’t reach the server. Try again.'); }
   };
 
   return (
@@ -160,8 +161,10 @@ async function loadShare(ref: ShareRef): Promise<Load> {
 /** The share the page was opened with, read once at start-up. */
 export const initialShare = (): ShareRef | undefined => (typeof location === 'undefined' ? undefined : shareRefOf(location));
 
-export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, onProfile, backLabel = 'Home' }: {
+export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, onProfile, onMine, backLabel = 'Home' }: {
   share: ShareRef;
+  /** It's a deck in your own list: open it there. */
+  onMine?: () => void;
   /** Opened from a comment: go straight to the comments. */
   toComments?: boolean;
   onHome: () => void;
@@ -252,7 +255,8 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
       {deck.themes.length > 0 && <div className="chips shared-themes">{deck.themes.map((t) => <span key={t} className="chip">{t}</span>)}</div>}
 
       <div className="shared-cta">
-        <button className="btn wide" onClick={() => { note('build'); onBuild(deck.commanders); }}>Build Your Own</button>
+        {onMine ? <button className="btn wide" onClick={onMine}>Open Your Deck</button>
+          : <button className="btn wide" onClick={() => { note('build'); onBuild(deck.commanders); }}>Build Your Own</button>}
         <div className="row">
           <button className="btn ghost btn-icon" onClick={() => {
             note('copy');
@@ -261,7 +265,7 @@ export function SharedDeckScreen({ share, toComments, onHome, onBuild, onCopy, o
           }}><Icon name="fork" size={16} /> Fork Deck</button>
           <button className="btn ghost" onClick={copyList}>{copied ? 'Copied' : `Copy for ${SITE_INFO[site].label}`}</button>
         </div>
-        <p className="muted small">Build Your Own starts fresh with this commander. Fork copies this list so you can keep swiping on it.</p>
+        <p className="muted small">{onMine ? 'This is your deck, the way others see it.' : 'Build Your Own starts fresh with this commander. Fork copies this list so you can keep swiping on it.'}</p>
       </div>
       {meta?.listed && meta.primer && <Primer text={meta.primer} />}
 

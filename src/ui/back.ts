@@ -74,9 +74,37 @@ export function createBack(host: BackHost) {
   };
 }
 
-let address: (() => string | undefined) | undefined;
+/** `own` marks the address of your own open deck, so a reload reopens the deck instead of the page others see. */
+export interface Address { to: string; own?: string }
+let address: (() => Address | undefined) | undefined;
 /** What the address bar should say for the screen that's open (undefined = leave it). */
-export function setAddress(fn: () => string | undefined) { address = fn; }
+export function setAddress(fn: () => Address | undefined) { address = fn; }
+
+const OWN = 'sfDeck';
+/** The share id this history entry holds for your own open deck, if any. */
+export const ownAddress = (): string | undefined => {
+  const id = (history.state as Record<string, unknown> | null)?.[OWN];
+  return typeof id === 'string' ? id : undefined;
+};
+
+/** Change the address bar in place. The only way the app should. */
+export function putAddress({ to, own }: Address) {
+  const { [OWN]: _was, ...state } = (history.state ?? {}) as Record<string, unknown>;
+  history.replaceState(own ? { ...state, [OWN]: own } : state, '', to);
+  matchCanonical();
+}
+
+/**
+ * Phone browsers share a page's canonical link, not its address, and ours names the home page. So while the
+ * address points at a deck, a builder or Browse, that tag is taken out. (Search engines read it off the plain HTML.)
+ */
+let canonical: Element | null | undefined;
+export function matchCanonical() {
+  canonical ??= document.querySelector('link[rel="canonical"]');
+  if (!canonical) return;
+  if (/[?&](d|u|browse)\b/.test(location.search) || /[#&]deck=/.test(location.hash)) canonical.remove();
+  else if (!canonical.isConnected) document.head.append(canonical);
+}
 
 const KEY = 'sfDepth';
 const back = createBack({
@@ -84,13 +112,14 @@ const back = createBack({
   push: (d) => history.pushState({ ...(history.state as object | null), [KEY]: d }, ''),
   go: (n) => history.go(n),
   later: (fn, ms) => { setTimeout(fn, ms); },
-  landed: () => { const to = address?.(); if (to !== undefined) history.replaceState(history.state, '', to); },
+  landed: () => { const a = address?.(); if (a) putAddress(a); },
 });
 let listening = false;
 /** Also run once at start-up: a reload opens on Home but keeps the old entries, which would be dead presses. */
 export function listen() {
   if (listening) return;
   listening = true;
+  matchCanonical();
   history.scrollRestoration = 'manual'; // screens set their own scroll; the browser's would fight it
   window.addEventListener('popstate', back.popped);
   back.queue();
