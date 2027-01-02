@@ -9,7 +9,6 @@ import { useStore } from '../state/store';
 import type { Card } from '../data/types';
 import { deckNoteRows, bracketStatus } from '../engine/stats';
 import { analyze } from '../engine/analytics';
-import { ExportSheet } from './ExportSheet';
 import { useStats } from './hooks';
 import { DeckPlan } from './Direction';
 import { ComboSheet } from './ComboSheet';
@@ -39,7 +38,7 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
   const { deck, stats } = useStats();
   const { baseline, combos, identity, settings } = useStore();
   const [comboAt, setComboAt] = useState<number>(); // which in-deck combo's readout is open
-  const [sheet, setSheet] = useState<'finish' | 'share' | 'export' | 'playtest' | 'history' | 'commander'>();
+  const [sheet, setSheet] = useState<'finish' | 'share' | 'playtest' | 'history' | 'commander'>();
   const [card, setCard] = useState<Card>();
   const [why, setWhy] = useState(false);
   const [allNotes, setAllNotes] = useState(false);
@@ -66,9 +65,8 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
         <FinishButton open={100 - stats.size} onClick={() => setSheet('finish')} />
       )}
       <div className="ov-actions">
-        <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share</button>
+        <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share & Export</button>
         <button className="btn ghost" onClick={() => setSheet('playtest')}><Icon name="card" size={18} /> Playtest</button>
-        <button className="btn ghost" onClick={() => setSheet('export')}><Icon name="clipboard" size={18} /> Export</button>
       </div>
 
       <div className="ov-cols">
@@ -139,7 +137,6 @@ export function OverviewView({ onSettings, onEditVision, onOpenStats, onReveal, 
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={close} /></Lazy>}
       {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onRefine={onRefine} onClose={close} /></Lazy>}
       {sheet === 'history' && <Lazy quiet><HistorySheet deck={deck} onClose={close} /></Lazy>}
-      {sheet === 'export' && <ExportSheet onClose={close} />}
       {sheet === 'commander' && <CommanderSheet names={deck.commanders} companion={deck.companion} onClose={close} />}
       <DeckCardSheet card={card} onClose={() => setCard(undefined)} />
       {comboAt !== undefined && (

@@ -19,7 +19,7 @@ import { CardPicker, regularCommander } from './Setup';
 import { PageBar } from './PageBar';
 
 /**
- * Public decks (Matt 2026-12-13): Publish in the Share sheet, likes/views/primer on a shared deck's page,
+ * Public decks (Matt 2026-12-13): Publish in the Share & Export sheet, likes/views/primer on a shared deck's page,
  * Browse (by commander, Top / New / Liked) and @username profiles. Everything fails quietly to nothing
  * when the server can't be reached, so share links keep working on their own.
  */
@@ -300,7 +300,7 @@ export function BrowseScreen({ initial = '', tab: sort, onTab: setSort, onHome, 
       {load.state === 'ok' && !(talk && member) && !tiles.length && (
         own && !member
           ? <p className="muted">{sort === 'following' ? 'Sign in to follow builders and see their decks here.' : sort === 'liked' ? 'Sign in to like decks and find them here.' : 'Sign in to see this.'} <button className="link" onClick={() => setSignIn(true)}>Sign In</button></p>
-          : <p className="muted">{sort === 'liked' ? 'Decks you like show up here.' : sort === 'following' ? (following ? 'No published decks from builders you follow yet.' : 'Tap a builder’s name on their deck to follow them. Their decks show up here.') : commander ? `No published ${commander} decks yet. Publish yours from Share Deck.` : 'No published decks yet. Publish yours from Share Deck.'}</p>
+          : <p className="muted">{sort === 'liked' ? 'Decks you like show up here.' : sort === 'following' ? (following ? 'No published decks from builders you follow yet.' : 'Tap a builder’s name on their deck to follow them. Their decks show up here.') : commander ? `No published ${commander} decks yet. Publish yours from Share & Export.` : 'No published decks yet. Publish yours from Share & Export.'}</p>
       )}
       <TileList tiles={tiles} onOpen={onOpen} />
       {load.state === 'ok' && load.more && <button className="btn ghost wide" onClick={more}>Show More</button>}
@@ -346,7 +346,7 @@ export function UserScreen({ username, onHome, onOpen }: { username: string; onH
           </header>
           {builder && !p.mine && !p.blocked && <FollowButton name={p.username} state={builder} onChange={setBuilder} />}
           {p.blocked && <p className="muted">You blocked @{p.username}. Unblock from ⋯ to see their decks.</p>}
-          {!p.blocked && !p.decks.length && <p className="muted">{p.mine ? 'Publish a deck from Share Deck and it shows up here.' : 'No published decks yet.'}</p>}
+          {!p.blocked && !p.decks.length && <p className="muted">{p.mine ? 'Publish a deck from Share & Export and it shows up here.' : 'No published decks yet.'}</p>}
           {!p.blocked && <TileList tiles={p.decks} onOpen={onOpen} showBy={false} />}
         </>
       )}

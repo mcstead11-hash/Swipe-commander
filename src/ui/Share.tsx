@@ -6,7 +6,7 @@ import { imagesOf, setPrintDeck } from '../data/printings';
 import { logEvent } from '../engine/events';
 import { exportText, SITE_INFO } from '../engine/importExport';
 import {
-  packedLink, packShare, readShared, shareColors, shareCounts, shareRefOf, shareSnapshot, shareThemes, sharedCount, sharedToParsed, shortLink, siteRoot, unpackShare,
+  linksItself, packedLink, packShare, readShared, shareColors, shareCounts, shareRefOf, shareSnapshot, shareThemes, sharedCount, sharedToParsed, shortLink, siteRoot, unpackShare,
   type ShareRef, type SharedDeck,
 } from '../engine/share';
 import type { ParsedDeck } from '../engine/importExport';
@@ -14,6 +14,7 @@ import { useStore } from '../state/store';
 import { tuning } from '../config/tuning';
 import { canvasBlob, drawShareImage } from './shareImage';
 import { Sheet } from './Sheets';
+import { useCopyDeck } from './CopyExport';
 import { Icon } from './Icons';
 import { ManaCost } from './Mana';
 import { CardImage } from './SwipeStack';
@@ -30,9 +31,14 @@ import { PageBar } from './PageBar';
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
 const host = () => location.host.replace(/^www\./, '');
 
-/* ---------- Share sheet (from a deck) ---------- */
+/* ---------- Share & Export sheet (from a deck) ---------- */
 
-export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckStats; onClose: () => void }) {
+/**
+ * The one sheet for getting a deck out (Matt 2027-01-02): its link and picture, the list for another site, and Publish.
+ * `start` is what you tapped, and puts that part first. Opening it makes a link only for a deck that would have one
+ * anyway: a Private deck, or one you stopped sharing, waits for Make a Link, since you may only be here to export.
+ */
+export function ShareSheet({ deck, stats, onClose, start = 'share' }: { deck: Deck; stats: DeckStats; onClose: () => void; start?: 'share' | 'export' | 'publish' }) {
   const updateDeck = useStore((s) => s.updateDeck);
   const snap = useMemo(() => shareSnapshot(deck, shareThemes(deck)), [deck, stats]); // stats too: card facts can land after the sheet opens
   const counts = shareCounts(stats);
@@ -42,10 +48,13 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
   const [linkErr, setLinkErr] = useState(false);
   const [img, setImg] = useState<{ blob: Blob; url: string }>();
   const [note, setNote] = useState('');
-  const [stopped, setStopped] = useState(false);
+  const [asked, setAsked] = useState(() => start === 'publish' || linksItself(deck) || (!!deck.shareId && !deck.linkOff));
+  const [big, setBig] = useState(false);
+  const logged = useRef(false);
 
   // Link: a short one from the server; the whole list in the link when the server can't be reached.
   useEffect(() => {
+    if (!asked) return;
     let live = true;
     const root = siteRoot(location);
     (async () => {
@@ -56,16 +65,15 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
         setLink(shortLink(root, id));
         if (deck.shareId !== id || deck.linkOff) updateDeck({ shareId: id, linkOff: undefined });
         noteShared(deck.id);
-        logEvent('deck_shared', deck, { data: { short: true } });
       } catch {
         try {
           const packed = await packShare(snap);
-          if (live) { setLink(packedLink(root, packed)); logEvent('deck_shared', deck, { data: { short: false } }); }
+          if (live) setLink(packedLink(root, packed));
         } catch { if (live) setLinkErr(true); }
       }
     })();
     return () => { live = false; };
-  }, [deck.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [deck.id, asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Image: drawn on the device. If the art can't be read back, draw it again without the art.
   useEffect(() => {
@@ -86,7 +94,14 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
   const file = () => img && new File([img.blob], fileName, { type: 'image/png' });
   const text = `${deck.name}, built with SwipeForge`;
 
+  // Counted when something is shared, not when the sheet opens: many open it to export.
+  const count = () => {
+    if (logged.current) return;
+    logged.current = true;
+    logEvent('deck_shared', deck, { data: { short: !!link?.includes('?d=') } });
+  };
   const share = async () => {
+    count();
     const f = file();
     const withFile = f && navigator.canShare?.({ files: [f] });
     try {
@@ -97,10 +112,12 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
   };
   const copyLink = async () => {
     if (!link) return;
+    count();
     try { await navigator.clipboard.writeText(link); flash('Link copied'); } catch { window.prompt('Copy this link', link); }
   };
   const save = () => {
     if (!img) return;
+    count();
     const a = document.createElement('a');
     a.href = img.url; a.download = fileName;
     document.body.appendChild(a); a.click(); a.remove();
@@ -111,34 +128,62 @@ export function ShareSheet({ deck, stats, onClose }: { deck: Deck; stats: DeckSt
       updateDeck({ linkOff: true }); // first, so the open deck doesn't make itself a new link meanwhile
       await unpublishShare(deck.id);
       updateDeck({ shareId: undefined });
-      setStopped(true);
+      setLink(undefined); setAsked(false); flash('Link turned off');
     } catch { updateDeck({ linkOff: undefined }); flash('Couldn’t reach the server. Try again.'); }
   };
 
-  return (
-    <Sheet onClose={onClose} title="Share Deck">
-      <div className="share-sheet">
-        <div className="share-preview">
-          {img ? <img src={img.url} alt={`Share image for ${deck.name}`} /> : <div className="share-preview-wait muted small">Drawing your image…</div>}
+  const hasLink = link?.includes('?d=');
+  const main = 'btn' + (start === 'export' ? ' ghost' : ''); // one solid button: the part you came for
+  const sharePart = (
+    <div className="share-part" key="share">
+      {start === 'export' && <h5>Share</h5>}
+      <div className="share-top">
+        <button className={'share-preview' + (big ? ' big' : '')} disabled={!img} onClick={() => setBig(!big)} aria-label={big ? 'Shrink the picture' : 'Enlarge the picture'}>
+          {img ? <img src={img.url} alt={`Share image for ${deck.name}`} /> : <span className="share-preview-wait muted small">Drawing your image…</span>}
+        </button>
+        <div className="share-actions">
+          {!asked ? <button className={main} onClick={() => setAsked(true)}><Icon name="share" size={18} /> Make a Link</button> : (
+            <>
+              <button className={main} disabled={!img && !link} onClick={share}><Icon name="share" size={18} /> Share</button>
+              <div className="share-link">
+                <input className="input" readOnly value={link ?? (linkErr ? 'Couldn’t make a link' : 'Making your link…')} onFocus={(e) => e.target.select()} aria-label="Share link" />
+                <button className="btn ghost" disabled={!link} onClick={copyLink}>Copy</button>
+              </div>
+            </>
+          )}
+          <button className="btn ghost" disabled={!img} onClick={save}>Save Image</button>
         </div>
-        {stopped ? <p className="muted small">Link turned off. Sharing again makes a new one.</p> : (
-          <>
-            <div className="share-link">
-              <input className="input" readOnly value={link ?? (linkErr ? 'Couldn’t make a link' : 'Making your link…')} onFocus={(e) => e.target.select()} aria-label="Share link" />
-              <button className="btn ghost" disabled={!link} onClick={copyLink}>Copy</button>
-            </div>
-            <div className="row share-actions">
-              <button className="btn wide" disabled={!img && !link} onClick={share}><Icon name="share" size={18} /> Share</button>
-              <button className="btn ghost" disabled={!img} onClick={save}>Save Image</button>
-            </div>
-            {note && <p className="muted small" role="status">{note}</p>}
-            <p className="muted small">Anyone with the link can see the list. It stays up to date as you edit.
-              {link?.includes('?d=') && <> <button className="link small" onClick={stop}>Stop Sharing</button></>}</p>
-            {link?.includes('?d=') && <PublishPanel deck={deck} />}
-          </>
-        )}
+      </div>
+      {note && <p className="muted small" role="status">{note}</p>}
+      <p className="muted small">{asked ? 'Anyone with the link can see the list. It stays up to date as you edit.' : 'This deck has no link right now.'}
+        {asked && hasLink && <> <button className="link small" onClick={stop}>Stop Sharing</button></>}</p>
+    </div>
+  );
+  const exportPart = <ExportPart key="export" first={start === 'export'} />;
+  const publishPart = asked && hasLink && <PublishPanel key="publish" deck={deck} />;
+
+  return (
+    <Sheet onClose={onClose} title="Share & Export">
+      <div className="share-sheet">
+        {start === 'export' ? [exportPart, sharePart, publishPart] : start === 'publish' ? [sharePart, publishPart, exportPart] : [sharePart, exportPart, publishPart]}
       </div>
     </Sheet>
+  );
+}
+
+/** Every way to take the list somewhere else. */
+function ExportPart({ first }: { first: boolean }) {
+  const { copy, copied, site, hasMaybe, hasSide } = useCopyDeck();
+  const openSite = async () => { await copy('site'); window.open(SITE_INFO[site].open, '_blank'); };
+  return (
+    <section className="export-part">
+      {!first && <h5>Export</h5>}
+      <button className={'btn wide' + (first ? '' : ' ghost')} onClick={openSite}>{copied === 'site' ? 'Copied' : `Open in ${SITE_INFO[site].label}`}</button>
+      <p className="muted small">Copies the list and opens {SITE_INFO[site].label}, ready to paste.</p>
+      <button className="btn ghost wide" onClick={() => copy('plain')}>{copied === 'plain' ? 'Copied' : 'Copy for Cockatrice / Text'}</button>
+      {hasMaybe && <button className="btn ghost wide" onClick={() => copy('maybe')}>{copied === 'maybe' ? 'Copied' : 'Copy Maybe Pile'}</button>}
+      {hasSide && <button className="btn ghost wide" onClick={() => copy('side')}>{copied === 'side' ? 'Copied' : 'Copy Sideboard'}</button>}
+    </section>
   );
 }
 

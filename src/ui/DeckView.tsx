@@ -37,7 +37,6 @@ import { BracketPill } from './BracketWhy';
 import { BudgetLine } from './Budget';
 import { BoardPicker, TagEditor } from './Tags';
 import { BulkBar } from './BulkBar';
-import { ExportSheet } from './ExportSheet';
 import { NotRealBox, OffColorBox } from './ChangeCommander';
 import { offColor } from '../engine/commander';
 import { bulkLabel, refKey } from '../engine/bulk';
@@ -184,7 +183,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   const setOpen = (name: string | null, board: DeckCard['board'] | null = null) => { setOpenName(name); setOpenBoard(board); };
   const [swap, setSwap] = useState<string | null>(null);
   const [finding, setFinding] = useState<number>(); // Find Cards for a note
-  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share' | 'games' | 'export'>(null);
+  const [sheet, setSheet] = useState<null | 'search' | 'packages' | 'playtest' | 'find' | 'finish' | 'share' | 'games'>(null);
   const [menu, setMenu] = useState<null | 'add' | 'more' | ToolMenu>(null);
   const [prefs, setPrefsState] = useState<ViewPrefs>(loadPrefs);
   const setPrefs = (p: Partial<ViewPrefs>) => { const next = { ...prefs, ...p }; setPrefsState(next); savePrefs(next); };
@@ -323,7 +322,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
           <div className="deck-acts">
             <button className="btn ghost" onClick={() => setSheet('playtest')}><Icon name="card" size={16} />Playtest</button>
             {canLogGames(deck, stats.size) && <button className="btn ghost" onClick={() => setSheet('games')}><Icon name="dice" size={16} />How Did It Play?</button>}
-            <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={16} />Share</button>
+            <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={16} />Share & Export</button>
           </div>
           <GameLogRow key={'games-' + deck.id} deck={deck} />
           <DeckNotesRow key={deck.id} deck={deck} onFind={setFinding} />
@@ -348,7 +347,6 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
         {picks ? <button className="tool-btn primary select-done" onClick={() => setPicks(null)}>Done</button> : <Menu label="More" icon="more" open={menu === 'more'} setOpen={(v) => setMenu(v ? 'more' : null)}>
           <MenuItem icon="check" title="Edit Several Cards" sub="Tag, move or remove a batch" onClick={() => { setHover(null); setPicks(new Set()); }} />
           {canRefine(deck, stats) && <MenuItem icon="refine" title="Refine" sub="Swipe out cards it's outgrown" onClick={onRefine} />}
-          <MenuItem icon="clipboard" title="Export" sub="Take your list to another site" onClick={() => setSheet('export')} />
           <BuyMissingItems onPick={() => setMenu(null)} />
         </Menu>}
         <ViewStrip prefs={prefs} set={setPrefs} menu={menu} setMenu={setMenu} />
@@ -421,7 +419,6 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
       {sheet === 'games' && <Lazy quiet><GamesSheet onClose={() => setSheet(null)} /></Lazy>}
       {finding && <Lazy quiet><GamesSheet find={finding} onClose={() => setFinding(undefined)} /></Lazy>}
       {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
-      {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
       {sheet === 'find' && <LookingForSheet onClose={() => setSheet(null)} />}
     </div>
   );

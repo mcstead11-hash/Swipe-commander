@@ -149,7 +149,7 @@ async function walk(browser, from, deck) {
     await until('the finished deck', async () => sheet.isVisible(), 15_000);
     await page.waitForTimeout(1200);
     await shot('4-at-100');
-    await sheet.getByRole('button', { name: 'Export' }).first().click();
+    await sheet.getByRole('button', { name: 'Export', exact: true }).click();
     await page.waitForTimeout(900);
     await shot('5-export');
     await page.getByRole('button', { name: new RegExp(`^Open in ${from === 'archidekt' ? 'Archidekt' : 'Moxfield'}$`) }).click();

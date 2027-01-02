@@ -24,7 +24,6 @@ import { StylePips } from './StylePips';
 import { setPrivate, useBuilder } from './autoPublish';
 
 const ShareSheet = lazyNamed(() => import('./Share'), 'ShareSheet');
-const ExportSheet = lazyNamed(() => import('./ExportSheet'), 'ExportSheet');
 const PlaytestSheet = lazyNamed(() => import('./Playtest'), 'PlaytestSheet');
 
 const artOf = (c?: Card) => (c && shown(c))?.images[0]?.replace('/normal/', '/art_crop/');
@@ -63,13 +62,13 @@ function StyleNote({ onStyle }: { onStyle: () => void }) {
 
 /**
  * The finished-deck reveal (engine/reveal.ts): the payoff when a deck reaches 100. Full screen, one tap
- * (✕, Keep Tweaking or Escape) closes it. Next steps: Share Deck, Refine Deck, Playtest, Publish.
+ * (✕, Keep Tweaking or Escape) closes it. Next steps: Share & Export, Refine Deck, Playtest, Publish.
  */
 export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck: Deck; stats: DeckStats; onClose: () => void; onRefine: () => void; onStyle: () => void }) {
   useBack(true, onClose);
   const { baseline, identity, combos, pool, poolCards } = useStore();
   const [avg, setAvg] = useState<CommanderAverage | null>();
-  const [sheet, setSheet] = useState<null | 'share' | 'playtest' | 'export'>(null);
+  const [sheet, setSheet] = useState<null | 'share' | 'playtest' | 'export' | 'publish'>(null);
   const [comboAt, setComboAt] = useState<number>();
 
   useEffect(() => {
@@ -118,7 +117,7 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
             </div>
           </div>
         </header>
-        <PublishNote deck={deck} onPublish={() => setSheet('share')} />
+        <PublishNote deck={deck} onPublish={() => setSheet('publish')} />
         {imported && <div className="reveal-publish"><span>At 100 cards. Take your list back with you.</span><button className="btn small" onClick={() => setSheet('export')}>Export</button></div>}
         <StyleNote onStyle={onStyle} />
 
@@ -183,18 +182,16 @@ export function RevealScreen({ deck, stats, onClose, onRefine, onStyle }: { deck
         </section>
 
         <section className="reveal-sec reveal-next">
-          <button className="btn wide reveal-share" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share Deck</button>
+          <button className="btn wide reveal-share" onClick={() => setSheet('share')}><Icon name="share" size={18} /> Share & Export</button>
           <div className="row">
             {canRefine(deck, stats) && <button className="btn ghost" onClick={onRefine}>Refine Deck</button>}
             <button className="btn ghost" onClick={() => setSheet('playtest')}>Playtest</button>
-            <button className="btn ghost" onClick={() => setSheet('export')}>Export</button>
-            {accounts.publicDecks && !deck.published && !waitingToPublish(deck.id) && <button className="btn ghost" onClick={() => setSheet('share')}>Publish</button>}
+            {accounts.publicDecks && !deck.published && !waitingToPublish(deck.id) && <button className="btn ghost" onClick={() => setSheet('publish')}>Publish</button>}
           </div>
           <button className="link reveal-keep" onClick={onClose}>Keep Tweaking</button>
         </section>
       </div>
-      {sheet === 'share' && <Lazy quiet><ShareSheet deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
-      {sheet === 'export' && <Lazy quiet><ExportSheet onClose={() => setSheet(null)} /></Lazy>}
+      {(sheet === 'share' || sheet === 'export' || sheet === 'publish') && <Lazy quiet><ShareSheet start={sheet} deck={deck} stats={stats} onClose={() => setSheet(null)} /></Lazy>}
       {sheet === 'playtest' && <Lazy quiet><PlaytestSheet onRefine={onRefine} onClose={() => setSheet(null)} /></Lazy>}
       {comboAt !== undefined && <ComboSheet combos={r.combos.slice(comboAt, comboAt + 1)} have={have} onClose={() => setComboAt(undefined)} />}
     </div>

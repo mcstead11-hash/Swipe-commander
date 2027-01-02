@@ -16,7 +16,7 @@
 - Context sent is app-only (version, screen trail, device, browser, recent error messages; commander and deck size/mode/bracket/spice only when the report starts from a deck screen). It is sent but not shown on the form (Matt 2026-12-12). Never add names, deck names, decklists, collection or tokens.
 
 ## Deck links in the address bar (2027-01-02)
-- An open deck's address is its share link (Matt: "many people will try to share that way"). `useDeckLink` (`src/ui/reshare.ts`) makes the link when the deck opens and keeps it current; `linksItself` / `addressShare` (`src/engine/share.ts`) say which decks: never Private ones, and never again after Stop Sharing (`deck.linkOff`) until Share is tapped.
+- An open deck's address is its share link (Matt: "many people will try to share that way"). `useDeckLink` (`src/ui/reshare.ts`) makes the link when the deck opens and keeps it current; `linksItself` / `addressShare` (`src/engine/share.ts`) say which decks: never Private ones, and never again after Stop Sharing (`deck.linkOff`) until Make a Link is tapped.
 - Change the address only with `putAddress` (`src/ui/back.ts`). Its `own` mark is how a reload reopens your deck while everyone else gets the shared page. It also takes out the canonical tag on deck links, because phone browsers share that instead of the address.
 - `publishShare` / `unpublishShare` run one at a time per deck: two first shares at once make the server function loop.
 
@@ -110,7 +110,7 @@
 
 ## Deck tab (2026-12-30)
 - Grouping, sorting, filters and card facts are pure code in `src/engine/deckPage.ts`; the controls are `src/ui/DeckTools.tsx`. A new thing to sort, group or filter by goes there, so list, table, grid and filters agree. Price bands: `tuning.deckPage.priceBands`.
-- Playtest, How Did It Play? and Share are the row under the header at every deck size; the ••• menu holds only what isn't on the page (Matt 2026-12-31). Export is one sheet, `src/ui/ExportSheet.tsx`, shared with Overview.
+- Playtest, How Did It Play? and Share & Export are the row under the header at every deck size; the ••• menu holds only what isn't on the page (Matt 2026-12-31). Sharing and exporting are one button and one sheet everywhere (Matt 2027-01-02): `ShareSheet` in `src/ui/Share.tsx`, whose `start` puts the part you tapped first. Opening it never makes a link for a Private or stopped deck.
 - A deck with a budget shows cost against budget on its own line in the header (`BudgetLine`), in place of the plain price (Matt 2027-01-01).
 - Show has no Mana Value (Matt 2027-01-01: the cost says it); Group and Sort keep it.
 - View, Group, Sort and Show always say what they're set to. Whatever the deck is sorted by shows beside each card, even when it isn't ticked under Show.

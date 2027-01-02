@@ -9,7 +9,8 @@ export const CHANGES: Release[] = [
   {
     id: '2027-01-02', date: 'January 2, 2027', title: 'Copy the Address to Share',
     items: [
-      'With a deck open, the address in your browser is now its link. Copy it and anyone can see the deck. Private decks only get a link from Share.',
+      'With a deck open, the address in your browser is now its link. Copy it and anyone can see the deck. Private decks only get a link if you make one.',
+      'Share and Export are one button now, at the top of the Deck tab and on Overview: the link, the picture, and the list for another site in one place.',
       'Reloading the page brings you back to the deck you had open.',
     ],
   },
