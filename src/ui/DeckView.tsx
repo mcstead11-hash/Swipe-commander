@@ -290,6 +290,7 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
   return (
     <div className={'deck-page' + (picks ? ' selecting' : '')}>
       <header className="deck-hero" role="button" aria-label={`Open ${deck.commanders.join(' and ')}`} onClick={(e) => setOpen(heroPick(deck.commanders, e.clientX, e.currentTarget.getBoundingClientRect()))}>
+        {arts[0] && <div className="deck-hero-back" aria-hidden style={{ backgroundImage: `url("${arts[0]}")` }} />}
         <div className="deck-hero-art" aria-hidden>{arts.map((a) => <span key={a} style={{ backgroundImage: `url("${a}")` }} />)}</div>
         <div className="deck-hero-body">
           <b className="deck-hero-name">{deck.commanders.map((n, i) => (
@@ -316,14 +317,16 @@ export function DeckView({ onRefine }: { onRefine: () => void }) {
       )}
 
       {!picks && (
-        <div className="deck-acts">
-          <button className="btn ghost" onClick={() => setSheet('playtest')}><Icon name="card" size={16} />Playtest</button>
-          {canLogGames(deck, stats.size) && <button className="btn ghost" onClick={() => setSheet('games')}><Icon name="dice" size={16} />How Did It Play?</button>}
-          <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={16} />Share</button>
+        <div className="deck-under">
+          <div className="deck-acts">
+            <button className="btn ghost" onClick={() => setSheet('playtest')}><Icon name="card" size={16} />Playtest</button>
+            {canLogGames(deck, stats.size) && <button className="btn ghost" onClick={() => setSheet('games')}><Icon name="dice" size={16} />How Did It Play?</button>}
+            <button className="btn ghost" onClick={() => setSheet('share')}><Icon name="share" size={16} />Share</button>
+          </div>
+          <GameLogRow key={'games-' + deck.id} deck={deck} />
+          <DeckNotesRow key={deck.id} deck={deck} onFind={setFinding} />
         </div>
       )}
-      {!picks && <GameLogRow key={'games-' + deck.id} deck={deck} />}
-      {!picks && <DeckNotesRow key={deck.id} deck={deck} onFind={setFinding} />}
 
       <div className="deck-toolbar">
         <label className="deck-filter">

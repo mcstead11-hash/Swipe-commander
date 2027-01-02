@@ -15,8 +15,9 @@ const PREFS_KEY = 'sf.deckView';
 const LAYOUTS: [DeckLayout, string][] = [['list', 'List'], ['table', 'Table'], ['grid', 'Grid'], ['stacks', 'Stacks']];
 const GROUPS: [GroupBy, string][] = [['type', 'Type'], ['mv', 'Mana Value'], ['role', 'Role'], ['color', 'Color'], ['price', 'Price'], ['rarity', 'Rarity'], ['tag', 'Tags'], ['none', 'No Groups']];
 /** Short names, for the button. */
-const SHOW_SHORT: Record<ShowKey, string> = { cost: 'Cost', mv: 'MV', price: 'Price', role: 'Role', rarity: 'Rarity' };
-const SHOWS: [ShowKey, string][] = [['cost', 'Mana Cost'], ['mv', 'Mana Value'], ['price', 'Price'], ['role', 'Role'], ['rarity', 'Rarity']];
+const SHOW_SHORT: Record<ShowKey, string> = { cost: 'Cost', price: 'Price', role: 'Role', rarity: 'Rarity' };
+/** No mana value here: the cost already says it (Matt 2027-01-01). Group and Sort still have it. */
+const SHOWS: [ShowKey, string][] = [['cost', 'Mana Cost'], ['price', 'Price'], ['role', 'Role'], ['rarity', 'Rarity']];
 
 export function loadPrefs(): ViewPrefs {
   const d: ViewPrefs = { layout: 'list', group: 'type', sort: 'mv', flip: false, show: ['cost', 'price'] };
@@ -130,7 +131,7 @@ export function cardFacts(name: string, prefs: ViewPrefs, price: number | null):
   if (on('rarity')) out.push({ key: 'rarity ' + (c.rarity || ''), text: rarityLabel(c.rarity) });
   if (prefs.sort === 'rank') out.push({ key: 'rank', text: rankText(c), title: 'Rank by how many decks play it' });
   // Sorted by mana value, the cost already shows it.
-  if ((prefs.show.includes('mv') || (prefs.sort === 'mv' && !prefs.show.includes('cost') && !isCards(prefs.layout))) && mvText(c)) out.push({ key: 'mv', text: `MV ${mvText(c)}`, title: 'Mana value' });
+  if (prefs.sort === 'mv' && !prefs.show.includes('cost') && !isCards(prefs.layout) && mvText(c)) out.push({ key: 'mv', text: `MV ${mvText(c)}`, title: 'Mana value' });
   if (on('price')) out.push({ key: 'price', text: priceText(c, price) });
   return out.filter((x) => x.text || x.key === 'price');
 }

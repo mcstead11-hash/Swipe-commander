@@ -14,7 +14,7 @@ export type GroupBy = 'type' | 'mv' | 'role' | 'color' | 'price' | 'rarity' | 't
 export type SortBy = 'mv' | 'name' | 'price' | 'color' | 'rarity' | 'type' | 'rank' | 'added';
 export type DeckLayout = 'list' | 'table' | 'grid' | 'stacks';
 /** What shows beside each card (the table always has its own columns). */
-export type ShowKey = 'cost' | 'mv' | 'price' | 'role' | 'rarity';
+export type ShowKey = 'cost' | 'price' | 'role' | 'rarity';
 
 /* ---------- one fact about one card ---------- */
 
